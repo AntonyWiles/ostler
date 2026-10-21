@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import type { ProjectAiSettings, RendererProject } from '@shared/ostler-api'
 import { ProjectSettingsDialog } from '@renderer/components/ProjectSettingsDialog'
@@ -63,6 +63,25 @@ function renderDialog(ai: boolean) {
   return updateProjectAISettings
 }
 
+describe('ProjectSettingsDialog › sections', () => {
+  it('shows one section at a time, with every section down the side', async () => {
+    renderDialog(false)
+    const sections = await screen.findByRole('tablist', { name: 'Settings sections' })
+    expect(sections).toHaveAttribute('aria-orientation', 'vertical')
+    expect(
+      within(sections)
+        .getAllByRole('tab')
+        .map((tab) => tab.textContent)
+    ).toEqual(['General', 'Tasks', 'Board', 'Budget', 'Folder and GitHub'])
+    expect(screen.getByRole('textbox', { name: 'Project name' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Link a folder…' })).toBeNull()
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Folder and GitHub' }))
+    expect(screen.getByRole('button', { name: 'Link a folder…' })).toBeInTheDocument()
+    expect(screen.queryByRole('textbox', { name: 'Project name' })).toBeNull()
+  })
+})
+
 describe('ProjectSettingsDialog › Ostler AI', () => {
   it('chooses the kind of project', async () => {
     const update = renderDialog(true)
@@ -117,6 +136,7 @@ describe('ProjectSettingsDialog › Agents › Conventions', () => {
         </ConfirmProvider>
       </ToastProvider>
     )
+    fireEvent.click(screen.getByRole('tab', { name: 'Agents' }))
     const field = await screen.findByRole('textbox', { name: 'Conventions (Markdown)' })
     fireEvent.change(field, { target: { value: '# Rules\n\nUse tabs.' } })
     fireEvent.blur(field)

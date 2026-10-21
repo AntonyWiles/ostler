@@ -84,6 +84,7 @@ export function TaskRepeatSection({
       <TaskDrawerSection
         title={t('tasks:taskRepeatSection.repeat')}
         description={t('tasks:taskRepeatSection.whenMarkTaskDone')}
+        part={{ id: 'repeat', inUse: recurrence !== null, start: () => setEditingRepeat(true) }}
         actions={
           <Button size="sm" variant="ghost" icon={Repeat} onClick={() => setEditingRepeat(true)}>
             {recurrence
@@ -107,64 +108,73 @@ export function TaskRepeatSection({
         )}
       </TaskDrawerSection>
 
-      <TaskDrawerSection
-        title={t('tasks:taskRepeatSection.reminders')}
-        description={t('tasks:taskRepeatSection.remindersArriveWindowsNotification')}
-        actions={
-          <Button
-            size="sm"
-            variant="ghost"
-            icon={Plus}
-            disabled={finished}
-            title={finished ? t('tasks:taskRepeatSection.finishedTaskHasNo') : undefined}
-            onClick={() => setAddingReminder(true)}
-          >
-            {t('tasks:taskRepeatSection.remindMe')}
-          </Button>
-        }
-      >
-        {reminders.length === 0 ? (
-          <p className="task-drawer__muted">
-            {item.targetDate && !finished
-              ? t('tasks:taskRepeatSection.noRemindersComeDue')
-              : t('tasks:taskRepeatSection.noReminders')}
-          </p>
-        ) : (
-          <ul className="task-reminders">
-            {reminders.map((reminder) => (
-              <li key={reminder.id} className="task-reminders__row">
-                <Icon icon={Bell} />
-                <span>
-                  {formatDateTime(new Date(reminder.remindAt), {
-                    weekday: 'short',
-                    day: 'numeric',
-                    month: 'short',
-                    hour: 'numeric',
-                    minute: '2-digit'
-                  })}
-                </span>
-                <span className="task-drawer__muted">
-                  {reminder.kind === 'due'
-                    ? t('tasks:taskRepeatSection.dueDateReminder')
-                    : reminder.keepReminding
-                      ? t('tasks:taskRepeatSection.keepsRemindingEvery', {
-                          count: reminder.intervalMinutes ?? 0
-                        })
-                      : t('tasks:taskRepeatSection.reminder')}
-                </span>
-                {reminder.kind === 'custom' && (
-                  <IconButton
-                    size="sm"
-                    label={t('tasks:taskRepeatSection.removeReminder')}
-                    icon={X}
-                    onClick={() => void removeReminder(reminder)}
-                  />
-                )}
-              </li>
-            ))}
-          </ul>
-        )}
-      </TaskDrawerSection>
+      {/* A finished task can't be reminded of: with none left, nothing to show or add. */}
+      {(!finished || reminders.length > 0) && (
+        <TaskDrawerSection
+          title={t('tasks:taskRepeatSection.reminders')}
+          description={t('tasks:taskRepeatSection.remindersArriveWindowsNotification')}
+          // The due date's own reminder comes with the due date; one the person set is theirs.
+          part={{
+            id: 'reminders',
+            inUse: reminders.some((reminder) => reminder.kind !== 'due'),
+            start: finished ? undefined : () => setAddingReminder(true)
+          }}
+          actions={
+            <Button
+              size="sm"
+              variant="ghost"
+              icon={Plus}
+              disabled={finished}
+              title={finished ? t('tasks:taskRepeatSection.finishedTaskHasNo') : undefined}
+              onClick={() => setAddingReminder(true)}
+            >
+              {t('tasks:taskRepeatSection.remindMe')}
+            </Button>
+          }
+        >
+          {reminders.length === 0 ? (
+            <p className="task-drawer__muted">
+              {item.targetDate && !finished
+                ? t('tasks:taskRepeatSection.noRemindersComeDue')
+                : t('tasks:taskRepeatSection.noReminders')}
+            </p>
+          ) : (
+            <ul className="task-reminders">
+              {reminders.map((reminder) => (
+                <li key={reminder.id} className="task-reminders__row">
+                  <Icon icon={Bell} />
+                  <span>
+                    {formatDateTime(new Date(reminder.remindAt), {
+                      weekday: 'short',
+                      day: 'numeric',
+                      month: 'short',
+                      hour: 'numeric',
+                      minute: '2-digit'
+                    })}
+                  </span>
+                  <span className="task-drawer__muted">
+                    {reminder.kind === 'due'
+                      ? t('tasks:taskRepeatSection.dueDateReminder')
+                      : reminder.keepReminding
+                        ? t('tasks:taskRepeatSection.keepsRemindingEvery', {
+                            count: reminder.intervalMinutes ?? 0
+                          })
+                        : t('tasks:taskRepeatSection.reminder')}
+                  </span>
+                  {reminder.kind === 'custom' && (
+                    <IconButton
+                      size="sm"
+                      label={t('tasks:taskRepeatSection.removeReminder')}
+                      icon={X}
+                      onClick={() => void removeReminder(reminder)}
+                    />
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </TaskDrawerSection>
+      )}
 
       {editingRepeat && (
         <RepeatDialog

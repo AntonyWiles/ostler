@@ -5,6 +5,7 @@ import {
   globalViews,
   openableProjectViews,
   PROJECT_VIEWS,
+  projectTabs,
   projectViewToOpen,
   projectViews,
   SETTINGS_SECTIONS,
@@ -12,125 +13,109 @@ import {
   type ViewContext
 } from '@renderer/navigation/registry'
 
+import { PROJECT_USAGE_FACTS } from '@shared/ostler-api'
+
 const ids = (views: { id: string }[]) => views.map((view) => view.id)
 
 describe('navigation registry', () => {
-  // Every combination of the three switches a view may depend on.
+  // Every combination of the three switches a view may depend on, in a
+  // project that uses nothing beyond the everyday views yet.
+  const everyday = ['overview', 'board', 'list', 'calendar', 'library']
+  const inMore = [
+    'timeline',
+    'milestones',
+    'decisions',
+    'matrix',
+    'triage',
+    'someday',
+    'costs',
+    'shopping',
+    'time-report',
+    'archive',
+    'bin'
+  ]
   const cases: Array<[ViewContext, string[], string[]]> = [
     [
       { hasFolder: false, agents: false, ai: false },
-      ['overview', 'board', 'list', 'calendar', 'timeline', 'milestones', 'library', 'decisions'],
+      everyday,
       ['home', 'inbox', 'my-work', 'settings']
     ],
     [
       { hasFolder: false, agents: false, ai: true },
-      ['overview', 'board', 'list', 'calendar', 'timeline', 'milestones', 'library', 'decisions'],
+      everyday,
       ['home', 'inbox', 'my-work', 'settings']
     ],
     [
       { hasFolder: false, agents: true, ai: false },
-      ['overview', 'board', 'list', 'calendar', 'timeline', 'milestones', 'library', 'decisions'],
+      everyday,
       ['home', 'inbox', 'my-work', 'agents', 'settings']
     ],
     [
       { hasFolder: false, agents: true, ai: true },
-      ['overview', 'board', 'list', 'calendar', 'timeline', 'milestones', 'library', 'decisions'],
+      everyday,
       ['home', 'inbox', 'my-work', 'agents', 'settings']
     ],
     [
       { hasFolder: true, agents: false, ai: false },
-      [
-        'overview',
-        'board',
-        'list',
-        'calendar',
-        'timeline',
-        'milestones',
-        'library',
-        'decisions',
-        'files',
-        'history'
-      ],
+      [...everyday, 'files', 'history'],
       ['home', 'inbox', 'my-work', 'settings']
     ],
     [
       { hasFolder: true, agents: false, ai: true },
-      [
-        'overview',
-        'board',
-        'list',
-        'calendar',
-        'timeline',
-        'milestones',
-        'library',
-        'decisions',
-        'files',
-        'history'
-      ],
+      [...everyday, 'files', 'history'],
       ['home', 'inbox', 'my-work', 'settings']
     ],
     [
       { hasFolder: true, agents: true, ai: false },
-      [
-        'overview',
-        'board',
-        'list',
-        'calendar',
-        'timeline',
-        'milestones',
-        'library',
-        'decisions',
-        'files',
-        'history',
-        'agents'
-      ],
+      [...everyday, 'files', 'history', 'agents'],
       ['home', 'inbox', 'my-work', 'agents', 'settings']
     ],
     [
       { hasFolder: true, agents: true, ai: true },
-      [
-        'overview',
-        'board',
-        'list',
-        'calendar',
-        'timeline',
-        'milestones',
-        'library',
-        'decisions',
-        'files',
-        'history',
-        'agents'
-      ],
+      [...everyday, 'files', 'history', 'agents'],
       ['home', 'inbox', 'my-work', 'agents', 'settings']
     ]
   ]
 
   it.each(cases)('offers the right views for %o', (ctx, tabs, global) => {
     expect(ids(projectViews(ctx, 'tab'))).toEqual(tabs)
-    // Archive and the recycle bin are always reached from the More menu.
-    expect(ids(projectViews(ctx, 'more'))).toEqual([
-      'matrix',
-      'triage',
-      'someday',
-      'costs',
-      'shopping',
-      'time-report',
-      'archive',
-      'bin'
-    ])
-    expect(ids(allProjectViews(ctx))).toEqual([
-      ...tabs,
-      'matrix',
-      'triage',
-      'someday',
-      'costs',
-      'shopping',
-      'time-report',
-      'archive',
-      'bin'
-    ])
+    // Archive and the recycle bin are always reached from More views.
+    expect(ids(projectViews(ctx, 'more'))).toEqual(inMore)
+    expect(ids(allProjectViews(ctx))).toEqual([...tabs, ...inMore])
     // Inbox is registered but hidden until P5.6 builds it.
     expect(ids(globalViews(ctx))).toEqual(global)
+  })
+
+  it('gives a view in More its tab once the project uses it, in its own place', () => {
+    const ctx: ViewContext = {
+      hasFolder: false,
+      agents: false,
+      ai: false,
+      uses: ['scheduled', 'decisions', 'costs']
+    }
+    expect(ids(projectViews(ctx, 'tab'))).toEqual([
+      'overview',
+      'board',
+      'list',
+      'calendar',
+      'timeline',
+      'library',
+      'decisions',
+      'costs'
+    ])
+    expect(ids(projectViews(ctx, 'more'))).not.toContain('timeline')
+    expect(ids(projectViews(ctx, 'more'))).toContain('milestones')
+    // Archive and the recycle bin never earn a tab.
+    expect(ids(projectViews({ ...ctx, uses: [...PROJECT_USAGE_FACTS] }, 'more'))).toEqual([
+      'archive',
+      'bin'
+    ])
+  })
+
+  it('shows a view opened from More as a tab while it is open', () => {
+    const ctx: ViewContext = { hasFolder: false, agents: false, ai: false, uses: [] }
+    expect(ids(projectTabs(ctx, 'board'))).toEqual(ids(projectViews(ctx, 'tab')))
+    expect(ids(projectTabs(ctx, 'someday'))).toEqual([...ids(projectViews(ctx, 'tab')), 'someday'])
   })
 
   it('falls back to Overview for a view that is unavailable or unknown', () => {

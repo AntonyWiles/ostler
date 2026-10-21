@@ -14,6 +14,7 @@ import { useAppearance } from '../../../ui/theme/ThemeProvider'
 import { SettingsGroup, useSettings } from '../settings-form'
 import { CalendarsGroup } from './CalendarsGroup'
 import { languageName, t } from '@shared/i18n'
+import { formatList, formatTime } from '@shared/format'
 import { LANGUAGE_SYSTEM } from '@shared/ostler-api'
 import { useLocale } from '../../../i18n/LocaleProvider'
 import { normalizeWorkingHours, parseClockTime } from '@shared/planning/time-blocks'
@@ -123,6 +124,21 @@ function ChoiceGroup<T extends string>({
   )
 }
 
+function choiceLabel<T extends string>(choices: Choice<T>[], value: T): string {
+  return choices.find((choice) => choice.value === value)?.label ?? value
+}
+
+function onOff(on: boolean): string {
+  return on ? t('settings:general.summary.on') : t('settings:general.summary.off')
+}
+
+/** "09:00" as this locale says a time of day: "9:00 am" or "09:00". */
+function clockTime(value: string): string {
+  const minutes = parseClockTime(value)
+  if (minutes === null) return value
+  return formatTime(new Date(2000, 0, 1, Math.floor(minutes / 60), minutes % 60))
+}
+
 /**
  * A key the person presses rather than types: Ctrl or Alt (and Shift if they
  * like) with a letter, digit or function key, as an accelerator. Tab still
@@ -200,8 +216,22 @@ function WindowsGroup() {
   const { config, saveConfig } = useSettings()
   const features = useFeatures()
   const desktop = config.desktop
+  const on = [
+    desktop.nativeTitleBar && t('settings:general.summary.titleBar'),
+    desktop.backgroundMode && t('settings:general.summary.background'),
+    desktop.startAtLogin && t('settings:general.summary.startAtLogin'),
+    desktop.quickAddHotkeyEnabled &&
+      t('settings:general.summary.quickAdd', { key: desktop.quickAddHotkey }),
+    desktop.snipHotkeyEnabled && t('settings:general.summary.snip', { key: desktop.snipHotkey })
+  ].filter((part): part is string => !!part)
   return (
-    <SettingsGroup title={t('settings:general.windows')}>
+    <SettingsGroup
+      title={t('settings:general.windows')}
+      fold={{
+        id: 'windows',
+        summary: on.length > 0 ? formatList(on, 'unit') : t('settings:general.summary.allOff')
+      }}
+    >
       <Switch
         label={t('settings:general.useStandardWindowsTitle')}
         hint={t('settings:general.showsWindowsOwnTitle')}
@@ -276,7 +306,13 @@ function LanguageGroup() {
     ...languages.map((language) => ({ value: language, label: languageName(language) }))
   ]
   return (
-    <SettingsGroup title={t('settings:general.language.title')}>
+    <SettingsGroup
+      title={t('settings:general.language.title')}
+      fold={{
+        id: 'language',
+        summary: options.find((option) => option.value === config.ui.language)?.label ?? ''
+      }}
+    >
       <div className="ostler-settings-row">
         <Select
           label={t('settings:general.language.label')}
@@ -318,6 +354,13 @@ function WorkingHoursGroup() {
     <SettingsGroup
       title={t('settings:general.workingHours.title')}
       description={t('settings:general.workingHours.description')}
+      fold={{
+        id: 'working-hours',
+        summary: t('settings:general.summary.workingHours', {
+          start: clockTime(saved.start),
+          end: clockTime(saved.end)
+        })
+      }}
     >
       <div className="ostler-settings-row">
         <TextField
@@ -353,7 +396,10 @@ function TipsGroup() {
   const { toast } = useToast()
   if (!tips) return null
   return (
-    <SettingsGroup title={t('settings:general.tips.title')}>
+    <SettingsGroup
+      title={t('settings:general.tips.title')}
+      fold={{ id: 'tips', summary: onOff(tips.enabled) }}
+    >
       <Switch
         label={t('settings:general.tips.show')}
         hint={t('settings:general.tips.hint')}
@@ -392,9 +438,23 @@ export function GeneralSection() {
     if (await setAppearance(change)) markSaved()
   }
 
+  // Each group one line with what it is set to, opening in place.
   return (
-    <>
-      <SettingsGroup title={t('settings:general.appearance')}>
+    <div className="ostler-settings-folds">
+      <SettingsGroup
+        title={t('settings:general.appearance')}
+        fold={{
+          id: 'appearance',
+          summary: formatList(
+            [
+              choiceLabel(THEME_CHOICES, theme),
+              choiceLabel(DENSITY_CHOICES, density),
+              choiceLabel(ACCENT_CHOICES, accent)
+            ],
+            'unit'
+          )
+        }}
+      >
         <ChoiceGroup
           name="theme"
           legend={t('settings:general.theme')}
@@ -427,7 +487,10 @@ export function GeneralSection() {
 
       <LanguageGroup />
 
-      <SettingsGroup title={t('settings:general.startUp')}>
+      <SettingsGroup
+        title={t('settings:general.startUp')}
+        fold={{ id: 'start-up', summary: choiceLabel(START_CHOICES, config.ui.startPage) }}
+      >
         <ChoiceGroup
           name="start-page"
           legend={t('settings:general.whenStartsOpen')}
@@ -440,7 +503,10 @@ export function GeneralSection() {
 
       <WorkingHoursGroup />
 
-      <SettingsGroup title={t('settings:general.progress.title')}>
+      <SettingsGroup
+        title={t('settings:general.progress.title')}
+        fold={{ id: 'progress', summary: onOff(config.ui.showProgress === true) }}
+      >
         <Switch
           label={t('settings:general.progress.show')}
           hint={t('settings:general.progress.hint')}
@@ -454,6 +520,6 @@ export function GeneralSection() {
       <CalendarsGroup />
 
       <WindowsGroup />
-    </>
+    </div>
   )
 }

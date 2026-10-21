@@ -196,6 +196,7 @@ export function TaskSubtasksSection({
           ? t('tasks:taskSubtasksSection.subtasks', { childrenCount: children.length })
           : t('tasks:taskSubtasksSection.subtasks2')
       }
+      part={{ id: 'subtasks', inUse: children.length > 0, start: () => setAdding(true) }}
       actions={
         canAddSubtask && !adding ? (
           <Button size="sm" variant="ghost" icon={Plus} onClick={() => setAdding(true)}>

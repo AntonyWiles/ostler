@@ -99,7 +99,7 @@ export function registerTriageHandlers({
     }
     return { items, pictures }
   })
-  handleIpc(IPC_CHANNELS.GET_TRIAGE_WAITING, () => planningService.listProjectsWithTriage())
+  handleIpc(IPC_CHANNELS.GET_PROJECT_USAGE, () => planningService.listProjectUsage())
   // Suggest (N4.3b): the gate comes first; the task, its labels and the
   // search candidates are read after it. Nothing is saved.
   projectIpc(IPC_CHANNELS.SUGGEST_AI_TRIAGE, (project, workItemId: unknown) => {

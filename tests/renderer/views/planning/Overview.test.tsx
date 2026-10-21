@@ -1,11 +1,16 @@
 // @vitest-environment jsdom
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
 import { OverviewTab } from '@renderer/views/workspace/OverviewTab'
 import { StaticFeaturesProvider } from '@renderer/navigation/features'
 import type { PlanningWorkspace } from '@renderer/hooks/usePlanningWorkspace'
-import type { AIProjectBrief, PlanningWorkItem, RendererProject } from '@shared/ostler-api'
+import type {
+  AIProjectBrief,
+  PlanningMilestone,
+  PlanningWorkItem,
+  RendererProject
+} from '@shared/ostler-api'
 import { RENDERER_DEFAULT_CONFIG } from '../../fixtures/ostler-api'
 import { renderPlanningWorkspace, withWorkspace } from '../../fixtures/planning-workspace'
 import { overdueOnlyReport } from '../../fixtures/report'
@@ -79,12 +84,17 @@ function renderOverview(ws: PlanningWorkspace, features: { agents: boolean; ai: 
   )
 }
 
+/** Shows one of the Overview's panes, as a person would. */
+function showPane(name: string) {
+  fireEvent.click(
+    within(screen.getByRole('radiogroup', { name: 'Show' })).getByRole('radio', { name })
+  )
+}
+
 describe('Overview', () => {
-  it('shows its sections in order, with four stat tiles and no uppercase eyebrows', async () => {
+  it('shows its summary sections in order, with four stat tiles and no uppercase eyebrows', async () => {
     const ws = await workspace()
     renderOverview(ws, { agents: true, ai: true })
-    // Insights load on their own after the rest of the Overview (P9.1).
-    await screen.findByRole('heading', { level: 2, name: 'Insights' })
 
     const headings = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)
     expect(headings).toEqual([
@@ -93,13 +103,11 @@ describe('Overview', () => {
       'Needs you',
       'In progress',
       'Up next',
-      'Milestones at a glance',
       'Recent activity',
+      // No milestones in this project: no Milestones at a glance.
       'Project brief',
       'AI summary',
-      'Notes chat',
-      'Insights',
-      'Agent task prompt'
+      'Notes chat'
     ])
     const tiles = screen.getByRole('group', { name: 'Project numbers' })
     expect(
@@ -109,6 +117,46 @@ describe('Overview', () => {
     ).toEqual(['Open', 'Done this week', 'Overdue', 'Average cycle time'])
     // Insights replaced the "More numbers" popover (P6.2).
     expect(screen.queryByRole('button', { name: 'More numbers' })).toBeNull()
+  })
+
+  it('keeps the charts and the code tools in their own panes, and remembers the one chosen', async () => {
+    localStorage.removeItem('ostler.overviewPane')
+    const ws = await workspace()
+    const { unmount } = renderOverview(ws, { agents: true, ai: false })
+    expect(screen.queryByRole('heading', { name: 'Insights' })).toBeNull()
+    expect(screen.queryByRole('heading', { name: 'Agent task prompt' })).toBeNull()
+
+    showPane('Insights')
+    // Insights load on their own after the rest of the Overview (P9.1).
+    expect(await screen.findByRole('heading', { level: 2, name: 'Insights' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Needs you' })).toBeNull()
+
+    showPane('Code')
+    expect(screen.getByRole('heading', { name: 'Agent task prompt' })).toBeInTheDocument()
+    unmount()
+
+    // The pane chosen is there next time.
+    renderOverview(ws, { agents: true, ai: false })
+    expect(screen.getByRole('radio', { name: 'Code' })).toBeChecked()
+    localStorage.removeItem('ostler.overviewPane')
+  })
+
+  it('has no Code pane without a folder or agents, and falls back to the summary', async () => {
+    localStorage.setItem('ostler.overviewPane', 'code')
+    const ws = await workspace()
+    renderOverview(ws, { agents: false, ai: false })
+    expect(screen.queryByRole('radio', { name: 'Code' })).toBeNull()
+    expect(screen.getByRole('radio', { name: 'Summary' })).toBeChecked()
+    expect(screen.getByRole('heading', { name: 'Needs you' })).toBeInTheDocument()
+    localStorage.removeItem('ostler.overviewPane')
+  })
+
+  it('shows milestones at a glance only in a project that has milestones', async () => {
+    const ws = await workspace()
+    const shipped = { id: 'm1', name: 'Launch', status: 'done' } as unknown as PlanningMilestone
+    renderOverview(withWorkspace(ws, { milestones: [shipped] }), { agents: false, ai: false })
+    expect(screen.getByRole('heading', { name: 'Milestones at a glance' })).toBeInTheDocument()
+    expect(screen.getByText('No open milestones.')).toBeInTheDocument()
   })
 
   it('shows that it is loading, not empty numbers, until the tasks first arrive', async () => {
@@ -251,6 +299,7 @@ describe('Overview insights', () => {
       agents: false,
       ai: false
     })
+    showPane('Insights')
 
     const numbers = await screen.findByRole('group', { name: 'Key numbers' })
     expect(getProjectReport).toHaveBeenCalledWith('p1', '30d')

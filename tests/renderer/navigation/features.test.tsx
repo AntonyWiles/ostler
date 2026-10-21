@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import type { ProjectStateUpdate, RendererConfig } from '@shared/ostler-api'
+import type { ProjectStateUpdate, ProjectUsage, RendererConfig } from '@shared/ostler-api'
 import {
   canPlanAndSplit,
   FeaturesProvider,
@@ -128,19 +128,26 @@ describe('where To triage is offered', () => {
   it('reads the projects with tasks waiting, and again when tasks change', async () => {
     vi.useFakeTimers()
     try {
-      let waiting = ['p1']
+      let usage: ProjectUsage = { p1: ['triage', 'decisions'], p2: [] }
       let listener: ((update: ProjectStateUpdate) => void) | null = null
       installOstlerApi({
         getConfig: async () => ({ ok: true, value: config(false, false) }),
-        getTriageWaiting: async () => ({ ok: true, value: waiting }),
+        getProjectUsage: async () => ({ ok: true, value: usage }),
         onProjectStateChange: (callback) => {
           listener = callback
           return () => {}
         }
       })
       function WaitingProbe() {
-        const { triageWaiting } = useFeatures()
-        return <p>{`waiting=${triageWaiting ? [...triageWaiting].join(',') : 'unknown'}`}</p>
+        const features = useFeatures()
+        const { triageWaiting } = features
+        const uses = viewContext(features, { id: 'p1', path: null }).uses ?? []
+        return (
+          <>
+            <p>{`waiting=${triageWaiting ? [...triageWaiting].join(',') : 'unknown'}`}</p>
+            <p>{`p1 uses=${uses.join(',')}`}</p>
+          </>
+        )
       }
       render(
         <FeaturesProvider>
@@ -151,8 +158,9 @@ describe('where To triage is offered', () => {
         await vi.runOnlyPendingTimersAsync()
       })
       expect(screen.getByText('waiting=p1')).toBeInTheDocument()
+      expect(screen.getByText('p1 uses=triage,decisions')).toBeInTheDocument()
 
-      waiting = []
+      usage = { p1: ['decisions'], p2: [] }
       await act(async () => {
         listener?.({ projectId: 'p1', field: 'planning' } as ProjectStateUpdate)
         await vi.advanceTimersByTimeAsync(200)

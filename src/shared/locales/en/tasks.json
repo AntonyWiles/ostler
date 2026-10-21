@@ -388,9 +388,7 @@
   "milestonesGlance": {
     "milestonesGlance": "Milestones at a glance",
     "allMilestones": "All milestones",
-    "noOpenMilestones": "No open milestones",
-    "milestonePointDeliverLink": "A milestone is a point you deliver by. Link tasks to it to measure progress.",
-    "createMilestone": "Create milestone",
+    "noOpenMilestones": "No open milestones.",
     "openMilestones": "Open milestones",
     "progress": "{{milestoneName}} progress",
     "done": "{{doneCount}} of {{linkedCount}} done"
@@ -408,8 +406,7 @@
     "noTasksProgress": "No tasks are in progress.",
     "upNext": "Up next",
     "readyTasksWhatEach": "Ready tasks, with what each one is waiting on.",
-    "nothingReady": "Nothing is ready",
-    "moveTaskReadyBoard": "Move a task to Ready on the board when it is clear enough to start.",
+    "nothingReady": "Nothing is ready. Move a task to Ready on the board when it is clear enough to start.",
     "answerBelow": "Answer below",
     "acceptDiscardChanges": "Apply, send back or discard the work",
     "nothingBlockedNoAgent": "Nothing is blocked, and no agent is waiting on you.",
@@ -2467,5 +2464,105 @@
     "keepMine": "Keep mine",
     "tooMany": "Select up to {{max}} tasks to fill with AI.",
     "nothingToFill": "Nothing to fill: every selected task has a value you entered."
+  },
+  "parts": {
+    "add": "Add",
+    "addToTask": "Add to this task",
+    "moreToAdd": "More to add to this task",
+    "more_one": "{{count}} more",
+    "more_other": "{{count}} more",
+    "groups": {
+      "plan": "Plan",
+      "track": "Keep track",
+      "connect": "Connect"
+    },
+    "subtasks": {
+      "label": "Subtasks",
+      "hint": "Split this task into smaller steps."
+    },
+    "reminders": {
+      "label": "Reminder",
+      "hint": "Get a Windows notification at a time you choose."
+    },
+    "repeat": {
+      "label": "Repeat",
+      "hint": "Make a new copy each time this one is done."
+    },
+    "labels": {
+      "label": "Labels",
+      "hint": "Short tags to group and filter tasks."
+    },
+    "startDate": {
+      "label": "Start date",
+      "hint": "When work begins. Puts the task on the Timeline."
+    },
+    "attachments": {
+      "label": "For the agent",
+      "hint": "Library items the coding agent can read."
+    },
+    "waitsOn": {
+      "label": "Waits on",
+      "hint": "Tasks that must happen first."
+    },
+    "milestone": {
+      "label": "Milestone",
+      "hint": "The milestone this task counts towards."
+    },
+    "type": {
+      "label": "Type",
+      "hint": "A kind of task, with its own fields."
+    },
+    "fields": {
+      "label": "Fields",
+      "hint": "This project’s own fields."
+    },
+    "estimate": {
+      "label": "Estimate",
+      "hint": "How long you think it will take."
+    },
+    "time": {
+      "label": "Time",
+      "hint": "Start a timer or log time spent."
+    },
+    "timeBlocks": {
+      "label": "Time block",
+      "hint": "Set time aside in your calendar."
+    },
+    "costs": {
+      "label": "Cost",
+      "hint": "What it costs, and whether it’s paid."
+    },
+    "iteration": {
+      "label": "Iteration",
+      "hint": "The iteration this task is planned in."
+    },
+    "showFrom": {
+      "label": "Show from",
+      "hint": "Keep it out of the way until a date."
+    },
+    "scores": {
+      "label": "Impact and effort",
+      "hint": "Score an idea, 1 to 5."
+    },
+    "links": {
+      "label": "Link",
+      "hint": "Related tasks, duplicates and copies."
+    },
+    "decisions": {
+      "label": "Decision",
+      "hint": "Record a decision and why it was made."
+    },
+    "sources": {
+      "label": "Library source",
+      "hint": "Library items this task was written from."
+    },
+    "contacts": {
+      "label": "Contact",
+      "hint": "Who asked for it, or who supplies it."
+    },
+    "github": {
+      "label": "GitHub",
+      "hint": "Link a GitHub issue or pull request."
+    }
   }
 }

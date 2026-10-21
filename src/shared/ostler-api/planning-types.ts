@@ -31,6 +31,26 @@ export interface PlanningScheduledQueue {
 
 export type PlanningWorkItemStatus = 'backlog' | 'ready' | 'active' | 'blocked' | 'review' | 'done'
 
+/**
+ * What a project holds, as far as its views care: the facts that earn a view
+ * its tab (`isInUse` in the renderer's view registry) and offer To triage.
+ */
+export const PROJECT_USAGE_FACTS = [
+  'triage',
+  'scheduled',
+  'milestones',
+  'decisions',
+  'someday',
+  'scores',
+  'costs',
+  'shopping',
+  'time'
+] as const
+export type ProjectUsageFact = (typeof PROJECT_USAGE_FACTS)[number]
+
+/** Each project's facts, by project id; a project that holds none has an empty list. */
+export type ProjectUsage = Record<string, ProjectUsageFact[]>
+
 export interface PlanningStatusTransition {
   workItemId: string
   from: PlanningWorkItemStatus | null

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import type { OstlerAPI, PlanningTaskLink, PlanningWorkItem } from '@shared/ostler-api'
@@ -154,7 +154,11 @@ describe('Task drawer menu (N2.4)', () => {
         </ConfirmProvider>
       </MemoryRouter>
     )
-    // Links sit beside Waits on, as their own section.
+    // Links sit beside Waits on, as their own section, once added to a task with none.
+    expect(screen.queryByRole('region', { name: 'Links' })).toBeNull()
+    const bar = screen.getByRole('group', { name: 'Add to this task' })
+    fireEvent.click(within(bar).getByRole('button', { name: /more$/ }))
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Link' }))
     expect(await screen.findByRole('region', { name: 'Links' })).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Task actions' }))
     fireEvent.click(await screen.findByRole('menuitem', { name: /Copy task/ }))

@@ -7,6 +7,7 @@ import * as net from 'node:net'
 import { createRequire } from 'module'
 import { DEFAULT_CONFIG, type OstlerAPI, type WatchedProject } from '../../src/shared/ostler-api'
 import { electronArgs } from './electron-args'
+import { openProjectView } from './project-views'
 
 /**
  * The newer views, each driven end to end the way a person meets them: To
@@ -135,12 +136,6 @@ async function openProject(name: string): Promise<void> {
   await expect(window.getByRole('tab', { name: 'Overview' })).toBeVisible()
 }
 
-/** Opens one of the project's views from its More menu. */
-async function openMore(view: string): Promise<void> {
-  await window.getByRole('button', { name: 'More project actions' }).click()
-  await window.getByRole('menuitem', { name: view, exact: true }).click()
-}
-
 test.afterEach(async () => {
   await app?.close()
   app = null
@@ -173,7 +168,7 @@ test('To triage: two quick captures, one accepted by keyboard, one moved and mov
     await expect(quickAdd).toHaveCount(0)
     await expect(toast(`Added to To triage in House`).last()).toBeVisible()
   }
-  await openMore('To triage')
+  await openProjectView(window, 'To triage')
   const list = window.getByRole('list', { name: 'To triage' })
   await expect(list.getByRole('listitem')).toHaveCount(2)
   await expect(window.getByText('2 tasks to triage')).toBeVisible()
@@ -372,7 +367,7 @@ test('Shopping list: two items with prices, one bought, and the Budget card foll
   await expect(number('Left')).toHaveText('£200.00')
 
   // Two items, each read from one line with its price.
-  await openMore('Shopping list')
+  await openProjectView(window, 'Shopping list')
   const shopping = window.getByRole('region', { name: 'Shopping list' })
   const add = shopping.getByRole('textbox', { name: 'Add item' })
   for (const line of ['2 tins paint £18', 'wall plugs £4.50']) {
@@ -390,7 +385,7 @@ test('Shopping list: two items with prices, one bought, and the Budget card foll
   await expect(number('Paid')).toHaveText('£0.00')
 
   // Tick the wall plugs as bought, at their estimate.
-  await openMore('Shopping list')
+  await openProjectView(window, 'Shopping list')
   await shopping.getByRole('checkbox', { name: 'Bought wall plugs' }).click()
   const buy = window.getByRole('dialog', { name: 'Bought wall plugs' })
   await expect(buy.getByRole('textbox', { name: 'Price paid (GBP)' })).toHaveValue('4.50')

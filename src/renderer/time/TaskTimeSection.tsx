@@ -75,6 +75,7 @@ export function TaskTimeSection({ item }: { item: PlanningWorkItem }) {
     <TaskDrawerSection
       title={t('tasks:time.time')}
       className="task-time"
+      part={{ id: 'time', inUse: entries.length > 0 || runningHere }}
       actions={
         <>
           {runningHere ? (

@@ -10,6 +10,7 @@ import {
 } from '../../hooks/useTimeBlocks'
 import { Button, IconButton } from '../../ui'
 import { CalendarClock, X } from '../../ui/icons'
+import { useTaskPart } from '../../views/planning/TaskParts'
 import './time-blocks.css'
 
 /** How far ahead the drawer lists a task's blocks. */
@@ -35,9 +36,11 @@ export function TaskTimeBlocks({
     enabled: live
   })
   const actions = useTimeBlockActions(reload)
-  if (!live) return null
+  // An optional part of the drawer: shown once a block is planned, or added.
+  const part = useTaskPart(live ? 'timeBlocks' : null, blocks.length > 0, onBlockTime)
+  if (!live || !part.shown) return null
   return (
-    <div className="task-drawer__field-wide time-block-task">
+    <div className="task-drawer__field-wide time-block-task" {...part.anchor}>
       <div className="time-block-task__head">
         <span className="ui-field__label">{t('views:timeBlocks.coming')}</span>
         <Button size="sm" variant="ghost" icon={CalendarClock} onClick={onBlockTime}>

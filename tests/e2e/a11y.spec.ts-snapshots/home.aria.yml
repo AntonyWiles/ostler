@@ -1,5 +1,8 @@
 - main:
   - heading /^Good (morning|afternoon|evening)/ [level=1]
+  - text: No review yet
+  - button "Weekly review"
+  - button "Home options"
   - region "Getting started":
     - heading "Getting started" [level=2]
     - paragraph: Each step ticks itself off when you do it.
@@ -27,9 +30,19 @@
   - text: Project
   - combobox "Project":
     - option "Sample project" [selected]
+  - checkbox "Add to My day"
+  - text: Add to My day
   - button "Add task"
+  - text: Type
+  - combobox "Type":
+    - option "No type" [selected]
+    - option "Booking"
+    - option "Errand"
   - region "Today":
     - heading "Today" [level=2]
+    - button "Plan my day"
+    - link "See all my work":
+      - /url: /my-work
     - paragraph: Nothing due today. Tasks with due dates show up here.
   - region "Upcoming":
     - heading "Upcoming" [level=2]
@@ -40,14 +53,18 @@
     - paragraph: Nothing is waiting for you.
   - region "Projects":
     - heading "Projects" [level=2]
+    - radiogroup "Show projects as":
+      - radio "Cards" [checked]
+      - radio "Board"
+    - link "Timeline":
+      - /url: /timeline
+    - link "Goals of your own":
+      - /url: /goals
     - list "Projects":
       - listitem:
         - article "Sample project":
           - heading "Sample project" [level=3]
-          - text: At risk No update yet
+          - list "Goals with numbers":
+            - listitem: "/A relaxed weekend away together: 0 of \\d+/"
           - progressbar "Sample project progress"
-          - paragraph: /\d+ open tasks · 0 done/
-          - list:
-            - listitem:
-              - strong: Nothing in progress.
-              - text: There are unfinished tasks, but none is Ready or In progress.
+          - paragraph: /\d+ open tasks · \d+ done/

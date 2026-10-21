@@ -15,7 +15,7 @@ import { BudgetCard } from '../../costs/BudgetCard'
 import { FolderOverview } from '../project-detail/FolderOverview'
 import { AutomationPromptCard } from '../project-detail/AutomationPromptCard'
 import { useOstler } from '../../context/OstlerContext'
-import { InlineAlert, Section, Skeleton, Spinner } from '../../ui'
+import { InlineAlert, SegmentedControl, Section, Skeleton, Spinner } from '../../ui'
 import { lazyNamed } from '../../lib/lazy-named'
 import { ProjectSettingsDialog } from '../../components/ProjectSettingsDialog'
 import '../planning/Overview.css'
@@ -32,36 +32,69 @@ const ProjectNotesChat = lazyNamed(
   'ProjectNotesChat'
 )
 
-const AI_TIP_KEY = 'ostler.tip.setUpAi.dismissed'
+type OverviewPane = 'summary' | 'insights' | 'code'
 
-function readAiTipDismissed(): boolean {
+const PANE_KEY = 'ostler.overviewPane'
+
+/** A per-viewer convenience in localStorage; without storage it is simply forgotten. */
+function readStored(key: string): string | null {
   try {
-    return localStorage.getItem(AI_TIP_KEY) === 'true'
+    return localStorage.getItem(key)
   } catch {
-    return false
+    return null
+  }
+}
+
+function writeStored(key: string, value: string): void {
+  try {
+    localStorage.setItem(key, value)
+  } catch {
+    // See readStored.
+  }
+}
+
+/** A tip someone can put away for good: remembered per viewer. */
+function useDismissedTip(key: string): { dismissed: boolean; dismiss: () => void } {
+  const [dismissed, setDismissed] = useState(() => readStored(key) === 'true')
+  return {
+    dismissed,
+    dismiss: () => {
+      setDismissed(true)
+      writeStored(key, 'true')
+    }
   }
 }
 
 /**
- * Overview, a calm dashboard. Its Shortcuts (N5.2a), four numbers, then in order: Needs you, In
- * progress, Up next, Milestones at a glance, Recent activity, the project brief, the AI
- * summary (AI on) and the notes chat; then Insights, the charts (P6.2); with a
- * folder linked, its drift and Git status after them.
+ * Overview, a calm dashboard in panes, so it fits on a screen rather than
+ * running on. Summary: its Shortcuts (N5.2a), the status, four numbers, then
+ * Needs you, In progress, Up next and Recent activity beside milestones at a
+ * glance, the budget, the brief, the AI summary (AI on) and the notes chat.
+ * Insights: the charts (P6.2). Code, with a folder linked or agents on: the
+ * folder's drift and Git status and the agent task prompt. The pane last
+ * chosen is remembered per viewer.
  */
 export function OverviewTab({ project, ws, features }: ProjectViewProps) {
   const navigate = useNavigate()
   const { refreshProjects } = useOstler()
   const [configuring, setConfiguring] = useState(false)
-  const [aiTipDismissed, setAiTipDismissed] = useState(readAiTipDismissed)
-  const dismissAiTip = () => {
-    setAiTipDismissed(true)
-    try {
-      localStorage.setItem(AI_TIP_KEY, 'true')
-    } catch {
-      // A per-viewer convenience: without storage the tip simply comes back.
-    }
-  }
+  const aiTip = useDismissedTip('ostler.tip.setUpAi.dismissed')
+  const folderTip = useDismissedTip('ostler.tip.linkFolder.dismissed')
   const gitState = useGitState(project.id, features.hasFolder)
+  const panes: OverviewPane[] =
+    features.hasFolder || features.agents
+      ? ['summary', 'insights', 'code']
+      : ['summary', 'insights']
+  const [pane, setPane] = useState<OverviewPane>(() => {
+    const stored = readStored(PANE_KEY)
+    return stored === 'insights' || stored === 'code' ? stored : 'summary'
+  })
+  // Code, remembered from a project that had it, is Summary here.
+  const shownPane = panes.includes(pane) ? pane : 'summary'
+  const choosePane = (next: OverviewPane) => {
+    setPane(next)
+    writeStored(PANE_KEY, next)
+  }
 
   // Until the project's tasks first arrive, its numbers would read "0 Open".
   // A load that failed says so above the view instead.
@@ -75,86 +108,115 @@ export function OverviewTab({ project, ws, features }: ProjectViewProps) {
 
   return (
     <div className="overview">
-      <OverviewShortcuts project={project} />
-      <StatusUpdateSection project={project} />
-      <OverviewStats ws={ws} />
-      {!features.hasFolder && (
-        <InlineAlert
-          tone="info"
-          title={t('navigation:overviewTab.softwareProject')}
-          action={{
-            label: t('navigation:overviewTab.linkFolder'),
-            onClick: () => setConfiguring(true)
-          }}
-        >
-          {features.agents
-            ? t('navigation:overviewTab.linkFolderBrowseFiles')
-            : t('navigation:overviewTab.linkFolderBrowseFiles2')}
-        </InlineAlert>
+      {/*
+       * Panes, so no one of them runs on: the summary people come for, the
+       * charts (Insights) and, with a folder linked or agents on, Code.
+       */}
+      <div className="overview__panes">
+        <SegmentedControl
+          label={t('navigation:overviewTab.show')}
+          size="sm"
+          value={shownPane}
+          onChange={choosePane}
+          options={panes.map((value) => ({
+            value,
+            label: t(`navigation:overviewTab.panes.${value}`)
+          }))}
+        />
+      </div>
+
+      {shownPane === 'summary' && (
+        <>
+          <OverviewShortcuts project={project} />
+          <StatusUpdateSection project={project} />
+          <OverviewStats ws={ws} />
+          {!features.hasFolder && !folderTip.dismissed && (
+            <InlineAlert
+              tone="info"
+              title={t('navigation:overviewTab.softwareProject')}
+              action={{
+                label: t('navigation:overviewTab.linkFolder'),
+                onClick: () => setConfiguring(true)
+              }}
+              onDismiss={folderTip.dismiss}
+            >
+              {features.agents
+                ? t('navigation:overviewTab.linkFolderBrowseFiles')
+                : t('navigation:overviewTab.linkFolderBrowseFiles2')}
+            </InlineAlert>
+          )}
+          {!features.ai && !aiTip.dismissed && (
+            <InlineAlert
+              tone="info"
+              title={t('navigation:overviewTab.canHelpPlan')}
+              action={{
+                label: t('navigation:overviewTab.setUpAi'),
+                onClick: () => navigate(settingsPath('ai'))
+              }}
+              onDismiss={aiTip.dismiss}
+            >
+              {t('navigation:overviewTab.canSuggestTasksBreak')}
+            </InlineAlert>
+          )}
+
+          <div className="overview__columns">
+            <div className="overview__column">
+              <OverviewWork ws={ws} />
+              <RecentActivity ws={ws} />
+            </div>
+            <div className="overview__column">
+              <MilestonesGlance
+                ws={ws}
+                onOpenMilestones={() => navigate(projectPath(project.id, 'milestones'))}
+              />
+              <BudgetCard projectId={project.id} />
+              <ProjectBriefCard projectId={project.id} />
+              {features.ai && <AiSummarySection ws={ws} />}
+              {features.ai && (
+                <Section title={t('navigation:overviewTab.notesChat')}>
+                  <Suspense fallback={<Skeleton lines={3} />}>
+                    <ProjectNotesChat
+                      projectId={project.id}
+                      projectName={project.name}
+                      onStatusSaved={() => void refreshProjects()}
+                    />
+                  </Suspense>
+                </Section>
+              )}
+            </div>
+          </div>
+        </>
       )}
-      {!features.ai && !aiTipDismissed && (
-        <InlineAlert
-          tone="info"
-          title={t('navigation:overviewTab.canHelpPlan')}
-          action={{
-            label: t('navigation:overviewTab.setUpAi'),
-            onClick: () => navigate(settingsPath('ai'))
-          }}
-          onDismiss={dismissAiTip}
-        >
-          {t('navigation:overviewTab.canSuggestTasksBreak')}
-        </InlineAlert>
+
+      {shownPane === 'insights' && (
+        <Suspense fallback={<Skeleton lines={4} />}>
+          <OverviewInsights
+            ws={ws}
+            onOpenMilestones={() => navigate(projectPath(project.id, 'milestones'))}
+          />
+        </Suspense>
+      )}
+
+      {shownPane === 'code' && (
+        <>
+          {features.hasFolder && (
+            <FolderOverview
+              id={project.id}
+              gitState={gitState}
+              recentCommits={gitState?.recentCommits ?? []}
+            />
+          )}
+          {features.agents && <AutomationPromptCard project={project} />}
+        </>
       )}
       {configuring && (
         <ProjectSettingsDialog
           project={project}
+          section="folder"
           onClose={() => setConfiguring(false)}
           onChanged={() => void refreshProjects()}
         />
       )}
-
-      <div className="overview__columns">
-        <div className="overview__column">
-          <OverviewWork ws={ws} />
-          <MilestonesGlance
-            ws={ws}
-            onOpenMilestones={() => navigate(projectPath(project.id, 'milestones'))}
-          />
-          <RecentActivity ws={ws} />
-        </div>
-        <div className="overview__column">
-          <BudgetCard projectId={project.id} />
-          <ProjectBriefCard projectId={project.id} />
-          {features.ai && <AiSummarySection ws={ws} />}
-          {features.ai && (
-            <Section title={t('navigation:overviewTab.notesChat')}>
-              <Suspense fallback={<Skeleton lines={3} />}>
-                <ProjectNotesChat
-                  projectId={project.id}
-                  projectName={project.name}
-                  onStatusSaved={() => void refreshProjects()}
-                />
-              </Suspense>
-            </Section>
-          )}
-        </div>
-      </div>
-
-      <Suspense fallback={<Skeleton lines={4} />}>
-        <OverviewInsights
-          ws={ws}
-          onOpenMilestones={() => navigate(projectPath(project.id, 'milestones'))}
-        />
-      </Suspense>
-
-      {features.hasFolder && (
-        <FolderOverview
-          id={project.id}
-          gitState={gitState}
-          recentCommits={gitState?.recentCommits ?? []}
-        />
-      )}
-      {features.agents && <AutomationPromptCard project={project} />}
     </div>
   )
 }

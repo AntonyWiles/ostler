@@ -512,20 +512,36 @@ describe('triage (N4.3a)', () => {
   })
 
   describe('where To triage is offered', () => {
+    const waiting = () =>
+      Object.entries(planning.listProjectUsage())
+        .filter(([, facts]) => facts.includes('triage'))
+        .map(([id]) => id)
+        .sort()
+
     it('lists the registered projects with a live task waiting in To triage', () => {
-      expect(planning.listProjectsWithTriage()).toEqual([])
+      expect(waiting()).toEqual([])
       capture('p1')
       capture('p1')
       triaged.add('p2')
       const binned = capture('p2')
       planning.createWorkItem('p3', { title: 'Plain' }, human)
-      expect(planning.listProjectsWithTriage()).toEqual(['p1', 'p2'])
+      expect(waiting()).toEqual(['p1', 'p2'])
       planning.moveWorkItemToBin(binned.id, human)
       // Turning triage off with nothing waiting leaves nothing to offer.
       triaged.delete('p2')
-      expect(planning.listProjectsWithTriage()).toEqual(['p1'])
+      expect(waiting()).toEqual(['p1'])
       acceptAllFromTriage(planning, projects[0], human)
-      expect(planning.listProjectsWithTriage()).toEqual([])
+      expect(waiting()).toEqual([])
+    })
+
+    it('says what else each project holds, for the views that earn a tab', () => {
+      expect(planning.listProjectUsage()).toMatchObject({ p1: [], p2: [], p3: [] })
+      planning.createWorkItem('p1', { title: 'Dated', startDate: '2026-10-01' }, human)
+      planning.createWorkItem('p2', { title: 'Idea', someday: true }, human)
+      const usage = planning.listProjectUsage()
+      expect(usage.p1).toEqual(['scheduled'])
+      expect(usage.p2).toEqual(['someday'])
+      expect(usage.p3).toEqual([])
     })
   })
 

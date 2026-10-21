@@ -66,6 +66,17 @@
       "reset": "Show dismissed tips again",
       "resetDone": "Tips reset",
       "resetDoneBody": "Tips you closed for good, and the tour's invitation, will show again."
+    },
+    "summary": {
+      "on": "On",
+      "off": "Off",
+      "workingHours": "{{start}} to {{end}}",
+      "titleBar": "Windows title bar",
+      "background": "Runs in the background",
+      "startAtLogin": "Starts when you sign in",
+      "quickAdd": "Quick add {{key}}",
+      "snip": "Snip {{key}}",
+      "allOff": "All off"
     }
   },
   "backupsSection": {
@@ -360,7 +371,10 @@
     "neverUpdated": "not updated yet",
     "failedLine": "Last try {{when}} failed: {{reason}}",
     "subscribed": "Subscribed to {{name}}: {{counts}}",
-    "linkReplaced": "Replaced the link for {{name}}"
+    "linkReplaced": "Replaced the link for {{name}}",
+    "summaryNone": "None yet",
+    "summary_one": "{{count}} calendar",
+    "summary_other": "{{count}} calendars"
   },
   "daysOff": {
     "title": "Days off",

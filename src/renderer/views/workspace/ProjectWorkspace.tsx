@@ -6,6 +6,7 @@ import { useLocation, useNavigate, useParams, useSearchParams } from 'react-rout
 import { useOstler } from '../../context/OstlerContext'
 import { ProjectColumnsScope } from '../../context/ColumnsContext'
 import { sessionOwnsTask, usePlanningWorkspace } from '../../hooks/usePlanningWorkspace'
+import { useTabsThatFit } from '../../hooks/useTabsThatFit'
 import { useAiNextTasks } from '../../hooks/planning/useAiNextTasks'
 import {
   canPlanAndSplit,
@@ -15,6 +16,8 @@ import {
 } from '../../navigation/features'
 import {
   openableProjectViews,
+  projectTabs,
+  projectViewDescription,
   projectViews,
   projectViewToOpen,
   type ProjectViewId
@@ -31,6 +34,7 @@ import {
   Button,
   EmptyState,
   InlineAlert,
+  Menu,
   Spinner,
   Tabs,
   useToast,
@@ -39,6 +43,8 @@ import {
 } from '../../ui'
 import {
   AppWindow,
+  ChevronDown,
+  Icon,
   Bot,
   Camera,
   FileDown,
@@ -297,10 +303,36 @@ function Workspace({
     })
   }
 
+  // The tab row: the everyday views and the ones this project uses, each with
+  // Ctrl+1–9. The rest are one click away in More views (registry.ts).
   const tabs = projectViews(ctx, 'tab')
   const moreViews = projectViews(ctx, 'more')
   // To triage with nothing in it: still opened by a link, search or the menu bar.
   const openable = openableProjectViews(ctx)
+  const current = openable.find((entry) => entry.id === view) ?? tabs[0]
+  const tabRow = projectTabs(ctx, current.id)
+  // Tabs that don't fit the window's width go at the top of More views,
+  // rather than off the end of a row that scrolls.
+  const tabBar = useRef<HTMLDivElement>(null)
+  const fits = useTabsThatFit(
+    tabBar,
+    tabRow.map((entry) => entry.id),
+    current.id
+  )
+  const shownTabs = tabRow.filter((entry) => fits.includes(entry.id))
+  const viewItem = (entry: (typeof tabRow)[number]): MenuItem => ({
+    label: entry.label,
+    icon: entry.icon,
+    hint: projectViewDescription(entry.id),
+    shortcut: projectViewKeys(tabs.indexOf(entry)),
+    onSelect: () => setView(entry.id)
+  })
+  const overflowItems = tabRow.filter((entry) => !fits.includes(entry.id)).map(viewItem)
+  const otherViewItems = moreViews.filter((entry) => entry.id !== current.id).map(viewItem)
+  const moreViewItems: MenuEntry[] =
+    overflowItems.length > 0 && otherViewItems.length > 0
+      ? [...overflowItems, { type: 'separator' }, ...otherViewItems]
+      : [...overflowItems, ...otherViewItems]
 
   // Remember the view, and put a usable view in the path: a bare project
   // link gets its last view, and a view that is not available here (Files
@@ -533,21 +565,8 @@ function Workspace({
         }
       ]
     : []
+  // The project's actions; its views are in More views, beside the tabs.
   const moreItems: MenuEntry[] = [
-    ...(moreViews.length > 0
-      ? [
-          {
-            type: 'group' as const,
-            label: t('navigation:projectWorkspace.viewsGroup'),
-            items: moreViews.map((entry) => ({
-              label: entry.label,
-              icon: entry.icon,
-              onSelect: () => setView(entry.id)
-            }))
-          }
-        ]
-      : []),
-    { type: 'separator' as const },
     ...(popOut
       ? []
       : [
@@ -622,7 +641,6 @@ function Workspace({
     ...actions.items(project, ['remove'])
   ]
 
-  const current = openable.find((entry) => entry.id === view) ?? tabs[0]
   const ViewElement = current.element
   const queueAttention = ws.queueSummary.running + ws.queueSummary.review
   // Loaded on first open, then kept, so it can slide closed and open again.
@@ -638,11 +656,31 @@ function Workspace({
       />
       {!popOut && (
         <Tabs
+          ref={tabBar}
           label={t('navigation:projectWorkspace.projectViews')}
           className="ostler-workspace-tabs"
-          value={tabs.some((entry) => entry.id === current.id) ? current.id : ('' as ProjectViewId)}
+          value={current.id}
           onChange={setView}
-          items={tabs.map((entry, index) => ({
+          trailing={
+            moreViewItems.length > 0 ? (
+              <Menu
+                label={t('navigation:projectWorkspace.moreViewsMenu')}
+                placement="bottom-end"
+                items={moreViewItems}
+                renderTrigger={(props) => (
+                  <button
+                    {...props}
+                    type="button"
+                    className="ui-tabs__tab ostler-workspace-tabs__more"
+                  >
+                    {t('navigation:projectWorkspace.moreViews')}
+                    <Icon icon={ChevronDown} />
+                  </button>
+                )}
+              />
+            ) : undefined
+          }
+          items={shownTabs.map((entry) => ({
             value: entry.id,
             label: entry.label,
             icon: entry.icon,
@@ -654,7 +692,8 @@ function Workspace({
                   {queueAttention}
                 </span>
               ) : undefined,
-            title: projectViewKeys(index)
+            // A view opened from More takes no Ctrl+number.
+            title: projectViewKeys(tabs.indexOf(entry))
           }))}
         />
       )}

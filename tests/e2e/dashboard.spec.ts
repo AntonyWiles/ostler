@@ -15,6 +15,7 @@ import {
 } from '../../src/shared/ostler-api'
 import { electronArgs } from './electron-args'
 import { copiedText } from './copied-text'
+import { addTaskPart, openProjectView } from './project-views'
 
 const moduleRequire = createRequire(__filename)
 const root = path.resolve(__dirname, '../..')
@@ -236,7 +237,9 @@ test('welcomes a new install by keyboard and lands on the sample project Overvie
   await expect(window.getByRole('button', { name: 'Open the project' })).toBeFocused()
   await window.keyboard.press('Enter')
 
-  await expect(window.getByRole('heading', { name: 'Welcome to Ostler', level: 1 })).toBeVisible()
+  await expect(
+    window.getByRole('heading', { name: 'Welcome to Ostler (Demo Project)', level: 1 })
+  ).toBeVisible()
   await expect(window.getByRole('tab', { name: 'Overview', selected: true })).toBeVisible()
   // The whole path, from first window to a working project, is well under a minute.
   expect(Date.now() - started).toBeLessThan(60_000)
@@ -363,7 +366,7 @@ test('creates and moves persistent work in a project workspace', async () => {
   await expect(window.getByRole('heading', { name: 'AI summary' })).toHaveCount(0)
 
   // Goals and milestones are made in the Milestones view.
-  await window.getByRole('tab', { name: 'Milestones' }).click()
+  await openProjectView(window, 'Milestones')
   await window.getByRole('button', { name: 'Goal', exact: true }).click()
   let dialog = window.getByRole('dialog', { name: 'New goal' })
   await dialog.getByLabel('Goal title').fill('Ship the planning workspace')
@@ -590,6 +593,8 @@ test('creates and moves persistent work in a project workspace', async () => {
   // The checklist is a list of rows (P4.1).
   await details.getByRole('button', { name: 'Add item' }).click()
   await details.getByLabel('Checklist item 2').fill('Status is visible')
+  // Waits on is one of the parts a task adds when it needs it.
+  await addTaskPart(window, details, 'Waits on')
   const addDependency = details.getByRole('combobox', { name: 'Add a task it waits on' })
   await addDependency.fill('Define planning')
   await addDependency.press('Enter')
@@ -628,6 +633,7 @@ test('creates and moves persistent work in a project workspace', async () => {
 
   await window.getByRole('button', { name: 'Open Define planning contract', exact: true }).click()
   details = window.getByRole('dialog', { name: 'Define planning contract' })
+  await addTaskPart(window, details, 'Waits on')
   const addCycle = details.getByRole('combobox', { name: 'Add a task it waits on' })
   await addCycle.fill('Render planning')
   await addCycle.press('Enter')
@@ -791,7 +797,7 @@ test('creates and moves persistent work in a project workspace', async () => {
   expect(storedPlanningStatus).toBe('done')
 
   // Goals and milestones live in the Milestones view.
-  await window.getByRole('tab', { name: 'Milestones' }).click()
+  await openProjectView(window, 'Milestones')
   await window.getByLabel('Goal status Ship the planning workspace').selectOption('achieved')
   await window.getByLabel('Milestone status First usable board').selectOption('complete')
   await expect
@@ -1440,6 +1446,7 @@ test('creates a project with no folder and adds a task to it', async () => {
   await window.getByRole('link', { name: 'Projects', exact: true }).click()
   await expect(window.getByText('No folder')).toBeVisible()
   await window.getByRole('button', { name: 'Settings for Wedding' }).click()
+  await window.getByRole('tab', { name: 'Folder and GitHub' }).click()
   await expect(window.getByRole('button', { name: 'Link a folder…' })).toBeVisible()
 })
 
@@ -1465,7 +1472,7 @@ test('creates a project from the Event planning template and finds its first mil
     .click()
 
   await expect(window.getByRole('heading', { name: 'Summer fair' })).toBeVisible()
-  await window.getByRole('tab', { name: 'Milestones' }).click()
+  await openProjectView(window, 'Milestones')
   await expect(window.getByText('Venue booked').first()).toBeVisible()
   await window.getByRole('tab', { name: 'Board' }).click()
   await expect(window.getByText('Visit and book the venue').first()).toBeVisible()
@@ -1786,7 +1793,7 @@ test("extends a bar's due date on the Timeline by keyboard and the drawer agrees
   })
 
   await window.getByRole('link', { name: 'Stage build' }).first().click()
-  await window.getByRole('tab', { name: 'Timeline' }).click()
+  await openProjectView(window, 'Timeline')
   const timeline = window.getByRole('group', { name: 'Timeline' })
   await expect(timeline).toBeVisible()
   const bar = timeline.getByRole('button', { name: /^Build the stage,/ })
@@ -1888,7 +1895,7 @@ test('offers to move what waits on a task when its due date moves later on the T
   })
 
   await window.getByRole('link', { name: 'Stage plan' }).first().click()
-  await window.getByRole('tab', { name: 'Timeline' }).click()
+  await openProjectView(window, 'Timeline')
   const timeline = window.getByRole('group', { name: 'Timeline' })
   const bar = timeline.getByRole('button', { name: /^Build the stage,/ })
   await bar.focus()
@@ -1954,7 +1961,7 @@ test('shows the critical path on the Timeline, with what can slip and the chain 
   })
 
   await window.getByRole('link', { name: 'Venue plan' }).first().click()
-  await window.getByRole('tab', { name: 'Timeline' }).click()
+  await openProjectView(window, 'Timeline')
   await window.getByRole('checkbox', { name: 'Show critical path' }).check()
   const timeline = window.getByRole('group', { name: 'Timeline' })
   await expect(timeline.getByRole('button', { name: /^Set up the hall,/ })).toHaveAccessibleName(
@@ -2016,7 +2023,7 @@ test('draws a start-to-start link with a lag on the Timeline and shows it in the
   })
 
   await window.getByRole('link', { name: 'Decorating' }).first().click()
-  await window.getByRole('tab', { name: 'Timeline' }).click()
+  await openProjectView(window, 'Timeline')
   const timeline = window.getByRole('group', { name: 'Timeline' })
   await expect(timeline.getByRole('button', { name: /^Painting,/ })).toBeVisible()
   const from = await window
@@ -2373,7 +2380,9 @@ test('exports the sample project as one file and imports it back under a free na
   // Recent activity tells the sample's tasks as one row that expands to them.
   const recent = window.locator('.recent-activity')
   await expect(
-    recent.getByText(/^Robin added 18 tasks from the “Welcome to Ostler” template$/)
+    recent.getByText(
+      /^Robin added 18 tasks from the “Welcome to Ostler \(Demo Project\)” template$/
+    )
   ).toBeVisible()
   await recent.getByRole('button', { name: 'Show the 18 tasks' }).click()
   await expect(
@@ -2417,10 +2426,14 @@ test('exports the sample project as one file and imports it back under a free na
     await importer.getByRole('button', { name: 'Choose a file…' }).click()
     await importer.getByRole('button', { name: 'Next' }).click()
     const name = importer.getByLabel('Project name')
-    await expect(name).toHaveValue('Welcome to Ostler (2)')
-    await expect(importer.getByText(/already called “Welcome to Ostler”/)).toBeVisible()
+    await expect(name).toHaveValue('Welcome to Ostler (Demo Project) (2)')
+    await expect(
+      importer.getByText(/already called “Welcome to Ostler \(Demo Project\)”/)
+    ).toBeVisible()
     await importer.getByRole('button', { name: 'Import project' }).click()
-    await expect(window.getByRole('heading', { name: 'Welcome to Ostler (2)' })).toBeVisible()
+    await expect(
+      window.getByRole('heading', { name: 'Welcome to Ostler (Demo Project) (2)' })
+    ).toBeVisible()
 
     const counts = await window.evaluate(async () => {
       const api = (globalThis as unknown as { ostlerAPI: OstlerAPI }).ostlerAPI
@@ -2493,7 +2506,7 @@ test('exports the Calendar as a calendar file and shares the project as a web pa
     await share.getByRole('button', { name: 'Choose where…' }).click()
     await expect(share).toHaveCount(0)
     const html = fs.readFileSync(pagePath, 'utf8')
-    expect(html).toContain('<h1>Welcome to Ostler</h1>')
+    expect(html).toContain('<h1>Welcome to Ostler (Demo Project)</h1>')
     expect(html).toContain('Put money in the trip pot')
     expect(html.toLowerCase()).not.toContain('<script')
   } finally {

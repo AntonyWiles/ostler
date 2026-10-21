@@ -87,6 +87,7 @@ export function WorkItemSourcesSection({
     <TaskDrawerSection
       title={t('tasks:workItemSourcesSection.sources')}
       description={t('tasks:workItemSourcesSection.libraryItemsTaskWas')}
+      part={{ id: 'sources', inUse: sources.length > 0, start: () => void openPicker() }}
       actions={
         <div className="task-drawer__picker-anchor">
           <Button size="sm" variant="ghost" icon={Plus} onClick={() => void openPicker()}>

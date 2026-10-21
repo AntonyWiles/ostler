@@ -1,7 +1,15 @@
 import { expect, test, type Page } from '@playwright/test'
 import type { OstlerAPI } from '../../src/shared/ostler-api'
 import { BRAND } from '../../src/shared/brand'
-import { closeAudit, launchForAudit, openPath, registeredIds, type A11yApp } from './a11y-app'
+import {
+  closeAudit,
+  launchForAudit,
+  openPath,
+  openSettingsGroup,
+  openSettingsGroups,
+  registeredIds,
+  type A11yApp
+} from './a11y-app'
 
 /**
  * The pseudo-locale walk (P11.1, docs/translating.md): switch Settings ›
@@ -122,6 +130,8 @@ test('en-XA marks every string on Home, the Board, the task drawer and Settings'
 
   // The setting switches the language at once, without a restart.
   await openPath(page, '/settings/general')
+  // The Language group opens in place, and stays open from then on.
+  await openSettingsGroup(page, 'Language')
   await page.getByRole('combobox', { name: 'Language' }).selectOption('en-XA')
   await expect(page.locator('html')).toHaveAttribute('lang', 'en-XA')
   await expect(page.getByRole('heading', { name: /^\[.*\]$/ }).first()).toBeVisible()
@@ -137,6 +147,7 @@ test('en-XA marks every string on Home, the Board, the task drawer and Settings'
   const found: string[] = []
   for (const [name, route] of screens) {
     await openPath(page, route)
+    await openSettingsGroups(page)
     await expect(page.locator('html')).toHaveAttribute('lang', 'en-XA')
     const { problems, markedCount } = await unmarkedText(page)
     // The screen is really there, in the pseudo-locale.
@@ -177,6 +188,8 @@ test('en-XA marks every string on every registered view and settings section', a
     return id
   })
   await openPath(page, '/settings/general')
+  // The Language group opens in place, and stays open from then on.
+  await openSettingsGroup(page, 'Language')
   await page.getByRole('combobox', { name: 'Language' }).selectOption('en-XA')
   await expect(page.locator('html')).toHaveAttribute('lang', 'en-XA')
 
@@ -192,6 +205,7 @@ test('en-XA marks every string on every registered view and settings section', a
   const found: string[] = []
   for (const [name, route] of routes) {
     await openPath(page, route)
+    await openSettingsGroups(page)
     const { problems } = await unmarkedText(page)
     for (const text of problems) found.push(`${name}: ${text}`)
   }

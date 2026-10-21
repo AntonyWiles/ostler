@@ -10,6 +10,7 @@ import {
   describeFindings,
   launchForAudit,
   openPath,
+  openSettingsGroups,
   registeredIds,
   startApp,
   type A11yApp,
@@ -53,13 +54,24 @@ async function auditDialog(
   name: string | RegExp,
   where: string,
   open: () => Promise<void>,
-  role: 'dialog' | 'alertdialog' = 'dialog'
+  role: 'dialog' | 'alertdialog' = 'dialog',
+  sections?: string
 ): Promise<Finding[]> {
   await open()
   const dialog = page.getByRole(role, { name })
   await expect(dialog).toBeVisible()
   await page.waitForTimeout(300)
   const findings = await audit(page, where)
+  // A dialog in sections shows one at a time: each is audited in turn.
+  if (sections) {
+    const tabs = dialog.getByRole('tablist', { name: sections }).getByRole('tab')
+    for (let index = 1; index < (await tabs.count()); index++) {
+      const tab = tabs.nth(index)
+      await tab.click()
+      await page.waitForTimeout(300)
+      findings.push(...(await audit(page, `${where} › ${await tab.textContent()}`)))
+    }
+  }
   await page.keyboard.press('Escape')
   await expect(dialog).toBeHidden()
   return findings
@@ -74,9 +86,10 @@ async function auditDialogFrom(
   opener: Locator,
   name: string | RegExp,
   where: string,
-  open: () => Promise<void>
+  open: () => Promise<void>,
+  sections?: string
 ): Promise<Finding[]> {
-  const findings = await auditDialog(page, name, where, open)
+  const findings = await auditDialog(page, name, where, open, 'dialog', sections)
   await expect(opener, `focus back after ${where}`).toBeFocused()
   return findings
 }
@@ -110,6 +123,7 @@ for (const mode of MODES) {
     }
     for (const id of views.settings) {
       await openPath(page, `/settings/${id}`)
+      await openSettingsGroups(page)
       findings.push(...(await audit(page, `settings › ${id}`)))
     }
 
@@ -345,7 +359,8 @@ for (const mode of MODES) {
         projectMenu,
         'Sample project settings',
         'project settings',
-        fromMenu(projectMenu, 'Project settings…')
+        fromMenu(projectMenu, 'Project settings…'),
+        'Settings sections'
       ))
     )
 
@@ -617,6 +632,7 @@ test('Home, the Board, the task drawer and Settings › General keep their roles
     name: 'task-drawer.aria.yml'
   })
   await openPath(page, '/settings/general')
+  await openSettingsGroups(page)
   await expect(page.locator('#main-content')).toMatchAriaSnapshot({
     name: 'settings-general.aria.yml'
   })

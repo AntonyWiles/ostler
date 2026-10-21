@@ -279,6 +279,7 @@ describe('Agents plan first in project settings (N9.3b)', () => {
         <ProjectSettingsDialog project={project} onClose={vi.fn()} onChanged={vi.fn()} />
       </StaticFeaturesProvider>
     )
+    fireEvent.click(screen.getByRole('tab', { name: 'Agents' }))
     const toggle = await screen.findByRole('switch', { name: 'Agents plan first' })
     expect(toggle).not.toBeChecked()
     fireEvent.click(toggle)

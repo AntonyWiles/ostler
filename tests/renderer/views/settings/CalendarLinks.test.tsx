@@ -53,6 +53,7 @@ function setup(initial: OutsideCalendar[] = []) {
     removeOutsideCalendar: vi.fn(async (id: string) => ok(list.find((item) => item.id === id)!))
   }
   installOstlerApi(api as never)
+  localStorage.removeItem('ostler.settingsGroupsOpen')
   render(
     <ToastProvider>
       <SettingsProvider
@@ -70,6 +71,8 @@ function setup(initial: OutsideCalendar[] = []) {
       </SettingsProvider>
     </ToastProvider>
   )
+  // The group is one line until opened.
+  fireEvent.click(screen.getByRole('button', { name: 'Calendars' }))
   return api
 }
 

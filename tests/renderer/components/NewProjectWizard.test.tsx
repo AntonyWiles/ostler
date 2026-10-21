@@ -61,7 +61,7 @@ const TEMPLATES: ProjectTemplateSummary[] = [
   {
     id: 'sample',
     source: 'built-in',
-    name: 'Welcome to Ostler',
+    name: 'Welcome to Ostler (Demo Project)',
     description: 'A short tour',
     icon: 'sparkles',
     milestoneCount: 2,
@@ -205,7 +205,7 @@ describe('NewProjectWizard', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Next' }))
     // Blank and the sample project are choices of their own, not templates here.
     expect(screen.queryByRole('radio', { name: 'Blank project' })).toBeNull()
-    expect(screen.queryByRole('radio', { name: 'Welcome to Ostler' })).toBeNull()
+    expect(screen.queryByRole('radio', { name: 'Welcome to Ostler (Demo Project)' })).toBeNull()
     expect(screen.getByRole('radio', { name: 'Event planning' })).toHaveProperty('checked', true)
     expect(screen.getByText('3 milestones, 12 tasks')).toBeTruthy()
     expect(screen.getByText('Shortlist venues')).toBeTruthy()
@@ -229,29 +229,37 @@ describe('NewProjectWizard', () => {
     fireEvent.click(screen.getByRole('radio', { name: 'Sample project' }))
     fireEvent.click(screen.getByRole('button', { name: 'Next' }))
     fireEvent.click(screen.getByRole('button', { name: 'Next' }))
-    expect(screen.getByLabelText('Project name')).toHaveProperty('value', 'Welcome to Ostler')
+    expect(screen.getByLabelText('Project name')).toHaveProperty(
+      'value',
+      'Welcome to Ostler (Demo Project)'
+    )
     fireEvent.click(screen.getByRole('button', { name: 'Create project' }))
 
     await waitFor(() => expect(requests).toHaveLength(1))
-    expect(requests[0]).toMatchObject({ name: 'Welcome to Ostler', templateId: 'sample' })
+    expect(requests[0]).toMatchObject({
+      name: 'Welcome to Ostler (Demo Project)',
+      templateId: 'sample'
+    })
   })
 
   it('proposes a free name when the sample project is already there, and warns on a typed duplicate', async () => {
-    ostler.projects = [{ id: 'old', name: 'Welcome to Ostler' }]
+    ostler.projects = [{ id: 'old', name: 'Welcome to Ostler (Demo Project)' }]
     try {
       const { requests } = setup()
       fireEvent.click(screen.getByRole('radio', { name: 'Sample project' }))
       fireEvent.click(screen.getByRole('button', { name: 'Next' }))
       fireEvent.click(screen.getByRole('button', { name: 'Next' }))
       const field = screen.getByLabelText('Project name')
-      expect(field).toHaveProperty('value', 'Welcome to Ostler (2)')
-      expect(field).toHaveAccessibleDescription(/already called “Welcome to Ostler”/)
-      fireEvent.change(field, { target: { value: ' welcome to ostler ' } })
+      expect(field).toHaveProperty('value', 'Welcome to Ostler (Demo Project) (2)')
+      expect(field).toHaveAccessibleDescription(
+        /already called “Welcome to Ostler \(Demo Project\)”/
+      )
+      fireEvent.change(field, { target: { value: ' welcome to ostler (demo project) ' } })
       expect(field).toHaveAccessibleDescription(/Another project already has this name/)
       // A warning, not a block.
       fireEvent.click(screen.getByRole('button', { name: 'Create project' }))
       await waitFor(() => expect(requests).toHaveLength(1))
-      expect(requests[0]).toMatchObject({ name: 'welcome to ostler' })
+      expect(requests[0]).toMatchObject({ name: 'welcome to ostler (demo project)' })
     } finally {
       ostler.projects = []
     }

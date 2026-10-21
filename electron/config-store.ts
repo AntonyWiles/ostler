@@ -763,6 +763,19 @@ export const CONFIG_MIGRATIONS: readonly ConfigMigration[] = [
           project.name = BRAND.sampleProjectName
       }
     }
+  },
+  {
+    // The sample project's name says it is a demo. It is found by its name,
+    // so the one already made takes the new name too.
+    version: 43,
+    name: 'demo-project-name',
+    up: (config) => {
+      if (!Array.isArray(config.projects)) return
+      for (const project of config.projects) {
+        if (isRecord(project) && project.name === 'Welcome to Ostler')
+          project.name = BRAND.sampleProjectName
+      }
+    }
   }
 ]
 

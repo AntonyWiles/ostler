@@ -56,79 +56,98 @@
   "views": {
     "overview": {
       "label": "Overview",
-      "keywords": "today, brief, summary, needs a decision"
+      "keywords": "today, brief, summary, needs a decision",
+      "description": "How the project is going, and what needs you."
     },
     "board": {
       "label": "Board",
-      "keywords": "kanban, tasks, columns"
+      "keywords": "kanban, tasks, columns",
+      "description": "Tasks in columns, from to do to done."
     },
     "list": {
       "label": "List",
-      "keywords": "table, tasks, rows, spreadsheet"
+      "keywords": "table, tasks, rows, spreadsheet",
+      "description": "Every task in a table you can sort and filter."
     },
     "calendar": {
       "label": "Calendar",
-      "keywords": "dates, due, month, week, schedule"
+      "keywords": "dates, due, month, week, schedule",
+      "description": "Tasks on the days they are due."
     },
     "timeline": {
       "label": "Timeline",
-      "keywords": "gantt, schedule, dependencies, plan, dates"
+      "keywords": "gantt, schedule, dependencies, plan, dates",
+      "description": "Tasks with start and due dates, side by side over time."
     },
     "milestones": {
       "label": "Milestones",
-      "keywords": "goals, readiness"
+      "keywords": "goals, readiness",
+      "description": "Goals and the milestones on the way to them."
     },
     "library": {
       "label": "Library",
-      "keywords": "briefs, documents, notes, links"
+      "keywords": "briefs, documents, notes, links",
+      "description": "Briefs, documents, notes, pictures and links."
     },
     "decisions": {
       "label": "Decisions",
-      "keywords": "decision log"
+      "keywords": "decision log",
+      "description": "What was decided, and why."
     },
     "files": {
       "label": "Files",
-      "keywords": "code, editor, copies"
+      "keywords": "code, editor, copies",
+      "description": "The files in the project’s folder."
     },
     "history": {
       "label": "History",
-      "keywords": "undo, restore, versions, changes, discarded"
+      "keywords": "undo, restore, versions, changes, discarded",
+      "description": "Undo, restore and bring back work in the folder."
     },
     "agents": {
       "label": "Agents",
-      "keywords": "queue, tasks, review, apply"
+      "keywords": "queue, tasks, review, apply",
+      "description": "Coding agents’ queue, runs and reviews."
     },
     "matrix": {
       "label": "Matrix",
-      "keywords": "priority, urgent, important, eisenhower, quadrants, what first"
+      "keywords": "priority, urgent, important, eisenhower, quadrants, what first",
+      "description": "Ideas by impact and effort: what to do first."
     },
     "triage": {
       "label": "To triage",
-      "keywords": "triage, captures, quick add, inbox, sort, accept, new"
+      "keywords": "triage, captures, quick add, inbox, sort, accept, new",
+      "description": "New captures to sort before they count."
     },
     "someday": {
       "label": "Someday",
-      "keywords": "ideas, later, maybe, parked, hidden"
+      "keywords": "ideas, later, maybe, parked, hidden",
+      "description": "Ideas parked for later."
     },
     "costs": {
       "label": "Costs",
-      "keywords": "budget, money, spending, expenses, paid, planned"
+      "keywords": "budget, money, spending, expenses, paid, planned",
+      "description": "The budget, and what has been spent or planned."
     },
     "shopping": {
       "label": "Shopping list",
-      "keywords": "buy, purchases, supplies, materials, shop, order, supplier"
+      "keywords": "buy, purchases, supplies, materials, shop, order, supplier",
+      "description": "Things to buy, and what is bought."
     },
     "timeReport": {
       "label": "Time report",
-      "keywords": "billable, billing, hours, rate, invoice, charge, client"
+      "keywords": "billable, billing, hours, rate, invoice, charge, client",
+      "description": "Time logged, by task and person, ready to bill."
     },
     "archive": {
       "label": "Archive",
-      "keywords": "archived tasks"
+      "keywords": "archived tasks",
+      "description": "Tasks put away, kept for the record."
     },
     "bin": {
       "label": "Recycle bin",
-      "keywords": "deleted, trash, restore"
+      "keywords": "deleted, trash, restore",
+      "description": "Deleted tasks, restorable for 30 days."
     }
   },
   "settings": {
@@ -376,14 +395,15 @@
     "couldnTExport": "Couldn't export",
     "exportedList": "Exported the List",
     "exportViewCsv": "Export this view to CSV…",
-    "viewsGroup": "Views",
     "importExportGroup": "Import and export",
     "printGroup": "Print",
     "print": "Print…",
     "savePdf": "Save as PDF…",
     "didnTWorkTry": "That didn't work. Try again.",
     "planTasks": "Plan several tasks",
-    "findReplace": "Find and replace…"
+    "findReplace": "Find and replace…",
+    "moreViews": "More views",
+    "moreViewsMenu": "More views for this project"
   },
   "boardTab": {
     "generating": "Generating…",
@@ -401,7 +421,13 @@
     "linkFolder": "Link a folder…",
     "linkFolderBrowseFiles": "Link its folder to browse files and Git activity here, and to hand tasks to agents.",
     "linkFolderBrowseFiles2": "Link its folder to browse files and Git activity here.",
-    "setUpAi": "Set up AI"
+    "setUpAi": "Set up AI",
+    "show": "Show",
+    "panes": {
+      "summary": "Summary",
+      "insights": "Insights",
+      "code": "Code"
+    }
   },
   "agentAnnouncements": {
     "in": "\"{{runTitle}}\" in {{projectName}}",

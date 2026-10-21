@@ -1,14 +1,17 @@
 import type { PlanningMilestone } from '@shared/ostler-api'
 import type { PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
-import { Button, Card, EmptyState, ProgressBar, Section, toIsoDate } from '../../ui'
-import { Milestone } from '../../ui/icons'
+import { Button, Card, ProgressBar, Section, toIsoDate } from '../../ui'
 import { HealthBadge } from './HealthBadge'
 import { MilestoneDue } from './MilestoneDue'
 import { milestoneProgress } from './milestone-progress'
 import { t } from '@shared/i18n'
 import { HEALTH_TONE } from '@shared/planning/health'
 
-/** Open milestones (active first), each with its progress, due date and health. */
+/**
+ * Open milestones (active first), each with its progress, due date and
+ * health. A project without milestones doesn't show it: they are made from
+ * New or the Milestones view.
+ */
 export function MilestonesGlance({
   ws,
   onOpenMilestones
@@ -20,30 +23,21 @@ export function MilestonesGlance({
   const open = ws.milestones
     .filter((milestone) => milestone.status === 'active' || milestone.status === 'planned')
     .sort(byActiveThenDue)
+  if (ws.milestones.length === 0) return null
 
   return (
     <Section
       title={t('tasks:milestonesGlance.milestonesGlance')}
       actions={
-        open.length > 0 ? (
-          <Button variant="ghost" size="sm" onClick={onOpenMilestones}>
-            {t('tasks:milestonesGlance.allMilestones')}
-          </Button>
-        ) : undefined
+        <Button variant="ghost" size="sm" onClick={onOpenMilestones}>
+          {t('tasks:milestonesGlance.allMilestones')}
+        </Button>
       }
     >
       {open.length === 0 ? (
-        <EmptyState
-          headingLevel={3}
-          icon={Milestone}
-          title={t('tasks:milestonesGlance.noOpenMilestones')}
-          description={t('tasks:milestonesGlance.milestonePointDeliverLink')}
-          action={
-            <Button onClick={() => ws.setCreateMode('milestone')}>
-              {t('tasks:milestonesGlance.createMilestone')}
-            </Button>
-          }
-        />
+        <Card>
+          <p className="overview-quiet">{t('tasks:milestonesGlance.noOpenMilestones')}</p>
+        </Card>
       ) : (
         <ul className="overview-milestones" aria-label={t('tasks:milestonesGlance.openMilestones')}>
           {open.map((milestone) => {

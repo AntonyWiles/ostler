@@ -73,6 +73,28 @@ async function focusIsVisible(page: Page): Promise<boolean> {
  * stop on the way shows focus. Fails if it is not reached: unreachable, or
  * focus is trapped somewhere else.
  */
+/**
+ * Adds a part to the open task from "Add to this task", by keyboard: its own
+ * button when the bar shows one, else from the bar's "more" menu.
+ */
+async function addPart(page: Page, drawer: Locator, name: string): Promise<void> {
+  const bar = drawer.getByRole('group', { name: 'Add to this task' })
+  const chip = bar.getByRole('button', { name, exact: true })
+  if ((await chip.count()) > 0) {
+    await tabTo(page, chip)
+    await page.keyboard.press('Enter')
+    return
+  }
+  await tabTo(page, bar.getByRole('button', { name: /more$/ }))
+  await page.keyboard.press('Enter')
+  const item = page.getByRole('menuitem', { name })
+  await expect(async () => {
+    await page.keyboard.press('ArrowDown')
+    await expect(item).toBeFocused({ timeout: 200 })
+  }).toPass()
+  await page.keyboard.press('Enter')
+}
+
 async function tabTo(page: Page, locator: Locator, options: { back?: boolean; max?: number } = {}) {
   const max = options.max ?? 120
   for (let presses = 0; presses <= max; presses++) {
@@ -196,13 +218,17 @@ test('creates a project, adds a task and edits every field in the drawer, by key
   await page.keyboard.press('Enter')
   await tabTo(page, drawer.getByRole('combobox', { name: 'Priority' }))
   await page.keyboard.press('ArrowDown') // High
-  await tabTo(page, drawer.getByRole('textbox', { name: 'Start date' }))
-  await typeDate(page, '2026-11-02')
   await tabTo(page, drawer.getByRole('textbox', { name: 'Due date' }))
   await typeDate(page, '2026-11-06')
-  await tabTo(page, drawer.getByRole('spinbutton', { name: 'Estimate' }))
+  // The rest come from "Add to this task", each taking focus once added.
+  await addPart(page, drawer, 'Start date')
+  await expect(drawer.getByRole('textbox', { name: 'Start date' })).toBeFocused()
+  await typeDate(page, '2026-11-02')
+  await addPart(page, drawer, 'Estimate')
+  await expect(drawer.getByRole('spinbutton', { name: 'Estimate' })).toBeFocused()
   await page.keyboard.type('3')
-  await tabTo(page, drawer.getByRole('combobox', { name: 'Add a label' }))
+  await addPart(page, drawer, 'Labels')
+  await expect(drawer.getByRole('combobox', { name: 'Add a label' })).toBeFocused()
   await page.keyboard.type('keys')
   await page.keyboard.press('Enter')
   await tabTo(page, drawer.getByRole('textbox', { name: 'Description' }))
@@ -381,9 +407,12 @@ test('changes a setting, backs up and restores, by keyboard', async () => {
   test.setTimeout(120_000)
   let page = await start()
 
-  // Ctrl+, opens Settings › General; the theme radios take the arrow keys.
+  // Ctrl+, opens Settings › General; Enter opens Appearance in place, and
+  // the theme radios take the arrow keys.
   await page.keyboard.press('Control+,')
   await expect(page.getByRole('heading', { name: 'General', level: 2 })).toBeVisible()
+  await tabTo(page, page.getByRole('button', { name: 'Appearance' }))
+  await page.keyboard.press('Enter')
   await tabTo(page, page.getByRole('radio', { name: 'Light' }))
   await page.keyboard.press('ArrowDown')
   await expect(page.getByRole('radio', { name: 'Dark' })).toBeChecked()

@@ -9,6 +9,23 @@
   box-shadow: inset 0 calc(-1 * var(--border-width)) 0 var(--color-border);
 }
 
+/* The tabs and what follows them on one line, over one bottom line. */
+.ui-tabs__bar {
+  display: flex;
+  align-items: stretch;
+  box-shadow: inset 0 calc(-1 * var(--border-width)) 0 var(--color-border);
+}
+
+.ui-tabs__bar > .ui-tabs__list {
+  min-width: 0;
+}
+
+.ui-tabs__trailing {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+}
+
 .ui-tabs__tab {
   position: relative;
   display: inline-flex;
@@ -65,6 +82,51 @@
 
 .ui-tabs__panel:focus-visible {
   outline-offset: var(--focus-ring-offset);
+}
+
+/* Vertical: the tabs in a column, their panel beside them. */
+.ui-tabs--vertical {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-500);
+}
+
+.ui-tabs--vertical > .ui-tabs__list {
+  position: sticky;
+  top: 0;
+  flex-direction: column;
+  gap: var(--space-050);
+  overflow: visible;
+  box-shadow: none;
+}
+
+.ui-tabs--vertical .ui-tabs__tab {
+  height: var(--control-height-md);
+  padding: 0 var(--space-300);
+  border-radius: var(--radius-md);
+  text-align: start;
+}
+
+.ui-tabs--vertical .ui-tabs__tab:hover {
+  background: var(--color-surface-hover);
+}
+
+.ui-tabs--vertical .ui-tabs__tab[aria-selected='true'] {
+  background: var(--color-accent-subtle);
+}
+
+.ui-tabs--vertical .ui-tabs__tab[aria-selected='true']::after {
+  top: var(--space-150);
+  right: auto;
+  bottom: var(--space-150);
+  left: 0;
+  width: var(--space-050);
+  height: auto;
+}
+
+.ui-tabs--vertical > .ui-tabs__panel {
+  padding-top: 0;
 }
 
 @media (forced-colors: active) {

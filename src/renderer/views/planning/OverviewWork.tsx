@@ -2,7 +2,7 @@ import type { PlanningWorkItem } from '@shared/ostler-api'
 import type { PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
 import { useFeatures } from '../../navigation/features'
 import { NeedsYouList, type NeedsYouItem } from '../../components/NeedsYouList'
-import { Card, EmptyState, Section, StatusBadge } from '../../ui'
+import { Card, Section, StatusBadge } from '../../ui'
 import { CircleCheck, Icon } from '../../ui/icons'
 import { AgentQuestionsPanel } from './AgentQuestionsPanel'
 import { BlockersPanel } from './BlockersPanel'
@@ -85,11 +85,9 @@ export function OverviewWork({ ws }: { ws: PlanningWorkspace }) {
         description={t('tasks:overviewWork.readyTasksWhatEach')}
       >
         {ws.readyNow.length === 0 ? (
-          <EmptyState
-            headingLevel={3}
-            title={t('tasks:overviewWork.nothingReady')}
-            description={t('tasks:overviewWork.moveTaskReadyBoard')}
-          />
+          <Card>
+            <p className="overview-quiet">{t('tasks:overviewWork.nothingReady')}</p>
+          </Card>
         ) : (
           <TaskRows
             label={t('tasks:overviewWork.upNext')}

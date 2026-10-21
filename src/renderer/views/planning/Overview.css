@@ -8,6 +8,11 @@
   min-width: 0;
 }
 
+.overview__panes {
+  display: flex;
+  align-items: center;
+}
+
 .overview__columns {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -21,7 +26,8 @@
   min-width: 0;
 }
 
-@media (width >= 1400px) {
+/* Two columns once the workspace has the room, beside a drawer or not. */
+@container project-detail (min-width: 1000px) {
   .overview__columns {
     grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
     align-items: start;

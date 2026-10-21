@@ -196,10 +196,32 @@ describe('config migration 42 (ostler-names)', () => {
     expect(saved).toEqual({
       ai: { apiKey: 'ostler-secure:v1:abc=' },
       projects: [
-        { name: 'Welcome to Ostler', automationToken: 'ostler-secure:v1:xyz=' },
+        { name: 'Welcome to Ostler (Demo Project)', automationToken: 'ostler-secure:v1:xyz=' },
         { name: 'Nexus notes', attachedBy: 'ostler-ai' }
       ]
     })
+  })
+})
+
+describe('config migration 43 (demo-project-name)', () => {
+  it('renames the sample project already made, and nothing else', () => {
+    const migration = CONFIG_MIGRATIONS.find((entry) => entry.version === 43)
+    expect(migration?.name).toBe('demo-project-name')
+    const saved: Record<string, unknown> = {
+      projects: [
+        { name: 'Welcome to Ostler' },
+        { name: 'Welcome to Ostler (2)' },
+        { name: 'Trip notes' },
+        'not a project'
+      ]
+    }
+    migration?.up(saved, { newInstall: false })
+    expect(saved.projects).toEqual([
+      { name: 'Welcome to Ostler (Demo Project)' },
+      { name: 'Welcome to Ostler (2)' },
+      { name: 'Trip notes' },
+      'not a project'
+    ])
   })
 })
 

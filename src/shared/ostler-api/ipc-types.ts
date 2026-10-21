@@ -300,6 +300,7 @@ import type {
   PlanningIterationFinish,
   UpdatePlanningIterationInput,
   PlanningWorkItem,
+  ProjectUsage,
   PlanningChecklistDetailInput,
   PlanningWorkItemMetrics,
   PlanningWorkItemStatus,
@@ -516,7 +517,7 @@ export const IPC_CHANNELS = {
   MOVE_TRIAGED_WORK_ITEM: 'ostler:move-triaged-work-item',
   UNDO_TRIAGE_MOVE: 'ostler:undo-triage-move',
   GET_TRIAGE: 'ostler:get-triage',
-  GET_TRIAGE_WAITING: 'ostler:get-triage-waiting',
+  GET_PROJECT_USAGE: 'ostler:get-project-usage',
   // Triage suggestions (N4.3b): Ostler AI suggests; nothing is saved.
   SUGGEST_AI_TRIAGE: 'ostler:suggest-ai-triage',
   HARNESS_SEND_BACK_TASK_WORK: 'ostler:harness-send-back-task-work',
@@ -1379,8 +1380,11 @@ export interface OstlerAPI {
   undoTriageMove(projectId: string, move: TriageMoveResult): Promise<Result<PlanningWorkItem>>
   /** To triage in one call: the waiting tasks, oldest first, and each one's first picture. */
   getTriage(projectId: string): Promise<Result<TriageList>>
-  /** The projects with a task waiting in To triage, where To triage is offered with the setting off. */
-  getTriageWaiting(): Promise<Result<string[]>>
+  /**
+   * What each project holds that its views care about: which views earn a tab,
+   * and whether To triage is offered with the setting off.
+   */
+  getProjectUsage(): Promise<Result<ProjectUsage>>
   /**
    * Suggest (N4.3b): a priority, labels and likely duplicates for a task in
    * To triage, from Ostler AI over candidates Ostler's search found. Saves nothing.

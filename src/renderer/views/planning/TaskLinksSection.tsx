@@ -92,6 +92,7 @@ export function TaskLinksSection({
       title={t('tasks:taskLinks.title')}
       description={t('tasks:taskLinks.description')}
       className="task-links"
+      part={{ id: 'links', inUse: links.length > 0, start: () => setAdding(true) }}
       actions={
         !adding && (
           <Button size="sm" variant="ghost" icon={Link2} onClick={() => setAdding(true)}>

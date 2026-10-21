@@ -103,6 +103,13 @@ export function CalendarsGroup() {
     <SettingsGroup
       title={t('settings:calendars.title')}
       description={t('settings:calendars.description')}
+      fold={{
+        id: 'calendars',
+        summary:
+          calendars.length === 0
+            ? t('settings:calendars.summaryNone')
+            : t('settings:calendars.summary', { count: calendars.length })
+      }}
       actions={
         <>
           <Button size="sm" onClick={() => void chooseFile()}>

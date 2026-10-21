@@ -297,7 +297,15 @@
     "githubRepositoryPlaceholder": "owner/name",
     "githubRepositoryHint": "Its owner and name, or its github.com address. Saved when you leave the field.",
     "githubSuggested": "The folder's Git remote is {{repository}}.",
-    "githubUseSuggested": "Use it"
+    "githubUseSuggested": "Use it",
+    "sections": {
+      "label": "Settings sections",
+      "general": "General",
+      "tasks": "Tasks",
+      "board": "Board",
+      "budget": "Budget",
+      "folder": "Folder and GitHub"
+    }
   },
   "projectActions": {
     "rename": "Rename {{projectName}}",
@@ -492,8 +500,7 @@
     "projectBrief": "Project brief",
     "openLibrary": "Open in Library",
     "revisionUpdated": "Revision {{revision}} · updated {{when}}",
-    "noProjectBriefYet": "No project brief yet",
-    "briefSaysWhatProject": "A brief says what the project is for, who it serves and how it should look. {{aiName}} reads it whenever it plans work.",
+    "noProjectBriefYet": "No brief yet. A brief says what the project is for, who it serves and how it should look; {{aiName}} reads it whenever it plans work.",
     "writeBrief": "Write a brief",
     "reads_one": "{{aiName}} reads {{count}} Library item on every request: {{chars}} of {{budget}} characters and {{images}} of {{maxImages}} images.",
     "reads_other": "{{aiName}} reads {{count}} Library items on every request: {{chars}} of {{budget}} characters and {{images}} of {{maxImages}} images.",

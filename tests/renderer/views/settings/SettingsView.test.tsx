@@ -129,7 +129,21 @@ describe('SettingsView', () => {
     expect(await heading('General')).toBeInTheDocument()
   })
 
+  it('General shows each group as a line with what it is set to, and opens it in place', async () => {
+    localStorage.removeItem('ostler.settingsGroupsOpen')
+    renderSettings('general')
+    await heading('General')
+    const startUp = screen.getByRole('button', { name: 'Start-up' })
+    expect(startUp).toHaveAttribute('aria-expanded', 'false')
+    expect(startUp).toHaveAccessibleDescription('Home')
+    expect(screen.queryByRole('radio', { name: 'Home' })).toBeNull()
+    fireEvent.click(startUp)
+    expect(startUp).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByRole('radio', { name: 'Home' })).toBeChecked()
+  })
+
   it('General saves the start page and shows Saved', async () => {
+    localStorage.setItem('ostler.settingsGroupsOpen', JSON.stringify(['start-up']))
     renderSettings('general')
     await heading('General')
     fireEvent.click(screen.getByRole('radio', { name: 'The project you had open last' }))

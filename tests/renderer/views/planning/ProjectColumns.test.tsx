@@ -155,6 +155,8 @@ describe('Project settings › Columns', () => {
         options.agents ?? false
       )
     )
+    // The columns are in the dialog's Board section.
+    fireEvent.click(screen.getByRole('tab', { name: 'Board' }))
     return call
   }
 

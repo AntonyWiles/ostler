@@ -49,6 +49,11 @@ export function TaskCostsSection({
     <TaskDrawerSection
       title={t('projects:costs.costs')}
       className="task-costs"
+      part={{
+        id: 'costs',
+        inUse: (costs ?? []).length > 0,
+        start: closed ? undefined : () => setEditing('new')
+      }}
       actions={
         !closed && (
           <Button size="sm" variant="ghost" icon={Plus} onClick={() => setEditing('new')}>

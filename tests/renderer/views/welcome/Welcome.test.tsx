@@ -47,7 +47,7 @@ const TEMPLATES: ProjectTemplateSummary[] = [
   {
     id: SAMPLE_TEMPLATE_ID,
     source: 'built-in',
-    name: 'Welcome to Ostler',
+    name: 'Welcome to Ostler (Demo Project)',
     description: 'A short tour',
     icon: 'sparkles',
     milestoneCount: 2,
@@ -173,7 +173,9 @@ describe('the first-run welcome (P8.1)', () => {
     )
     fireEvent.click(screen.getByRole('button', { name: 'Create project' }))
     await screen.findByRole('heading', { name: 'A few optional extras' })
-    expect(created).toMatchObject([{ name: 'Welcome to Ostler', templateId: SAMPLE_TEMPLATE_ID }])
+    expect(created).toMatchObject([
+      { name: 'Welcome to Ostler (Demo Project)', templateId: SAMPLE_TEMPLATE_ID }
+    ])
     // Agents are offered only once a folder is linked.
     expect(screen.queryByRole('heading', { name: 'Use AI agents?' })).toBeNull()
 

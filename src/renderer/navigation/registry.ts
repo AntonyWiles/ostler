@@ -33,6 +33,7 @@ import {
   type LucideIcon
 } from '../ui/icons'
 import { keywordList, t } from '@shared/i18n'
+import type { ProjectUsageFact } from '@shared/ostler-api'
 import type { ProjectViewProps } from './view-props'
 
 /**
@@ -54,6 +55,12 @@ export interface ViewContext {
    * captures is on or a task waits there. Absent: yes (global views, tests).
    */
   triage?: boolean
+  /**
+   * Inside a project: what it holds that its views care about
+   * (`getProjectUsage`), which earns a view in More its tab. Absent: not known
+   * yet, and every such view stays in More.
+   */
+  uses?: readonly ProjectUsageFact[]
 }
 
 export interface ViewDefinition<Props = object> {
@@ -65,10 +72,17 @@ export interface ViewDefinition<Props = object> {
   icon: LucideIcon
   order: number
   /**
-   * Project views: a tab, or an entry in the project's More menu. Global
-   * views: 'tab' is the sidebar.
+   * Project views: 'tab' for the everyday views every project shows; 'more'
+   * for the rest, in the More views menu until the project uses them
+   * (`isInUse`). Global views: 'tab' is the sidebar.
    */
   placement: 'tab' | 'more'
+  /**
+   * A view in More earns its tab while the project holds what it shows: a
+   * Decisions tab once there is a decision. The same rule everywhere a view's
+   * place is read (the tabs, Ctrl+1–9, the command palette, the menu bar).
+   */
+  isInUse?(uses: readonly ProjectUsageFact[]): boolean
   /** A shortcut id from `shortcuts.ts`. Project tabs get Ctrl+1–9 by position. */
   shortcut?: string
   /** Extra words the command palette matches. */
@@ -410,7 +424,8 @@ export const PROJECT_VIEWS = [
     },
     icon: ChartGantt,
     order: 5,
-    placement: 'tab',
+    placement: 'more',
+    isInUse: (uses) => uses.includes('scheduled'),
     get keywords() {
       return keywordList('navigation:views.timeline.keywords')
     },
@@ -425,7 +440,8 @@ export const PROJECT_VIEWS = [
     },
     icon: Milestone,
     order: 6,
-    placement: 'tab',
+    placement: 'more',
+    isInUse: (uses) => uses.includes('milestones'),
     get keywords() {
       return keywordList('navigation:views.milestones.keywords')
     },
@@ -455,7 +471,8 @@ export const PROJECT_VIEWS = [
     },
     icon: Scale,
     order: 8,
-    placement: 'tab',
+    placement: 'more',
+    isInUse: (uses) => uses.includes('decisions'),
     get keywords() {
       return keywordList('navigation:views.decisions.keywords')
     },
@@ -516,6 +533,7 @@ export const PROJECT_VIEWS = [
     icon: Grid2x2,
     order: 18,
     placement: 'more',
+    isInUse: (uses) => uses.includes('scores'),
     get keywords() {
       return keywordList('navigation:views.matrix.keywords')
     },
@@ -531,6 +549,7 @@ export const PROJECT_VIEWS = [
     icon: TriageIcon,
     order: 18.5,
     placement: 'more',
+    isInUse: (uses) => uses.includes('triage'),
     get keywords() {
       return keywordList('navigation:views.triage.keywords')
     },
@@ -548,6 +567,7 @@ export const PROJECT_VIEWS = [
     icon: Lightbulb,
     order: 19,
     placement: 'more',
+    isInUse: (uses) => uses.includes('someday'),
     get keywords() {
       return keywordList('navigation:views.someday.keywords')
     },
@@ -563,6 +583,7 @@ export const PROJECT_VIEWS = [
     icon: Wallet,
     order: 19.5,
     placement: 'more',
+    isInUse: (uses) => uses.includes('costs'),
     get keywords() {
       return keywordList('navigation:views.costs.keywords')
     },
@@ -578,6 +599,7 @@ export const PROJECT_VIEWS = [
     icon: ShoppingCart,
     order: 19.6,
     placement: 'more',
+    isInUse: (uses) => uses.includes('shopping'),
     get keywords() {
       return keywordList('navigation:views.shopping.keywords')
     },
@@ -593,6 +615,7 @@ export const PROJECT_VIEWS = [
     icon: Hourglass,
     order: 19.6,
     placement: 'more',
+    isInUse: (uses) => uses.includes('time'),
     get keywords() {
       return keywordList('navigation:views.timeReport.keywords')
     },
@@ -678,6 +701,12 @@ export type ProjectViewId = (typeof PROJECT_VIEWS)[number]['id']
 export type SettingsSectionId = (typeof SETTINGS_SECTIONS)[number]['id']
 export type ProjectViewDefinition = (typeof PROJECT_VIEWS)[number]
 
+/** What a project view is for, in a line: the More views menu says it. */
+export function projectViewDescription(id: ProjectViewId): string {
+  const key = id.replace(/-([a-z])/g, (_, letter: string) => letter.toUpperCase())
+  return t(`navigation:views.${key}.description`)
+}
+
 /** The first view of a project, and where an unavailable view falls back to. */
 export const DEFAULT_PROJECT_VIEW: ProjectViewId = 'overview'
 export const DEFAULT_SETTINGS_SECTION: SettingsSectionId = 'general'
@@ -694,14 +723,38 @@ function isOffered(
   return view.isOffered ? view.isOffered(ctx) : true
 }
 
-/** The project views available and offered in `ctx`, with this placement, in order. */
+/** Whether a view in More has earned its tab in `ctx` (`isInUse`). */
+function earnsTab(view: ProjectViewDefinition, ctx: ViewContext): boolean {
+  const inUse = 'isInUse' in view ? view.isInUse : undefined
+  return ctx.uses !== undefined && inUse !== undefined && inUse(ctx.uses)
+}
+
+/**
+ * The project views available and offered in `ctx`, in order: 'tab', the tab
+ * row (the everyday views and those the project uses); 'more', the rest, in
+ * the More views menu.
+ */
 export function projectViews(
   ctx: ViewContext,
   placement: 'tab' | 'more' = 'tab'
 ): ProjectViewDefinition[] {
-  return byOrder(PROJECT_VIEWS).filter(
-    (view) => view.placement === placement && view.isAvailable(ctx) && isOffered(view, ctx)
-  )
+  return byOrder(PROJECT_VIEWS).filter((view) => {
+    if (!view.isAvailable(ctx) || !isOffered(view, ctx)) return false
+    const tab = view.placement === 'tab' || earnsTab(view, ctx)
+    return placement === 'tab' ? tab : !tab
+  })
+}
+
+/**
+ * The tab row with the view on show: a view opened from More that has no tab
+ * of its own gets one at the end while it is open, so the row says where you
+ * are. It takes no Ctrl+number: those follow `projectViews(ctx, 'tab')`.
+ */
+export function projectTabs(ctx: ViewContext, current: ProjectViewId): ProjectViewDefinition[] {
+  const tabs = projectViews(ctx, 'tab')
+  if (tabs.some((view) => view.id === current)) return tabs
+  const open = findProjectView(current)
+  return open && open.isAvailable(ctx) ? [...tabs, open] : tabs
 }
 
 /** Every project view that opens in `ctx` from its path, offered or not, in order. */

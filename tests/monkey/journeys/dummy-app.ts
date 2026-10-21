@@ -85,7 +85,7 @@ const welcome: Phase = {
       context,
       !!sample,
       'The welcome creates the sample project',
-      'No project named "Welcome to Ostler" after the welcome.'
+      'No project named "Welcome to Ostler (Demo Project)" after the welcome.'
     )
     state.sampleProjectId = sample?.id
   }
@@ -1701,7 +1701,7 @@ const cleanup: Phase = {
     if (!(await projects(session)).some((project) => project.name === SAMPLE_PROJECT)) return
     await hand.click(ui.region('Projects').link(SAMPLE_PROJECT), { button: 'right' })
     await hand.click(ui.menuitem(/^Remove/, false))
-    const wizard = ui.dialog(/^Remove Welcome to Ostler/)
+    const wizard = ui.dialog(/^Remove Welcome to Ostler \(Demo Project\)/)
     for (let step = 0; step < 5; step += 1) {
       if (await hand.sees(wizard.label('Type the project name to confirm'), 1000)) break
       await hand.click(wizard.button('Next'))

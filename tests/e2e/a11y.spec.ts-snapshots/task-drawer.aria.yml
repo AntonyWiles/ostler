@@ -1,15 +1,12 @@
-- dialog "Buy the food":
+- dialog "Agree to go away together":
   - banner:
-    - text: /[A-Z]{2,5}-\d+ Status/
+    - text: /SP-\d+ Status/
     - combobox "Status":
-      - option "Backlog" [selected]
-      - option "Ready"
+      - option "To do"
       - option "In progress"
-      - option "Blocked"
-      - option "In review"
-      - option "Done"
-    - heading "Buy the food" [level=2]:
-      - textbox "Title": Buy the food
+      - option "Done" [selected]
+    - heading "Agree to go away together" [level=2]:
+      - textbox "Title": Agree to go away together
     - status
     - button "Task actions"
     - button "Close"
@@ -22,26 +19,25 @@
     - option "Medium" [selected]
     - option "High"
     - option "Critical"
+  - text: Due date
+  - textbox "Due date"
+  - button "Quick dates"
   - text: Milestone
   - combobox "Milestone":
-    - option "No milestone"
-    - option "Plan a small party" [selected]
-    - option "Getting started"
-  - text: Start date
-  - textbox "Start date"
-  - button "Quick dates"
-  - text: Due date
-  - textbox "Due date": /\d+-\d+-\d+/
-  - button "Quick dates"
-  - text: Estimate
-  - spinbutton "Estimate"
-  - text: pts
-  - paragraph: In points
+    - option "No milestone" [selected]
+    - option "The weekend away"
+    - option "Everything booked"
   - group "Labels":
-    - text: Labels example
-    - button "Remove label example"
+    - text: Labels Essentials
+    - button "Remove label Essentials"
     - text: Add a label
     - combobox "Add a label"
+  - group "Add to this task":
+    - button "Type"
+    - button "Repeat"
+    - button "Estimate"
+    - button "Subtasks"
+    - button /\d+ more/
   - region "Description":
     - heading "Description" [level=3]
     - radiogroup "Description view":
@@ -50,41 +46,15 @@
     - text: ""
     - textbox "Description":
       - /placeholder: What this task is, and what done looks like. Markdown works.
+      - text: Done! Finished tasks sit in Done for a while, then move to the Archive.
   - region "Checklist":
     - heading "Checklist" [level=3]
     - button "Add item"
-  - region "Subtasks":
-    - heading "Subtasks" [level=3]
-    - button "Add subtask"
-    - paragraph: No subtasks. Split this task into steps.
   - region "Waits on":
     - heading "Waits on" [level=3]
     - paragraph: Tasks this one waits on, and how.
-    - list "Waits on":
-      - listitem:
-        - img "Backlog"
-        - button "Send the invitations"
-        - button "Stop waiting on Send the invitations"
     - text: Add a task it waits on
     - combobox "Add a task it waits on"
-  - region "Repeat":
-    - heading "Repeat" [level=3]
-    - button "Repeat…"
-    - paragraph: When you mark this task done, the next one is created with the same title, description, priority, labels, assignee, estimate, checklist (unticked) and milestone. What it waits on, agent links, subtasks, comments and attachments are not copied.
-    - paragraph: Does not repeat.
-  - region "Reminders":
-    - heading "Reminders" [level=3]
-    - button "Remind me…"
-    - paragraph: Reminders arrive as a Windows notification and in your Inbox, while Ostler is running.
-  - region "Decisions":
-    - heading "Decisions" [level=3]
-    - button "Record…"
-    - paragraph: No decisions linked to this task.
-  - region "Sources":
-    - heading "Sources" [level=3]
-    - button "Add source"
-    - paragraph: Library items this task was written from.
-    - paragraph: No Library sources.
   - region "Activity":
     - heading "Activity" [level=3]
     - radiogroup "Show":

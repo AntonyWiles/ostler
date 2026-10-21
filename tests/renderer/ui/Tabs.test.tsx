@@ -6,11 +6,12 @@ import { Tabs } from '@renderer/ui'
 
 type Tab = 'overview' | 'tasks' | 'archived' | 'files'
 
-function Harness() {
+function Harness({ orientation }: { orientation?: 'horizontal' | 'vertical' }) {
   const [value, setValue] = useState<Tab>('overview')
   return (
     <Tabs
       label="Project sections"
+      orientation={orientation}
       value={value}
       onChange={setValue}
       items={[
@@ -56,6 +57,19 @@ describe('Tabs', () => {
     expect(tab('Overview')).toHaveFocus()
     fireEvent.keyDown(tab('Overview'), { key: 'End' })
     expect(tab('Files')).toHaveFocus()
+  })
+
+  it('stands the tabs in a column with Up and Down when vertical', () => {
+    render(<Harness orientation="vertical" />)
+    expect(screen.getByRole('tablist')).toHaveAttribute('aria-orientation', 'vertical')
+    fireEvent.keyDown(tab('Overview'), { key: 'ArrowDown' })
+    expect(tab('Tasks')).toHaveFocus()
+    expect(screen.getByRole('tabpanel')).toHaveTextContent('Tasks panel')
+    fireEvent.keyDown(tab('Tasks'), { key: 'ArrowUp' })
+    expect(tab('Overview')).toHaveFocus()
+    // Left and Right are for a row of tabs.
+    fireEvent.keyDown(tab('Overview'), { key: 'ArrowRight' })
+    expect(tab('Overview')).toHaveFocus()
   })
 
   it('does not select a disabled tab on click', () => {

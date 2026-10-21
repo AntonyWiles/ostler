@@ -74,6 +74,7 @@ function renderDialog(suggestedTryCommand?: string) {
 describe('ProjectSettingsDialog › Agents › Try command (N9.4)', () => {
   it('saves the command the person types, with examples beside it', async () => {
     const updateProject = renderDialog()
+    fireEvent.click(screen.getByRole('tab', { name: 'Agents' }))
     const field = await screen.findByRole('textbox', { name: 'Try command' })
     expect(field).toHaveAccessibleDescription(/npm run dev, npm run preview or npm test/)
     expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
@@ -84,8 +85,9 @@ describe('ProjectSettingsDialog › Agents › Try command (N9.4)', () => {
     )
   })
 
-  it("fills in an agent's suggestion for the person to save, and saves nothing by itself", async () => {
+  it("opens on an agent's suggestion for the person to save, and saves nothing by itself", async () => {
     const updateProject = renderDialog('npm run preview')
+    expect(screen.getByRole('tab', { name: 'Agents' })).toHaveAttribute('aria-selected', 'true')
     const field = await screen.findByRole('textbox', { name: 'Try command' })
     expect(field).toHaveValue('npm run preview')
     expect(field).toHaveAccessibleDescription('Suggested by the agent. Save it to use it.')

@@ -156,6 +156,23 @@ export async function openPath(page: Page, route: string): Promise<void> {
   await page.waitForTimeout(400)
 }
 
+/**
+ * Opens every folding group on a settings page (they show one line each until
+ * opened), so an audit sees the settings in them too.
+ */
+export async function openSettingsGroups(page: Page): Promise<void> {
+  const closed = page.locator('.ostler-settings-fold__toggle[aria-expanded="false"]')
+  while ((await closed.count()) > 0) await closed.first().click()
+}
+
+/** Opens one folding settings group by its title, if it is not open already. */
+export async function openSettingsGroup(page: Page, title: string): Promise<void> {
+  const toggle = page.locator('.ostler-settings-fold__toggle', {
+    has: page.getByText(title, { exact: true })
+  })
+  if ((await toggle.getAttribute('aria-expanded')) === 'false') await toggle.click()
+}
+
 export interface Finding {
   where: string
   id: string

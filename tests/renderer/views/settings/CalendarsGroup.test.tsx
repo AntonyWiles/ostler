@@ -62,6 +62,7 @@ function setup(initial: OutsideCalendar[] = []) {
     })
   }
   installOstlerApi(api as never)
+  localStorage.removeItem('ostler.settingsGroupsOpen')
   render(
     <ToastProvider>
       <SettingsProvider
@@ -79,6 +80,8 @@ function setup(initial: OutsideCalendar[] = []) {
       </SettingsProvider>
     </ToastProvider>
   )
+  // The group is one line until opened.
+  fireEvent.click(screen.getByRole('button', { name: 'Calendars' }))
   return api
 }
 

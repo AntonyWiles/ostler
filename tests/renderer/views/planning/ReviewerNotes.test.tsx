@@ -374,6 +374,7 @@ describe('Review agent work before me in project settings (N9.5b)', () => {
         </ConfirmProvider>
       </ToastProvider>
     )
+    fireEvent.click(screen.getByRole('tab', { name: 'Agents' }))
     const toggle = await screen.findByRole('switch', { name: 'Review agent work before me' })
     expect(toggle).not.toBeChecked()
     expect(screen.getByText(/counts towards usage limits/)).toBeInTheDocument()

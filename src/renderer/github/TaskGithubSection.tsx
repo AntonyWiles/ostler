@@ -102,6 +102,12 @@ export function TaskGithubSection({ item }: { item: PlanningWorkItem }) {
       className="task-github"
       collapsible={collapsible}
       defaultOpen={!collapsible}
+      // A project with its repository set shows GitHub on every task.
+      part={{
+        id: 'github',
+        inUse: links.length > 0 || !!repository,
+        start: closed ? undefined : () => setFormOpen(true)
+      }}
       actions={
         <>
           {links.length > 0 && (

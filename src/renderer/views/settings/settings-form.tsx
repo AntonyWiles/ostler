@@ -1,6 +1,7 @@
-import { createContext, useContext, type ReactNode } from 'react'
+import { createContext, useContext, useId, useState, type ReactNode } from 'react'
 import type { RendererConfig, RendererConfigUpdate } from '@shared/ostler-api'
 import { NumberField, Section, type NumberFieldProps } from '../../ui'
+import { ChevronDown, ChevronRight, Icon } from '../../ui/icons'
 import { useSavedDraft } from '../../hooks/useSavedDraft'
 
 /**
@@ -29,18 +30,38 @@ export function useSettings(): SettingsApi {
   return api
 }
 
-/** A titled group of settings rows inside a section. */
+/**
+ * A titled group of settings rows inside a section. With a `fold` (what the
+ * group is set to now, in a few words, and an id to remember it by) the group
+ * is one line that opens in place, so a page of settings reads at a glance
+ * and nothing is more than a click away.
+ */
 export function SettingsGroup({
   title,
   description,
   actions,
+  fold,
   children
 }: {
   title: ReactNode
   description?: ReactNode
   actions?: ReactNode
+  fold?: { id: string; summary: ReactNode }
   children?: ReactNode
 }) {
+  if (fold) {
+    return (
+      <FoldingGroup
+        id={fold.id}
+        title={title}
+        description={description}
+        actions={actions}
+        summary={fold.summary}
+      >
+        {children}
+      </FoldingGroup>
+    )
+  }
   return (
     <Section
       title={title}
@@ -51,6 +72,87 @@ export function SettingsGroup({
     >
       <div className="ostler-settings-rows">{children}</div>
     </Section>
+  )
+}
+
+const OPEN_KEY = 'ostler.settingsGroupsOpen'
+
+/** The folding groups this viewer left open, remembered in localStorage. */
+function openGroups(): string[] {
+  try {
+    const stored: unknown = JSON.parse(localStorage.getItem(OPEN_KEY) ?? '[]')
+    return Array.isArray(stored) ? stored.filter((id) => typeof id === 'string') : []
+  } catch {
+    return []
+  }
+}
+
+function rememberOpen(id: string, open: boolean): void {
+  const others = openGroups().filter((other) => other !== id)
+  try {
+    localStorage.setItem(OPEN_KEY, JSON.stringify(open ? [...others, id] : others))
+  } catch {
+    // A per-viewer convenience: without storage the group simply starts closed.
+  }
+}
+
+function FoldingGroup({
+  id,
+  title,
+  description,
+  actions,
+  summary,
+  children
+}: {
+  id: string
+  title: ReactNode
+  description?: ReactNode
+  actions?: ReactNode
+  summary: ReactNode
+  children?: ReactNode
+}) {
+  const [open, setOpen] = useState(() => openGroups().includes(id))
+  const toggle = () => {
+    setOpen(!open)
+    rememberOpen(id, !open)
+  }
+  const titleId = useId()
+  const summaryId = useId()
+  const bodyId = useId()
+  return (
+    <section aria-labelledby={titleId} className="ostler-settings-group ostler-settings-fold">
+      <h3 className="ostler-settings-fold__heading">
+        <button
+          type="button"
+          className="ostler-settings-fold__toggle"
+          aria-expanded={open}
+          aria-controls={bodyId}
+          aria-labelledby={titleId}
+          aria-describedby={summaryId}
+          onClick={toggle}
+        >
+          <span id={titleId} className="ostler-settings-fold__title">
+            {title}
+          </span>
+          {/* What it is set to now: hidden while open, where the settings say it. */}
+          <span id={summaryId} className="ostler-settings-fold__summary" hidden={open}>
+            {summary}
+          </span>
+          <Icon icon={open ? ChevronDown : ChevronRight} />
+        </button>
+      </h3>
+      {open && (
+        <div id={bodyId} className="ostler-settings-fold__body">
+          {(description || actions) && (
+            <div className="ostler-settings-fold__intro">
+              {description && <p className="ui-section__description">{description}</p>}
+              {actions && <div className="ui-section__actions">{actions}</div>}
+            </div>
+          )}
+          <div className="ostler-settings-rows">{children}</div>
+        </div>
+      )}
+    </section>
   )
 }
 

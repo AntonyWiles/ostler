@@ -69,7 +69,7 @@ import {
   RECYCLE_BIN_RETENTION_DAYS,
   TRIAGE_CAPTURES
 } from '@shared/ostler-api'
-import type { TriageCapture } from '@shared/ostler-api'
+import type { ProjectUsage, ProjectUsageFact, TriageCapture } from '@shared/ostler-api'
 import {
   dependencyLinksOf,
   isDependencyLag,
@@ -1167,18 +1167,52 @@ export class PlanningService {
   }
 
   /**
-   * The registered projects with at least one live task waiting in To triage,
-   * in one query: where To triage is offered even with the setting off.
+   * What each registered project holds that its views care about, in one
+   * pass: a live task waiting in To triage (offered even with the setting
+   * off), a live task with a start date (Timeline), milestones or goals,
+   * decisions, Someday ideas, scored ideas (Matrix), a budget or costs,
+   * a shopping list and logged time. Read-only.
    */
-  listProjectsWithTriage(): string[] {
-    const known = new Set(this.getProjectIds())
-    const rows = this.db
-      .prepare(
+  listProjectUsage(): ProjectUsage {
+    const usage: ProjectUsage = {}
+    for (const id of this.getProjectIds()) usage[id] = []
+    const live = 'archived_at IS NULL AND deleted_at IS NULL'
+    const queries: Array<[ProjectUsageFact, string]> = [
+      [
+        'triage',
+        `SELECT DISTINCT project_id FROM planning_work_items WHERE in_triage = 1 AND ${live}`
+      ],
+      [
+        'scheduled',
+        `SELECT DISTINCT project_id FROM planning_work_items WHERE start_date IS NOT NULL AND ${live}`
+      ],
+      [
+        'milestones',
+        'SELECT project_id FROM planning_milestones UNION SELECT project_id FROM planning_goals'
+      ],
+      ['decisions', 'SELECT DISTINCT project_id FROM planning_decisions'],
+      [
+        'someday',
+        `SELECT DISTINCT project_id FROM planning_work_items WHERE someday = 1 AND ${live}`
+      ],
+      [
+        'scores',
         'SELECT DISTINCT project_id FROM planning_work_items ' +
-          'WHERE in_triage = 1 AND archived_at IS NULL AND deleted_at IS NULL'
-      )
-      .all() as { project_id: string }[]
-    return rows.map((row) => row.project_id).filter((id) => known.has(id))
+          `WHERE (impact IS NOT NULL OR effort IS NOT NULL) AND ${live}`
+      ],
+      [
+        'costs',
+        'SELECT project_id FROM costs UNION ' +
+          'SELECT project_id FROM project_budgets WHERE amount IS NOT NULL'
+      ],
+      ['shopping', 'SELECT DISTINCT project_id FROM shopping_items'],
+      ['time', 'SELECT DISTINCT project_id FROM planning_time_entries']
+    ]
+    for (const [fact, sql] of queries) {
+      const rows = this.db.prepare(sql).all() as { project_id: string }[]
+      for (const row of rows) usage[row.project_id]?.push(fact)
+    }
+    return usage
   }
 
   /** Live and archived items: everything that still counts as the project's history. */

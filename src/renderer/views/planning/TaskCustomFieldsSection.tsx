@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import type { PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
 import { customDrawerField } from '../../hooks/planning/drawer-saves'
 import {
+  fieldHoldsValue,
   fieldsForType,
   fieldsHiddenByType,
   hiddenFieldsWithValues,
@@ -94,8 +95,12 @@ export function TaskCustomFieldsSection({ ws }: { ws: PlanningWorkspace }) {
   useEffect(() => setShowHidden(false), [ws.selectedWorkItemId, type?.id])
   if (ws.fields.length === 0) return null
   const shown = showHidden ? ws.fields : fieldsForType(ws.fields, type)
+  // A type that names its fields asks for them; otherwise they show once one holds a value.
+  const inUse =
+    (!!type?.fieldIds && fieldsForType(ws.fields, type).length > 0) ||
+    Object.values(ws.editFieldValues).some(fieldHoldsValue)
   return (
-    <TaskDrawerSection title={t('tasks:customFields.fields')}>
+    <TaskDrawerSection title={t('tasks:customFields.fields')} part={{ id: 'fields', inUse }}>
       {shown.length > 0 && (
         <div className="task-drawer__fields task-custom-fields">
           {shown.map((field) => {

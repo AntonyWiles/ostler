@@ -6,7 +6,7 @@ import type { PhaseContext } from './phases'
 
 /** The steps every journey is made of: what a person does, and how the monkey checks it. */
 
-export const SAMPLE_PROJECT = 'Welcome to Ostler'
+export const SAMPLE_PROJECT = 'Welcome to Ostler (Demo Project)'
 
 export function day(offset: number): string {
   const date = new Date()

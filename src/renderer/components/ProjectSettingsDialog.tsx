@@ -23,7 +23,9 @@ import {
   Section,
   SegmentedControl,
   Select,
+  Skeleton,
   Switch,
+  Tabs,
   TextArea,
   TextField,
   useToast
@@ -74,17 +76,25 @@ interface ProjectSettingsDialogProps {
    * person to save. Nothing is saved until they do.
    */
   suggestedTryCommand?: string
+  /** The section to open on: Agents with a suggested try command, else General. */
+  section?: ProjectSettingsSection
 }
 
+/** The dialog's sections, one shown at a time. */
+export type ProjectSettingsSection = 'general' | 'tasks' | 'board' | 'budget' | 'folder' | 'agents'
+
 /**
- * One project's settings: name and colour, the folder, the board's tidy-up, and, while
- * agents are on, how agents run here. Changes save as they are made.
+ * One project's settings, a section at a time with every section down the
+ * side: General (name, colour, stage and the like), Tasks, Board, Budget,
+ * Folder and GitHub, and, while agents are on, how agents run here. Changes
+ * save as they are made.
  */
 export function ProjectSettingsDialog({
   project,
   onClose,
   onChanged,
-  suggestedTryCommand
+  suggestedTryCommand,
+  section: openOn
 }: ProjectSettingsDialogProps) {
   const features = useFeatures()
   const { toastUndo } = useToast()
@@ -100,6 +110,9 @@ export function ProjectSettingsDialog({
   const aiSetUp = features.ai
   const [error, setError] = useState<string | null>(null)
   const [saved, setSaved] = useState(false)
+  const [section, setSection] = useState<ProjectSettingsSection>(
+    openOn ?? (suggestedTryCommand !== undefined ? 'agents' : 'general')
+  )
   const folder = projectFolder(current)
 
   useEffect(() => {
@@ -215,6 +228,269 @@ export function ProjectSettingsDialog({
     } else setError(result.error)
   }
 
+  const sections: ProjectSettingsSection[] = [
+    'general',
+    'tasks',
+    'board',
+    'budget',
+    'folder',
+    ...(features.agents ? (['agents'] as const) : [])
+  ]
+  const shown = sections.includes(section) ? section : 'general'
+
+  const panel = (value: ProjectSettingsSection): ReactNode => {
+    switch (value) {
+      case 'general':
+        return (
+          <>
+            <Group title={t('projects:projectSettingsDialog.nameColour')}>
+              <TextField
+                label={t('projects:projectSettingsDialog.projectName')}
+                value={name}
+                maxLength={80}
+                error={nameError ?? undefined}
+                hint={projectNameHint(name, projects, { exceptId: project.id })}
+                onChange={(event) => {
+                  setName(event.target.value)
+                  setNameError(null)
+                }}
+                onBlur={() => void saveName()}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter') void saveName()
+                }}
+              />
+              {colors.length > 0 && (
+                <ProjectColorPicker
+                  colors={colors}
+                  value={current.color}
+                  onChange={(color) => void saveColour(color)}
+                  name={`project-settings-colour-${current.id}`}
+                />
+              )}
+              <ProjectIconPicker
+                value={current.icon ?? null}
+                onChange={(icon) => void saveAppearance({ icon })}
+                name={`project-settings-icon-${current.id}`}
+                color={current.color}
+              />
+              {(areas ?? []).length > 0 && (
+                <Select
+                  label={t('projects:areas.area')}
+                  value={current.areaId ?? ''}
+                  onChange={(event) => void saveAppearance({ areaId: event.target.value || null })}
+                  options={[
+                    ...(areas ?? []).map((area) => ({ value: area.id, label: area.name })),
+                    { value: '', label: t('projects:areas.noArea') }
+                  ]}
+                />
+              )}
+              <Select
+                label={t('projects:projectStages.stage')}
+                hint={t('projects:projectStages.stageHint')}
+                value={normalizeProjectStage(current.stage)}
+                onChange={(event) =>
+                  void saveAppearance({ stage: event.target.value as ProjectStage })
+                }
+                options={PROJECT_STAGES.map((stage) => ({
+                  value: stage,
+                  label: projectStageName(stage, stageNames.names)
+                }))}
+              />
+              <StatusUpdateReminderFields
+                value={current.updateReminder}
+                onChange={(updateReminder) => void saveAppearance({ updateReminder })}
+              />
+              <TriageSetting project={current} onSaved={done} onError={setError} />
+            </Group>
+
+            {aiSetUp && aiSettings && (
+              <Group title={BRAND.aiName}>
+                <SegmentedControl
+                  label={t('projects:projectSettingsDialog.kindProject')}
+                  value={aiSettings.profileSetting}
+                  onChange={(profileSetting) => void saveAiSettings({ profileSetting })}
+                  options={[
+                    {
+                      value: 'auto',
+                      label:
+                        aiSettings.profile === 'software'
+                          ? t('projects:projectSettingsDialog.autoSoftware')
+                          : t('projects:projectSettingsDialog.autoGeneral')
+                    },
+                    { value: 'software', label: t('projects:projectSettingsDialog.software') },
+                    { value: 'general', label: t('projects:projectSettingsDialog.general') }
+                  ]}
+                />
+                <p className="ostler-project-settings-muted">
+                  {t('projects:projectSettingsDialog.autoSoftwareWhenLinked')}
+                </p>
+              </Group>
+            )}
+          </>
+        )
+      case 'tasks':
+        return (
+          <>
+            <Group
+              title={t('projects:projectSettingsDialog.estimates')}
+              description={t('projects:projectSettingsDialog.howProjectsTaskEstimates')}
+            >
+              <SegmentedControl
+                label={t('projects:projectSettingsDialog.estimate')}
+                value={current.estimateUnit ?? 'points'}
+                onChange={(unit) => void saveEstimateUnit(unit)}
+                options={[
+                  { value: 'points', label: t('projects:projectSettingsDialog.points') },
+                  { value: 'hours', label: t('projects:projectSettingsDialog.hours') }
+                ]}
+              />
+            </Group>
+
+            <Group
+              title={t('projects:taskPrefix.title')}
+              description={t('projects:taskPrefix.description')}
+            >
+              <ProjectTaskPrefix project={current} onSaved={done} />
+            </Group>
+
+            <Group
+              title={t('projects:projectSettingsDialog.labels')}
+              description={t('projects:projectSettingsDialog.labelsProjectsTasksColour')}
+            >
+              <ProjectLabelsManager
+                projectId={current.id}
+                onError={setError}
+                onSaved={labelsSaved}
+              />
+            </Group>
+
+            <Group
+              title={t('projects:projectSettingsDialog.taskTypes')}
+              description={t('projects:projectSettingsDialog.taskTypesDescription')}
+            >
+              <ProjectTaskTypesManager
+                projectId={current.id}
+                onError={setError}
+                onSaved={labelsSaved}
+              />
+            </Group>
+
+            <Group
+              title={t('projects:projectSettingsDialog.fields')}
+              description={t('projects:projectSettingsDialog.fieldsDescription')}
+            >
+              <ProjectFieldsManager
+                projectId={current.id}
+                onError={setError}
+                onSaved={labelsSaved}
+              />
+            </Group>
+          </>
+        )
+      case 'board':
+        return (
+          <>
+            <Group
+              title={t('projects:boardColumns.title')}
+              description={t('projects:boardColumns.description')}
+            >
+              <ProjectColumnsManager
+                projectId={current.id}
+                agentsLocked={agentColumnsLocked(features.agents, folder !== null)}
+                onError={setError}
+                onSaved={labelsSaved}
+              />
+            </Group>
+
+            <Group title={t('projects:rules.title')} description={t('projects:rules.description')}>
+              <ProjectRulesManager
+                projectId={current.id}
+                onError={setError}
+                onSaved={labelsSaved}
+              />
+            </Group>
+
+            {autoRun && (
+              <Group title={t('projects:projectSettingsDialog.board')}>
+                <NumberField
+                  label={t('projects:projectSettingsDialog.archiveDoneTasksAfter')}
+                  unit={t('common:unit.days')}
+                  min={0}
+                  max={3650}
+                  value={autoRun.autoArchiveDoneAfterDays ?? 0}
+                  hint={t('projects:projectSettingsDialog.doneTasksMoveArchive')}
+                  onChange={(days) => {
+                    if (days !== null)
+                      void saveAutoRun({ autoArchiveDoneAfterDays: Math.floor(days) })
+                  }}
+                />
+              </Group>
+            )}
+          </>
+        )
+      case 'budget':
+        return (
+          <Group
+            title={t('projects:costs.budget')}
+            description={t('projects:costs.budgetSettingsDescription')}
+          >
+            <ProjectBudgetRow projectId={current.id} />
+            <ProjectBillingFields projectId={current.id} />
+          </Group>
+        )
+      case 'folder':
+        return (
+          <>
+            <Group
+              title={t('projects:projectSettingsDialog.folder')}
+              description={t('projects:projectSettingsDialog.folderOptionalLinkOne')}
+            >
+              {folder ? (
+                <div className="ostler-project-settings-folder">
+                  <span className="ostler-project-settings-path" title={folder}>
+                    {folder}
+                  </span>
+                  <Button onClick={() => void unlinkFolder()}>
+                    {t('projects:projectSettingsDialog.unlinkFolder')}
+                  </Button>
+                </div>
+              ) : (
+                <div className="ostler-project-settings-folder">
+                  <span className="ostler-project-settings-muted">
+                    {t('projects:projectSettingsDialog.noFolderLinked')}
+                  </span>
+                  <Button onClick={() => void linkFolder()}>
+                    {t('projects:projectSettingsDialog.linkFolder')}
+                  </Button>
+                </div>
+              )}
+            </Group>
+
+            <Group
+              title={t('projects:projectSettingsDialog.github')}
+              description={t('projects:projectSettingsDialog.githubDescription')}
+            >
+              <ProjectGithubRepository project={current} onSaved={done} setError={setError} />
+            </Group>
+          </>
+        )
+      case 'agents':
+        return autoRun ? (
+          <AgentGroup
+            project={current}
+            hasFolder={folder !== null}
+            autoRun={autoRun}
+            saveAutoRun={(updates) => void saveAutoRun(updates)}
+            onSaved={done}
+            setError={setError}
+            suggestedTryCommand={suggestedTryCommand}
+          />
+        ) : (
+          <Skeleton lines={4} />
+        )
+    }
+  }
+
   return (
     <Dialog
       open
@@ -247,218 +523,21 @@ export function ProjectSettingsDialog({
           </InlineAlert>
         )}
 
-        <Group title={t('projects:projectSettingsDialog.nameColour')}>
-          <TextField
-            label={t('projects:projectSettingsDialog.projectName')}
-            value={name}
-            maxLength={80}
-            error={nameError ?? undefined}
-            hint={projectNameHint(name, projects, { exceptId: project.id })}
-            onChange={(event) => {
-              setName(event.target.value)
-              setNameError(null)
-            }}
-            onBlur={() => void saveName()}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter') void saveName()
-            }}
-          />
-          {colors.length > 0 && (
-            <ProjectColorPicker
-              colors={colors}
-              value={current.color}
-              onChange={(color) => void saveColour(color)}
-              name={`project-settings-colour-${current.id}`}
-            />
-          )}
-          <ProjectIconPicker
-            value={current.icon ?? null}
-            onChange={(icon) => void saveAppearance({ icon })}
-            name={`project-settings-icon-${current.id}`}
-            color={current.color}
-          />
-          {(areas ?? []).length > 0 && (
-            <Select
-              label={t('projects:areas.area')}
-              value={current.areaId ?? ''}
-              onChange={(event) => void saveAppearance({ areaId: event.target.value || null })}
-              options={[
-                ...(areas ?? []).map((area) => ({ value: area.id, label: area.name })),
-                { value: '', label: t('projects:areas.noArea') }
-              ]}
-            />
-          )}
-          <Select
-            label={t('projects:projectStages.stage')}
-            hint={t('projects:projectStages.stageHint')}
-            value={normalizeProjectStage(current.stage)}
-            onChange={(event) => void saveAppearance({ stage: event.target.value as ProjectStage })}
-            options={PROJECT_STAGES.map((stage) => ({
-              value: stage,
-              label: projectStageName(stage, stageNames.names)
-            }))}
-          />
-          <StatusUpdateReminderFields
-            value={current.updateReminder}
-            onChange={(updateReminder) => void saveAppearance({ updateReminder })}
-          />
-          <TriageSetting project={current} onSaved={done} onError={setError} />
-        </Group>
-
-        <Group
-          title={t('projects:costs.budget')}
-          description={t('projects:costs.budgetSettingsDescription')}
-        >
-          <ProjectBudgetRow projectId={current.id} />
-          <ProjectBillingFields projectId={current.id} />
-        </Group>
-
-        <Group
-          title={t('projects:projectSettingsDialog.folder')}
-          description={t('projects:projectSettingsDialog.folderOptionalLinkOne')}
-        >
-          {folder ? (
-            <div className="ostler-project-settings-folder">
-              <span className="ostler-project-settings-path" title={folder}>
-                {folder}
-              </span>
-              <Button onClick={() => void unlinkFolder()}>
-                {t('projects:projectSettingsDialog.unlinkFolder')}
-              </Button>
-            </div>
-          ) : (
-            <div className="ostler-project-settings-folder">
-              <span className="ostler-project-settings-muted">
-                {t('projects:projectSettingsDialog.noFolderLinked')}
-              </span>
-              <Button onClick={() => void linkFolder()}>
-                {t('projects:projectSettingsDialog.linkFolder')}
-              </Button>
-            </div>
-          )}
-        </Group>
-
-        <Group
-          title={t('projects:projectSettingsDialog.github')}
-          description={t('projects:projectSettingsDialog.githubDescription')}
-        >
-          <ProjectGithubRepository project={current} onSaved={done} setError={setError} />
-        </Group>
-
-        <Group
-          title={t('projects:projectSettingsDialog.estimates')}
-          description={t('projects:projectSettingsDialog.howProjectsTaskEstimates')}
-        >
-          <SegmentedControl
-            label={t('projects:projectSettingsDialog.estimate')}
-            value={current.estimateUnit ?? 'points'}
-            onChange={(unit) => void saveEstimateUnit(unit)}
-            options={[
-              { value: 'points', label: t('projects:projectSettingsDialog.points') },
-              { value: 'hours', label: t('projects:projectSettingsDialog.hours') }
-            ]}
-          />
-        </Group>
-
-        <Group
-          title={t('projects:taskPrefix.title')}
-          description={t('projects:taskPrefix.description')}
-        >
-          <ProjectTaskPrefix project={current} onSaved={done} />
-        </Group>
-
-        {aiSetUp && aiSettings && (
-          <Group title={BRAND.aiName}>
-            <SegmentedControl
-              label={t('projects:projectSettingsDialog.kindProject')}
-              value={aiSettings.profileSetting}
-              onChange={(profileSetting) => void saveAiSettings({ profileSetting })}
-              options={[
-                {
-                  value: 'auto',
-                  label:
-                    aiSettings.profile === 'software'
-                      ? t('projects:projectSettingsDialog.autoSoftware')
-                      : t('projects:projectSettingsDialog.autoGeneral')
-                },
-                { value: 'software', label: t('projects:projectSettingsDialog.software') },
-                { value: 'general', label: t('projects:projectSettingsDialog.general') }
-              ]}
-            />
-            <p className="ostler-project-settings-muted">
-              {t('projects:projectSettingsDialog.autoSoftwareWhenLinked')}
-            </p>
-          </Group>
-        )}
-
-        <Group
-          title={t('projects:projectSettingsDialog.labels')}
-          description={t('projects:projectSettingsDialog.labelsProjectsTasksColour')}
-        >
-          <ProjectLabelsManager projectId={current.id} onError={setError} onSaved={labelsSaved} />
-        </Group>
-
-        <Group
-          title={t('projects:projectSettingsDialog.taskTypes')}
-          description={t('projects:projectSettingsDialog.taskTypesDescription')}
-        >
-          <ProjectTaskTypesManager
-            projectId={current.id}
-            onError={setError}
-            onSaved={labelsSaved}
-          />
-        </Group>
-
-        <Group
-          title={t('projects:projectSettingsDialog.fields')}
-          description={t('projects:projectSettingsDialog.fieldsDescription')}
-        >
-          <ProjectFieldsManager projectId={current.id} onError={setError} onSaved={labelsSaved} />
-        </Group>
-
-        <Group
-          title={t('projects:boardColumns.title')}
-          description={t('projects:boardColumns.description')}
-        >
-          <ProjectColumnsManager
-            projectId={current.id}
-            agentsLocked={agentColumnsLocked(features.agents, folder !== null)}
-            onError={setError}
-            onSaved={labelsSaved}
-          />
-        </Group>
-
-        <Group title={t('projects:rules.title')} description={t('projects:rules.description')}>
-          <ProjectRulesManager projectId={current.id} onError={setError} onSaved={labelsSaved} />
-        </Group>
-
-        {autoRun && (
-          <Group title={t('projects:projectSettingsDialog.board')}>
-            <NumberField
-              label={t('projects:projectSettingsDialog.archiveDoneTasksAfter')}
-              unit={t('common:unit.days')}
-              min={0}
-              max={3650}
-              value={autoRun.autoArchiveDoneAfterDays ?? 0}
-              hint={t('projects:projectSettingsDialog.doneTasksMoveArchive')}
-              onChange={(days) => {
-                if (days !== null) void saveAutoRun({ autoArchiveDoneAfterDays: Math.floor(days) })
-              }}
-            />
-          </Group>
-        )}
-
-        {features.agents && autoRun && (
-          <AgentGroup
-            project={current}
-            hasFolder={folder !== null}
-            autoRun={autoRun}
-            saveAutoRun={(updates) => void saveAutoRun(updates)}
-            onSaved={done}
-            setError={setError}
-            suggestedTryCommand={suggestedTryCommand}
-          />
-        )}
+        {/* One section at a time, every one in reach down the side. */}
+        <Tabs
+          orientation="vertical"
+          label={t('projects:projectSettingsDialog.sections.label')}
+          value={shown}
+          onChange={setSection}
+          items={sections.map((value) => ({
+            value,
+            label:
+              value === 'agents'
+                ? t('projects:projectSettingsDialog.agents')
+                : t(`projects:projectSettingsDialog.sections.${value}`),
+            content: value === shown ? panel(value) : undefined
+          }))}
+        />
       </div>
     </Dialog>
   )

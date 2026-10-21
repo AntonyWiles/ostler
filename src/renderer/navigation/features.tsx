@@ -1,5 +1,10 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
-import type { RendererConfig, RendererProject } from '@shared/ostler-api'
+import type {
+  ProjectUsage,
+  ProjectUsageFact,
+  RendererConfig,
+  RendererProject
+} from '@shared/ostler-api'
 import { isAiConfigured } from '@shared/ai-configured'
 import { projectFolder } from '@shared/project-folder'
 import type { ViewContext } from './registry'
@@ -23,10 +28,15 @@ export interface Features {
   /** False until the config has been read: nothing is hidden for good before then. */
   loaded: boolean
   /**
-   * The projects with a task waiting in To triage (`getTriageWaiting`), kept
-   * up to date as tasks change. Absent until read: To triage is offered.
+   * The projects with a task waiting in To triage, kept up to date as tasks
+   * change. Absent until read: To triage is offered.
    */
   triageWaiting?: ReadonlySet<string>
+  /**
+   * What each project holds that its views care about (`getProjectUsage`),
+   * kept up to date as tasks change: which views earn a tab. Absent until read.
+   */
+  usage?: ProjectUsage
 }
 
 const NOT_LOADED: Features = { agents: false, ai: false, loaded: false }
@@ -43,7 +53,7 @@ const FeaturesContext = createContext<Features>(NOT_LOADED)
  */
 export function FeaturesProvider({ children }: { children: ReactNode }) {
   const [features, setFeatures] = useState<Features>(NOT_LOADED)
-  const [triageWaiting, setTriageWaiting] = useState<ReadonlySet<string> | undefined>(undefined)
+  const [usage, setUsage] = useState<ProjectUsage | undefined>(undefined)
 
   useEffect(() => {
     let cancelled = false
@@ -52,22 +62,28 @@ export function FeaturesProvider({ children }: { children: ReactNode }) {
       const result = await window.ostlerAPI.getConfig()
       if (!cancelled && result.ok) setFeatures(featuresFromConfig(result.value))
     }
-    const loadTriage = async () => {
+    const loadUsage = async () => {
       try {
-        const result = await window.ostlerAPI.getTriageWaiting()
-        if (!cancelled && result.ok) setTriageWaiting(new Set(result.value))
+        const result = await window.ostlerAPI.getProjectUsage()
+        if (cancelled || !result.ok) return
+        // The same facts keep the same object, so nothing re-renders for nothing.
+        const next = result.value
+        setUsage((current) =>
+          current && JSON.stringify(current) === JSON.stringify(next) ? current : next
+        )
       } catch {
-        // Not known: To triage stays offered.
+        // Not known: To triage stays offered, and views keep their own places.
       }
     }
     void load()
-    void loadTriage()
+    void loadUsage()
     const unsubscribe = window.ostlerAPI.onProjectStateChange((update) => {
       if (update.field === 'config') void load()
-      if (update.field === 'planning') {
-        // A burst of task changes reads once.
+      // Costs, budgets, the shopping list and time say 'home'; tasks say 'planning'.
+      if (update.field === 'planning' || update.field === 'home') {
+        // A burst of changes reads once.
         if (timer) clearTimeout(timer)
-        timer = setTimeout(() => void loadTriage(), 150)
+        timer = setTimeout(() => void loadUsage(), 150)
       }
     })
     return () => {
@@ -78,8 +94,9 @@ export function FeaturesProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const value = useMemo<Features>(
-    () => (triageWaiting ? { ...features, triageWaiting } : features),
-    [features, triageWaiting]
+    () =>
+      usage ? { ...features, usage, triageWaiting: projectsHolding(usage, 'triage') } : features,
+    [features, usage]
   )
   return <FeaturesContext.Provider value={value}>{children}</FeaturesContext.Provider>
 }
@@ -89,7 +106,7 @@ export function StaticFeaturesProvider({
   value,
   children
 }: {
-  value: Pick<Features, 'agents' | 'ai' | 'triageWaiting'>
+  value: Pick<Features, 'agents' | 'ai' | 'triageWaiting' | 'usage'>
   children: ReactNode
 }) {
   return (
@@ -140,14 +157,21 @@ export function useFeatures(): Features {
   return useContext(FeaturesContext)
 }
 
+/** The projects whose usage holds `fact`. */
+export function projectsHolding(usage: ProjectUsage, fact: ProjectUsageFact): ReadonlySet<string> {
+  return new Set(Object.keys(usage).filter((id) => usage[id].includes(fact)))
+}
+
 /** The context a view's `isAvailable` reads, for one project or none. */
 export function viewContext(features: Features, project?: ViewProject | null): ViewContext {
   const triage = project ? triageOffered(project, features.triageWaiting) : undefined
+  const uses = project?.id !== undefined ? features.usage?.[project.id] : undefined
   return {
     hasFolder: project ? projectFolder(project) !== null : false,
     agents: features.agents,
     ai: features.ai,
-    ...(triage === undefined ? {} : { triage })
+    ...(triage === undefined ? {} : { triage }),
+    ...(uses === undefined ? {} : { uses })
   }
 }
 

@@ -5,8 +5,7 @@ import { Markdown } from '../../ui/Markdown'
 import type { LibraryAiContextSummary, LibraryItem } from '@shared/ostler-api'
 import { LIBRARY_MAX_ALWAYS_IMAGES } from '@shared/ostler-api'
 import { useFeatures } from '../../navigation/features'
-import { Button, Card, EmptyState, Section, Skeleton } from '../../ui'
-import { FileText } from '../../ui/icons'
+import { Button, Card, Section, Skeleton } from '../../ui'
 import { t } from '@shared/i18n'
 import { formatNumber, formatRelativeTime } from '@shared/format'
 
@@ -59,6 +58,10 @@ export function ProjectBriefCard({ projectId }: { projectId: string }) {
           <Button size="sm" variant="ghost" onClick={() => openLibrary({ item: brief.id })}>
             {t('projects:projectBriefCard.openLibrary')}
           </Button>
+        ) : loaded ? (
+          <Button size="sm" variant="ghost" onClick={() => openLibrary({ new: 'brief' })}>
+            {t('projects:projectBriefCard.writeBrief')}
+          </Button>
         ) : undefined
       }
     >
@@ -78,17 +81,9 @@ export function ProjectBriefCard({ projectId }: { projectId: string }) {
           </p>
         </Card>
       ) : (
-        <EmptyState
-          headingLevel={3}
-          icon={FileText}
-          title={t('projects:projectBriefCard.noProjectBriefYet')}
-          description={t('projects:projectBriefCard.briefSaysWhatProject')}
-          action={
-            <Button onClick={() => openLibrary({ new: 'brief' })}>
-              {t('projects:projectBriefCard.writeBrief')}
-            </Button>
-          }
-        />
+        <Card>
+          <p className="overview-quiet">{t('projects:projectBriefCard.noProjectBriefYet')}</p>
+        </Card>
       )}
       {context && features.ai && (
         <p className="overview-muted">

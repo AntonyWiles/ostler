@@ -96,6 +96,11 @@ export function TaskContactsSection({ item }: { item: PlanningWorkItem }) {
     <TaskDrawerSection
       title={t('tasks:taskContacts.title')}
       className="task-contacts"
+      part={{
+        id: 'contacts',
+        inUse: (links ?? []).length > 0,
+        start: closed ? undefined : () => setAdding(true)
+      }}
       actions={
         <>
           <Link className="task-contacts__all" to={contactsPath()}>

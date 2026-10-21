@@ -11,7 +11,7 @@
     - tab "Timeline"
     - tab "Milestones"
     - tab "Library"
-    - tab "Decisions"
+  - button "More views"
   - region "Board":
     - toolbar "Board filters":
       - 'button "Views: Default view"'
@@ -23,38 +23,21 @@
         - button "Add filter"
       - text: /\d+ of \d+ tasks/
       - button "View options"
-    - region "Backlog":
-      - heading "Backlog" [level=2]
-      - button /\d+ tasks; click to edit WIP limit/
-      - button "Select all in Backlog"
-      - button "New task in Backlog"
-      - article /Buy the food, [A-Z]{2,5}-\d+/:
-        - checkbox "Select Buy the food"
-        - heading "Buy the food" [level=3]
-        - button "Open Buy the food"
-        - button "More actions for Buy the food"
-    - region "Ready":
-      - heading "Ready" [level=2]
-      - button "0 tasks; click to edit WIP limit"
-      - button "New task in Ready"
-      - paragraph: No tasks
+    - region "To do":
+      - heading "To do" [level=2]
+      - button /\d+ tasks?; click to edit WIP limit/
+      - button "Select all in To do"
+      - button "New task in To do"
+      - article /Pick the weekend, [A-Z]{2,5}-\d+/:
+        - checkbox "Select Pick the weekend"
+        - heading "Pick the weekend" [level=3]
+        - button "Open Pick the weekend"
+        - button "More actions for Pick the weekend"
     - region "In progress":
       - heading "In progress" [level=2]
-      - button "0 tasks; click to edit WIP limit"
+      - button /\d+ tasks?; click to edit WIP limit/
       - button "New task in In progress"
-      - paragraph: No tasks
-    - region "Blocked":
-      - heading "Blocked" [level=2]
-      - button "0 tasks; click to edit WIP limit"
-      - button "New task in Blocked"
-      - paragraph: No tasks
-    - region "In review":
-      - heading "In review" [level=2]
-      - button "0 tasks; click to edit WIP limit"
-      - button "New task in In review"
-      - paragraph: No tasks
     - region "Done":
       - heading "Done" [level=2]
-      - button "0 tasks; click to edit WIP limit"
+      - button /\d+ tasks?; click to edit WIP limit/
       - button "New task in Done"
-      - paragraph: No tasks

@@ -42,6 +42,7 @@ export function WorkItemAttachmentsSection({ workItem }: { workItem: PlanningWor
       description={t('tasks:workItemAttachmentsSection.libraryItemsAgentGiven', {
         LIBRARY_MAX_TASK_ATTACHMENTS
       })}
+      part={{ id: 'attachments', inUse: attachments.length > 0, start: () => void openPicker() }}
       actions={
         <div className="task-drawer__picker-anchor">
           <Button

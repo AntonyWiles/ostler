@@ -51,6 +51,18 @@ function drawerWorkspace(
   })
 }
 
+/** "Add to this task": a part's own button, or its entry under More. */
+async function addPart(name: string) {
+  const bar = screen.getByRole('group', { name: 'Add to this task' })
+  const chip = within(bar).queryByRole('button', { name })
+  if (chip) {
+    fireEvent.click(chip)
+    return
+  }
+  fireEvent.click(within(bar).getByRole('button', { name: /more$/ }))
+  fireEvent.click(await screen.findByRole('menuitem', { name }))
+}
+
 describe('Checklist row editor', () => {
   function Harness({
     initial,
@@ -118,7 +130,11 @@ describe('Task drawer', () => {
     ]
     render(shell(<WorkItemDrawer ws={drawerWorkspace(parent, items)} />))
 
-    const picker = screen.getByRole('combobox', { name: 'Add a task it waits on' })
+    // Waits on stays out of the way until a task waits on something, or it is added.
+    expect(screen.queryByRole('combobox', { name: 'Add a task it waits on' })).toBeNull()
+    await addPart('Waits on')
+    const picker = await screen.findByRole('combobox', { name: 'Add a task it waits on' })
+    expect(document.activeElement).toBe(picker)
     fireEvent.click(picker)
     const options = screen.getAllByRole('option').map((option) => option.textContent)
     expect(options.some((text) => text?.includes('Another task'))).toBe(true)
