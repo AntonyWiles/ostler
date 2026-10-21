@@ -4,7 +4,7 @@
   --tip-arrow: 50%;
   --tip-arrow-size: 12px;
   position: fixed;
-  z-index: calc(var(--z-dialog) + 10);
+  /* Its z-index comes inline: the layer of the element it points at. */
   width: min(320px, calc(100vw - var(--space-600)));
   padding: var(--space-300) var(--space-400) var(--space-400);
   background: var(--color-surface-raised);

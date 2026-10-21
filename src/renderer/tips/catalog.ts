@@ -64,7 +64,6 @@ const TIMELINE_BAR = '.ostler-workspace-view--timeline .ui-timeline__bar--bar.is
 const LIBRARY_ITEM =
   '.ostler-workspace-view--library .ostler-library-banner, .ostler-workspace-view--library .ostler-library-row'
 const SORTABLE_HEADING = '.ostler-workspace-view--list [role="columnheader"].is-sortable'
-const LIST_HEADINGS = '.ostler-workspace-view--list [role="row"]:has(> [role="columnheader"])'
 const LIBRARY_ADD =
   '.ostler-workspace-view--library .ostler-library-toolbar button[aria-haspopup="menu"]'
 
@@ -154,13 +153,13 @@ export const SAMPLE_TOUR: readonly TourStep[] = [
     covers: ['tip:board-drag']
   },
   {
-    target: LIST_HEADINGS,
+    // The tip points at one heading itself: its ring and arrow say "this", with no label of its own.
+    target: nth(SORTABLE_HEADING, 1),
     view: 'list',
     side: 'bottom',
     title: () => t('onboarding:tips.tour.list.title'),
     body: () => t('onboarding:tips.tour.list.body'),
     pointers: [
-      { find: nth(SORTABLE_HEADING, 1), label: () => t('onboarding:tips.pointers.clickToSort') },
       {
         find: nth('.ostler-workspace-view--list .list-view__columns'),
         label: () => t('onboarding:tips.pointers.chooseColumns')
@@ -320,18 +319,11 @@ export const ONE_TIME_TIPS: readonly OneTimeTip[] = [
   {
     id: 'tip:list',
     view: 'list',
-    target: LIST_HEADINGS,
+    // One heading, Title unless the columns were moved: the ring and arrow are enough, and the text says the rest.
+    target: nth(SORTABLE_HEADING, 1),
     side: 'bottom',
     title: () => t('onboarding:tips.list.title'),
-    body: () => t('onboarding:tips.list.body'),
-    // The second and third headings that sort: Title and Status, unless the columns were moved.
-    pointers: [
-      { find: nth(SORTABLE_HEADING, 1), label: () => t('onboarding:tips.pointers.clickToSort') },
-      {
-        find: nth(SORTABLE_HEADING, 2),
-        label: () => t('onboarding:tips.pointers.shiftClickToSort')
-      }
-    ]
+    body: () => t('onboarding:tips.list.body')
   },
   {
     id: 'tip:calendar',

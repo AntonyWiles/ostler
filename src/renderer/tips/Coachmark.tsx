@@ -223,7 +223,13 @@ export function Coachmark({
   )
 
   const style: CSSProperties = position
-    ? { top: position.top, left: position.left, ['--tip-arrow' as string]: `${position.arrow}px` }
+    ? {
+        top: position.top,
+        left: position.left,
+        // The card sits in its target's layer, like the ring: a menu or dialog opened later covers it.
+        zIndex: targetLayer,
+        ['--tip-arrow' as string]: `${position.arrow}px`
+      }
     : { top: 0, left: 0, visibility: 'hidden' }
   const ring: CSSProperties = {
     top: anchor.top - 4,
