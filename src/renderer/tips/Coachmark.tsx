@@ -67,12 +67,28 @@ const FOLLOW_MS = 200
 /** More steps than this, and the dots get a row of their own above Back and Next. */
 const LONG_TOUR = 8
 
-/** Where each pointer's control is now; one whose control is not on the page is left out. */
+/**
+ * Whether something else sits over the middle of the element: a menu, a
+ * dialog, a popover. The tip's own panel does not count (its highlights take
+ * no clicks, so the hit test passes through them).
+ */
+function isCovered(element: Element): boolean {
+  const box = element.getBoundingClientRect()
+  if (box.width === 0 || box.height === 0 || !document.elementsFromPoint) return false
+  const hits = document.elementsFromPoint(box.left + box.width / 2, box.top + box.height / 2)
+  const top = hits.find((hit) => !hit.closest('.nexus-coachmark'))
+  return !!top && top !== element && !element.contains(top) && !top.contains(element)
+}
+
+/**
+ * Where each pointer's control is now; one whose control is not on the page,
+ * or is hidden under a menu or dialog, is left out.
+ */
 function measurePointers(pointers: readonly TipPointer[]): HighlightMark[] {
   const marks: HighlightMark[] = []
   for (const pointer of pointers) {
     const from = pointer.find()
-    if (!from) continue
+    if (!from || isCovered(from)) continue
     const to = pointer.to ? pointer.to(from) : null
     // A drag with nowhere to go says nothing: leave it out rather than mark nothing.
     if (pointer.to && !to) continue
@@ -111,6 +127,7 @@ export function Coachmark({
   const [position, setPosition] = useState<TipPosition | null>(null)
   const [size, setSize] = useState({ width: 0, height: 0 })
   const [marks, setMarks] = useState<HighlightMark[]>([])
+  const [targetCovered, setTargetCovered] = useState(false)
 
   // Follow the target: scrolling, resizing and anything that moves it.
   useEffect(() => {
@@ -126,6 +143,7 @@ export function Coachmark({
         }
       }
       if (!target.isConnected) return
+      setTargetCovered(isCovered(target))
       const next = rectOf(target)
       if (sameRect(last, next)) return
       last = next
@@ -202,7 +220,7 @@ export function Coachmark({
 
   return (
     <Portal>
-      {!targetMarked && <div className="nexus-coachmark-ring" style={ring} aria-hidden="true" />}
+      {!targetMarked && !targetCovered && <div className="nexus-coachmark-ring" style={ring} aria-hidden="true" />}
       {marks.length > 0 && position && (
         <TipHighlights
           tip={{ top: position.top, left: position.left, width: size.width, height: size.height }}
