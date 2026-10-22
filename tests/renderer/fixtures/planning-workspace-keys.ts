@@ -314,6 +314,7 @@ export const PLANNING_WORKSPACE_KEYS = [
   'setTaskRunModel',
   'setTranscriptSessionId',
   'setWontDoTargets',
+  'setWorkItemChecklistItemChecked',
   'setWorkspaceView',
   'startIteration',
   'startWorkItemAgent',
