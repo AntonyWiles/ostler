@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { act, render, screen } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ProjectStateUpdate, ProjectUsage, RendererConfig } from '@shared/ostler-api'
 import {
   canPlanAndSplit,
@@ -13,6 +13,7 @@ import {
   viewContext,
   type Features
 } from '@renderer/navigation/features'
+import { clearProjectTabPrefs, writeTabPrefs } from '@renderer/navigation/tab-prefs'
 import { installOstlerApi, RENDERER_DEFAULT_CONFIG } from '../fixtures/ostler-api'
 
 function config(agents: boolean, ai: boolean): RendererConfig {
@@ -169,5 +170,33 @@ describe('where To triage is offered', () => {
     } finally {
       vi.useRealTimers()
     }
+  })
+})
+
+describe('saved tab choices in the view context', () => {
+  const loaded: Features = { agents: false, ai: false, loaded: true }
+
+  beforeEach(() => {
+    window.localStorage.clear()
+  })
+
+  it('gives a project its own saved choice, and the all-projects one otherwise', () => {
+    writeTabPrefs('global', { pinned: ['someday'], unpinned: [] })
+    writeTabPrefs({ projectId: 'p1' }, { pinned: [], unpinned: ['board'] })
+
+    expect(viewContext(loaded, { id: 'p1', path: null }).tabPrefs).toEqual({
+      pinned: [],
+      unpinned: ['board']
+    })
+    expect(viewContext(loaded, { id: 'p2', path: null }).tabPrefs).toEqual({
+      pinned: ['someday'],
+      unpinned: []
+    })
+
+    clearProjectTabPrefs('p1')
+    expect(viewContext(loaded, { id: 'p1', path: null }).tabPrefs).toEqual({
+      pinned: ['someday'],
+      unpinned: []
+    })
   })
 })

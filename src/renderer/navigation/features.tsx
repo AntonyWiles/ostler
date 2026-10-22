@@ -8,7 +8,7 @@ import type {
 import { isAiConfigured } from '@shared/ai-configured'
 import { projectFolder } from '@shared/project-folder'
 import type { ViewContext } from './registry'
-import { useTabPrefs } from './tab-prefs'
+import { effectiveTabPrefs, useTabPrefs } from './tab-prefs'
 
 /**
  * The feature switches every view's `isAvailable` reads (information-
@@ -172,7 +172,8 @@ export function viewContext(features: Features, project?: ViewProject | null): V
     agents: features.agents,
     ai: features.ai,
     ...(triage === undefined ? {} : { triage }),
-    ...(uses === undefined ? {} : { uses })
+    ...(uses === undefined ? {} : { uses }),
+    tabPrefs: effectiveTabPrefs(project?.id ?? undefined)
   }
 }
 

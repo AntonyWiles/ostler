@@ -409,7 +409,11 @@
     "planTasks": "Plan several tasks",
     "findReplace": "Find and replace…",
     "moreViews": "More views",
-    "moreViewsMenu": "More views for this project"
+    "moreViewsMenu": "More views for this project",
+    "tabsGroup": "Tabs",
+    "tabsApplyTo": "Tabs apply to",
+    "tabsAllProjects": "All projects",
+    "tabsThisProject": "This project only"
   },
   "boardTab": {
     "generating": "Generating…",

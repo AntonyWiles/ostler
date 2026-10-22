@@ -15,6 +15,7 @@ import {
   useViewContext
 } from '../../navigation/features'
 import {
+  allProjectViews,
   openableProjectViews,
   projectTabs,
   projectViewDescription,
@@ -22,6 +23,12 @@ import {
   projectViewToOpen,
   type ProjectViewId
 } from '../../navigation/registry'
+import {
+  clearProjectTabPrefs,
+  effectiveTabPrefs,
+  readProjectTabPrefs,
+  writeTabPrefs
+} from '../../navigation/tab-prefs'
 import { homePath, parseAppPath, projectPath } from '../../navigation/paths'
 import { readLastView, writeLastView, writeLastProject } from '../../navigation/last-view'
 import { useAppCommands } from '../../shell/app-commands'
@@ -329,10 +336,69 @@ function Workspace({
   })
   const overflowItems = tabRow.filter((entry) => !fits.includes(entry.id)).map(viewItem)
   const otherViewItems = moreViews.filter((entry) => entry.id !== current.id).map(viewItem)
-  const moreViewItems: MenuEntry[] =
+  const viewParts: MenuEntry[] =
     overflowItems.length > 0 && otherViewItems.length > 0
       ? [...overflowItems, { type: 'separator' }, ...otherViewItems]
       : [...overflowItems, ...otherViewItems]
+  // The Tabs checklist: every offered view, ticked when it has a tab. Ticking
+  // pins it to the tab row, unticking moves it to More. Saved for this project
+  // only once the project has its own choice, else for all projects.
+  // `wasChecked`: whether the view had a tab before this click.
+  const setTabChecked = (id: ProjectViewId, wasChecked: boolean) => {
+    const prefs = effectiveTabPrefs(projectId) ?? { pinned: [], unpinned: [] }
+    const pinned = prefs.pinned.filter((pinnedId) => pinnedId !== id)
+    const unpinned = prefs.unpinned.filter((unpinnedId) => unpinnedId !== id)
+    if (wasChecked) unpinned.push(id)
+    else pinned.push(id)
+    const scope = readProjectTabPrefs(projectId) !== null ? { projectId } : 'global'
+    writeTabPrefs(scope, { pinned, unpinned })
+  }
+  const offeredIds = new Set(allProjectViews(ctx).map((entry) => entry.id))
+  const tabChoices = openable
+    .filter((entry) => offeredIds.has(entry.id))
+    .map((entry): MenuItem => {
+      const checked = tabs.some((tab) => tab.id === entry.id)
+      return {
+        label: entry.label,
+        icon: entry.icon,
+        checked,
+        checkKind: 'checkbox',
+        onSelect: () => setTabChecked(entry.id, checked)
+      }
+    })
+  const ownPrefs = readProjectTabPrefs(projectId)
+  const moreViewItems: MenuEntry[] = [
+    ...viewParts,
+    ...(viewParts.length > 0 ? [{ type: 'separator' as const }] : []),
+    {
+      type: 'group',
+      label: t('navigation:projectWorkspace.tabsGroup'),
+      items: tabChoices
+    },
+    { type: 'separator' },
+    {
+      type: 'group',
+      label: t('navigation:projectWorkspace.tabsApplyTo'),
+      items: [
+        {
+          label: t('navigation:projectWorkspace.tabsAllProjects'),
+          checked: ownPrefs === null,
+          checkKind: 'radio',
+          onSelect: () => clearProjectTabPrefs(projectId)
+        },
+        {
+          label: t('navigation:projectWorkspace.tabsThisProject'),
+          checked: ownPrefs !== null,
+          checkKind: 'radio',
+          onSelect: () =>
+            writeTabPrefs(
+              { projectId },
+              effectiveTabPrefs(projectId) ?? { pinned: [], unpinned: [] }
+            )
+        }
+      ]
+    }
+  ]
 
   // Remember the view, and put a usable view in the path: a bare project
   // link gets its last view, and a view that is not available here (Files
@@ -662,23 +728,21 @@ function Workspace({
           value={current.id}
           onChange={setView}
           trailing={
-            moreViewItems.length > 0 ? (
-              <Menu
-                label={t('navigation:projectWorkspace.moreViewsMenu')}
-                placement="bottom-end"
-                items={moreViewItems}
-                renderTrigger={(props) => (
-                  <button
-                    {...props}
-                    type="button"
-                    className="ui-tabs__tab ostler-workspace-tabs__more"
-                  >
-                    {t('navigation:projectWorkspace.moreViews')}
-                    <Icon icon={ChevronDown} />
-                  </button>
-                )}
-              />
-            ) : undefined
+            <Menu
+              label={t('navigation:projectWorkspace.moreViewsMenu')}
+              placement="bottom-end"
+              items={moreViewItems}
+              renderTrigger={(props) => (
+                <button
+                  {...props}
+                  type="button"
+                  className="ui-tabs__tab ostler-workspace-tabs__more"
+                >
+                  {t('navigation:projectWorkspace.moreViews')}
+                  <Icon icon={ChevronDown} />
+                </button>
+              )}
+            />
           }
           items={shownTabs.map((entry) => ({
             value: entry.id,
