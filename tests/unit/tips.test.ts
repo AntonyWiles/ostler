@@ -6,7 +6,6 @@ import { MAX_DISMISSED_TIPS, normalizeTipsSettings } from '../../src/shared/tips
 import {
   labelBeside,
   placeTip,
-  POINTER_PAD,
   separateLabels,
   TIP_GAP,
   TIP_MARGIN
@@ -132,7 +131,7 @@ describe('highlight labels', () => {
     const heading = { top: 250, left: 100, width: 200, height: 35 }
     const spot = labelBeside(heading, tipRect, viewport, 90)
     expect(spot.x).toBe(200)
-    expect(spot.y).toBeLessThan(250 - POINTER_PAD)
+    expect(spot.y).toBeLessThan(250)
   })
 
   it('go below when above would cover the tip or leave the window', () => {
@@ -142,6 +141,16 @@ describe('highlight labels', () => {
     expect(labelBeside(search, tip, viewport, 140).y).toBeGreaterThan(search.top + search.height)
     const top = { top: 4, left: 100, width: 80, height: 30 }
     expect(labelBeside(top, tipRect, viewport, 80).y).toBeGreaterThan(34)
+  })
+
+  it('go beside the control when above leaves the window and below covers the tip', () => {
+    // A button in the header, its tip just under it.
+    const button = { top: 8, left: 900, width: 100, height: 28 }
+    const tip = { top: 46, left: 760, width: 320, height: 160 }
+    const spot = labelBeside(button, tip, viewport, 80)
+    expect(spot.side).toBe('left')
+    expect(spot.x + 40).toBeLessThanOrEqual(button.left)
+    expect(spot.y).toBe(22)
   })
 
   it('keep labels from landing on each other', () => {

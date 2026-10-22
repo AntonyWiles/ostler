@@ -101,35 +101,44 @@ export interface Point {
   y: number
 }
 
-/** How far a ring stands off what it marks: close enough to read as its outline. */
-export const POINTER_PAD = 3
-
-/** A label's height, and how far it tucks over the ring it belongs to, so the two read as one. */
+/** A label's height, and the room between it and its control: its notch, pointing at the border. */
 const LABEL_HEIGHT = 22
-const LABEL_OVERLAP = 2
+const LABEL_GAP = 4
 
-/** A label's spot, and which side of its ring it sits on (its notch points the other way). */
+/** A label's spot, and which side of its control it sits on (its notch points the other way). */
 export interface LabelSpot extends Point {
-  side?: 'above' | 'below'
+  side?: 'above' | 'below' | 'left' | 'right'
 }
 
 /**
- * Where a highlight's label goes: centred on the top edge of the ring round
- * what it names, like a tab, or on its bottom edge when there is no room above
- * or it would sit on the tip itself. `ring` is the ring's box, not the control's.
+ * Where a highlight's label goes: centred just above the control it names,
+ * its notch touching the control's border; else just below, then to its
+ * left or right, whichever first stays in the window and off the tip itself.
  */
-export function labelBeside(ring: Rect, tip: Rect, viewport: Viewport, width: number): LabelSpot {
-  const x = ring.left + ring.width / 2
-  const reach = LABEL_HEIGHT / 2 - LABEL_OVERLAP
-  const above: LabelSpot = { x, y: ring.top - reach, side: 'above' }
-  const below: LabelSpot = { x, y: ring.top + ring.height + reach, side: 'below' }
-  const fitsAbove = above.y >= (viewport.top ?? 0) + LABEL_HEIGHT
+export function labelBeside(target: Rect, tip: Rect, viewport: Viewport, width: number): LabelSpot {
+  const x = target.left + target.width / 2
+  const y = target.top + target.height / 2
+  const reach = LABEL_HEIGHT / 2 + LABEL_GAP
+  const across = width / 2 + LABEL_GAP
+  const above: LabelSpot = { x, y: target.top - reach, side: 'above' }
+  const below: LabelSpot = { x, y: target.top + target.height + reach, side: 'below' }
+  const candidates: LabelSpot[] = [
+    above,
+    below,
+    { x: target.left - across, y, side: 'left' },
+    { x: target.left + target.width + across, y, side: 'right' }
+  ]
+  const inWindow = (spot: Point) =>
+    spot.y - LABEL_HEIGHT / 2 >= (viewport.top ?? 0) + LABEL_HEIGHT / 2 &&
+    spot.y + LABEL_HEIGHT / 2 <= viewport.height &&
+    spot.x - width / 2 >= 0 &&
+    spot.x + width / 2 <= viewport.width
   const onTip = (spot: Point) =>
     spot.x + width / 2 > tip.left &&
     spot.x - width / 2 < tip.left + tip.width &&
     spot.y + LABEL_HEIGHT / 2 > tip.top &&
     spot.y - LABEL_HEIGHT / 2 < tip.top + tip.height
-  return fitsAbove && !onTip(above) ? above : below
+  return candidates.find((spot) => inWindow(spot) && !onTip(spot)) ?? below
 }
 
 /** Moves labels that would overlap down until none do, in order. `widths` are their widths. */

@@ -214,49 +214,29 @@
   border-radius: var(--radius-control);
 }
 
-/* The ring around what the tip explains: it glows softly a few times, then holds. It never takes a click.
-   The ring, highlights, ghost and labels get their z-index inline: the layer their control is in; a ring
-   gets its box and corners inline too, from the control's own (outline.ts), so it hugs its shape. */
-.ostler-coachmark-ring {
-  position: fixed;
-  border: var(--focus-ring-width) solid var(--color-accent);
-  border-radius: var(--radius-md);
-  box-shadow: 0 0 0 4px var(--color-accent-subtle);
-  pointer-events: none;
-  animation:
-    ostler-coachmark-in var(--motion-normal) var(--ease-standard),
-    ostler-tip-breathe 2400ms var(--ease-standard) var(--motion-normal) 3;
+/* What the tip explains, and what to click or drag: the control's own edge turns the accent colour.
+   Drawn inside its box, over its own border, so it has the control's exact shape and is cut off,
+   scrolled and covered exactly as the control is (outline.ts sets data-tip-mark). Doubled to win
+   over a control's own outline rules; its own focus ring still shows when it has focus. */
+:root [data-tip-mark][data-tip-mark]:not(:focus-visible) {
+  outline: var(--focus-ring-width) solid var(--color-accent);
+  outline-offset: calc(var(--focus-ring-width) * -1);
+  animation: ostler-tip-mark 1600ms var(--ease-standard) 3;
 }
 
-/* What to click: the same ring, with a soft ripple spreading from it now and then. */
-.ostler-tip-highlight {
-  position: fixed;
-  border: var(--focus-ring-width) solid var(--color-accent);
-  border-radius: var(--radius-md);
-  box-shadow: 0 0 0 4px var(--color-accent-subtle);
-  pointer-events: none;
-  animation: ostler-coachmark-in var(--motion-normal) var(--ease-standard);
+/* A control filled with the accent (a primary button): its edge in the fill's text colour, just
+   inside, so the mark shows against the fill. */
+:root .ui-button--primary[data-tip-mark][data-tip-mark]:not(:focus-visible),
+:root .ui-button--danger[data-tip-mark][data-tip-mark]:not(:focus-visible) {
+  outline-color: var(--color-accent-contrast);
+  outline-offset: calc(var(--focus-ring-width) * -2);
+  animation: none;
 }
 
-.ostler-tip-highlight::after {
-  content: '';
-  position: absolute;
-  inset: calc(var(--focus-ring-width) * -1);
-  border: var(--focus-ring-width) solid var(--color-accent);
-  border-radius: inherit;
-  opacity: 0;
-  animation: ostler-tip-ripple 2400ms var(--ease-standard) 400ms 4;
-}
-
-/* Where a drag can go: a dashed outline on a light wash, holding still. */
-.ostler-tip-highlight.is-drop {
-  border-style: dashed;
-  background: var(--color-accent-subtle);
-  box-shadow: none;
-}
-
-.ostler-tip-highlight.is-drop::after {
-  content: none;
+/* Where a drag can go: the same edge, dashed. */
+:root [data-tip-mark='drop'][data-tip-mark]:not(:focus-visible) {
+  outline-style: dashed;
+  animation: none;
 }
 
 /* A faint copy of what to drag, gliding to where it can go and fading, a few times over. */
@@ -288,16 +268,30 @@
   animation: ostler-tip-label-in var(--motion-slow) var(--ease-standard);
 }
 
-/* The label's notch: a small point toward the ring it sits on, so the two read as one mark. */
+/* The label's notch: a small point toward the control it names, touching its marked edge. */
 .ostler-tip-label--above::after,
-.ostler-tip-label--below::after {
+.ostler-tip-label--below::after,
+.ostler-tip-label--left::after,
+.ostler-tip-label--right::after {
   content: '';
   position: absolute;
+  background: inherit;
+}
+
+.ostler-tip-label--above::after,
+.ostler-tip-label--below::after {
   left: 50%;
   width: 8px;
   height: 4px;
-  background: inherit;
   transform: translateX(-50%);
+}
+
+.ostler-tip-label--left::after,
+.ostler-tip-label--right::after {
+  top: 50%;
+  width: 4px;
+  height: 8px;
+  transform: translateY(-50%);
 }
 
 .ostler-tip-label--above::after {
@@ -308,6 +302,16 @@
 .ostler-tip-label--below::after {
   bottom: 100%;
   clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+
+.ostler-tip-label--left::after {
+  left: 100%;
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+}
+
+.ostler-tip-label--right::after {
+  right: 100%;
+  clip-path: polygon(100% 0, 100% 100%, 0 50%);
 }
 
 @keyframes ostler-coachmark-in {
@@ -321,25 +325,14 @@
   }
 }
 
-@keyframes ostler-tip-breathe {
+/* A gentle pulse of the marked edge, a few times, then it holds. */
+@keyframes ostler-tip-mark {
   0%,
   100% {
-    box-shadow: 0 0 0 4px var(--color-accent-subtle);
+    outline-color: var(--color-accent);
   }
   50% {
-    box-shadow: 0 0 0 9px var(--color-accent-subtle);
-  }
-}
-
-@keyframes ostler-tip-ripple {
-  0% {
-    opacity: 0.7;
-    transform: scale(1);
-  }
-  60%,
-  100% {
-    opacity: 0;
-    transform: scale(1.12);
+    outline-color: var(--color-accent-subtle);
   }
 }
 
@@ -373,11 +366,9 @@
   }
 }
 
-/* With reduced motion, rings and labels simply appear, and a drag shows only where it can go. */
+/* With reduced motion, marks and labels simply appear, and a drag shows only where it can go. */
 @media (prefers-reduced-motion: reduce) {
-  .ostler-coachmark-ring,
-  .ostler-tip-highlight,
-  .ostler-tip-highlight::after,
+  :root [data-tip-mark][data-tip-mark],
   .ostler-tip-label {
     animation: none;
   }
@@ -391,9 +382,9 @@
   .ostler-coachmark__arrow {
     border-color: CanvasText;
   }
-  .ostler-coachmark-ring,
-  .ostler-tip-highlight,
-  .ostler-tip-highlight::after,
+  :root [data-tip-mark][data-tip-mark]:not(:focus-visible) {
+    outline-color: Highlight;
+  }
   .ostler-tip-ghost {
     border-color: Highlight;
   }
@@ -408,8 +399,7 @@
     background: Canvas;
     color: CanvasText;
   }
-  .ostler-tip-label--above::after,
-  .ostler-tip-label--below::after {
+  .ostler-tip-label::after {
     background: CanvasText;
   }
 }

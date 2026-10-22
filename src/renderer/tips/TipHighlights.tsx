@@ -3,12 +3,11 @@ import { overlayViewport } from '../ui/overlay/layer'
 import type { Rect } from '../ui/overlay/position'
 import { cx } from '../ui/cx'
 import { labelBeside, separateLabels, type Point } from './placement'
-import type { Outline } from './outline'
 
-/** One highlight as measured on screen: the rings round what to click or drag and where a drag goes, and its words. */
+/** One highlight as measured on screen: what to click or drag, where a drag goes, and its words. */
 export interface HighlightMark {
-  from: Outline
-  to: Outline | null
+  from: Rect
+  to: Rect | null
   label: string
   /** The z-index to draw at: just above the layer the control is in, so a menu opened over it covers it. */
   layer: string
@@ -17,16 +16,6 @@ export interface HighlightMark {
 /** A label's width, near enough to keep two apart: caption text plus its padding. */
 function labelWidth(text: string): number {
   return text.length * 6.6 + 18
-}
-
-export function ringStyle(ring: Outline): CSSProperties {
-  return {
-    top: ring.top,
-    left: ring.left,
-    width: ring.width,
-    height: ring.height,
-    borderRadius: ring.radius
-  }
 }
 
 /** Keeps a label whole inside the window. */
@@ -53,12 +42,11 @@ function ghostStyle(from: Rect, to: Rect): CSSProperties {
 }
 
 /**
- * What a tip is about, marked where it is: a ring that pulses softly round
- * each control to click, with a word or two beside it, and for a drag a
- * dashed outline where it can go and a faint copy gliding there. No lines:
- * the rings and labels sit on the controls themselves. Decorative (the tip's
- * text says the same, so assistive tech skips them), and they take no clicks.
- * With reduced motion, everything holds still.
+ * The words beside what to click or drag (whose own borders are already
+ * marked, `outline.ts`): a label on the control's edge, and for a drag a faint
+ * copy gliding to where it can go. Decorative (the tip's text says the same,
+ * so assistive tech skips them), and they take no clicks. With reduced motion,
+ * everything holds still.
  */
 export function TipHighlights({ tip, marks }: { tip: Rect; marks: readonly HighlightMark[] }) {
   const viewport = overlayViewport()
@@ -72,26 +60,16 @@ export function TipHighlights({ tip, marks }: { tip: Rect; marks: readonly Highl
     <>
       {marks.map((mark, index) => (
         <div key={`marks-${index}`} aria-hidden="true">
-          <div
-            className="ostler-tip-highlight"
-            style={{ ...ringStyle(mark.from), zIndex: mark.layer }}
-          />
           {mark.to && (
-            <>
-              <div
-                className="ostler-tip-highlight is-drop"
-                style={{ ...ringStyle(mark.to), zIndex: mark.layer }}
-              />
-              <div
-                className="ostler-tip-ghost"
-                style={{ ...ghostStyle(mark.from, mark.to), zIndex: mark.layer }}
-              />
-            </>
+            <div
+              className="ostler-tip-ghost"
+              style={{ ...ghostStyle(mark.from, mark.to), zIndex: mark.layer }}
+            />
           )}
           <span
             className={cx(
               'ostler-tip-label',
-              // A label pushed off its ring by another has nothing to point at.
+              // A label pushed off its control by another has nothing to point at.
               spots[index].y === unmoved[index].y && `ostler-tip-label--${spots[index].side}`
             )}
             style={{ ...labelStyle(spots[index], widths[index]), zIndex: mark.layer }}

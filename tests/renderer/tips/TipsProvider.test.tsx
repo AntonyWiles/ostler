@@ -236,14 +236,16 @@ describe('tips and the tour', () => {
     })
     await wait(TIP_DELAY_MS + 700)
     expect(screen.getByRole('region', { name: /drag to move a task on/i })).toBeTruthy()
-    // The card is highlighted, the next column outlined, and a faint copy glides between them.
+    // The card's own edge is marked, the next column's too, and a faint copy glides between them.
     await wait(300)
     expect(screen.getByText('Drag to the next column')).toBeTruthy()
-    expect(document.querySelector('.ostler-tip-highlight:not(.is-drop)')).not.toBeNull()
-    expect(document.querySelector('.ostler-tip-highlight.is-drop')).not.toBeNull()
+    expect(document.querySelector('[data-tip-mark="click"]')).not.toBeNull()
+    expect(document.querySelector('[data-tip-mark="drop"]')).not.toBeNull()
     expect(document.querySelector('.ostler-tip-ghost')).not.toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Got it' }))
     await wait(50)
+    // Closing the tip takes its marks off the page.
+    expect(document.querySelector('[data-tip-mark]')).toBeNull()
     expect(screen.queryByRole('region', { name: /drag to move a task on/i })).toBeNull()
     expect(updateConfig).not.toHaveBeenCalledWith({
       ui: { tips: { enabled: true, dismissed: ['tour:sample', 'tip:board-drag'] } }

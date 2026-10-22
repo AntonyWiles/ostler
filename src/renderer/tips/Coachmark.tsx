@@ -18,8 +18,8 @@ import { t } from '@shared/i18n'
 import { layerOf, overlayViewport } from '../ui/overlay/layer'
 import { placeTip, type TipPosition, type TipSide } from './placement'
 import type { TipPointer } from './catalog'
-import { ringStyle, TipHighlights, type HighlightMark } from './TipHighlights'
-import { outlineOf, type Outline } from './outline'
+import { TipHighlights, type HighlightMark } from './TipHighlights'
+import { applyMarks, clearMarks, shapeOf, type TipMark } from './outline'
 import './Coachmark.css'
 
 export interface CoachmarkStepper {
@@ -92,10 +92,15 @@ function isCovered(element: Element): boolean {
 }
 
 /**
- * Where each pointer's control is now; one whose control is not on the page,
- * or is hidden under a menu or dialog, is left out.
+ * What each pointer marks now: its control (and for a drag, where it can go),
+ * each added to `marked` with how it is marked, and the label and ghost to
+ * draw beside it. One whose control is not on the page, or is hidden under a
+ * menu or dialog, is left out.
  */
-function measurePointers(pointers: readonly TipPointer[]): HighlightMark[] {
+function measurePointers(
+  pointers: readonly TipPointer[],
+  marked: Map<Element, TipMark>
+): HighlightMark[] {
   const marks: HighlightMark[] = []
   for (const pointer of pointers) {
     const from = pointer.find()
@@ -103,9 +108,13 @@ function measurePointers(pointers: readonly TipPointer[]): HighlightMark[] {
     const to = pointer.to ? pointer.to(from) : null
     // A drag with nowhere to go says nothing: leave it out rather than mark nothing.
     if (pointer.to && !to) continue
+    const fromShape = shapeOf(from)
+    const toShape = to ? shapeOf(to) : null
+    marked.set(fromShape, 'click')
+    if (toShape) marked.set(toShape, 'drop')
     marks.push({
-      from: outlineOf(from),
-      to: to ? outlineOf(to) : null,
+      from: rectOf(fromShape),
+      to: toShape ? rectOf(toShape) : null,
       label: pointer.label(),
       layer: layerFor(from)
     })
@@ -114,9 +123,9 @@ function measurePointers(pointers: readonly TipPointer[]): HighlightMark[] {
 }
 
 /**
- * A small note beside the element it explains, with an arrow pointing at it
- * and a softly glowing ring around it; what to click or drag gets a highlight
- * of its own (`TipHighlights`). Not modal: the window stays usable, nothing is
+ * A small note beside the element it explains, with an arrow pointing at it;
+ * that element's own border turns the accent colour, and so does that of what
+ * to click or drag, which also gets a label (`TipHighlights`). Not modal: the window stays usable, nothing is
  * dimmed, and it never takes focus unless the person started a walkthrough.
  * It is a labelled landmark, so a screen reader can find it, and Escape (from
  * inside) or the X closes it.
@@ -140,35 +149,31 @@ export function Coachmark({
   const panelRef = useRef<HTMLDivElement | null>(null)
   const primaryRef = useRef<HTMLButtonElement | null>(null)
   const [anchor, setAnchor] = useState(() => rectOf(target))
-  const [outline, setOutline] = useState<Outline>(() => outlineOf(target))
   const [position, setPosition] = useState<TipPosition | null>(null)
   const [size, setSize] = useState({ width: 0, height: 0 })
   const [marks, setMarks] = useState<HighlightMark[]>([])
-  const [targetCovered, setTargetCovered] = useState(false)
   const [targetLayer, setTargetLayer] = useState(() => layerFor(target))
 
-  // Follow the target: scrolling, resizing and anything that moves it.
+  // Follow the target: scrolling, resizing and anything that moves it. What the
+  // tip is about, and what to click or drag, are marked by their own borders.
   useEffect(() => {
     let last: ReturnType<typeof rectOf> | null = null
     let lastMarks = ''
+    let marked = new Map<Element, TipMark>()
     const measure = () => {
+      const wanted = new Map<Element, TipMark>()
+      if (target.isConnected) wanted.set(shapeOf(target), 'target')
       if (pointers) {
-        const nextMarks = measurePointers(pointers)
+        const nextMarks = measurePointers(pointers, wanted)
         const key = JSON.stringify(nextMarks)
         if (key !== lastMarks) {
           lastMarks = key
           setMarks(nextMarks)
         }
       }
+      marked = applyMarks(marked, wanted)
       if (!target.isConnected) return
-      setTargetCovered(isCovered(target))
       setTargetLayer(layerFor(target))
-      const nextOutline = outlineOf(target)
-      setOutline((current) =>
-        sameRect(current, nextOutline) && current.radius === nextOutline.radius
-          ? current
-          : nextOutline
-      )
       const next = rectOf(target)
       if (sameRect(last, next)) return
       last = next
@@ -182,6 +187,7 @@ export function Coachmark({
       window.clearInterval(timer)
       window.removeEventListener('resize', measure)
       window.removeEventListener('scroll', measure, true)
+      clearMarks(marked)
     }
   }, [target, pointers])
 
@@ -234,21 +240,15 @@ export function Coachmark({
     ? {
         top: position.top,
         left: position.left,
-        // The card sits in its target's layer, like the ring: a menu or dialog opened later covers it.
+        // The card sits in its target's layer: a menu or dialog opened later covers it.
         zIndex: targetLayer,
         ['--tip-arrow' as string]: `${position.arrow}px`
       }
     : { top: 0, left: 0, visibility: 'hidden' }
-  const ring: CSSProperties = { ...ringStyle(outline), zIndex: targetLayer }
   const last = stepper ? stepper.index === stepper.count - 1 : false
-  // When the thing to click is the target itself, its highlight is ring enough.
-  const targetMarked = marks.some((mark) => sameRect(mark.from, outline))
 
   return (
     <Portal>
-      {!targetMarked && !targetCovered && (
-        <div className="ostler-coachmark-ring" style={ring} aria-hidden="true" />
-      )}
       {marks.length > 0 && position && (
         <TipHighlights
           tip={{ top: position.top, left: position.left, width: size.width, height: size.height }}

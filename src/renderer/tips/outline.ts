@@ -1,97 +1,69 @@
-import type { Rect } from '../ui/overlay/position'
-import { overlayViewport } from '../ui/overlay/layer'
-import { POINTER_PAD } from './placement'
-
-/** A ring drawn round a control: where it goes and how round its corners are. */
-export interface Outline extends Rect {
-  radius: number
-}
-
-function intersect(a: Rect, b: Rect): Rect {
-  const left = Math.max(a.left, b.left)
-  const top = Math.max(a.top, b.top)
-  const right = Math.min(a.left + a.width, b.left + b.width)
-  const bottom = Math.min(a.top + a.height, b.top + b.height)
-  return { left, top, width: Math.max(0, right - left), height: Math.max(0, bottom - top) }
-}
-
-function contains(outer: Rect, inner: Rect): boolean {
-  return (
-    inner.left >= outer.left - 0.5 &&
-    inner.top >= outer.top - 0.5 &&
-    inner.left + inner.width <= outer.left + outer.width + 0.5 &&
-    inner.top + inner.height <= outer.top + outer.height + 0.5
-  )
-}
-
 /**
- * The part of the window a ring round `element` can be seen in: the window
- * below the title bar, cut down by every ancestor that clips what overflows
- * it (a dialog, a scrolling list).
+ * How a tip marks a control: by turning the control's own border the accent
+ * colour (`data-tip-mark`, styled in Coachmark.css), not by drawing a ring over
+ * the page. The mark then has the control's exact shape and is cut off, scrolled
+ * and covered exactly as the control is.
  */
-function visibleArea(element: Element): Rect {
-  const viewport = overlayViewport()
-  const top = viewport.top ?? 0
-  let area: Rect = { top, left: 0, width: viewport.width, height: viewport.height - top }
-  for (
-    let node = element.parentElement;
-    node && node !== document.body;
-    node = node.parentElement
-  ) {
-    const style = getComputedStyle(node)
-    if (style.overflowX !== 'visible' || style.overflowY !== 'visible') {
-      area = intersect(area, node.getBoundingClientRect())
-    }
-  }
-  return area
-}
 
-/** Whether `inner` fills `outer`, give or take a pixel or two. */
+export type TipMark = 'target' | 'click' | 'drop'
+
+const ATTRIBUTE = 'data-tip-mark'
+
+/** Whether `inner` fills `outer`: inside it, with at most a few pixels to spare on each side. */
 function fills(outer: DOMRect, inner: DOMRect): boolean {
+  const spare = 4
   return (
-    Math.abs(outer.left - inner.left) <= 2 &&
-    Math.abs(outer.top - inner.top) <= 2 &&
-    Math.abs(outer.right - inner.right) <= 2 &&
-    Math.abs(outer.bottom - inner.bottom) <= 2
+    inner.left >= outer.left - 1 &&
+    inner.top >= outer.top - 1 &&
+    inner.right <= outer.right + 1 &&
+    inner.bottom <= outer.bottom + 1 &&
+    inner.left - outer.left <= spare &&
+    inner.top - outer.top <= spare &&
+    outer.right - inner.right <= spare &&
+    outer.bottom - inner.bottom <= spare
+  )
+}
+
+function cornerOf(element: Element): number {
+  return parseFloat(getComputedStyle(element).borderTopLeftRadius) || 0
+}
+
+/**
+ * The element whose border shows the mark: the element itself, or, for a plain
+ * square wrapper, the rounded control that fills it (a status menu's select
+ * inside its box), so the mark is the shape the person sees.
+ */
+export function shapeOf(element: Element): Element {
+  if (cornerOf(element) > 0) return element
+  const box = element.getBoundingClientRect()
+  // Any depth: wrappers nest (a field round a select round its box). Only one that fills
+  // the box counts, so content inside the control never takes the mark.
+  return (
+    Array.from(element.querySelectorAll('*')).find(
+      (child) => fills(box, child.getBoundingClientRect()) && cornerOf(child) > 0
+    ) ?? element
   )
 }
 
 /**
- * The element's corner radius in pixels: a pill stays a pill, a square stays
- * square. A plain wrapper takes the corners of the control that fills it (a
- * status menu's rounded select inside its square box).
+ * Keeps marks on exactly the elements given: marks new ones, clears ones no
+ * longer wanted. Returns what is marked now, to pass back on the next call;
+ * `clearMarks` takes them all off.
  */
-function radiusOf(element: Element): number {
-  const box = element.getBoundingClientRect()
-  const cornerOf = (shape: Element) => parseFloat(getComputedStyle(shape).borderTopLeftRadius) || 0
-  let radius = cornerOf(element)
-  if (radius === 0) {
-    // A few levels down is plenty: past that it is content, not the control's own shape.
-    const inner = Array.from(element.querySelectorAll(':scope > *, :scope > * > *')).find(
-      (child) => fills(box, child.getBoundingClientRect()) && cornerOf(child) > 0
-    )
-    if (inner) radius = cornerOf(inner)
+export function applyMarks(
+  previous: ReadonlyMap<Element, TipMark>,
+  next: ReadonlyMap<Element, TipMark>
+): Map<Element, TipMark> {
+  for (const element of previous.keys()) {
+    if (!next.has(element)) element.removeAttribute(ATTRIBUTE)
   }
-  return Math.min(radius, box.height / 2, box.width / 2)
+  for (const [element, mark] of next) {
+    // Set every time: a re-render that replaced the element's attributes loses nothing for long.
+    if (element.getAttribute(ATTRIBUTE) !== mark) element.setAttribute(ATTRIBUTE, mark)
+  }
+  return new Map(next)
 }
 
-/**
- * Where to draw the ring round `element` so it hugs it: just outside, with the
- * element's own corners grown by the gap. When that would spill past an edge
- * that cuts it off (a dialog's side, the title bar), the ring is drawn just
- * inside the element instead, so it is never cut in half or left floating
- * outside what it marks.
- */
-export function outlineOf(element: Element, pad = POINTER_PAD): Outline {
-  const box = element.getBoundingClientRect()
-  const radius = radiusOf(element)
-  const outside = {
-    top: box.top - pad,
-    left: box.left - pad,
-    width: box.width + pad * 2,
-    height: box.height + pad * 2
-  }
-  const area = visibleArea(element)
-  if (contains(area, outside)) return { ...outside, radius: radius + pad }
-  return { ...intersect(area, box), radius }
+export function clearMarks(marked: ReadonlyMap<Element, TipMark>): void {
+  for (const element of marked.keys()) element.removeAttribute(ATTRIBUTE)
 }
