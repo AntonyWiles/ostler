@@ -18,7 +18,8 @@ import { t } from '@shared/i18n'
 import { layerOf, overlayViewport } from '../ui/overlay/layer'
 import { placeTip, type TipPosition, type TipSide } from './placement'
 import type { TipPointer } from './catalog'
-import { TipHighlights, type HighlightMark } from './TipHighlights'
+import { ringStyle, TipHighlights, type HighlightMark } from './TipHighlights'
+import { outlineOf, type Outline } from './outline'
 import './Coachmark.css'
 
 export interface CoachmarkStepper {
@@ -103,8 +104,8 @@ function measurePointers(pointers: readonly TipPointer[]): HighlightMark[] {
     // A drag with nowhere to go says nothing: leave it out rather than mark nothing.
     if (pointer.to && !to) continue
     marks.push({
-      from: rectOf(from),
-      to: to ? rectOf(to) : null,
+      from: outlineOf(from),
+      to: to ? outlineOf(to) : null,
       label: pointer.label(),
       layer: layerFor(from)
     })
@@ -139,6 +140,7 @@ export function Coachmark({
   const panelRef = useRef<HTMLDivElement | null>(null)
   const primaryRef = useRef<HTMLButtonElement | null>(null)
   const [anchor, setAnchor] = useState(() => rectOf(target))
+  const [outline, setOutline] = useState<Outline>(() => outlineOf(target))
   const [position, setPosition] = useState<TipPosition | null>(null)
   const [size, setSize] = useState({ width: 0, height: 0 })
   const [marks, setMarks] = useState<HighlightMark[]>([])
@@ -161,6 +163,12 @@ export function Coachmark({
       if (!target.isConnected) return
       setTargetCovered(isCovered(target))
       setTargetLayer(layerFor(target))
+      const nextOutline = outlineOf(target)
+      setOutline((current) =>
+        sameRect(current, nextOutline) && current.radius === nextOutline.radius
+          ? current
+          : nextOutline
+      )
       const next = rectOf(target)
       if (sameRect(last, next)) return
       last = next
@@ -231,16 +239,10 @@ export function Coachmark({
         ['--tip-arrow' as string]: `${position.arrow}px`
       }
     : { top: 0, left: 0, visibility: 'hidden' }
-  const ring: CSSProperties = {
-    top: anchor.top - 4,
-    left: anchor.left - 4,
-    width: anchor.width + 8,
-    height: anchor.height + 8,
-    zIndex: targetLayer
-  }
+  const ring: CSSProperties = { ...ringStyle(outline), zIndex: targetLayer }
   const last = stepper ? stepper.index === stepper.count - 1 : false
   // When the thing to click is the target itself, its highlight is ring enough.
-  const targetMarked = marks.some((mark) => sameRect(mark.from, anchor))
+  const targetMarked = marks.some((mark) => sameRect(mark.from, outline))
 
   return (
     <Portal>

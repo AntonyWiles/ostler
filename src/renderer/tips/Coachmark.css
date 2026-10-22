@@ -215,7 +215,8 @@
 }
 
 /* The ring around what the tip explains: it glows softly a few times, then holds. It never takes a click.
-   The ring, highlights, ghost and labels get their z-index inline: the layer their control is in. */
+   The ring, highlights, ghost and labels get their z-index inline: the layer their control is in; a ring
+   gets its box and corners inline too, from the control's own (outline.ts), so it hugs its shape. */
 .ostler-coachmark-ring {
   position: fixed;
   border: var(--focus-ring-width) solid var(--color-accent);
@@ -285,6 +286,28 @@
   line-height: 1.5;
   white-space: nowrap;
   animation: ostler-tip-label-in var(--motion-slow) var(--ease-standard);
+}
+
+/* The label's notch: a small point toward the ring it sits on, so the two read as one mark. */
+.ostler-tip-label--above::after,
+.ostler-tip-label--below::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  width: 8px;
+  height: 4px;
+  background: inherit;
+  transform: translateX(-50%);
+}
+
+.ostler-tip-label--above::after {
+  top: 100%;
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+}
+
+.ostler-tip-label--below::after {
+  bottom: 100%;
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
 }
 
 @keyframes ostler-coachmark-in {
@@ -384,5 +407,9 @@
     border: var(--border-width) solid CanvasText;
     background: Canvas;
     color: CanvasText;
+  }
+  .ostler-tip-label--above::after,
+  .ostler-tip-label--below::after {
+    background: CanvasText;
   }
 }

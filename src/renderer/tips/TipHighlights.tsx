@@ -1,12 +1,14 @@
 import type { CSSProperties } from 'react'
 import { overlayViewport } from '../ui/overlay/layer'
 import type { Rect } from '../ui/overlay/position'
-import { labelBeside, POINTER_PAD, separateLabels, type Point } from './placement'
+import { cx } from '../ui/cx'
+import { labelBeside, separateLabels, type Point } from './placement'
+import type { Outline } from './outline'
 
-/** One highlight as measured on screen: what to click or drag, where a drag goes, and its words. */
+/** One highlight as measured on screen: the rings round what to click or drag and where a drag goes, and its words. */
 export interface HighlightMark {
-  from: Rect
-  to: Rect | null
+  from: Outline
+  to: Outline | null
   label: string
   /** The z-index to draw at: just above the layer the control is in, so a menu opened over it covers it. */
   layer: string
@@ -17,12 +19,13 @@ function labelWidth(text: string): number {
   return text.length * 6.6 + 18
 }
 
-function ringStyle(rect: Rect): CSSProperties {
+export function ringStyle(ring: Outline): CSSProperties {
   return {
-    top: rect.top - POINTER_PAD,
-    left: rect.left - POINTER_PAD,
-    width: rect.width + POINTER_PAD * 2,
-    height: rect.height + POINTER_PAD * 2
+    top: ring.top,
+    left: ring.left,
+    width: ring.width,
+    height: ring.height,
+    borderRadius: ring.radius
   }
 }
 
@@ -61,10 +64,10 @@ export function TipHighlights({ tip, marks }: { tip: Rect; marks: readonly Highl
   const viewport = overlayViewport()
   const widths = marks.map((mark) => labelWidth(mark.label))
   // A drag's label sits by where it goes; a click's by the control.
-  const spots = separateLabels(
-    marks.map((mark, index) => labelBeside(mark.to ?? mark.from, tip, viewport, widths[index])),
-    widths
+  const unmoved = marks.map((mark, index) =>
+    labelBeside(mark.to ?? mark.from, tip, viewport, widths[index])
   )
+  const spots = separateLabels(unmoved, widths)
   return (
     <>
       {marks.map((mark, index) => (
@@ -86,7 +89,11 @@ export function TipHighlights({ tip, marks }: { tip: Rect; marks: readonly Highl
             </>
           )}
           <span
-            className="ostler-tip-label"
+            className={cx(
+              'ostler-tip-label',
+              // A label pushed off its ring by another has nothing to point at.
+              spots[index].y === unmoved[index].y && `ostler-tip-label--${spots[index].side}`
+            )}
             style={{ ...labelStyle(spots[index], widths[index]), zIndex: mark.layer }}
           >
             {mark.label}

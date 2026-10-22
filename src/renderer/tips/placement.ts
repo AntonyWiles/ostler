@@ -101,21 +101,28 @@ export interface Point {
   y: number
 }
 
-/** How far a highlight's ring stands off what it marks. */
-export const POINTER_PAD = 5
+/** How far a ring stands off what it marks: close enough to read as its outline. */
+export const POINTER_PAD = 3
 
-/** A label's height, and the space kept between a label and what it names. */
+/** A label's height, and how far it tucks over the ring it belongs to, so the two read as one. */
 const LABEL_HEIGHT = 22
-const LABEL_OFFSET = 13
+const LABEL_OVERLAP = 2
+
+/** A label's spot, and which side of its ring it sits on (its notch points the other way). */
+export interface LabelSpot extends Point {
+  side?: 'above' | 'below'
+}
 
 /**
- * Where a highlight's label goes: centred just above what it names, or just
- * below when there is no room above or it would sit on the tip itself.
+ * Where a highlight's label goes: centred on the top edge of the ring round
+ * what it names, like a tab, or on its bottom edge when there is no room above
+ * or it would sit on the tip itself. `ring` is the ring's box, not the control's.
  */
-export function labelBeside(target: Rect, tip: Rect, viewport: Viewport, width: number): Point {
-  const x = target.left + target.width / 2
-  const above = { x, y: target.top - POINTER_PAD - LABEL_OFFSET }
-  const below = { x, y: target.top + target.height + POINTER_PAD + LABEL_OFFSET }
+export function labelBeside(ring: Rect, tip: Rect, viewport: Viewport, width: number): LabelSpot {
+  const x = ring.left + ring.width / 2
+  const reach = LABEL_HEIGHT / 2 - LABEL_OVERLAP
+  const above: LabelSpot = { x, y: ring.top - reach, side: 'above' }
+  const below: LabelSpot = { x, y: ring.top + ring.height + reach, side: 'below' }
   const fitsAbove = above.y >= (viewport.top ?? 0) + LABEL_HEIGHT
   const onTip = (spot: Point) =>
     spot.x + width / 2 > tip.left &&
@@ -126,8 +133,11 @@ export function labelBeside(target: Rect, tip: Rect, viewport: Viewport, width: 
 }
 
 /** Moves labels that would overlap down until none do, in order. `widths` are their widths. */
-export function separateLabels(spots: readonly Point[], widths: readonly number[]): Point[] {
-  const placed: Point[] = []
+export function separateLabels<T extends Point>(
+  spots: readonly T[],
+  widths: readonly number[]
+): T[] {
+  const placed: T[] = []
   spots.forEach((spot, index) => {
     const next = { ...spot }
     let moved = true
