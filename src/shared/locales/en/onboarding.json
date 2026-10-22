@@ -74,6 +74,7 @@
     "close": "Close",
     "showMeAround": "Show me around",
     "dontShowAgain": "Don't show this again",
+    "dontShowTipAgain": "Don't show this tip again",
     "turnOffTips": "Turn off tips",
     "closeTour": "Close the tour",
     "announce": "Tip: {{title}}",
