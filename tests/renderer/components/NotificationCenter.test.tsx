@@ -16,9 +16,21 @@ function Where() {
   return <p data-testid="where">{useLocation().pathname}</p>
 }
 
-async function setup() {
+async function setup(
+  tips?: { enabled: boolean; dismissed: string[] },
+  updateConfig: () => Promise<{ ok: true; value: typeof RENDERER_DEFAULT_CONFIG }> = async () => ({
+    ok: true,
+    value: RENDERER_DEFAULT_CONFIG
+  })
+) {
   installOstlerApi({
-    getConfig: async () => ({ ok: true, value: RENDERER_DEFAULT_CONFIG }),
+    getConfig: async () => ({
+      ok: true,
+      value: tips
+        ? { ...RENDERER_DEFAULT_CONFIG, ui: { ...RENDERER_DEFAULT_CONFIG.ui, tips } }
+        : RENDERER_DEFAULT_CONFIG
+    }),
+    updateConfig,
     onProjectStateChange: () => () => {}
   })
   let api!: ToastApi
@@ -88,5 +100,59 @@ describe('NotificationCenter', () => {
     fireEvent.click(within(center).getByRole('button', { name: 'Notification settings' }))
     expect(screen.getByTestId('where')).toHaveTextContent('/settings/notifications')
     expect(screen.queryByRole('dialog', { name: 'In-app notifications' })).toBeNull()
+  })
+})
+
+describe('the kept-under-the-bell hint', () => {
+  const HINT = 'Missed one? They are all kept under the bell'
+  const HINT_ID = 'hint:notification-center'
+
+  it('shows with the first toast, and saves that it has been shown', async () => {
+    const updateConfig = vi.fn(async () => ({ ok: true as const, value: RENDERER_DEFAULT_CONFIG }))
+    const api = await setup({ enabled: true, dismissed: [] }, updateConfig)
+    act(() => {
+      api().toast({ title: 'First' })
+    })
+    expect(screen.getByRole('button', { name: HINT })).toBeInTheDocument()
+    await act(async () => {})
+    expect(updateConfig).toHaveBeenCalledWith({
+      ui: { tips: { enabled: true, dismissed: [HINT_ID] } }
+    })
+  })
+
+  it('never shows again once it is in the dismissed list', async () => {
+    const updateConfig = vi.fn(async () => ({ ok: true as const, value: RENDERER_DEFAULT_CONFIG }))
+    const api = await setup({ enabled: true, dismissed: [HINT_ID] }, updateConfig)
+    act(() => {
+      api().toast({ title: 'Seen before' })
+    })
+    expect(screen.queryByRole('button', { name: HINT })).toBeNull()
+    await act(async () => {})
+    expect(updateConfig).not.toHaveBeenCalled()
+  })
+
+  it('does not show when tips are turned off', async () => {
+    const updateConfig = vi.fn(async () => ({ ok: true as const, value: RENDERER_DEFAULT_CONFIG }))
+    const api = await setup({ enabled: false, dismissed: [] }, updateConfig)
+    act(() => {
+      api().toast({ title: 'Tips off' })
+    })
+    expect(screen.queryByRole('button', { name: HINT })).toBeNull()
+    await act(async () => {})
+    expect(updateConfig).not.toHaveBeenCalled()
+  })
+
+  it('does not come back with a later toast once the first ones are gone', async () => {
+    const api = await setup({ enabled: true, dismissed: [] })
+    act(() => {
+      api().toast({ title: 'First' })
+    })
+    expect(screen.getByRole('button', { name: HINT })).toBeInTheDocument()
+    act(() => vi.advanceTimersByTime(TOAST_DURATION_MS))
+    act(() => {
+      api().toast({ title: 'Later' })
+    })
+    expect(screen.getByText('Later')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: HINT })).toBeNull()
   })
 })

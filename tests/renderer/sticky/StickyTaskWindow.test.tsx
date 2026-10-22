@@ -41,13 +41,14 @@ function entry(overrides: Partial<TimeEntry> = {}): TimeEntry {
 
 function setup(lists: Partial<Record<PlanningWorkItemScope, PlanningWorkItem[]>>) {
   const current = { ...lists }
-  let planningListener: ((state: ProjectStateUpdate) => void) | null = null
+  // Every window-level subscriber (the toasts too) hears the change.
+  const planningListeners: Array<(state: ProjectStateUpdate) => void> = []
   const api = {
     getPlanningWorkItems: vi.fn(async (_projectId: string, scope?: PlanningWorkItemScope) =>
       ok(current[scope ?? 'live'] ?? [])
     ),
     onProjectStateChange: vi.fn((callback: (state: ProjectStateUpdate) => void) => {
-      planningListener = callback
+      planningListeners.push(callback)
       return () => {}
     }),
     setPlanningChecklistItemChecked: vi.fn(async (id: string, text: string, checked: boolean) => {
@@ -80,7 +81,12 @@ function setup(lists: Partial<Record<PlanningWorkItemScope, PlanningWorkItem[]>>
   return {
     api,
     current,
-    push: () => act(() => planningListener?.({ projectId: 'p1', field: 'planning', data: null }))
+    push: () =>
+      act(() => {
+        for (const listener of planningListeners) {
+          listener({ projectId: 'p1', field: 'planning', data: null })
+        }
+      })
   }
 }
 

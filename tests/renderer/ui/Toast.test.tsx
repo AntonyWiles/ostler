@@ -11,10 +11,15 @@ import {
   type NotificationCenterApi,
   type ToastApi
 } from '@renderer/ui'
+import { installOstlerApi, RENDERER_DEFAULT_CONFIG } from '../fixtures/ostler-api'
 
 let center!: NotificationCenterApi
 
 function setup() {
+  installOstlerApi({
+    getConfig: async () => ({ ok: true, value: RENDERER_DEFAULT_CONFIG }),
+    onProjectStateChange: () => () => {}
+  })
   let api!: ToastApi
   function Grab() {
     api = useToast()
