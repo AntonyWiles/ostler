@@ -278,6 +278,7 @@
 .timeline-view__body > .timeline-view__grid {
   flex: 1000 1 calc(var(--space-1200) * 12);
   min-width: 0;
+  max-height: 100%;
 }
 
 .critical-path {
