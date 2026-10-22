@@ -26,6 +26,18 @@ export default tseslint.config(
     }
   },
   {
+    // Snippets pasted into a browser console.
+    files: ['agent-skills/**/*.js'],
+    languageOptions: {
+      globals: {
+        document: 'readonly',
+        window: 'readonly',
+        getComputedStyle: 'readonly',
+        console: 'readonly'
+      }
+    }
+  },
+  {
     // Native dialogs misbehave on Windows (focus is lost until alt-tab) and
     // cannot be styled or undone. Use the in-app ones from src/renderer/ui/.
     files: ['src/renderer/**/*.{ts,tsx}'],
