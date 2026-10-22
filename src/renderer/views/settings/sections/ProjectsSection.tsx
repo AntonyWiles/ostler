@@ -6,7 +6,7 @@ import { useOstler } from '../../../context/OstlerContext'
 import { projectPath } from '../../../navigation/paths'
 import { NewProjectWizard } from '../../../components/NewProjectWizard'
 import { ProjectSettingsDialog } from '../../../components/ProjectSettingsDialog'
-import { ProjectRemovalWizard } from '../ProjectRemovalWizard'
+import type { ProjectSettingsSection } from '../../../components/ProjectSettingsDialog'
 import { Badge, Button, EmptyState, useToast } from '../../../ui'
 import { FolderKanban } from '../../../ui/icons'
 import { SettingsGroup, useSettings } from '../settings-form'
@@ -22,10 +22,13 @@ export function ProjectsSection() {
   const { config, setConfig, markSaved, setError } = useSettings()
   const { refreshProjects } = useOstler()
   const navigate = useNavigate()
-  const { toast, toastUndo } = useToast()
+  const { toastUndo } = useToast()
   const [creating, setCreating] = useState(false)
-  const [configuring, setConfiguring] = useState<RendererProject | null>(null)
-  const [removing, setRemoving] = useState<RendererProject | null>(null)
+  // Project settings, on Remove when that is what was asked for.
+  const [configuring, setConfiguring] = useState<{
+    project: RendererProject
+    section?: ProjectSettingsSection
+  } | null>(null)
   const projects = config.projects
 
   const reload = async () => {
@@ -104,7 +107,7 @@ export function ProjectsSection() {
                     ) : null}
                     <Button
                       size="sm"
-                      onClick={() => setConfiguring(project)}
+                      onClick={() => setConfiguring({ project })}
                       aria-label={t('settings:projectsSection.settings2', {
                         projectName: project.name
                       })}
@@ -127,7 +130,7 @@ export function ProjectsSection() {
                     <Button
                       size="sm"
                       variant="danger"
-                      onClick={() => setRemoving(project)}
+                      onClick={() => setConfiguring({ project, section: 'remove' })}
                       aria-label={t('settings:projectsSection.remove2', {
                         projectName: project.name
                       })}
@@ -163,29 +166,10 @@ export function ProjectsSection() {
 
       {configuring && (
         <ProjectSettingsDialog
-          project={configuring}
+          project={configuring.project}
+          section={configuring.section}
           onClose={() => setConfiguring(null)}
           onChanged={() => void reload()}
-        />
-      )}
-
-      {removing && (
-        <ProjectRemovalWizard
-          project={removing}
-          onClose={() => setRemoving(null)}
-          onRemoved={(purge) => {
-            const rows = purge.deletedRows.reduce((sum, entry) => sum + entry.rows, 0)
-            toast({
-              title: t('settings:projectsSection.removed', { removingName: removing.name }),
-              body: t('settings:projectsSection.deletedSDataProjects', {
-                removingName: removing.name,
-                recordCount: rows,
-                folderCount: purge.removedPaths.length
-              }),
-              tone: 'success'
-            })
-            void reload()
-          }}
         />
       )}
     </>

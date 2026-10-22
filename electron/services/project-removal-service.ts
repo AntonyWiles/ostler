@@ -5,6 +5,7 @@ import Database from 'better-sqlite3'
 import simpleGit from 'simple-git'
 import type {
   ProjectRemovalArchive,
+  ProjectRemovalFolder,
   ProjectRemovalInventory,
   ProjectRemovalPurge,
   WatchedProject
@@ -70,7 +71,11 @@ function countFiles(directory: string): { count: number; bytes: number } {
       if (entry.isDirectory()) walk(child)
       else if (entry.isFile()) {
         count += 1
-        bytes += fs.statSync(child).size
+        try {
+          bytes += fs.statSync(child).size
+        } catch {
+          // A file gone or locked mid-count still counts; its size is unknown.
+        }
       }
     }
   }
@@ -203,6 +208,9 @@ export class ProjectRemovalService {
     }
 
     return {
+      databasePath: this.databasePath,
+      toDelete: this.foldersToDelete(project),
+      archives: this.archivesWritten(project),
       projectId: project.id,
       projectName: project.name,
       projectPath: projectFolder(project),
@@ -220,6 +228,59 @@ export class ProjectRemovalService {
       staleSessions: openSessions.filter((session) => !session.running).length,
       reviewSessions: harnessState.reviewSessions.length,
       archiveRoot: this.archiveRoot(project)
+    }
+  }
+
+  /** Every folder `purge` deletes, in one list, so the inventory names exactly what goes. */
+  private removalFolders(
+    project: WatchedProject
+  ): Omit<ProjectRemovalFolder, 'fileCount' | 'bytes'>[] {
+    return [
+      { kind: 'agentData', path: this.harnessService.getProjectDataDir(project.id) },
+      { kind: 'taskCopies', path: this.harnessService.getProjectWorkspaceRoot(project.id) },
+      ...this.aiDirectoryPaths(project).map((directory) => ({
+        kind: 'aiDrafts' as const,
+        path: directory
+      })),
+      { kind: 'library', path: this.libraryDirectory(project) }
+    ]
+  }
+
+  /** The removal folders that exist now, with their files counted. */
+  private foldersToDelete(project: WatchedProject): ProjectRemovalFolder[] {
+    return this.removalFolders(project)
+      .filter((folder) => fs.existsSync(folder.path))
+      .map((folder) => {
+        let counted = { count: 0, bytes: 0 }
+        try {
+          counted = countFiles(folder.path)
+        } catch {
+          // An unreadable folder is still listed; only its size is unknown.
+        }
+        return {
+          ...folder,
+          path: path.resolve(folder.path),
+          fileCount: counted.count,
+          bytes: counted.bytes
+        }
+      })
+  }
+
+  /** Record archives written earlier into the project's folder, newest first. */
+  private archivesWritten(project: WatchedProject): { path: string; writtenAt: number }[] {
+    const root = this.archiveRoot(project)
+    if (root === null || !fs.existsSync(root)) return []
+    try {
+      return fs
+        .readdirSync(root, { withFileTypes: true })
+        .filter((entry) => entry.isDirectory())
+        .map((entry) => {
+          const archivePath = path.join(root, entry.name)
+          return { path: archivePath, writtenAt: fs.statSync(archivePath).mtimeMs }
+        })
+        .sort((a, b) => b.writtenAt - a.writtenAt)
+    } catch {
+      return []
     }
   }
 
@@ -338,13 +399,7 @@ export class ProjectRemovalService {
 
     const removedPaths: string[] = []
     const failedPaths: { path: string; reason: string }[] = []
-    const harnessDir = this.harnessService.getProjectDataDir(project.id)
-    for (const directory of [
-      harnessDir,
-      this.harnessService.getProjectWorkspaceRoot(project.id),
-      ...this.aiDirectoryPaths(project),
-      this.libraryDirectory(project)
-    ]) {
+    for (const { path: directory } of this.removalFolders(project)) {
       if (!fs.existsSync(directory)) continue
       // Never delete outside Ostler's own data directory, whatever a stored
       // path claims: these are the only two roots Ostler ever writes to.

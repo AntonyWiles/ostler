@@ -62,6 +62,24 @@ describe('ProjectRemovalService for a project without a folder', () => {
     expect(inventory.rowCounts).toContainEqual({ table: 'planning_work_items', rows: 1 })
     expect(inventory.libraryFileCount).toBe(1)
     expect(inventory.sessionBranches).toEqual([])
+    expect(inventory.archives).toEqual([])
+  })
+
+  it('names exactly the folders removal then deletes, with what is in them', async () => {
+    fs.mkdirSync(path.join(dataDir, 'ai', 'planning-drafts', project.id), { recursive: true })
+    fs.writeFileSync(path.join(dataDir, 'ai', 'planning-drafts', project.id, 'draft.md'), 'draft')
+    const inventory = await removal.buildInventory(project)
+    expect(inventory.toDelete).toContainEqual({
+      kind: 'library',
+      path: path.resolve(dataDir, 'library', project.id),
+      fileCount: 1,
+      bytes: Buffer.byteLength('# Guests\n')
+    })
+    expect(inventory.toDelete.map((folder) => folder.kind)).toContain('aiDrafts')
+    const purge = await removal.purge(project)
+    expect([...purge.removedPaths].sort()).toEqual(
+      inventory.toDelete.map((folder) => folder.path).sort()
+    )
   })
 
   it('archives to the folder the human chose, and refuses without one', async () => {

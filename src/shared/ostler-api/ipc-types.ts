@@ -393,6 +393,11 @@ import type {
   ProjectRemovalArchive,
   ProjectRemovalInventory,
   ProjectRemovalPurge,
+  ProjectBackupEntry,
+  ChecksumVerdict,
+  ChecksumWritten,
+  ProjectRecordsCheck,
+  ProjectRecordsRepair,
   ProjectTokenKind,
   McpClientForm,
   McpConnection,
@@ -458,6 +463,17 @@ export const IPC_CHANNELS = {
   GET_PROJECT_REMOVAL_INVENTORY: 'ostler:get-project-removal-inventory',
   ARCHIVE_PROJECT_DATA: 'ostler:archive-project-data',
   PURGE_PROJECT_DATA: 'ostler:purge-project-data',
+  LIST_PROJECT_BACKUPS: 'ostler:list-project-backups',
+  CREATE_PROJECT_BACKUP: 'ostler:create-project-backup',
+  DELETE_PROJECT_BACKUP: 'ostler:delete-project-backup',
+  VERIFY_PROJECT_BACKUP: 'ostler:verify-project-backup',
+  WRITE_PROJECT_BACKUP_CHECKSUM: 'ostler:write-project-backup-checksum',
+  SHOW_PROJECT_BACKUP: 'ostler:show-project-backup',
+  OPEN_PROJECT_BACKUP: 'ostler:open-project-backup',
+  WRITE_CHECKSUM_FILE: 'ostler:write-checksum-file',
+  VERIFY_CHECKSUM_FILE: 'ostler:verify-checksum-file',
+  CHECK_PROJECT_RECORDS: 'ostler:check-project-records',
+  REPAIR_PROJECT_RECORDS: 'ostler:repair-project-records',
   UPDATE_PROJECT: 'ostler:update-project',
   REORDER_PROJECTS: 'ostler:reorder-projects',
   GET_AREAS: 'ostler:get-areas',
@@ -1199,6 +1215,26 @@ export interface OstlerAPI {
   archiveProjectData(id: string): Promise<Result<ProjectRemovalArchive | null>>
   /** Irreversible: deletes every Ostler-held record and directory, then forgets the project. */
   purgeProjectData(id: string): Promise<Result<ProjectRemovalPurge>>
+  /** This project's own backups (project files under the data folder), newest first. */
+  listProjectBackups(id: string): Promise<Result<ProjectBackupEntry[]>>
+  /** Writes a project file of this project under the data folder, with a checksum file. */
+  createProjectBackup(id: string): Promise<Result<ProjectBackupEntry>>
+  deleteProjectBackup(id: string, backupId: string): Promise<Result<void>>
+  /** Checks a backup against its checksum file. */
+  verifyProjectBackup(id: string, backupId: string): Promise<Result<ChecksumVerdict>>
+  writeProjectBackupChecksum(id: string, backupId: string): Promise<Result<ProjectBackupEntry>>
+  /** Shows the backup in File Explorer. */
+  showProjectBackup(id: string, backupId: string): Promise<Result<void>>
+  /** Opens a backup as a new project beside this one; nothing in this project changes. */
+  openProjectBackup(id: string, backupId: string): Promise<Result<ImportResult>>
+  /** Writes `<file>.sha256` beside a file the person picks; null when they cancel. */
+  writeChecksumFile(): Promise<Result<ChecksumWritten | null>>
+  /** Checks a file the person picks against the `.sha256` beside it; null when they cancel. */
+  verifyChecksumFile(): Promise<Result<{ filePath: string; verdict: ChecksumVerdict } | null>>
+  /** Read-only: SQLite's check of the database file and this project's broken records. */
+  checkProjectRecords(id: string): Promise<Result<ProjectRecordsCheck>>
+  /** Backs everything up, then fixes this project's broken records and rebuilds the indexes. */
+  repairProjectRecords(id: string): Promise<Result<ProjectRecordsRepair>>
   updateProject(id: string, updates: RendererProjectUpdate): Promise<Result<RendererProject>>
   /**
    * Saves the sidebar order: the named projects take that order in

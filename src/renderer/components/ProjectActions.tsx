@@ -1,13 +1,15 @@
 import { Suspense, useEffect, useState, type ReactNode } from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import type { RendererProject } from '@shared/ostler-api'
 import { useOstler } from '../context/OstlerContext'
-import { boardLayoutPath, homePath, parseAppPath, statusUpdatePath } from '../navigation/paths'
+import { boardLayoutPath, statusUpdatePath } from '../navigation/paths'
+import { useProjectLifecycle } from './project-care/useProjectLifecycle'
+import type { ProjectSettingsSection } from './ProjectSettingsDialog'
 import { ProjectColorPicker } from './ProjectColorPicker'
 import { useImportDialog } from './import/useImportDialog'
 import { projectNameHint } from './project-name-hint'
 import { lazyNamed } from '../lib/lazy-named'
-import { Button, Dialog, TextField, useToast, type MenuItem } from '../ui'
+import { Button, Dialog, TextField, type MenuItem } from '../ui'
 import {
   Archive,
   CalendarDays,
@@ -37,10 +39,6 @@ const ExportCalendarDialog = lazyNamed(
   'ExportCalendarDialog'
 )
 const ShareReportDialog = lazyNamed(() => import('./share/ShareReportDialog'), 'ShareReportDialog')
-const ProjectRemovalWizard = lazyNamed(
-  () => import('../views/settings/ProjectRemovalWizard'),
-  'ProjectRemovalWizard'
-)
 
 export type ProjectAction =
   | 'rename'
@@ -66,62 +64,20 @@ export function useProjectActions(): {
   dialogs: ReactNode
 } {
   const navigate = useNavigate()
-  const location = useLocation()
   const { refreshProjects } = useOstler()
-  const { toast, toastUndo } = useToast()
+  const { archive, exportTasks } = useProjectLifecycle()
   const [renaming, setRenaming] = useState<RendererProject | null>(null)
   const [colouring, setColouring] = useState<RendererProject | null>(null)
-  const [removing, setRemoving] = useState<RendererProject | null>(null)
-  const [configuring, setConfiguring] = useState<RendererProject | null>(null)
+  // Project settings, on the section it was opened for: Remove opens on Remove.
+  const [configuring, setConfiguring] = useState<{
+    project: RendererProject
+    section?: ProjectSettingsSection
+  } | null>(null)
   const [templating, setTemplating] = useState<RendererProject | null>(null)
   const [exporting, setExporting] = useState<RendererProject | null>(null)
   const [exportingCalendar, setExportingCalendar] = useState<RendererProject | null>(null)
   const [sharing, setSharing] = useState<RendererProject | null>(null)
   const importer = useImportDialog()
-
-  const leaveIfOpen = (project: RendererProject) => {
-    const here = parseAppPath(location.pathname)
-    if (here && 'projectId' in here && here.projectId === project.id) navigate(homePath())
-  }
-
-  // Archiving hides the project everywhere but Settings › Projects, where it
-  // can be turned back on; so it happens at once and offers undo.
-  const archive = async (project: RendererProject) => {
-    const result = await window.ostlerAPI.updateProject(project.id, { enabled: false })
-    if (!result.ok) {
-      toast({
-        title: t('projects:projectActions.couldntArchive', { projectName: project.name }),
-        body: result.error,
-        tone: 'danger'
-      })
-      return
-    }
-    leaveIfOpen(project)
-    await refreshProjects()
-    toastUndo(t('projects:projectActions.archived', { projectName: project.name }), async () => {
-      await window.ostlerAPI.updateProject(project.id, { enabled: true })
-      await refreshProjects()
-    })
-  }
-
-  // Every task, every column, as CSV (P6.1); the List exports its own view.
-  const exportTasks = async (project: RendererProject) => {
-    const result = await window.ostlerAPI.exportTasksCsv(project.id, {
-      fileName: t('projects:projectActions.tasks', { projectName: project.name })
-    })
-    if (!result.ok)
-      toast({
-        title: t('projects:projectActions.couldntExportTasks'),
-        body: result.error,
-        tone: 'danger'
-      })
-    else if (result.value)
-      toast({
-        title: t('projects:projectActions.exportedTasks', { projectName: project.name }),
-        body: result.value,
-        tone: 'success'
-      })
-  }
 
   const all: Record<ProjectAction, (project: RendererProject) => MenuItem> = {
     rename: (project) => ({
@@ -137,7 +93,7 @@ export function useProjectActions(): {
     settings: (project) => ({
       label: t('projects:projectActions.projectSettings'),
       icon: Settings,
-      onSelect: () => setConfiguring(project)
+      onSelect: () => setConfiguring({ project })
     }),
     // The Board with Customise board open: its views, toolbar, options and columns.
     customiseBoard: (project) => ({
@@ -190,7 +146,7 @@ export function useProjectActions(): {
       label: t('projects:projectActions.remove'),
       icon: Trash2,
       tone: 'danger',
-      onSelect: () => setRemoving(project)
+      onSelect: () => setConfiguring({ project, section: 'remove' })
     })
   }
 
@@ -211,7 +167,8 @@ export function useProjectActions(): {
     <Suspense fallback={null}>
       {configuring && (
         <ProjectSettingsDialog
-          project={configuring}
+          project={configuring.project}
+          section={configuring.section}
           onClose={() => setConfiguring(null)}
           onChanged={() => void refreshProjects()}
         />
@@ -240,21 +197,6 @@ export function useProjectActions(): {
           project={colouring}
           onClose={() => setColouring(null)}
           onSaved={() => void refreshProjects()}
-        />
-      )}
-      {removing && (
-        <ProjectRemovalWizard
-          project={removing}
-          onClose={() => setRemoving(null)}
-          onRemoved={() => {
-            toast({
-              title: t('projects:projectActions.removed', { removingName: removing.name }),
-              body: t('projects:projectActions.projectsFilesWerentTouched'),
-              tone: 'success'
-            })
-            leaveIfOpen(removing)
-            void refreshProjects()
-          }}
         />
       )}
     </Suspense>

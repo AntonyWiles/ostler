@@ -113,6 +113,22 @@ const api: OstlerAPI = {
     ipcRenderer.invoke(IPC_CHANNELS.GET_PROJECT_REMOVAL_INVENTORY, id),
   archiveProjectData: (id) => ipcRenderer.invoke(IPC_CHANNELS.ARCHIVE_PROJECT_DATA, id),
   purgeProjectData: (id) => ipcRenderer.invoke(IPC_CHANNELS.PURGE_PROJECT_DATA, id),
+  listProjectBackups: (id) => ipcRenderer.invoke(IPC_CHANNELS.LIST_PROJECT_BACKUPS, id),
+  createProjectBackup: (id) => ipcRenderer.invoke(IPC_CHANNELS.CREATE_PROJECT_BACKUP, id),
+  deleteProjectBackup: (id, backupId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.DELETE_PROJECT_BACKUP, id, backupId),
+  verifyProjectBackup: (id, backupId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.VERIFY_PROJECT_BACKUP, id, backupId),
+  writeProjectBackupChecksum: (id, backupId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.WRITE_PROJECT_BACKUP_CHECKSUM, id, backupId),
+  showProjectBackup: (id, backupId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.SHOW_PROJECT_BACKUP, id, backupId),
+  openProjectBackup: (id, backupId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.OPEN_PROJECT_BACKUP, id, backupId),
+  writeChecksumFile: () => ipcRenderer.invoke(IPC_CHANNELS.WRITE_CHECKSUM_FILE),
+  verifyChecksumFile: () => ipcRenderer.invoke(IPC_CHANNELS.VERIFY_CHECKSUM_FILE),
+  checkProjectRecords: (id) => ipcRenderer.invoke(IPC_CHANNELS.CHECK_PROJECT_RECORDS, id),
+  repairProjectRecords: (id) => ipcRenderer.invoke(IPC_CHANNELS.REPAIR_PROJECT_RECORDS, id),
   updateProject(id, updates) {
     return ipcRenderer.invoke(IPC_CHANNELS.UPDATE_PROJECT, id, updates)
   },

@@ -4,8 +4,10 @@
   gap: var(--space-500);
 }
 
-/* As tall as its tallest section, capped at the window less a gutter above and below. */
+/* As tall as its tallest section, capped at the window less a gutter above and below.
+   Wider than a large dialog: the Remove tab sets its choices side by side (960 px). */
 .ui-dialog.ostler-project-settings-dialog {
+  max-width: calc(var(--space-1000) * 24);
   max-height: calc(100% - 2 * var(--space-600));
 }
 

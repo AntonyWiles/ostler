@@ -486,8 +486,6 @@
     "noFolder": "No folder",
     "archive": "Archive",
     "restore": "Bring back",
-    "removed": "Removed {{removingName}}",
-    "deletedSDataProjects": "Deleted $t(common:count.record, {\"count\": {{recordCount}} }) and $t(common:count.folder, {\"count\": {{folderCount}} }) of {{removingName}}'s data. Your project's own files weren't touched.",
     "archive2": "Archive {{projectName}}",
     "restore2": "Bring back {{projectName}}"
   },

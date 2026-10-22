@@ -16,10 +16,6 @@
   "count": {
     "task_one": "{{count}} task",
     "task_other": "{{count}} tasks",
-    "record_one": "{{count}} record",
-    "record_other": "{{count}} records",
-    "folder_one": "{{count}} folder",
-    "folder_other": "{{count}} folders",
     "agent_one": "{{count}} agent",
     "agent_other": "{{count}} agents",
     "run_one": "{{count}} run",

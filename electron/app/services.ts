@@ -26,6 +26,7 @@ import { GitReaderService } from '../services/git-reader'
 import { LegacyAgentMigration } from '../services/harness/legacy-migration'
 import { HarnessService, normalizeRelativePath } from '../services/harness-service'
 import { ProjectRemovalService } from '../services/project-removal-service'
+import { ProjectCareService } from '../services/project-care-service'
 import { ProjectScaffoldService } from '../services/project-scaffold-service'
 import { ProjectPackageService } from '../services/project-package-service'
 import { HarnessHttpServer } from '../services/harness-http-server'
@@ -69,6 +70,7 @@ import { registerAgentPromptHandlers } from '../ipc/agent-prompt-handlers'
 import { mcpStdioLaunch } from './mcp-stdio'
 import { registerDiagnosticsHandlers } from '../ipc/diagnostics-handlers'
 import { registerBackupHandlers } from '../ipc/backup-handlers'
+import { registerProjectCareHandlers } from '../ipc/project-care-handlers'
 import { registerUpdateHandlers } from '../ipc/update-handlers'
 import { autoUpdater } from 'electron-updater'
 import { UpdateService, updatesOffReason, type Updater } from '../services/update-service'
@@ -204,6 +206,7 @@ let harnessService!: HarnessService
 let legacyMigration!: LegacyAgentMigration
 let projectRemovalService!: ProjectRemovalService
 let backupService!: BackupService
+let projectCareService!: ProjectCareService
 let projectScaffoldService!: ProjectScaffoldService
 let projectPackageService!: ProjectPackageService
 let importService!: ImportService
@@ -1114,6 +1117,19 @@ function registerHandlers(): void {
     mcpStdioLaunch: (projectId) => mcpStdioLaunch(projectId, dataDir)
   })
   registerDiagnosticsHandlers({ configStore })
+  registerProjectCareHandlers({
+    projectCareService,
+    importService,
+    runtimeController: projectRuntimeController,
+    getMainWindow: dialogParent,
+    getProject,
+    notifyPlanningChanged: (projectId) =>
+      sendToRenderer(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
+        projectId,
+        field: 'planning',
+        data: null
+      })
+  })
   registerBackupHandlers({
     backupService,
     configStore,
@@ -1992,6 +2008,14 @@ export async function createAppServices(dir: string): Promise<AppServices> {
         field: 'planning',
         data: null
       })
+  })
+  projectCareService = new ProjectCareService({
+    dataDir,
+    databasePath,
+    writeProjectFile: (projectId, filePath) => {
+      projectPackageService.exportProjectFile(projectId, filePath)
+    },
+    createFullBackup: () => backupService.createBackup('manual')
   })
   importService = new ImportService({
     github: githubClient,

@@ -864,5 +864,13 @@
     "unusable": "{{aiName}}’s answer for this field could not be read. Try again.",
     "hiddenByType": "This task’s type does not show “{{name}}”.",
     "tooMany": "Fill with AI works on up to {{max}} tasks at a time."
+  },
+  "projectCare": {
+    "backupNotFound": "That backup is no longer there.",
+    "backupCopyName": "Backup copy of {{projectName}}",
+    "chooseFileForChecksum": "Choose a file to write a checksum file for",
+    "writeChecksumButton": "Write checksum",
+    "chooseFileToCheck": "Choose a file to check against its checksum file",
+    "checkButton": "Check"
   }
 }

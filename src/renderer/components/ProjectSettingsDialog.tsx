@@ -66,6 +66,13 @@ import './ProjectSettingsDialog.css'
 import { t } from '@shared/i18n'
 import { formatNumber } from '@shared/format'
 import { normalizeAgentLimits } from '@shared/agent-run-history'
+import type { ProjectBackupEntry, ProjectRemovalPurge } from '@shared/ostler-api'
+import { ProjectBackupPanel } from './project-care/ProjectBackupPanel'
+import { ProjectCheckPanel } from './project-care/ProjectCheckPanel'
+import { ProjectExportImportPanel } from './project-care/ProjectExportImportPanel'
+import { ProjectRemovePanel } from './project-care/ProjectRemovePanel'
+import { ProjectRemovedDialog } from './project-care/ProjectRemovedSummary'
+import './project-care/ProjectCare.css'
 
 interface ProjectSettingsDialogProps {
   project: RendererProject
@@ -82,13 +89,31 @@ interface ProjectSettingsDialogProps {
 }
 
 /** The dialog's sections, one shown at a time. */
-export type ProjectSettingsSection = 'general' | 'tasks' | 'board' | 'budget' | 'folder' | 'agents'
+export type ProjectSettingsSection =
+  | 'general'
+  | 'tasks'
+  | 'board'
+  | 'budget'
+  | 'folder'
+  | 'agents'
+  | 'backup'
+  | 'check'
+  | 'exportImport'
+  | 'remove'
+
+/** Looking after the project's data: a group of their own, under the settings. */
+const CARE_SECTIONS = ['backup', 'check', 'exportImport', 'remove'] as const
+
+function isCareSection(section: ProjectSettingsSection): boolean {
+  return (CARE_SECTIONS as readonly string[]).includes(section)
+}
 
 /**
  * One project's settings, a section at a time with every section down the
  * side: General (name, colour, stage and the like), Tasks, Board, Budget,
  * Folder and GitHub, and, while agents are on, how agents run here. Changes
- * save as they are made.
+ * save as they are made. Below them, looking after the project's data:
+ * Backup, Check and repair, Export and import, and Remove.
  */
 export function ProjectSettingsDialog({
   project,
@@ -116,6 +141,14 @@ export function ProjectSettingsDialog({
   )
   const rootRef = useRef<HTMLDivElement>(null)
   const folder = projectFolder(current)
+  // The care sections load what they show, so each mounts the first time it is shown.
+  const [visited, setVisited] = useState<ReadonlySet<ProjectSettingsSection>>(
+    () => new Set([section])
+  )
+  const [removed, setRemoved] = useState<{
+    purge: ProjectRemovalPurge
+    backup: ProjectBackupEntry | null
+  } | null>(null)
 
   useEffect(() => {
     void window.ostlerAPI.getNewProjectDefaults().then((result) => {
@@ -159,6 +192,13 @@ export function ProjectSettingsDialog({
 
   // Area and icon (N5.1) save as they are chosen, like the colour.
   // The stage (N5.3) saves the same way.
+  // An archived project is turned back on from Remove.
+  const saveEnabled = async (enabled: boolean) => {
+    const result = await window.ostlerAPI.updateProject(current.id, { enabled })
+    if (result.ok) done(result.value)
+    else setError(result.error)
+  }
+
   const saveAppearance = async (updates: {
     areaId?: string | null
     icon?: ProjectIcon | null
@@ -236,7 +276,8 @@ export function ProjectSettingsDialog({
     'board',
     'budget',
     'folder',
-    ...(features.agents ? (['agents'] as const) : [])
+    ...(features.agents ? (['agents'] as const) : []),
+    ...CARE_SECTIONS
   ]
   const shown = sections.includes(section) ? section : 'general'
 
@@ -486,6 +527,24 @@ export function ProjectSettingsDialog({
             </Group>
           </>
         )
+      case 'backup':
+        return <ProjectBackupPanel project={current} />
+      case 'check':
+        return <ProjectCheckPanel project={current} />
+      case 'exportImport':
+        return <ProjectExportImportPanel project={current} />
+      case 'remove':
+        return (
+          <ProjectRemovePanel
+            project={current}
+            onArchived={() => {
+              onChanged()
+              onClose()
+            }}
+            onRestore={() => void saveEnabled(true)}
+            onRemoved={(purge, backup) => setRemoved({ purge, backup })}
+          />
+        )
       case 'agents':
         return autoRun ? (
           <AgentGroup
@@ -502,6 +561,20 @@ export function ProjectSettingsDialog({
         )
     }
   }
+
+  // Removed: the project is gone, so its settings give way to what removal did.
+  if (removed)
+    return (
+      <ProjectRemovedDialog
+        project={current}
+        purge={removed.purge}
+        backup={removed.backup}
+        onClose={() => {
+          onChanged()
+          onClose()
+        }}
+      />
+    )
 
   return (
     <Dialog
@@ -545,11 +618,13 @@ export function ProjectSettingsDialog({
           value={shown}
           onChange={(value) => {
             setSection(value)
+            setVisited((seen) => (seen.has(value) ? seen : new Set([...seen, value])))
             // A long section may have scrolled the dialog body; start the new one at the top.
             rootRef.current?.closest('.ui-dialog__body')?.scrollTo?.({ top: 0 })
           }}
           items={sections.map((value) => ({
             value,
+            groupStart: value === CARE_SECTIONS[0],
             label:
               value === 'agents'
                 ? t('projects:projectSettingsDialog.agents')
@@ -558,7 +633,7 @@ export function ProjectSettingsDialog({
               value === shown
                 ? sections.map((s) => (
                     <div key={s} className="ostler-project-settings-section" hidden={s !== shown}>
-                      {panel(s)}
+                      {isCareSection(s) && !visited.has(s) ? null : panel(s)}
                     </div>
                   ))
                 : undefined

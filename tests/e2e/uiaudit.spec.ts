@@ -355,6 +355,72 @@ test('capture ui', async () => {
     console.log('settings fail', String(e))
   }
 
+  // Project settings' care sections: Remove opens from Settings › Projects, then each other one.
+  try {
+    await win.getByRole('link', { name: 'Projects', exact: true }).click()
+    await win.getByRole('button', { name: 'Remove Ostler' }).click()
+    const dialog = win.getByRole('dialog', { name: 'Ostler settings' })
+    await dialog.getByRole('button', { name: 'Archive project' }).waitFor()
+    await win.waitForTimeout(600)
+    await shot('13-project-remove')
+    await dialog.getByRole('textbox', { name: 'Type Ostler to confirm' }).fill('Ostler')
+    await shot('13b-project-remove-choices')
+    await dialog.getByRole('button', { name: 'Remove permanently…' }).click()
+    await win.getByRole('alertdialog').waitFor()
+    await win.waitForTimeout(300)
+    await shot('13c-project-remove-confirm')
+    await win.getByRole('alertdialog').getByRole('button', { name: 'Cancel' }).click()
+    await dialog.getByRole('tab', { name: 'Backup' }).click()
+    await dialog.getByRole('button', { name: 'Back up this project' }).click()
+    await dialog.getByRole('list', { name: "This project's backups" }).waitFor()
+    await win.waitForTimeout(600)
+    await shot('14-project-backup')
+    await dialog.getByRole('tab', { name: 'Check and repair' }).click()
+    await dialog.getByRole('button', { name: 'Check records' }).click()
+    await win.waitForTimeout(800)
+    await shot('15-project-check')
+    await dialog.getByRole('tab', { name: 'Export and import' }).click()
+    await win.waitForTimeout(400)
+    await shot('16-project-export-import')
+    // Archive from Remove: the project leaves the sidebar.
+    await dialog.getByRole('tab', { name: 'Remove' }).click()
+    await dialog.getByRole('button', { name: 'Archive project' }).click()
+    await win.waitForTimeout(1500)
+    const enabled = await win.evaluate(async () => {
+      const config = await window.ostlerAPI.getConfig()
+      return config.ok ? config.value.projects.map((p) => `${p.name}=${p.enabled}`).join(', ') : ''
+    })
+    const sidebar = await win.locator('.ostler-sidebar, nav').first().innerText()
+    console.log('ARCHIVED FROM REMOVE:', enabled, '| SIDEBAR:', JSON.stringify(sidebar))
+    await shot('17-project-archived')
+    // The same from the project's own More menu, inside its workspace.
+    await win.getByRole('link', { name: 'Harbor Relay' }).first().click()
+    await win.waitForTimeout(1200)
+    await win.getByRole('button', { name: 'More project actions' }).click()
+    await win.getByRole('menuitem', { name: 'Remove…' }).click()
+    await win
+      .getByRole('dialog', { name: 'Harbor Relay settings' })
+      .getByRole('button', { name: 'Archive project' })
+      .click()
+    await win.waitForTimeout(1500)
+    const enabled2 = await win.evaluate(async () => {
+      const config = await window.ostlerAPI.getConfig()
+      return config.ok ? config.value.projects.map((p) => `${p.name}=${p.enabled}`).join(', ') : ''
+    })
+    const sidebar2 = await win.locator('.ostler-sidebar, nav').first().innerText()
+    console.log(
+      'ARCHIVED FROM MORE MENU:',
+      enabled2,
+      '| SIDEBAR:',
+      JSON.stringify(sidebar2),
+      '| URL:',
+      win.url()
+    )
+    await shot('18-project-archived-from-menu')
+  } catch (e) {
+    console.log('project care fail', String(e))
+  }
+
   await app.close()
   fs.rmSync(dataDir, { recursive: true, force: true })
   fs.rmSync(projectDir, { recursive: true, force: true })

@@ -125,6 +125,22 @@
   height: auto;
 }
 
+/* A new group of tabs: a line above it, with room on both sides. */
+.ui-tabs--vertical .ui-tabs__tab--group-start {
+  margin-top: var(--space-400);
+  overflow: visible;
+}
+
+.ui-tabs--vertical .ui-tabs__tab--group-start::before {
+  position: absolute;
+  top: calc(-1 * var(--space-200) - var(--border-width) / 2);
+  right: 0;
+  left: 0;
+  height: var(--border-width);
+  background: var(--color-border);
+  content: '';
+}
+
 .ui-tabs--vertical > .ui-tabs__panel {
   padding-top: 0;
 }

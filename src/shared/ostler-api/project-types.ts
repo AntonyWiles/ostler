@@ -400,6 +400,23 @@ export interface ProjectRemovalInventory {
    * for a project with no folder, whose archive goes where the human chooses.
    */
   archiveRoot: string | null
+  /** The database file the records are deleted from (the file itself stays). */
+  databasePath: string
+  /**
+   * The folders removal deletes, each one that exists now, with what is in
+   * it: all of them inside Ostler's data folder.
+   */
+  toDelete: ProjectRemovalFolder[]
+  /** Record archives already written into the project's folder (`.ostler-archive`), newest first. */
+  archives: { path: string; writtenAt: number }[]
+}
+
+/** One folder removal would delete. */
+export interface ProjectRemovalFolder {
+  kind: 'agentData' | 'taskCopies' | 'aiDrafts' | 'library'
+  path: string
+  fileCount: number
+  bytes: number
 }
 
 /** Result of writing the project's Ostler-held records into its own folder. */
@@ -419,4 +436,68 @@ export interface ProjectRemovalPurge {
   retainedBranches: string[]
   /** Whether the project's Library folder was deleted. */
   libraryDirRemoved: boolean
+}
+
+/**
+ * One backup of a single project: a project file (`.ostler-project`) under
+ * `<dataDir>/project-backups/<projectId>/`, written by Back up this project.
+ * It is kept when the project is removed, so it can be opened again.
+ */
+export interface ProjectBackupEntry {
+  /** The file's name; the renderer sends this back, never a path. */
+  id: string
+  /** Where it is, to show the person (it stays there after the project is removed). */
+  filePath: string
+  /** Epoch milliseconds. */
+  createdAt: number
+  sizeBytes: number
+  /** Whether a `.sha256` checksum file sits beside it. */
+  hasChecksum: boolean
+}
+
+/** What checking a file against its `.sha256` checksum file found. */
+export type ChecksumVerdict = 'matches' | 'differs' | 'missing'
+
+/** A checksum file written beside a file the person chose. */
+export interface ChecksumWritten {
+  filePath: string
+  checksumPath: string
+  /** Lower-case hex SHA-256. */
+  sha256: string
+}
+
+/** Records whose parent record is gone, in one table, for one project. */
+export interface ProjectBrokenRecords {
+  table: string
+  rows: number
+}
+
+/**
+ * Check this project's records: SQLite's own check of the database file (it
+ * covers the whole file, since the file cannot be checked a project at a
+ * time), and this project's records that point at something missing.
+ */
+export interface ProjectRecordsCheck {
+  checkedAt: number
+  /** True when SQLite's quick check found nothing wrong with the file. */
+  databaseOk: boolean
+  /** SQLite's own words for the first problems it found; empty when it is fine. */
+  databaseProblems: string[]
+  /** This project's records, by table. */
+  totalRows: number
+  tableCount: number
+  brokenRecords: ProjectBrokenRecords[]
+}
+
+/** What Repair did: a backup first, then the fixes, then a fresh check. */
+export interface ProjectRecordsRepair {
+  /** The full backup made before anything changed (Settings › Data lists it). */
+  backupId: string
+  /** Records whose link to a missing record was cleared (the link is optional), by table. */
+  clearedLinks: ProjectBrokenRecords[]
+  /** Records removed because they cannot exist without what they belonged to, by table. */
+  removedRecords: ProjectBrokenRecords[]
+  /** Whether the database's indexes were rebuilt. */
+  reindexed: boolean
+  after: ProjectRecordsCheck
 }

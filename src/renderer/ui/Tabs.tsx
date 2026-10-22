@@ -15,6 +15,8 @@ export interface TabItem<T extends string> {
   title?: string
   /** The panel. Leave out to render panels yourself with `tabPanelProps`. */
   content?: ReactNode
+  /** Vertical tabs: a line above this tab starts a new group. */
+  groupStart?: boolean
 }
 
 export interface TabsProps<T extends string> {
@@ -98,7 +100,7 @@ export function Tabs<T extends string>({
             tabIndex={isSelected || (!selected && index === 0) ? 0 : -1}
             title={item.title}
             disabled={item.disabled}
-            className="ui-tabs__tab"
+            className={cx('ui-tabs__tab', item.groupStart && 'ui-tabs__tab--group-start')}
             onClick={() => onChange(item.value)}
             onKeyDown={(event) => onKeyDown(event, index)}
           >

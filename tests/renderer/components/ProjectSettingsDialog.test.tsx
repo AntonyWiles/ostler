@@ -72,7 +72,17 @@ describe('ProjectSettingsDialog › sections', () => {
       within(sections)
         .getAllByRole('tab')
         .map((tab) => tab.textContent)
-    ).toEqual(['General', 'Tasks', 'Board', 'Budget', 'Folder and GitHub'])
+    ).toEqual([
+      'General',
+      'Tasks',
+      'Board',
+      'Budget',
+      'Folder and GitHub',
+      'Backup',
+      'Check and repair',
+      'Export and import',
+      'Remove'
+    ])
     expect(screen.getByRole('textbox', { name: 'Project name' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Link a folder…' })).toBeNull()
 
