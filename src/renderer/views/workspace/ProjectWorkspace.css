@@ -106,7 +106,16 @@
 }
 
 .ostler-workspace-tabs .ui-tabs__list {
-  overflow-x: auto;
+  /* Tabs that don't fit move into More views (useTabsThatFit), so the row
+     never scrolls. Clipped, not scrolled: for the frame between a resize and
+     the next measure the last tab can overhang, and a scrollbar flashed up. */
+  overflow-x: hidden;
+}
+
+/* Tabs moved into More views: a count on its trigger, set off from the row. */
+.ostler-workspace-tabs__more--holding {
+  margin-left: var(--space-100);
+  box-shadow: inset var(--border-width) 0 0 var(--color-border);
 }
 
 .ostler-workspace-view {

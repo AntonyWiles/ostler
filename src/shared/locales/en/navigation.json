@@ -410,6 +410,8 @@
     "findReplace": "Find and replace…",
     "moreViews": "More views",
     "moreViewsMenu": "More views for this project",
+    "tabsInMore_one": "{{count}} tab that doesn't fit is here",
+    "tabsInMore_other": "{{count}} tabs that don't fit are here",
     "tabsGroup": "Tabs",
     "tabsApplyTo": "Tabs apply to",
     "tabsAllProjects": "All projects",

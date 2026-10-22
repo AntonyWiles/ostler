@@ -7,6 +7,7 @@ import { useOstler } from '../../context/OstlerContext'
 import { ProjectColumnsScope } from '../../context/ColumnsContext'
 import { sessionOwnsTask, usePlanningWorkspace } from '../../hooks/usePlanningWorkspace'
 import { useTabsThatFit } from '../../hooks/useTabsThatFit'
+import { cx } from '../../ui/cx'
 import { useAiNextTasks } from '../../hooks/planning/useAiNextTasks'
 import {
   canPlanAndSplit,
@@ -736,9 +737,22 @@ function Workspace({
                 <button
                   {...props}
                   type="button"
-                  className="ui-tabs__tab ostler-workspace-tabs__more"
+                  className={cx(
+                    'ui-tabs__tab ostler-workspace-tabs__more',
+                    overflowItems.length > 0 && 'ostler-workspace-tabs__more--holding'
+                  )}
                 >
                   {t('navigation:projectWorkspace.moreViews')}
+                  {overflowItems.length > 0 && (
+                    <span
+                      className="ui-tabs__badge"
+                      aria-label={t('navigation:projectWorkspace.tabsInMore', {
+                        count: overflowItems.length
+                      })}
+                    >
+                      +{overflowItems.length}
+                    </span>
+                  )}
                   <Icon icon={ChevronDown} />
                 </button>
               )}
