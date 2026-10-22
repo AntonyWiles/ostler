@@ -30,20 +30,7 @@
       "color": "#22c55e"
     }
   ],
-  "labels": [
-    {
-      "name": "Essentials",
-      "color": "#22c55e"
-    },
-    {
-      "name": "Standard",
-      "color": "#3b82f6"
-    },
-    {
-      "name": "Everything",
-      "color": "#a855f7"
-    }
-  ],
+  "labels": [],
   "fields": [
     {
       "ref": "where",
@@ -124,7 +111,6 @@
       "description": "Find a weekend when all four of us are free.\n\n**This task shows:** a task's details. Click a card to open it: change its status, priority, due date and who it is assigned to, and read the comments at the bottom. Everything saves as you go, and Ctrl+Z undoes it.",
       "status": "backlog",
       "priority": "high",
-      "labels": ["Essentials"],
       "assigneeRef": "priya",
       "dueDate": "+2d"
     },
@@ -134,7 +120,6 @@
       "description": "So nobody goes hungry.\n\n**This task shows:** a checklist, for breaking a task into small steps. Tick the rest off.",
       "status": "backlog",
       "priority": "medium",
-      "labels": ["Essentials"],
       "assigneeRef": "sam",
       "dueDate": "+5d",
       "checklist": [
@@ -162,7 +147,6 @@
       "description": "A little every week adds up.\n\n**This task shows:** a repeating task. Mark it Done and the next one appears a week later.",
       "status": "backlog",
       "priority": "medium",
-      "labels": ["Essentials"],
       "dueDate": "+3d",
       "recurrence": {
         "rule": {
@@ -180,16 +164,14 @@
       "description": "We want breakfast there on Saturday.\n\n**This task shows:** dates on the Calendar. Open the Calendar view and find this task on its day. Drag it to another day to move it.",
       "status": "backlog",
       "priority": "low",
-      "labels": ["Essentials"],
       "dueDate": "+20d"
     },
     {
       "ref": "s1",
       "title": "Book the cabin",
-      "description": "Two nights, four beds, near the water. Waits until we have picked the weekend.\n\n**This task shows:** Standard features: a milestone, a task it waits on, a start date and an estimate (see it on the Timeline), a task type with its own field, and a decision that explains it.",
+      "description": "Two nights, four beds, near the water. Waits until we have picked the weekend.\n\n**This task shows:** a milestone, a task it waits on, a start date and an estimate (see it on the Timeline), a task type with its own field, and a decision that explains it.",
       "status": "backlog",
       "priority": "high",
-      "labels": ["Standard"],
       "milestoneRef": "m1",
       "typeRef": "booking",
       "assigneeRef": "jordan",
@@ -204,7 +186,6 @@
       "description": "One car, or the train?\n\n**This task shows:** a checklist where each item has its own person and date.",
       "status": "backlog",
       "priority": "medium",
-      "labels": ["Standard"],
       "milestoneRef": "m1",
       "dueDate": "+9d",
       "estimate": 1,
@@ -235,7 +216,6 @@
       "description": "Who cooks what.\n\n**This task shows:** subtasks, each its own task with its own person.",
       "status": "backlog",
       "priority": "medium",
-      "labels": ["Standard"],
       "milestoneRef": "m2",
       "dueDate": "+14d",
       "dependsOnRefs": ["e2"]
@@ -246,7 +226,6 @@
       "title": "Friday dinner",
       "status": "backlog",
       "priority": "medium",
-      "labels": ["Standard"],
       "milestoneRef": "m2",
       "assigneeRef": "sam"
     },
@@ -256,7 +235,6 @@
       "title": "Saturday picnic",
       "status": "backlog",
       "priority": "medium",
-      "labels": ["Standard"],
       "milestoneRef": "m2",
       "assigneeRef": "priya"
     },
@@ -266,7 +244,6 @@
       "description": "Ten minutes on a Sunday to see where we are.\n\n**This task shows:** taking turns. It repeats every week, and each time it goes to the next person in the list.",
       "status": "backlog",
       "priority": "low",
-      "labels": ["Standard"],
       "dueDate": "+6d",
       "recurrence": {
         "rule": {
@@ -287,7 +264,6 @@
       "description": "No point looking before the week of the trip.\n\n**This task shows:** Show from. This task stays out of the way until a few days before the trip.",
       "status": "backlog",
       "priority": "medium",
-      "labels": ["Standard"],
       "milestoneRef": "m2",
       "showFrom": "+20d",
       "dueDate": "+22d"
@@ -298,7 +274,6 @@
       "description": "An idea for later.\n\n**This task shows:** Someday. It is parked out of the Board until you want it; find it in the Someday view.",
       "status": "backlog",
       "priority": "low",
-      "labels": ["Standard"],
       "someday": true
     },
     {
@@ -306,16 +281,14 @@
       "title": "Set up Ostler AI (optional)",
       "description": "Ostler works fully without AI. If you would like help writing tasks and summaries, open Settings › AI and choose a provider. Remove this task if you don't want it.",
       "status": "backlog",
-      "priority": "low",
-      "labels": ["Standard"]
+      "priority": "low"
     },
     {
       "ref": "x1",
       "title": "Pay the cabin deposit",
-      "description": "Half now, half on arrival.\n\n**This task shows:** Everything features: the project's budget and its costs. Open the Costs view to see what is planned and what is paid.",
+      "description": "Half now, half on arrival.\n\n**This task shows:** the project's budget and its costs. Open the Costs view to see what is planned and what is paid.",
       "status": "backlog",
       "priority": "high",
-      "labels": ["Everything"],
       "milestoneRef": "m1",
       "typeRef": "booking",
       "assigneeRef": "jordan",
@@ -328,7 +301,6 @@
       "description": "The day before we leave.\n\n**This task shows:** the Shopping list. Its items belong to this task; tick them off in the Shopping list view as you buy them.",
       "status": "backlog",
       "priority": "medium",
-      "labels": ["Everything"],
       "milestoneRef": "m2",
       "typeRef": "errand",
       "assigneeRef": "priya",
@@ -344,7 +316,6 @@
       "description": "Only if the weather is good.\n\n**This task shows:** impact and effort scores, for choosing between ideas.",
       "status": "backlog",
       "priority": "low",
-      "labels": ["Everything"],
       "milestoneRef": "m2",
       "typeRef": "booking",
       "impact": 4,
@@ -356,7 +327,6 @@
       "description": "Somewhere for the four of us to talk.\n\n**This task shows:** the Board's columns. This one is In progress. Drag a card to another column to change its status.",
       "status": "active",
       "priority": "medium",
-      "labels": ["Essentials"],
       "assigneeRef": "sam"
     },
     {
@@ -364,8 +334,7 @@
       "title": "Agree to go away together",
       "description": "Done! Finished tasks sit in Done for a while, then move to the Archive.",
       "status": "done",
-      "priority": "medium",
-      "labels": ["Essentials"]
+      "priority": "medium"
     }
   ],
   "decisions": [
@@ -460,7 +429,7 @@
       "kind": "note",
       "title": "Read me",
       "summary": "What this demo is and how to read it",
-      "body": "This demo project plans a weekend away for four friends: you, Sam, Priya and Jordan. Sam, Priya and Jordan are made-up people, marked (demo) in People.\n\nRead the To do column from top to bottom. Each task says what it shows:\n\n- **Essentials** tasks use the everyday tools: tasks, the Board, the List, the Calendar and the Library.\n- **Standard** tasks add milestones, the Timeline, decisions, goals, subtasks and tasks that wait on each other.\n- **Everything** tasks add costs, the shopping list and scores.\n\nSome tasks are not on the Board on purpose: Check the weather forecast stays hidden until near the trip, and Next year: a whole week away is in Someday.\n\nChange anything you like. When you are done, remove the project from its More menu. The user guide, in Help, covers the rest."
+      "body": "This demo project plans a weekend away for four friends: you, Sam, Priya and Jordan. Sam, Priya and Jordan are made-up people, marked (demo) in People.\n\nRead the To do column from top to bottom. Each task says what it shows, starting with the everyday tools (tasks, the Board, the List, the Calendar and the Library), then milestones, the Timeline, decisions, goals, subtasks and tasks that wait on each other, and last costs, the shopping list and scores.\n\nSome tasks are not on the Board on purpose: Check the weather forecast stays hidden until near the trip, and Next year: a whole week away is in Someday.\n\nChange anything you like. When you are done, remove the project from its More menu. The user guide, in Help, covers the rest."
     },
     {
       "kind": "brief",

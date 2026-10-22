@@ -147,6 +147,44 @@ describe('SavedViewsService', () => {
     expect(views.get(saved.id).isDefault).toBe(false)
   })
 
+  it('keeps views and a default for all projects apart from every project', () => {
+    const views = service.views
+    const shared = views.create(null, { name: 'Mine', viewType: 'board', config: OVERDUE as never })
+    const second = views.create(null, { name: 'Late', viewType: 'board', config: {} as never })
+    views.create('project-one', { name: 'Own', viewType: 'board', config: {} as never })
+    expect(shared).toMatchObject({ projectId: null, position: 0 })
+    expect(second.position).toBe(1)
+    expect(views.listShared('board').map((view) => view.name)).toEqual(['Mine', 'Late'])
+    expect(views.listShared('list')).toEqual([])
+    // A project's list, and the every-project list (the command palette), leave them out.
+    expect(views.list('project-one').map((view) => view.name)).toEqual(['Own'])
+    expect(views.list().map((view) => view.name)).toEqual(['Own'])
+
+    expect(views.getDefault(null, 'board')).toBeNull()
+    views.setDefault(null, 'board', OVERDUE as never)
+    views.setDefault(null, 'board', { ...OVERDUE, query: 'x' } as never)
+    expect(views.getDefault(null, 'board')?.config.query).toBe('x')
+    expect(views.getDefault('project-one', 'board')).toBeNull()
+    expect(views.listShared('board')).toHaveLength(2)
+
+    const removed = views.delete(shared.id)
+    expect(views.restore(removed).projectId).toBeNull()
+    expect(views.listShared('board')).toHaveLength(2)
+  })
+
+  it('resets a default: a project follows all projects, and all projects the standard', () => {
+    const views = service.views
+    views.setDefault('project-one', 'board', OVERDUE as never)
+    views.setDefault(null, 'board', OVERDUE as never)
+    expect(views.clearDefault('project-one', 'board')?.isDefault).toBe(true)
+    expect(views.getDefault('project-one', 'board')).toBeNull()
+    expect(views.clearDefault('project-one', 'board')).toBeNull()
+    expect(views.getDefault(null, 'board')).not.toBeNull()
+    views.clearDefault(null, 'board')
+    expect(views.getDefault(null, 'board')).toBeNull()
+    expect(() => views.clearDefault('nowhere', 'board')).toThrow('Project not found')
+  })
+
   it('goes with its project when the project is removed (project_id column)', () => {
     const db = new Database(databasePath, { readonly: true })
     try {

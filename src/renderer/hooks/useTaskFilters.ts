@@ -31,6 +31,12 @@ import { t } from '@shared/i18n'
  * for that view type, kept as the person changes it. A named saved view is
  * changed only by "Update".
  *
+ * Views for all projects (`projectId` null) sit beside the project's own: a
+ * named one is offered in every project, and the default one is what a
+ * project's default view shows until the project keeps one of its own. "Reset
+ * to default" removes the project's, so it follows the all-projects default
+ * again, and that one falls back to the standard settings.
+ *
  * Before P5.7 the List, Calendar and Timeline kept their options in
  * localStorage; the first load moves a project's entry into its default view
  * (`legacyKey`) and removes it.
@@ -40,6 +46,12 @@ import { t } from '@shared/i18n'
 const HIDE_DONE = 'hideDone'
 
 export type { TaskViewSpec } from './task-view-spec'
+
+/** Where a saved view lives: this project, or every project. */
+export type SavedViewScope = 'project' | 'allProjects'
+
+/** What the default view shows: the project's own, the all-projects default, or the standard. */
+export type DefaultViewSource = 'project' | 'allProjects' | 'standard'
 
 export interface TaskView<O extends object> {
   filter: TaskFilter
@@ -54,7 +66,7 @@ export interface TaskView<O extends object> {
   clear: () => void
   options: O
   setOptions: (patch: Partial<O>) => void
-  /** The named saved views of this view type, in order. */
+  /** The named saved views of this view type, the project's then all projects', in order. */
   views: SavedView[]
   /** The named view showing, or null for the default view. */
   activeView: SavedView | null
@@ -62,12 +74,25 @@ export interface TaskView<O extends object> {
   isChanged: boolean
   loaded: boolean
   selectView: (viewId: string | null) => void
-  saveAs: (name: string) => Promise<void>
+  /** Saves what is showing as a new named view, in this project unless `scope` says all. */
+  saveAs: (name: string, scope?: SavedViewScope) => Promise<void>
   updateActive: () => Promise<void>
+  /** Puts back the named view showing as it was saved. */
+  revert: () => void
   rename: (viewId: string, name: string) => Promise<void>
   remove: (viewId: string) => Promise<void>
   /** Makes what is showing what this view opens with in the project. */
   setAsDefault: () => Promise<void>
+  /** What the default view shows now (see `DefaultViewSource`). */
+  defaultSource: DefaultViewSource
+  /** An all-projects default is kept for this view type. */
+  hasAllProjectsDefault: boolean
+  /** Forgets the project's own default: it follows the all-projects default again. */
+  resetDefault: () => Promise<void>
+  /** Makes what is showing what this view opens with in every project without its own. */
+  setAsAllProjectsDefault: () => Promise<void>
+  /** Forgets the all-projects default: projects without their own show the standard settings. */
+  resetAllProjectsDefault: () => Promise<void>
 }
 
 interface Working<O> {
@@ -132,26 +157,23 @@ export function useTaskView<O extends object>(
   specRef.current = spec
   const blank = () => fromConfig(undefined, specRef.current.normalize)
 
-  const [state, setState] = useState(() => ({
+  const fresh = () => ({
     owner,
     loaded: false,
     touched: false,
     views: [] as SavedView[],
+    /** The named views for all projects of this type. */
+    sharedViews: [] as SavedView[],
+    /** The project's own default view, or null while it follows the all-projects one. */
     defaultConfig: null as SavedViewConfig | null,
+    /** The all-projects default, or null for the standard settings. */
+    sharedDefault: null as SavedViewConfig | null,
     activeId: null as string | null,
     working: blank()
-  }))
+  })
+  const [state, setState] = useState(fresh)
   // Another project or view: start again (state adjusted during render).
-  if (state.owner !== owner)
-    setState({
-      owner,
-      loaded: false,
-      touched: false,
-      views: [],
-      defaultConfig: null,
-      activeId: null,
-      working: blank()
-    })
+  if (state.owner !== owner) setState(fresh())
   const current = state.owner === owner ? state : { ...state, loaded: false, working: blank() }
 
   const lastWritten = useRef<string | null>(null)
@@ -163,9 +185,10 @@ export function useTaskView<O extends object>(
     let cancelled = false
     void (async () => {
       try {
-        const [defaultView, all] = await Promise.all([
+        const [defaultView, all, shared] = await Promise.all([
           window.ostlerAPI.getDefaultSavedView(projectId, viewType).then(unwrapResult),
-          window.ostlerAPI.listSavedViews(projectId).then(unwrapResult)
+          window.ostlerAPI.listSavedViews(projectId).then(unwrapResult),
+          loadShared(viewType)
         ])
         let defaultConfig = defaultView?.config ?? null
         if (!defaultConfig) {
@@ -190,12 +213,17 @@ export function useTaskView<O extends object>(
                 ...previous,
                 loaded: true,
                 views: all.filter((view) => view.viewType === viewType && !view.isDefault),
+                sharedViews: shared.views,
                 defaultConfig,
+                sharedDefault: shared.defaultConfig,
                 activeId: null,
                 // A change made while loading wins over what was stored.
                 working: previous.touched
                   ? previous.working
-                  : fromConfig(defaultConfig ?? undefined, specRef.current.normalize)
+                  : fromConfig(
+                      defaultConfig ?? shared.defaultConfig ?? undefined,
+                      specRef.current.normalize
+                    )
               }
         )
       } catch (error) {
@@ -211,10 +239,14 @@ export function useTaskView<O extends object>(
     }
   }, [owner, projectId, viewType])
 
+  const allViews = [...current.views, ...current.sharedViews]
+
   // Open a view named in the address (the command palette's "Open view").
   useEffect(() => {
     if (!requested || !current.loaded) return
-    const view = current.views.find((candidate) => candidate.id === requested)
+    const view = [...current.views, ...current.sharedViews].find(
+      (candidate) => candidate.id === requested
+    )
     if (view)
       setState((previous) => ({
         ...previous,
@@ -224,7 +256,7 @@ export function useTaskView<O extends object>(
     const next = new URLSearchParams(params)
     next.delete('view')
     setParams(next, { replace: true })
-  }, [requested, current.loaded, current.views, params, setParams])
+  }, [requested, current.loaded, current.views, current.sharedViews, params, setParams])
 
   // Open with a filter named in the address (a live list's "and 12 more",
   // N4.4c): its filter and search, read as untrusted input, on top of the
@@ -275,7 +307,10 @@ export function useTaskView<O extends object>(
     })
 
   const { working } = current
-  const activeView = current.views.find((view) => view.id === current.activeId) ?? null
+  const activeView = allViews.find((view) => view.id === current.activeId) ?? null
+  /** What the default view shows: the project's own, else all projects', else the standard. */
+  const effectiveDefault = (from: typeof state) =>
+    fromConfig(from.defaultConfig ?? from.sharedDefault ?? undefined, specRef.current.normalize)
   // Compared as this view reads them, so options it fills in are not a change.
   const isChanged =
     activeView !== null &&
@@ -285,12 +320,16 @@ export function useTaskView<O extends object>(
     )
 
   const replaceView = (view: SavedView) =>
-    setState((previous) => ({
-      ...previous,
-      views: previous.views.some((candidate) => candidate.id === view.id)
-        ? previous.views.map((candidate) => (candidate.id === view.id ? view : candidate))
-        : [...previous.views, view].sort((a, b) => a.position - b.position)
-    }))
+    setState((previous) => {
+      const key = view.projectId === null ? 'sharedViews' : 'views'
+      const list = previous[key]
+      return {
+        ...previous,
+        [key]: list.some((candidate) => candidate.id === view.id)
+          ? list.map((candidate) => (candidate.id === view.id ? view : candidate))
+          : [...list, view].sort((a, b) => a.position - b.position)
+      }
+    })
 
   return {
     filter: working.filter,
@@ -305,29 +344,27 @@ export function useTaskView<O extends object>(
     options: working.options,
     setOptions: (patch) =>
       change((value) => ({ ...value, options: { ...value.options, ...patch } })),
-    views: current.views,
+    views: allViews,
     activeView,
     isChanged,
     loaded: current.loaded,
     selectView: (viewId) => {
       setState((previous) => {
-        const view = previous.views.find((candidate) => candidate.id === viewId)
+        const view = [...previous.views, ...previous.sharedViews].find(
+          (candidate) => candidate.id === viewId
+        )
         return view
           ? {
               ...previous,
               activeId: view.id,
               working: fromConfig(view.config, specRef.current.normalize)
             }
-          : {
-              ...previous,
-              activeId: null,
-              working: fromConfig(previous.defaultConfig ?? undefined, specRef.current.normalize)
-            }
+          : { ...previous, activeId: null, working: effectiveDefault(previous) }
       })
     },
-    saveAs: async (name) => {
+    saveAs: async (name, scope = 'project') => {
       const view = unwrapResult(
-        await window.ostlerAPI.createSavedView(projectId, {
+        await window.ostlerAPI.createSavedView(scope === 'allProjects' ? null : projectId, {
           name,
           viewType,
           config: toConfig(working, true)
@@ -344,6 +381,15 @@ export function useTaskView<O extends object>(
         )
       )
     },
+    revert: () =>
+      setState((previous) => {
+        const view = [...previous.views, ...previous.sharedViews].find(
+          (candidate) => candidate.id === previous.activeId
+        )
+        return view
+          ? { ...previous, working: fromConfig(view.config, specRef.current.normalize) }
+          : previous
+      }),
     rename: async (viewId, name) => {
       replaceView(unwrapResult(await window.ostlerAPI.updateSavedView(viewId, { name })))
     },
@@ -352,11 +398,9 @@ export function useTaskView<O extends object>(
       setState((previous) => ({
         ...previous,
         views: previous.views.filter((view) => view.id !== viewId),
+        sharedViews: previous.sharedViews.filter((view) => view.id !== viewId),
         activeId: previous.activeId === viewId ? null : previous.activeId,
-        working:
-          previous.activeId === viewId
-            ? fromConfig(previous.defaultConfig ?? undefined, specRef.current.normalize)
-            : previous.working
+        working: previous.activeId === viewId ? effectiveDefault(previous) : previous.working
       }))
       toastUndo(t('tasks:useTaskFilters.deletedView', { deletedName: deleted.name }), async () => {
         replaceView(unwrapResult(await window.ostlerAPI.restoreSavedView(deleted)))
@@ -371,7 +415,56 @@ export function useTaskView<O extends object>(
         await window.ostlerAPI.setDefaultSavedView(projectId, viewType, config)
       )
       setState((previous) => ({ ...previous, defaultConfig: saved.config }))
+    },
+    defaultSource:
+      current.defaultConfig !== null
+        ? 'project'
+        : current.sharedDefault !== null
+          ? 'allProjects'
+          : 'standard',
+    hasAllProjectsDefault: current.sharedDefault !== null,
+    resetDefault: async () => {
+      unwrapResult(await window.ostlerAPI.clearDefaultSavedView(projectId, viewType))
+      lastWritten.current = null
+      setState((previous) => {
+        const next = { ...previous, defaultConfig: null }
+        return previous.activeId === null ? { ...next, working: effectiveDefault(next) } : next
+      })
+    },
+    setAsAllProjectsDefault: async () => {
+      const saved = unwrapResult(
+        await window.ostlerAPI.setDefaultSavedView(null, viewType, toConfig(working, false))
+      )
+      setState((previous) => ({ ...previous, sharedDefault: saved.config }))
+    },
+    resetAllProjectsDefault: async () => {
+      unwrapResult(await window.ostlerAPI.clearDefaultSavedView(null, viewType))
+      setState((previous) => {
+        const next = { ...previous, sharedDefault: null }
+        return previous.activeId === null && previous.defaultConfig === null
+          ? { ...next, working: effectiveDefault(next) }
+          : next
+      })
     }
+  }
+}
+
+/**
+ * The views for all projects of one type, and their default. Read apart from
+ * the project's own, so a store without them (an older test double, a failed
+ * read) still opens the project's views.
+ */
+async function loadShared(
+  viewType: SavedViewType
+): Promise<{ views: SavedView[]; defaultConfig: SavedViewConfig | null }> {
+  try {
+    const [views, defaultView] = await Promise.all([
+      window.ostlerAPI.listSharedSavedViews(viewType).then(unwrapResult),
+      window.ostlerAPI.getDefaultSavedView(null, viewType).then(unwrapResult)
+    ])
+    return { views, defaultConfig: defaultView?.config ?? null }
+  } catch {
+    return { views: [], defaultConfig: null }
   }
 }
 

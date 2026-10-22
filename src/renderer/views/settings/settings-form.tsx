@@ -1,4 +1,12 @@
-import { createContext, useContext, useId, useState, type ReactNode } from 'react'
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type ReactNode
+} from 'react'
 import type { RendererConfig, RendererConfigUpdate } from '@shared/ostler-api'
 import { Collapse, NumberField, Section, type NumberFieldProps } from '../../ui'
 import { chevronClass, ChevronRight, Icon } from '../../ui/icons'
@@ -96,6 +104,15 @@ function rememberOpen(id: string, open: boolean): void {
   }
 }
 
+/** Opens a folding group the next time its section shows: for a link from elsewhere. */
+export function openSettingsGroup(id: string): void {
+  rememberOpen(id, true)
+  bringIntoView = id
+}
+
+/** The group a link asked for, scrolled to and focused once when it shows. */
+let bringIntoView: string | null = null
+
 function FoldingGroup({
   id,
   title,
@@ -119,10 +136,18 @@ function FoldingGroup({
   const titleId = useId()
   const summaryId = useId()
   const bodyId = useId()
+  const toggleRef = useRef<HTMLButtonElement | null>(null)
+  useEffect(() => {
+    if (bringIntoView !== id) return
+    bringIntoView = null
+    toggleRef.current?.scrollIntoView({ block: 'start' })
+    toggleRef.current?.focus({ preventScroll: true })
+  }, [id])
   return (
     <section aria-labelledby={titleId} className="ostler-settings-group ostler-settings-fold">
       <h3 className="ostler-settings-fold__heading">
         <button
+          ref={toggleRef}
           type="button"
           className="ostler-settings-fold__toggle"
           aria-expanded={open}

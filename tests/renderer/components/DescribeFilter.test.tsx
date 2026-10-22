@@ -39,7 +39,13 @@ function filtersStub(filter: TaskFilter, setFilter: (next: TaskFilter) => void) 
     updateActive: async () => {},
     rename: async () => {},
     remove: async () => {},
-    setAsDefault: async () => {}
+    setAsDefault: async () => {},
+    revert: () => {},
+    defaultSource: 'standard' as const,
+    hasAllProjectsDefault: false,
+    resetDefault: async () => {},
+    setAsAllProjectsDefault: async () => {},
+    resetAllProjectsDefault: async () => {}
   } satisfies TaskFilterFieldsValue
 }
 

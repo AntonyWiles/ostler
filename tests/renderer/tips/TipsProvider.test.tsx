@@ -18,6 +18,9 @@ vi.mock('@renderer/context/OstlerContext', () => ({
   useOstler: () => ({ projects, refreshProjects: async () => {} })
 }))
 
+/** Whether the page has a side panel open, with its resize grip. */
+let drawerOpen = false
+
 /** Everything the tour and the tips point at, on one page. */
 function Page() {
   const location = useLocation()
@@ -47,6 +50,7 @@ function Page() {
       <button type="button" data-tour="help">
         Help
       </button>
+      {drawerOpen && <span data-tour="drawer-resize" />}
     </div>
   )
 }
@@ -93,6 +97,8 @@ describe('tips and the tour', () => {
   })
   afterEach(() => {
     cleanup()
+    drawerOpen = false
+    window.localStorage.clear()
     vi.useRealTimers()
     vi.restoreAllMocks()
   })
@@ -115,6 +121,18 @@ describe('tips and the tour', () => {
     expect(screen.queryByTestId('coachmark')).toBeNull()
     cleanup()
     await setUp('/projects/sample/overview', { enabled: false, dismissed: [] })
+    await wait(TIP_DELAY_MS * 3)
+    expect(screen.queryByTestId('coachmark')).toBeNull()
+  })
+
+  it('shows the panel resize tip in any project, until a panel has been resized', async () => {
+    drawerOpen = true
+    await setUp('/projects/mine/overview')
+    await wait(TIP_DELAY_MS + 700)
+    expect(screen.getByRole('region', { name: /make this panel wider/i })).toBeTruthy()
+    cleanup()
+    window.localStorage.setItem('ostler.drawer-width.task', '600')
+    await setUp('/projects/mine/overview')
     await wait(TIP_DELAY_MS * 3)
     expect(screen.queryByTestId('coachmark')).toBeNull()
   })

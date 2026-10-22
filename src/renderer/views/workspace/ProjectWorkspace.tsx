@@ -620,7 +620,7 @@ function Workspace({
         ]
       : []),
     { type: 'separator' as const },
-    ...actions.items(project, ['settings']),
+    ...actions.items(project, ['settings', 'customiseBoard']),
     ...actions.items(project, ['template']),
     { type: 'separator' as const },
     {

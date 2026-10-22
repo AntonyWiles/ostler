@@ -23,6 +23,7 @@
         - button "Add filter"
       - text: /\d+ of \d+ tasks/
       - button "View options"
+      - button "Customise board"
     - region "To do":
       - heading "To do" [level=2]
       - button /\d+ tasks?; click to edit WIP limit/

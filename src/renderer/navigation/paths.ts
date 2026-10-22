@@ -83,6 +83,23 @@ export function projectPath(projectId: string, view?: ProjectViewId, params?: Pa
   return withQuery(view ? `${base}/${view}` : base, params)
 }
 
+/** The Board's hand-off that opens Customise board. */
+export const CUSTOMISE_BOARD_PARAM = 'customise'
+
+/**
+ * A project's Board with Customise board open: its views, toolbar, options
+ * and columns. Settings and Project settings › Board link here.
+ */
+export function boardLayoutPath(projectId: string): string {
+  return projectPath(projectId, 'board', { [CUSTOMISE_BOARD_PARAM]: '1' })
+}
+
+/**
+ * Settings › Projects › Board for all projects, by its fold id: Customise
+ * board's "Settings for all projects" opens it (`openSettingsGroup`).
+ */
+export const BOARD_SETTINGS_GROUP = 'board-all-projects'
+
 /** A project's Overview with the status update dialog open (N5.5). */
 export function statusUpdatePath(projectId: string): string {
   return projectPath(projectId, 'overview', { postUpdate: '1' })

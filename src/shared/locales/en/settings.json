@@ -556,5 +556,13 @@
     "remove": "Remove token",
     "removeTitle": "Remove the GitHub token?",
     "removeBody": "Private repositories stop working until you add a token again. Links you already made stay."
+  },
+  "boardDefaults": {
+    "title": "Board for all projects",
+    "description": "What a project's board opens with until the project keeps a default of its own, and the views offered in every project. Change them in Customise board on any board.",
+    "viewCount_one": "{{count}} view",
+    "viewCount_other": "{{count}} views",
+    "views": "Views for all projects",
+    "customiseIn": "Customise board in {{projectName}}"
   }
 }

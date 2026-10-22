@@ -57,7 +57,8 @@ type Showing =
 /**
  * Tips and the walkthrough. While the sample project is open: first a small
  * invitation to a walkthrough, then, once that is answered, one-off tips the
- * first time each view is open, one at a time and never in a row. Nothing is
+ * first time each view is open, one at a time and never in a row (a tip marked
+ * `anywhere` shows in every project, sample or not). Nothing is
  * modal and nothing is dimmed. Every one can be closed for now (X, until
  * Ostler restarts), for good ("Got it", "Don't show again"), or all of them
  * turned off (a link on each tip, and Settings › General). The walkthrough
@@ -163,14 +164,14 @@ export function TipsProvider({ children }: { children: ReactNode }) {
 
   // Choose what to offer next, while nothing shows: the invitation, then one-off tips.
   useEffect(() => {
-    if (showing || pendingTour || !inSample || !settings?.enabled) return
+    if (showing || pendingTour || !settings?.enabled) return
     let candidate: string | null = null
     let since = 0
     const timer = window.setInterval(() => {
       if (Date.now() < quietUntil.current) return
       let next: Showing | null = null
       let key: string | null = null
-      if (!tourAnswered) {
+      if (inSample && !tourAnswered) {
         const target = resolveTarget(TOUR_INVITE.target)
         if (target) {
           next = { kind: 'invite', target }
@@ -178,6 +179,7 @@ export function TipsProvider({ children }: { children: ReactNode }) {
         }
       } else {
         for (const tip of ONE_TIME_TIPS) {
+          if (!inSample && !tip.anywhere) continue
           if (settings.dismissed.includes(tip.id) || skipped.current.has(tip.id)) continue
           if (tip.view && tip.view !== view) continue
           const target = resolveTarget(tip.target)

@@ -163,10 +163,11 @@ describe('PlanningCard meta row', () => {
 })
 
 describe('PlanningCard actions', () => {
-  it('has no buttons at rest but Open and More, which show on hover and focus', () => {
+  it('has no buttons at rest but Rename, Open and More, which show on hover and focus', () => {
     render(<PlanningCard item={workItem()} ws={workspace()} onToggle={() => {}} />)
     const buttons = screen.getAllByRole('button').map((button) => button.getAttribute('aria-label'))
     expect(buttons).toEqual([
+      'Rename Persist agent transcripts',
       'Open Persist agent transcripts',
       'More actions for Persist agent transcripts'
     ])
@@ -192,6 +193,132 @@ describe('PlanningCard actions', () => {
     expect(screen.getByRole('menu', { name: 'Actions for Persist agent transcripts' })).toBeTruthy()
     fireEvent.click(screen.getByRole('menuitem', { name: 'Done' }))
     expect(moveWorkItem).toHaveBeenCalledWith(expect.objectContaining({ id: 'wi-1' }), 'done')
+  })
+})
+
+describe('PlanningCard grip and in-place editing', () => {
+  const article = () => screen.getByRole('article', { name: 'Persist agent transcripts' })
+  const dueChip = () => document.querySelector<HTMLElement>('button.task-card__due')
+
+  it('drags by its grip, so the card body is not a drag source', () => {
+    const setDraggingWorkItemId = vi.fn()
+    const { container } = render(
+      <PlanningCard item={workItem()} ws={workspace({ setDraggingWorkItemId })} />
+    )
+    expect(article()).not.toHaveAttribute('draggable')
+    const grip = container.querySelector('.task-card__grip')!
+    expect(grip).toHaveAttribute('draggable', 'true')
+    const dataTransfer = { setData: vi.fn(), setDragImage: vi.fn(), effectAllowed: '' }
+    fireEvent.dragStart(grip, { dataTransfer })
+    expect(setDraggingWorkItemId).toHaveBeenCalledWith('wi-1')
+    expect(dataTransfer.setData).toHaveBeenCalledWith('text/plain', 'wi-1')
+  })
+
+  it('shows no grip on a card the board may not move', () => {
+    const { container } = render(<PlanningCard item={workItem()} ws={workspace({ busy: true })} />)
+    expect(container.querySelector('.task-card__grip')).toBeNull()
+  })
+
+  it('edits the due date from its chip without opening the drawer', () => {
+    const openWorkItem = vi.fn()
+    const updateWorkItemInline = vi.fn().mockResolvedValue(true)
+    render(
+      <PlanningCard
+        item={workItem({ targetDate: '2099-03-04' })}
+        ws={workspace({ openWorkItem, updateWorkItemInline })}
+      />
+    )
+    fireEvent.click(dueChip()!)
+    const dialog = screen.getByRole('dialog', { name: 'Due date' })
+    // A click on the pop-up's own background is not a click on the card.
+    fireEvent.click(dialog)
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Clear' }))
+    expect(updateWorkItemInline).toHaveBeenCalledWith(expect.objectContaining({ id: 'wi-1' }), {
+      targetDate: null
+    })
+    expect(openWorkItem).not.toHaveBeenCalled()
+  })
+
+  it('picks a priority from its chip', () => {
+    const updateWorkItemInline = vi.fn().mockResolvedValue(true)
+    render(
+      <PlanningCard
+        item={workItem({ priority: 'high' })}
+        ws={workspace({ updateWorkItemInline })}
+      />
+    )
+    fireEvent.click(screen.getByRole('button', { name: /High priority/ }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Low' }))
+    expect(updateWorkItemInline).toHaveBeenCalledWith(expect.objectContaining({ id: 'wi-1' }), {
+      priority: 'low'
+    })
+  })
+
+  it('ticks a checklist item from its chip', () => {
+    const setWorkItemChecklistItemChecked = vi.fn().mockResolvedValue(true)
+    render(
+      <PlanningCard
+        item={workItem({ acceptanceCriteria: ['Tests pass', 'Docs'], checkedCriteria: ['Docs'] })}
+        ws={workspace({ setWorkItemChecklistItemChecked })}
+      />
+    )
+    fireEvent.click(screen.getByRole('button', { name: /1\/2/ }))
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Tests pass' }))
+    expect(setWorkItemChecklistItemChecked).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'wi-1' }),
+      'Tests pass',
+      true
+    )
+  })
+
+  it('renames in place with E, Enter saving and Esc putting it back', () => {
+    const updateWorkItemInline = vi.fn().mockResolvedValue(true)
+    render(<PlanningCard item={workItem()} ws={workspace({ updateWorkItemInline })} />)
+    fireEvent.keyDown(article(), { key: 'e' })
+    const field = screen.getByRole('textbox', { name: 'Title' })
+    fireEvent.change(field, { target: { value: 'Keep agent transcripts' } })
+    fireEvent.keyDown(field, { key: 'Escape' })
+    expect(updateWorkItemInline).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Rename Persist agent transcripts' }))
+    const again = screen.getByRole('textbox', { name: 'Title' })
+    fireEvent.change(again, { target: { value: 'Keep agent transcripts' } })
+    fireEvent.keyDown(again, { key: 'Enter' })
+    expect(updateWorkItemInline).toHaveBeenCalledWith(expect.objectContaining({ id: 'wi-1' }), {
+      title: 'Keep agent transcripts'
+    })
+  })
+
+  it('edits nothing in place on an archived task', () => {
+    render(
+      <PlanningCard
+        item={workItem({ archivedAt: Date.now(), targetDate: '2099-03-04' })}
+        ws={workspace()}
+      />
+    )
+    expect(dueChip()).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Rename/ })).toBeNull()
+  })
+
+  it('adds a label picked from the list, which does not close its pop-up first', () => {
+    const updateWorkItemInline = vi.fn().mockResolvedValue(true)
+    const item = workItem({ labels: ['Urgent'] })
+    const other = workItem({ id: 'wi-2', labels: ['Later'] })
+    render(
+      <PlanningCard
+        item={item}
+        ws={workspace({ updateWorkItemInline, workItems: [item, other] })}
+      />
+    )
+    fireEvent.click(document.querySelector('button.task-card__labels')!)
+    fireEvent.click(screen.getByRole('combobox', { name: 'Add a label' }))
+    // The list is rendered at the end of the page, outside the pop-up.
+    const option = screen.getByRole('option', { name: 'Later' })
+    fireEvent.mouseDown(option)
+    fireEvent.click(option)
+    expect(updateWorkItemInline).toHaveBeenCalledWith(expect.objectContaining({ id: 'wi-1' }), {
+      labels: ['Urgent', 'Later']
+    })
   })
 })
 

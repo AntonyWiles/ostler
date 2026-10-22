@@ -2,7 +2,7 @@ import { Suspense, useEffect, useState, type ReactNode } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import type { RendererProject } from '@shared/ostler-api'
 import { useOstler } from '../context/OstlerContext'
-import { homePath, parseAppPath, statusUpdatePath } from '../navigation/paths'
+import { boardLayoutPath, homePath, parseAppPath, statusUpdatePath } from '../navigation/paths'
 import { ProjectColorPicker } from './ProjectColorPicker'
 import { useImportDialog } from './import/useImportDialog'
 import { projectNameHint } from './project-name-hint'
@@ -19,6 +19,7 @@ import {
   Palette,
   Pencil,
   Settings,
+  Columns3Cog,
   Share2,
   Trash2
 } from '../ui/icons'
@@ -45,6 +46,7 @@ export type ProjectAction =
   | 'rename'
   | 'colour'
   | 'settings'
+  | 'customiseBoard'
   | 'template'
   | 'import'
   | 'exportProject'
@@ -137,6 +139,12 @@ export function useProjectActions(): {
       icon: Settings,
       onSelect: () => setConfiguring(project)
     }),
+    // The Board with Customise board open: its views, toolbar, options and columns.
+    customiseBoard: (project) => ({
+      label: t('tasks:boardLayout.openMenu'),
+      icon: Columns3Cog,
+      onSelect: () => navigate(boardLayoutPath(project.id))
+    }),
     template: (project) => ({
       label: t('projects:projectActions.saveTemplate'),
       icon: LayoutTemplate,
@@ -192,6 +200,7 @@ export function useProjectActions(): {
       'rename',
       'colour',
       'settings',
+      'customiseBoard',
       'template',
       'archive',
       'remove'

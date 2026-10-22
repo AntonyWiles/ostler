@@ -249,15 +249,12 @@ describe('createProjectFromPackage', () => {
     )
   })
 
-  it('lays the sample project out Essentials first, then Standard, then Everything', async () => {
+  it('gives the sample project none of the old feature-level labels', async () => {
     const { project } = await service.createProjectFromTemplate('sample', {}, TODAY)
-    const levels = ['Essentials', 'Standard', 'Everything']
-    const todo = planning
-      .listWorkItems(project.id)
-      .filter((item) => item.status === 'backlog' && !item.parentWorkItemId)
-      .map((item) => levels.indexOf(item.labels[0]))
-    expect(todo).toEqual([...todo].sort((a, b) => a - b))
-    expect(todo[0]).toBe(0)
+    const labels = planning.listWorkItems(project.id).flatMap((item) => item.labels)
+    for (const level of ['Essentials', 'Standard', 'Everything']) {
+      expect(labels).not.toContain(level)
+    }
   })
 
   it.each([

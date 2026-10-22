@@ -400,6 +400,7 @@ test('creates and moves persistent work in a project workspace', async () => {
   await expect(backlog.getByText('Render planning cards')).toBeVisible()
   await backlog
     .locator('.ostler-planning-card', { hasText: 'Render planning cards' })
+    .locator('.task-card__grip')
     .dragTo(window.locator('.ostler-planning-column--ready'))
   await expect(
     window.locator('.ostler-planning-column--ready').getByText('Render planning cards')
@@ -867,6 +868,7 @@ test('shows agent connection details and lets a human queue a task', async () =>
     .locator('.ostler-planning-column--backlog .ostler-planning-card', {
       hasText: 'E2E managed task'
     })
+    .locator('.task-card__grip')
     .dragTo(window.locator('.ostler-planning-column--ready'))
   await expect(
     window.locator('.ostler-planning-column--ready').getByText('E2E managed task', { exact: true })

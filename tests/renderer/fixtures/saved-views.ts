@@ -9,7 +9,7 @@ export function fakeSavedViews(initial: SavedView[] = []) {
   let next = 1
   const now = () => Date.now()
   const make = (
-    projectId: string,
+    projectId: string | null,
     viewType: SavedViewType,
     name: string,
     config: SavedViewConfig,
@@ -29,9 +29,28 @@ export function fakeSavedViews(initial: SavedView[] = []) {
     listSavedViews: async (projectId) => ({
       ok: true,
       value: views.filter((view) =>
-        projectId === undefined ? !view.isDefault : view.projectId === projectId
+        projectId === undefined
+          ? !view.isDefault && view.projectId !== null
+          : view.projectId === projectId
       )
     }),
+    listSharedSavedViews: async (viewType) => ({
+      ok: true,
+      value: views.filter(
+        (view) =>
+          view.projectId === null &&
+          !view.isDefault &&
+          (viewType === undefined || view.viewType === viewType)
+      )
+    }),
+    clearDefaultSavedView: async (projectId, viewType) => {
+      const index = views.findIndex(
+        (view) => view.projectId === projectId && view.viewType === viewType && view.isDefault
+      )
+      if (index === -1) return { ok: true, value: null }
+      const [view] = views.splice(index, 1)
+      return { ok: true, value: view }
+    },
     getDefaultSavedView: async (projectId, viewType) => ({
       ok: true,
       value:
@@ -76,7 +95,7 @@ export function fakeSavedViews(initial: SavedView[] = []) {
   return {
     api,
     views,
-    defaultOf: (projectId: string, viewType: SavedViewType) =>
+    defaultOf: (projectId: string | null, viewType: SavedViewType) =>
       views.find(
         (view) => view.projectId === projectId && view.viewType === viewType && view.isDefault
       )

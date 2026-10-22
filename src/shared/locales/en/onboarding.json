@@ -150,6 +150,10 @@
       "title": "Changes save as you go",
       "body": "There's no Save button: every change is kept as you make it. Press Ctrl+Z to undo the last one."
     },
+    "drawerResize": {
+      "title": "Make this panel wider",
+      "body": "Drag the panel's left edge to give it more room or less. Each panel keeps the width you give it."
+    },
     "boardDrag": {
       "title": "Drag to move a task on",
       "body": "Drag a card into another column to change its status. You can also open a card and pick a new status at the top."
@@ -179,6 +183,7 @@
       "dragToColumn": "Drag to the next column",
       "dragToDay": "Drag to another day",
       "dragToMove": "Drag to move",
+      "dragToResize": "Drag to resize",
       "addDocument": "Add a document",
       "postUpdate": "Share how it's going",
       "chooseColumns": "Choose columns",

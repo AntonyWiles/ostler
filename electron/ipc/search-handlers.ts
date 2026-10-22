@@ -50,8 +50,8 @@ export function registerSearchHandlers({
   })
   handleIpc(
     IPC_CHANNELS.CREATE_SAVED_VIEW,
-    async (_event, projectId: string, input: CreateSavedViewInput) => {
-      getProject(projectId)
+    async (_event, projectId: string | null, input: CreateSavedViewInput) => {
+      if (projectId !== null) getProject(projectId)
       return views.create(projectId, input)
     }
   )
@@ -72,16 +72,27 @@ export function registerSearchHandlers({
   })
   handleIpc(
     IPC_CHANNELS.GET_DEFAULT_SAVED_VIEW,
-    async (_event, projectId: string, viewType: SavedViewType) => {
-      getProject(projectId)
+    async (_event, projectId: string | null, viewType: SavedViewType) => {
+      if (projectId !== null) getProject(projectId)
       return views.getDefault(projectId, viewType)
     }
   )
   handleIpc(
     IPC_CHANNELS.SET_DEFAULT_SAVED_VIEW,
-    async (_event, projectId: string, viewType: SavedViewType, config: SavedViewConfig) => {
-      getProject(projectId)
+    async (_event, projectId: string | null, viewType: SavedViewType, config: SavedViewConfig) => {
+      if (projectId !== null) getProject(projectId)
       return views.setDefault(projectId, viewType, config)
+    }
+  )
+  // All projects' views (projectId null): Customise board's "All projects".
+  handleIpc(IPC_CHANNELS.LIST_SHARED_SAVED_VIEWS, async (_event, viewType?: SavedViewType) =>
+    views.listShared(viewType ?? undefined)
+  )
+  handleIpc(
+    IPC_CHANNELS.CLEAR_DEFAULT_SAVED_VIEW,
+    async (_event, projectId: string | null, viewType: SavedViewType) => {
+      if (projectId !== null) getProject(projectId)
+      return views.clearDefault(projectId, viewType)
     }
   )
 }

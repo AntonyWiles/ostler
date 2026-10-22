@@ -768,6 +768,8 @@ export const IPC_CHANNELS = {
   RESTORE_SAVED_VIEW: 'ostler:restore-saved-view',
   GET_DEFAULT_SAVED_VIEW: 'ostler:get-default-saved-view',
   SET_DEFAULT_SAVED_VIEW: 'ostler:set-default-saved-view',
+  LIST_SHARED_SAVED_VIEWS: 'ostler:list-shared-saved-views',
+  CLEAR_DEFAULT_SAVED_VIEW: 'ostler:clear-default-saved-view',
   LIST_PINS: 'ostler:list-pins',
   CREATE_PIN: 'ostler:create-pin',
   DELETE_PIN: 'ostler:delete-pin',
@@ -2095,18 +2097,32 @@ export interface OstlerAPI {
   cancelAskOstler(askId: string): Promise<Result<void>>
   /** A project's saved views, defaults included; with no project, every project's named views. */
   listSavedViews(projectId?: string): Promise<Result<SavedView[]>>
-  createSavedView(projectId: string, input: CreateSavedViewInput): Promise<Result<SavedView>>
+  /** The named views for all projects (projectId null), of one type or every type. */
+  listSharedSavedViews(viewType?: SavedViewType): Promise<Result<SavedView[]>>
+  /** A named view in a project, or for all projects when `projectId` is null. */
+  createSavedView(projectId: string | null, input: CreateSavedViewInput): Promise<Result<SavedView>>
   updateSavedView(viewId: string, updates: UpdateSavedViewInput): Promise<Result<SavedView>>
   /** Returns the deleted view for undo (`restoreSavedView`). */
   deleteSavedView(viewId: string): Promise<Result<SavedView>>
   restoreSavedView(view: SavedView): Promise<Result<SavedView>>
-  /** What a project's view opens with, or null before it was first kept. */
-  getDefaultSavedView(projectId: string, viewType: SavedViewType): Promise<Result<SavedView | null>>
+  /**
+   * What a project's view opens with, or null before it was first kept; with
+   * a null project, the default for all projects.
+   */
+  getDefaultSavedView(
+    projectId: string | null,
+    viewType: SavedViewType
+  ): Promise<Result<SavedView | null>>
   setDefaultSavedView(
-    projectId: string,
+    projectId: string | null,
     viewType: SavedViewType,
     config: SavedViewConfig
   ): Promise<Result<SavedView>>
+  /** Reset to default: removes a kept default view and returns it, or null. */
+  clearDefaultSavedView(
+    projectId: string | null,
+    viewType: SavedViewType
+  ): Promise<Result<SavedView | null>>
   /** The sidebar's pins, or a project's Overview's, in order, with current titles (N5.2a). */
   listPins(query: ListPinsQuery): Promise<Result<PinView[]>>
   /** Pins an item; pinning one already pinned there returns that pin. */

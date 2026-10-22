@@ -1,24 +1,38 @@
-import { useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
-import { Button, Checkbox, Popover, SegmentedControl, Select, Toolbar } from '../../ui'
-import { SlidersHorizontal } from '../../ui/icons'
+import { useOptionalSearchParams } from '../../hooks/useOptionalSearchParams'
+import { Button, IconButton, Popover, Toolbar } from '../../ui'
+import { Columns3Cog, SlidersHorizontal } from '../../ui/icons'
 import { TaskFilterFields } from './TaskFilterFields'
 import { HiddenTasksNote } from './HiddenTasksNote'
-import { fieldColumnId, isGroupableField } from '@shared/planning/list'
+import { BoardViewOptionsFields } from './board-layout/BoardViewOptionsFields'
+import { BoardLayoutEditor } from './board-layout/BoardLayoutEditor'
+import { CUSTOMISE_BOARD_PARAM } from '../../navigation/paths'
 import './TaskToolbar.css'
 import { t } from '@shared/i18n'
 
-type GroupBy = PlanningWorkspace['boardGroupBy']
-type SortBy = PlanningWorkspace['boardSortBy']
-
 /**
  * The Board's one toolbar row: its views, search and filters, and grouping
- * and sorting under "View options".
+ * and sorting under "View options". Customise board opens everything about
+ * the Board in one panel beside it (`BoardLayoutEditor`), also from a link
+ * (`boardLayoutPath`: Settings and Project settings › Board).
  * `end` holds the view's own action (Suggest tasks, when AI is set up).
  */
 export function BoardFilterBar({ ws, end }: { ws: PlanningWorkspace; end?: ReactNode }) {
   const viewButtonRef = useRef<HTMLButtonElement | null>(null)
   const [viewOpen, setViewOpen] = useState(false)
+  const [customising, setCustomising] = useState(false)
+  const [params, setParams] = useOptionalSearchParams()
+  const requested = params.get(CUSTOMISE_BOARD_PARAM) !== null
+
+  // Opened from a link: open the panel and take the hand-off out of the address.
+  useEffect(() => {
+    if (!requested) return
+    setCustomising(true)
+    const next = new URLSearchParams(params)
+    next.delete(CUSTOMISE_BOARD_PARAM)
+    setParams(next, { replace: true })
+  }, [requested, params, setParams])
 
   return (
     <>
@@ -27,12 +41,7 @@ export function BoardFilterBar({ ws, end }: { ws: PlanningWorkspace; end?: React
         className="task-toolbar ostler-planning-board-toolbar"
         end={
           <>
-            <span className="task-toolbar__count" aria-live="polite">
-              {t('tasks:boardToolbar.tasks', {
-                filteredWorkItemCount: ws.filteredWorkItems.length,
-                workItemCount: ws.workItems.length
-              })}
-            </span>
+            <BoardTaskCount ws={ws} />
             <HiddenTasksNote hidden={ws.boardHidden} />
             <Button
               ref={viewButtonRef}
@@ -45,6 +54,14 @@ export function BoardFilterBar({ ws, end }: { ws: PlanningWorkspace; end?: React
             >
               {t('tasks:boardToolbar.viewOptions')}
             </Button>
+            <IconButton
+              size="sm"
+              icon={Columns3Cog}
+              label={t('tasks:boardLayout.open')}
+              aria-haspopup="dialog"
+              aria-expanded={customising}
+              onClick={() => setCustomising(true)}
+            />
             {end}
           </>
         }
@@ -60,92 +77,34 @@ export function BoardFilterBar({ ws, end }: { ws: PlanningWorkspace; end?: React
         placement="bottom-end"
         className="task-view-options"
       >
-        <Select
-          label={t('tasks:boardToolbar.group')}
+        <BoardViewOptionsFields ws={ws} />
+        <Button
           size="sm"
-          value={ws.boardGroupBy}
-          onChange={(event) => ws.setBoardGroupBy(event.target.value as GroupBy)}
-          options={[
-            { value: 'none', label: t('tasks:boardToolbar.none') },
-            { value: 'milestone', label: t('tasks:boardToolbar.milestone') },
-            { value: 'goal', label: t('tasks:boardToolbar.goal') },
-            { value: 'origin', label: t('tasks:boardToolbar.origin') },
-            { value: 'assignee', label: t('tasks:boardToolbar.assignee') },
-            // Offered once the project has an iteration (R6.1).
-            ...(ws.iterations.length > 0 || ws.boardGroupBy === 'iteration'
-              ? [{ value: 'iteration', label: t('tasks:iterations.field') }]
-              : []),
-            // And once it has a task type (N2.7a).
-            ...(ws.taskTypes.length > 0 || ws.boardGroupBy === 'type'
-              ? [{ value: 'type', label: t('tasks:taskTypes.field') }]
-              : []),
-            ...ws.fields
-              .filter(isGroupableField)
-              .map((field) => ({ value: fieldColumnId(field.id), label: field.name }))
-          ]}
-        />
-        <Select
-          label={t('tasks:boardToolbar.sort')}
-          size="sm"
-          value={ws.boardSortBy}
-          onChange={(event) => ws.setBoardSortBy(event.target.value as SortBy)}
-          options={[
-            { value: 'manual', label: t('tasks:boardToolbar.manual') },
-            { value: 'priority', label: t('tasks:boardToolbar.priority') },
-            { value: 'targetDate', label: t('tasks:boardToolbar.dueDate') },
-            { value: 'title', label: t('tasks:boardToolbar.title') },
-            { value: 'created', label: t('tasks:boardToolbar.created') }
-          ]}
-        />
-        {ws.boardSortBy !== 'manual' && (
-          <SegmentedControl
-            label={t('tasks:boardToolbar.sortDirection')}
-            size="sm"
-            value={ws.boardSortDir}
-            onChange={ws.setBoardSortDir}
-            options={[
-              { value: 'asc', label: t('tasks:boardToolbar.ascending') },
-              { value: 'desc', label: t('tasks:boardToolbar.descending') }
-            ]}
-          />
-        )}
-        <Checkbox
-          label={t('tasks:boardToolbar.hideDone')}
-          checked={ws.boardHideDone}
-          onChange={(event) => ws.setBoardHideDone(event.target.checked)}
-        />
-        {ws.fields.length > 0 && (
-          <fieldset className="task-view-options__fields">
-            <legend className="task-view-options__legend">
-              {t('tasks:boardToolbar.fieldsOnCards')}
-            </legend>
-            {ws.fields.map((field) => (
-              <Checkbox
-                key={field.id}
-                label={field.name}
-                checked={ws.boardCardFields.includes(field.id)}
-                onChange={(event) =>
-                  ws.setBoardCardFields(
-                    event.target.checked
-                      ? [...ws.boardCardFields, field.id]
-                      : ws.boardCardFields.filter((id) => id !== field.id)
-                  )
-                }
-              />
-            ))}
-          </fieldset>
-        )}
-        {ws.boardSortBy !== 'manual' && (
-          <p className="task-view-options__hint">
-            {t('tasks:boardView.sortedHint', {
-              sort: t(`tasks:boardView.sortName.${ws.boardSortBy}`)
-            })}
-          </p>
-        )}
-        {ws.boardGroupBy === 'none' && (
-          <p className="task-view-options__hint">{t('tasks:boardToolbar.arrowKeysJK')}</p>
-        )}
+          variant="ghost"
+          icon={Columns3Cog}
+          className="task-view-options__more"
+          onClick={() => {
+            setViewOpen(false)
+            setCustomising(true)
+          }}
+        >
+          {t('tasks:boardLayout.openMore')}
+        </Button>
       </Popover>
+
+      <BoardLayoutEditor ws={ws} open={customising} onClose={() => setCustomising(false)} />
     </>
+  )
+}
+
+/** "12 of 30 tasks": the toolbar's count, and the same line in Customise board. */
+export function BoardTaskCount({ ws, live = true }: { ws: PlanningWorkspace; live?: boolean }) {
+  return (
+    <span className="task-toolbar__count" aria-live={live ? 'polite' : undefined}>
+      {t('tasks:boardToolbar.tasks', {
+        filteredWorkItemCount: ws.filteredWorkItems.length,
+        workItemCount: ws.workItems.length
+      })}
+    </span>
   )
 }

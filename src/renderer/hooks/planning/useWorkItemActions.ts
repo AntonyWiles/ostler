@@ -496,6 +496,39 @@ export function useWorkItemActions(
   }
 
   /**
+   * One checklist item ticked or unticked from outside the drawer (a Board
+   * card's checklist pop-up): shown at once, put back if it is refused.
+   */
+  const setWorkItemChecklistItemChecked = async (
+    item: PlanningWorkItem,
+    criterionText: string,
+    checked: boolean
+  ): Promise<boolean> => {
+    const before = item.checkedCriteria
+    patchItem(item.id, {
+      checkedCriteria: checked
+        ? [...before.filter((text) => text !== criterionText), criterionText]
+        : before.filter((text) => text !== criterionText)
+    })
+    const result = await window.ostlerAPI.setPlanningChecklistItemChecked(
+      item.id,
+      criterionText,
+      checked
+    )
+    if (result.ok) {
+      replaceItem(result.value)
+      return true
+    }
+    patchItem(item.id, { checkedCriteria: before })
+    toast({
+      title: t('tasks:useWorkItemActions.couldntChange', { itemTitle: item.title }),
+      body: result.error,
+      tone: 'danger'
+    })
+    return false
+  }
+
+  /**
    * A task's dates moved (the Calendar's and the Timeline's drags and Alt+arrow
    * keys): the same single update as an edit in place, so validation, activity
    * and the automation API's rules all apply, then an undo toast that puts the
@@ -852,6 +885,7 @@ export function useWorkItemActions(
     bulkUpdateWorkItems,
     bulkSetType,
     updateWorkItemInline,
+    setWorkItemChecklistItemChecked,
     rescheduleWorkItem,
     quickAddWorkItem,
     createSubtask,

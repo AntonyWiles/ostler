@@ -63,6 +63,24 @@
   outline: none;
 }
 
+/* A short pill on the edge, halfway down: says "this edge moves" without a word. */
+.ui-drawer__grip {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: var(--space-100);
+  height: var(--space-1000);
+  border-radius: var(--radius-full);
+  background: var(--color-border-strong);
+  transform: translate(-50%, -50%);
+  transition: background-color var(--motion-fast) var(--ease-standard);
+}
+
+.ui-drawer__resize:hover .ui-drawer__grip,
+.ui-drawer__resize:focus-visible .ui-drawer__grip {
+  background: var(--color-focus);
+}
+
 .ui-drawer__header {
   display: flex;
   align-items: flex-start;

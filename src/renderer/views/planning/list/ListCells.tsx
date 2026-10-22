@@ -3,7 +3,6 @@ import type {
   EstimateUnit,
   PlanningFieldDefinition,
   PlanningFieldValue,
-  PlanningPriority,
   PlanningWorkItem,
   UpdatePlanningWorkItemInput
 } from '@shared/ostler-api'
@@ -18,23 +17,19 @@ import {
   type ListTreeRow
 } from '@shared/planning/list'
 import { fieldValueText } from '@shared/planning/custom-fields'
-import { ESTIMATE_UNIT_SHORT, TASK_PRIORITIES, taskPriorityLabel } from '@shared/task-labels'
+import { ESTIMATE_UNIT_SHORT } from '@shared/task-labels'
 import type { PlanningWorkspace } from '../../../hooks/usePlanningWorkspace'
 import type { PeopleState } from '../../../context/PeopleContext'
 import {
   Badge,
   Button,
   Chip,
-  DateField,
   IconButton,
   MenuList,
-  NumberField,
   Popover,
-  PRIORITY_ICONS,
   PriorityIcon,
   STATUS_ICONS,
   StatusBadge,
-  TextField,
   VisuallyHidden,
   type DataTableColumn,
   type MenuEntry
@@ -50,9 +45,10 @@ import type { ListColumnId, ListColumnKey } from './list-settings'
 import { t } from '@shared/i18n'
 import { taskIdLabel, taskKey } from '@shared/task-key'
 import { TaskTypeIconFor } from '../../../task-types/TaskTypeIcon'
+import { DateEditor, EstimateEditor, TitleEditor, priorityMenuEntries } from '../inline-editors'
 
-/** The most an estimate may be. */
-const MAX_ESTIMATE = 1000
+/** The List's date editor, also used by My work. */
+export { DateEditor }
 
 /** The cell being edited: its task and column. */
 export interface ListEditing {
@@ -139,147 +135,6 @@ export function EditableCell({
       </span>
       {editing && editor(anchor)}
     </>
-  )
-}
-
-/** The title, typed in place: Enter or leaving saves, Esc puts it back. */
-function TitleEditor({
-  initial,
-  onSave,
-  onCancel
-}: {
-  initial: string
-  onSave: (title: string) => void
-  onCancel: () => void
-}) {
-  const [draft, setDraft] = useState(initial)
-  const done = useRef(false)
-  const finish = (save: boolean) => {
-    if (done.current) return
-    done.current = true
-    const title = draft.trim()
-    if (save && title && title !== initial) onSave(title)
-    else onCancel()
-  }
-  return (
-    <TextField
-      label={t('views:listCells.title')}
-      hideLabel
-      autoFocus
-      className="list-cell__title-editor"
-      value={draft}
-      maxLength={200}
-      onChange={(event) => setDraft(event.target.value)}
-      onFocus={(event) => event.target.select()}
-      onBlur={() => finish(true)}
-      onKeyDown={(event) => {
-        if (event.key === 'Enter') {
-          event.preventDefault()
-          finish(true)
-        } else if (event.key === 'Escape') {
-          event.preventDefault()
-          event.stopPropagation()
-          finish(false)
-        }
-      }}
-    />
-  )
-}
-
-/** A date picked in a pop-up, saved with its button or Enter; Esc or clicking away keeps it. */
-export function DateEditor({
-  anchor,
-  label,
-  initial,
-  due,
-  onSave,
-  onClose
-}: {
-  anchor: RefObject<HTMLSpanElement | null>
-  label: string
-  initial: string | null
-  due: boolean
-  onSave: (value: string | null) => void
-  onClose: () => void
-}) {
-  const [draft, setDraft] = useState(initial ?? '')
-  return (
-    <Popover open onClose={onClose} anchorRef={anchor} label={label} className="list-editor">
-      <form
-        className="list-editor__form"
-        onSubmit={(event) => {
-          event.preventDefault()
-          onSave(draft || null)
-        }}
-      >
-        <DateField label={label} value={draft} onChange={setDraft} due={due} />
-        <div className="list-editor__actions">
-          <Button size="sm" variant="ghost" onClick={() => onSave(null)} disabled={!initial}>
-            {t('views:listCells.clear')}
-          </Button>
-          <Button size="sm" variant="primary" type="submit">
-            {t('views:listCells.save')}
-          </Button>
-        </div>
-      </form>
-    </Popover>
-  )
-}
-
-function EstimateEditor({
-  anchor,
-  initial,
-  unit,
-  onSave,
-  onClose
-}: {
-  anchor: RefObject<HTMLSpanElement | null>
-  initial: number | null
-  unit: EstimateUnit
-  onSave: (value: number | null) => void
-  onClose: () => void
-}) {
-  const [draft, setDraft] = useState<number | null>(initial)
-  return (
-    <Popover
-      open
-      onClose={onClose}
-      anchorRef={anchor}
-      label={t('views:listCells.estimate')}
-      className="list-editor"
-    >
-      <form
-        className="list-editor__form"
-        onSubmit={(event) => {
-          event.preventDefault()
-          onSave(draft)
-        }}
-      >
-        <NumberField
-          label={t('views:listCells.estimate')}
-          min={0}
-          max={MAX_ESTIMATE}
-          step={unit === 'hours' ? 0.5 : 1}
-          unit={ESTIMATE_UNIT_SHORT[unit]}
-          placeholder={t('views:listCells.none')}
-          value={draft}
-          onChange={setDraft}
-        />
-        <div className="list-editor__actions">
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={() => onSave(null)}
-            disabled={initial === null}
-          >
-            {t('views:listCells.clear')}
-          </Button>
-          <Button size="sm" variant="primary" type="submit">
-            {t('views:listCells.save')}
-          </Button>
-        </div>
-      </form>
-    </Popover>
   )
 }
 
@@ -581,13 +436,7 @@ export function listColumns(
           editor={menu(
             row,
             t('views:listCells.priority2', { itemTitle: row.item.title }),
-            [...TASK_PRIORITIES].reverse().map((priority: PlanningPriority) => ({
-              label: taskPriorityLabel(priority),
-              icon: PRIORITY_ICONS[priority],
-              onSelect: () => {
-                if (priority !== row.item.priority) save(row, { priority })
-              }
-            }))
+            priorityMenuEntries(row.item.priority, (priority) => save(row, { priority }))
           )}
         />
       )

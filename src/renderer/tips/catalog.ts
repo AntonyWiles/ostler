@@ -4,6 +4,7 @@ import type { ProjectViewId } from '../navigation/registry'
 import { shortcut } from '../navigation/shortcuts'
 import type { TipSide } from './placement'
 import { findTarget, findTargets } from './targets'
+import { hasResizedDrawer } from '../ui/Drawer'
 
 /**
  * Every tip and the walkthrough, in one place. A tip points at an element
@@ -51,6 +52,8 @@ export interface OneTimeTip extends TipContent {
   id: string
   /** Only on this project view. */
   view?: ProjectViewId
+  /** Shows anywhere, not only in the sample project: for things every panel or view has. */
+  anywhere?: boolean
 }
 
 /** The `n`th (from 0) element matching `selector` that is on screen. */
@@ -298,6 +301,21 @@ export const ONE_TIME_TIPS: readonly OneTimeTip[] = [
       {
         find: nth('.task-drawer .task-drawer__status'),
         label: () => t('onboarding:tips.pointers.changeStatus')
+      }
+    ]
+  },
+  {
+    id: 'tip:drawer-resize',
+    anywhere: true,
+    // Any side panel, until one has been resized: then the person already knows.
+    target: () => (hasResizedDrawer() ? null : findTarget('[data-tour="drawer-resize"]')),
+    side: 'left',
+    title: () => t('onboarding:tips.drawerResize.title'),
+    body: () => t('onboarding:tips.drawerResize.body'),
+    pointers: [
+      {
+        find: nth('[data-tour="drawer-resize"]'),
+        label: () => t('onboarding:tips.pointers.dragToResize')
       }
     ]
   },

@@ -21,6 +21,17 @@ export const DRAWER_DEFAULT_WIDTH = 480
 const KEYBOARD_STEP = 32
 const STORAGE_PREFIX = 'ostler.drawer-width.'
 
+/** Whether any drawer has been resized: the person already knows they can. */
+export function hasResizedDrawer(): boolean {
+  try {
+    for (let index = 0; index < window.localStorage.length; index += 1)
+      if (window.localStorage.key(index)?.startsWith(STORAGE_PREFIX)) return true
+  } catch {
+    // No storage: say no, and the tip shows once more than it needs to.
+  }
+  return false
+}
+
 /** The widest a drawer may be: 90% of the window. */
 function maxWidth(): number {
   return Math.max(DRAWER_MIN_WIDTH, Math.floor(window.innerWidth * 0.9))
@@ -209,7 +220,9 @@ function DrawerLayer({
               className="ui-drawer__resize"
               onKeyDown={onResizeKey}
               onPointerDown={onResizeStart}
-            />
+            >
+              <span className="ui-drawer__grip" data-tour="drawer-resize" aria-hidden="true" />
+            </div>
           </div>
         </div>
       </DismissableScope>

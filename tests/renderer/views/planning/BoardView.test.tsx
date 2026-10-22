@@ -5,7 +5,8 @@ import { describe, expect, it, vi } from 'vitest'
 import { BoardView } from '@renderer/views/planning/BoardView'
 import type { PlanningWorkspace } from '@renderer/hooks/usePlanningWorkspace'
 import { StaticFeaturesProvider } from '@renderer/navigation/features'
-import { ConfirmProvider } from '@renderer/ui'
+import { ConfirmProvider, ToastProvider } from '@renderer/ui'
+import { MemoryRouter } from 'react-router-dom'
 import { renderPlanningWorkspace, withWorkspace } from '../../fixtures/planning-workspace'
 import type { PlanningWorkItem, PlanningWorkItemStatus } from '@shared/ostler-api'
 
@@ -245,5 +246,71 @@ describe('BoardView toolbar', () => {
     render(withFeatures(<BoardView ws={ws} />))
     fireEvent.click(screen.getByRole('button', { name: 'Select all in Ready' }))
     expect(screen.getByText('2 selected')).toBeTruthy()
+  })
+})
+
+describe('Customise board', () => {
+  const inApp = (ui: ReactElement) => (
+    <MemoryRouter>
+      <ToastProvider>{withFeatures(ui)}</ToastProvider>
+    </MemoryRouter>
+  )
+
+  it('opens beside the board with its toolbar, views, options and columns', async () => {
+    const setBoardGroupBy = vi.fn()
+    const base = await createMockWorkspace([makeWorkItem('1', 'ready')])
+    const saveAs = vi.fn(async () => {})
+    const resetDefault = vi.fn(async () => {})
+    const setAsAllProjectsDefault = vi.fn(async () => {})
+    const ws = withWorkspace(base, {
+      setBoardGroupBy,
+      boardView: {
+        ...base.boardView,
+        defaultSource: 'project',
+        saveAs,
+        resetDefault,
+        setAsAllProjectsDefault
+      }
+    })
+    render(inApp(<BoardView ws={ws} />))
+
+    fireEvent.click(screen.getByRole('button', { name: 'Customise board' }))
+    const panel = screen.getByRole('dialog', { name: 'Customise board' })
+    // The toolbar as it stands, without a second Views menu.
+    expect(within(panel).getByRole('searchbox', { name: 'Search tasks' })).toBeTruthy()
+    expect(within(panel).queryByRole('button', { name: /^Views:/ })).toBeNull()
+
+    // Views: this project's default, all projects', and what to do with what is showing.
+    expect(within(panel).getByText('Customised for this project')).toBeTruthy()
+    fireEvent.click(within(panel).getByRole('button', { name: 'Set as default for all projects' }))
+    expect(setAsAllProjectsDefault).toHaveBeenCalled()
+    fireEvent.click(within(panel).getByRole('button', { name: 'Reset to default' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Reset' }))
+    await vi.waitFor(() => expect(resetDefault).toHaveBeenCalled())
+
+    fireEvent.click(within(panel).getByRole('button', { name: 'Save view…' }))
+    const naming = screen.getByRole('dialog', { name: 'Save view' })
+    fireEvent.change(within(naming).getByLabelText('Name'), { target: { value: 'Everyone' } })
+    fireEvent.click(within(naming).getByLabelText('All projects'))
+    fireEvent.click(within(naming).getByRole('button', { name: 'Save' }))
+    await vi.waitFor(() => expect(saveAs).toHaveBeenCalledWith('Everyone', 'allProjects'))
+
+    // The same options form as View options, writing the same view state.
+    fireEvent.click(within(panel).getByRole('tab', { name: 'View options' }))
+    fireEvent.change(within(panel).getByLabelText('Group by'), { target: { value: 'goal' } })
+    expect(setBoardGroupBy).toHaveBeenCalledWith('goal')
+
+    fireEvent.click(within(panel).getByRole('tab', { name: 'Columns' }))
+    expect(within(panel).getByText('Work-in-progress limits')).toBeTruthy()
+  })
+
+  it('opens from a link (?customise=1)', async () => {
+    const ws = await createMockWorkspace([])
+    render(
+      <MemoryRouter initialEntries={['/projects/proj-1/board?customise=1']}>
+        <ToastProvider>{withFeatures(<BoardView ws={ws} />)}</ToastProvider>
+      </MemoryRouter>
+    )
+    expect(await screen.findByRole('dialog', { name: 'Customise board' })).toBeTruthy()
   })
 })

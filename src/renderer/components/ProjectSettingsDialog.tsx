@@ -48,6 +48,7 @@ import { ProjectLabelsManager } from './ProjectLabelsManager'
 import { ProjectFieldsManager } from './ProjectFieldsManager'
 import { ProjectTaskTypesManager } from '../task-types/ProjectTaskTypesManager'
 import { ProjectColumnsManager } from './ProjectColumnsManager'
+import { CustomiseBoardLink } from '../views/planning/board-layout/CustomiseBoardLink'
 import { ProjectGithubRepository } from '../github/ProjectGithubRepository'
 import { ProjectTaskPrefix } from './ProjectTaskPrefix'
 import { ProjectRulesManager } from '../rules/ProjectRulesManager'
@@ -390,6 +391,16 @@ export function ProjectSettingsDialog({
       case 'board':
         return (
           <>
+            {/* Views, toolbar and options live on the Board itself, in Customise board. */}
+            <Group
+              title={t('tasks:boardLayout.title')}
+              description={t('tasks:boardLayout.projectSettingsHint')}
+            >
+              <div>
+                <CustomiseBoardLink projectId={current.id} onOpen={onClose} />
+              </div>
+            </Group>
+
             <Group
               title={t('projects:boardColumns.title')}
               description={t('projects:boardColumns.description')}

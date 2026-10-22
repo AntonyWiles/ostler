@@ -58,11 +58,6 @@
   font-weight: var(--weight-medium);
 }
 
-.list-cell__title-editor {
-  flex: 1;
-  min-width: 0;
-}
-
 /* Where a subtask's chevron would be, so titles line up. */
 .list-cell__twig {
   flex: none;
@@ -87,22 +82,6 @@
 
 .list-cell__labels {
   overflow: hidden;
-}
-
-.list-editor {
-  min-width: calc(var(--space-1200) * 5);
-}
-
-.list-editor__form {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-300);
-}
-
-.list-editor__actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: var(--space-200);
 }
 
 .list-quick-add {

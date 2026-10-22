@@ -13,6 +13,7 @@ import { SettingsGroup, useSettings } from '../settings-form'
 import { TemplatesGroup } from './TemplatesGroup'
 import { AreasGroup } from './AreasGroup'
 import { TaskTemplatesGroup } from '../../../task-templates/TaskTemplatesGroup'
+import { BoardDefaultsGroup } from './BoardDefaultsGroup'
 import { t } from '@shared/i18n'
 import { ProjectMark } from '../../../components/ProjectMark'
 
@@ -146,6 +147,8 @@ export function ProjectsSection() {
       <TemplatesGroup />
 
       <TaskTemplatesGroup />
+
+      <BoardDefaultsGroup />
 
       {creating && (
         <NewProjectWizard

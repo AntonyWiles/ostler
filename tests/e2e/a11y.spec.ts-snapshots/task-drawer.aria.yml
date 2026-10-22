@@ -28,9 +28,7 @@
     - option "The weekend away"
     - option "Everything booked"
   - group "Labels":
-    - text: Labels Essentials
-    - button "Remove label Essentials"
-    - text: Add a label
+    - text: Labels Add a label
     - combobox "Add a label"
   - group "Add to this task":
     - button "Type"

@@ -31,6 +31,11 @@ export const DEFAULT_VIEW_NAME = 'Default view'
  * default: what that view opens with, kept as the person changes it. The
  * desktop app and the automation API both write through here, so both are
  * checked the same way.
+ *
+ * A view with no project (`projectId` null) is for all projects: a named one
+ * is offered in every project's Views, and the default one is what a project
+ * opens with until it keeps a default of its own (the Board's Customise
+ * board). The automation API stays per project and never sees them.
  */
 export class SavedViewsService {
   constructor(
@@ -41,6 +46,25 @@ export class SavedViewsService {
   private requireProject(projectId: string): void {
     if (typeof projectId !== 'string' || !this.getProjectIds().includes(projectId))
       throw new Error('Project not found')
+  }
+
+  /** A project, or null for all projects. */
+  private requireOwner(projectId: string | null): void {
+    if (projectId !== null) this.requireProject(projectId)
+  }
+
+  /** The named views for all projects, in order, of one type or every type. */
+  listShared(viewType?: SavedViewType): SavedView[] {
+    const params: unknown[] = []
+    let where = 'project_id IS NULL AND is_default = 0'
+    if (viewType !== undefined) {
+      where += ' AND view_type = ?'
+      params.push(parseSavedViewType(viewType))
+    }
+    const rows = this.db
+      .prepare(`SELECT * FROM saved_views WHERE ${where} ORDER BY view_type, position, created_at`)
+      .all(...params) as SavedViewRow[]
+    return rows.map(toView)
   }
 
   /**
@@ -82,8 +106,9 @@ export class SavedViewsService {
     return toView(row)
   }
 
-  create(projectId: string, input: CreateSavedViewInput): SavedView {
-    this.requireProject(projectId)
+  /** A named view in a project, or for all projects (null). */
+  create(projectId: string | null, input: CreateSavedViewInput): SavedView {
+    this.requireOwner(projectId)
     if (!input || typeof input !== 'object') throw new Error('Send { name, viewType, config }')
     const viewType = parseSavedViewType(input.viewType)
     const name = parseSavedViewName(input.name)
@@ -92,7 +117,7 @@ export class SavedViewsService {
     const { next } = this.db
       .prepare(
         `SELECT COALESCE(MAX(position), -1) + 1 AS next FROM saved_views
-         WHERE project_id = ? AND view_type = ? AND is_default = 0`
+         WHERE project_id IS ? AND view_type = ? AND is_default = 0`
       )
       .get(projectId, viewType) as { next: number }
     const view: SavedView = {
@@ -150,8 +175,9 @@ export class SavedViewsService {
   restore(view: SavedView): SavedView {
     if (!view || typeof view !== 'object' || typeof view.id !== 'string')
       throw new Error(t('errors:savedViewsService.nothingRestore'))
-    if (typeof view.projectId !== 'string') throw new Error('Nothing to restore')
-    this.requireProject(view.projectId)
+    if (view.projectId !== null && typeof view.projectId !== 'string')
+      throw new Error('Nothing to restore')
+    this.requireOwner(view.projectId)
     const exists = this.db.prepare('SELECT 1 FROM saved_views WHERE id = ?').get(view.id)
     if (exists) return this.get(view.id)
     const restored: SavedView = {
@@ -169,12 +195,15 @@ export class SavedViewsService {
     return restored
   }
 
-  /** The view a project's Board, List, Calendar or Timeline opens with, if one was kept. */
-  getDefault(projectId: string, viewType: SavedViewType): SavedView | null {
-    this.requireProject(projectId)
+  /**
+   * The view a project's Board, List, Calendar or Timeline opens with, if one
+   * was kept; with null, the default for all projects.
+   */
+  getDefault(projectId: string | null, viewType: SavedViewType): SavedView | null {
+    this.requireOwner(projectId)
     const row = this.db
       .prepare(
-        'SELECT * FROM saved_views WHERE project_id = ? AND view_type = ? AND is_default = 1'
+        'SELECT * FROM saved_views WHERE project_id IS ? AND view_type = ? AND is_default = 1'
       )
       .get(projectId, parseSavedViewType(viewType)) as SavedViewRow | undefined
     return row ? toView(row) : null
@@ -185,7 +214,11 @@ export class SavedViewsService {
    * where a view keeps its state as it changes, and what "Set as default for
    * this project" copies a saved view into.
    */
-  setDefault(projectId: string, viewType: SavedViewType, config: SavedViewConfig): SavedView {
+  setDefault(
+    projectId: string | null,
+    viewType: SavedViewType,
+    config: SavedViewConfig
+  ): SavedView {
     const current = this.getDefault(projectId, viewType)
     if (current) return this.update(current.id, { config })
     const now = Date.now()
@@ -202,6 +235,17 @@ export class SavedViewsService {
     }
     this.insert(view)
     return view
+  }
+
+  /**
+   * Removes a default view ("Reset to default"): a project's then opens with
+   * the default for all projects, and that one with the standard settings.
+   * Returns what it removed, or null when there was none.
+   */
+  clearDefault(projectId: string | null, viewType: SavedViewType): SavedView | null {
+    const current = this.getDefault(projectId, viewType)
+    if (current) this.db.prepare('DELETE FROM saved_views WHERE id = ?').run(current.id)
+    return current
   }
 
   private insert(view: SavedView): void {

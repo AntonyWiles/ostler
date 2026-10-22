@@ -422,6 +422,8 @@
     "actions": "Actions for {{itemTitle}}",
     "select": "Select {{itemTitle}}",
     "open": "Open {{itemTitle}}",
+    "rename": "Rename {{itemTitle}}",
+    "dragToMove": "Drag to move",
     "moreActions": "More actions for {{itemTitle}}",
     "overdue": "(overdue)",
     "assigned": "Assigned to {{assigneeName}}",
@@ -818,7 +820,11 @@
     "save": "Save",
     "aria": "Views: {{label}}",
     "ariaChanged": "Views: {{label}}, changed",
-    "labelChanged": "{{label}} (changed)"
+    "labelChanged": "{{label}} (changed)",
+    "revert": "Revert changes",
+    "allProjects": "All projects",
+    "thisProject": "This project",
+    "keepFor": "Keep for"
   },
   "workItemAttachmentsSection": {
     "agent": "For the agent",
@@ -2564,5 +2570,56 @@
       "label": "GitHub",
       "hint": "Link a GitHub issue or pull request."
     }
+  },
+  "boardLayout": {
+    "open": "Customise board",
+    "openMore": "Customise board…",
+    "openMenu": "Customise board…",
+    "title": "Customise board",
+    "description": "Changes show on the board as you make them.",
+    "projectSettingsHint": "The board's views, toolbar and view options, with the columns, in one panel beside the board.",
+    "allProjectsSettings": "Settings for all projects",
+    "done": "Done",
+    "toolbar": "Toolbar",
+    "clearFilters": "Clear filters",
+    "sections": "Customise board sections",
+    "section": {
+      "views": "Views",
+      "options": "View options",
+      "columns": "Columns"
+    },
+    "showing": "Showing",
+    "changed": "Changed",
+    "namedChanged": "Changed since it was saved. Save the changes, or revert to the saved view.",
+    "namedSaved": "As it was saved. Changes show on the board; save them to keep them in this view.",
+    "defaultFrom": {
+      "project": "This project's default view. Changes are kept as you make them.",
+      "allProjects": "Following the default for all projects. A change here gives this project a default of its own.",
+      "standard": "The standard board. A change here gives this project a default of its own."
+    },
+    "defaultSource": {
+      "project": "Customised for this project",
+      "allProjects": "Follows all projects",
+      "standard": "Standard"
+    },
+    "saveChanges": "Save changes",
+    "renameView": "Rename {{name}}",
+    "deleteView": "Delete {{name}}",
+    "resetToDefault": "Reset to default",
+    "resetDefaultTitle": "Reset this project's default view?",
+    "resetDefaultToAll": "The board goes back to the default for all projects. This project's default view settings are forgotten.",
+    "resetDefaultToStandard": "The board goes back to the standard settings. This project's default view settings are forgotten.",
+    "reset": "Reset",
+    "allProjectsDefault": "Default for all projects",
+    "customised": "Customised",
+    "standard": "Standard",
+    "resetToStandard": "Reset to standard",
+    "resetAllTitle": "Reset the default for all projects?",
+    "resetAllMessage": "Projects without a default of their own open their board with the standard settings again.",
+    "noSharedViews": "No views for all projects yet. Save a view and keep it for all projects to offer it in every project.",
+    "withShowing": "With what is showing",
+    "setDefaultAll": "Set as default for all projects",
+    "wipLimits": "Work-in-progress limits",
+    "wipLimitsHint": "The most tasks a column should hold. Leave empty for no limit."
   }
 }

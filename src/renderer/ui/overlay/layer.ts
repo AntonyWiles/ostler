@@ -226,6 +226,26 @@ export interface AnchoredLayer {
   style: CSSProperties
 }
 
+/** Each open anchored layer's anchor, so a layer can tell the ones opened from inside it. */
+const layerAnchors = new WeakMap<Element, Element>()
+
+/**
+ * Whether `target` is in a layer opened from inside `panel`, however deep: a
+ * combobox's list in a popover is rendered at the end of the page, but a
+ * click on it is not a click outside the popover.
+ */
+function inLayerOpenedFrom(panel: Element, target: Node): boolean {
+  const start = target instanceof Element ? target : target.parentElement
+  let layer = start?.closest('.ui-floating')
+  while (layer && layer !== panel) {
+    const anchor = layerAnchors.get(layer)
+    if (!anchor) return false
+    if (panel.contains(anchor)) return true
+    layer = anchor.closest('.ui-floating')
+  }
+  return false
+}
+
 /** The z-index of the dialog or drawer an element is in; undefined on the page itself. */
 export function layerOf(element: Element | null): number | undefined {
   const host = element?.closest<HTMLElement>('[data-ui-layer]')
@@ -261,15 +281,23 @@ export function useAnchoredLayer({
 
   useEffect(() => {
     if (!open) return
+    const floating = floatingRef.current
+    const anchor = anchorRef.current
+    if (floating && anchor) layerAnchors.set(floating, anchor)
     const onMouseDown = (event: MouseEvent) => {
       const target = event.target as Node | null
       if (!target) return
-      if (floatingRef.current?.contains(target)) return
+      const panel = floatingRef.current
+      if (panel?.contains(target)) return
       if (anchorRef.current?.contains(target)) return
+      if (panel && inLayerOpenedFrom(panel, target)) return
       closeRef.current()
     }
     document.addEventListener('mousedown', onMouseDown, true)
-    return () => document.removeEventListener('mousedown', onMouseDown, true)
+    return () => {
+      document.removeEventListener('mousedown', onMouseDown, true)
+      if (floating) layerAnchors.delete(floating)
+    }
   }, [open, anchorRef, floatingRef])
 
   // Closing removes the surface; its last frame fades out (exit.ts).

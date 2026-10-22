@@ -667,6 +667,10 @@ const api: OstlerAPI = {
     ipcRenderer.invoke(IPC_CHANNELS.GET_DEFAULT_SAVED_VIEW, projectId, viewType),
   setDefaultSavedView: (projectId, viewType, config) =>
     ipcRenderer.invoke(IPC_CHANNELS.SET_DEFAULT_SAVED_VIEW, projectId, viewType, config),
+  listSharedSavedViews: (viewType) =>
+    ipcRenderer.invoke(IPC_CHANNELS.LIST_SHARED_SAVED_VIEWS, viewType),
+  clearDefaultSavedView: (projectId, viewType) =>
+    ipcRenderer.invoke(IPC_CHANNELS.CLEAR_DEFAULT_SAVED_VIEW, projectId, viewType),
   listPins: (query) => ipcRenderer.invoke(IPC_CHANNELS.LIST_PINS, query),
   createPin: (input) => ipcRenderer.invoke(IPC_CHANNELS.CREATE_PIN, input),
   deletePin: (pinId) => ipcRenderer.invoke(IPC_CHANNELS.DELETE_PIN, pinId),

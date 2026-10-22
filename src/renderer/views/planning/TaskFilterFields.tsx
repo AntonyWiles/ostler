@@ -84,8 +84,14 @@ export function TaskFilterFields({
   filters,
   ws,
   workItems,
+  embedded = false,
   children
 }: {
+  /**
+   * Shown inside Customise board, beside the toolbar it mirrors: no Views
+   * menu (the panel lists the views) and no / shortcut (the toolbar keeps it).
+   */
+  embedded?: boolean
   filters: TaskFilterFieldsValue
   ws: Pick<PlanningWorkspace, 'milestones' | 'goals'> & {
     /** The project, for Describe it (N8.1); without one the button is not shown. */
@@ -157,12 +163,12 @@ export function TaskFilterFields({
   }
   return (
     <>
-      <ViewsMenu view={filters} />
+      {!embedded && <ViewsMenu view={filters} />}
       <SearchField
         label={t('tasks:taskFilterFields.searchTasks')}
         placeholder={t('tasks:taskFilterFields.searchTasks')}
         className="task-toolbar__search"
-        slashShortcut
+        slashShortcut={!embedded}
         value={filters.query}
         onChange={(event) => filters.setQuery(event.target.value)}
         onClear={() => filters.setQuery('')}
