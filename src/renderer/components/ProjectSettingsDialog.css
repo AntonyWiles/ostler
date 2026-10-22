@@ -4,20 +4,34 @@
   gap: var(--space-500);
 }
 
-/* Fills the window's height, less a gutter above and below. It is the same for every section, so switching sections never resizes or re-centres the dialog. */
+/* As tall as its tallest section, capped at the window less a gutter above and below. */
 .ui-dialog.ostler-project-settings-dialog {
-  height: calc(100% - 2 * var(--space-600));
+  max-height: calc(100% - 2 * var(--space-600));
+}
+
+/* Every section shares one cell, so the panel is as tall as the tallest and switching never resizes the dialog. */
+.ostler-project-settings .ui-tabs__panel {
+  display: grid;
 }
 
 /* A section's groups, one under the other. */
 .ostler-project-settings-section {
+  grid-area: 1 / 1;
   display: flex;
   flex-direction: column;
   gap: var(--space-500);
 }
 
+/* Hidden sections keep their space, unseen and unfocusable. */
 .ostler-project-settings-section[hidden] {
-  display: none;
+  display: flex;
+  visibility: hidden;
+}
+
+/* The dialog has room, so the icons show in full. */
+.ostler-project-settings .project-icon-picker__grid {
+  max-height: none;
+  overflow: visible;
 }
 
 .ostler-project-settings-rows {

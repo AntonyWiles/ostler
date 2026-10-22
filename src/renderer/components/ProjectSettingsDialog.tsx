@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import {
   type AgentUsageLimits,
   MAX_PROJECT_CONVENTIONS_LENGTH,
@@ -114,6 +114,7 @@ export function ProjectSettingsDialog({
   const [section, setSection] = useState<ProjectSettingsSection>(
     openOn ?? (suggestedTryCommand !== undefined ? 'agents' : 'general')
   )
+  const rootRef = useRef<HTMLDivElement>(null)
   const folder = projectFolder(current)
 
   useEffect(() => {
@@ -524,7 +525,7 @@ export function ProjectSettingsDialog({
         </>
       }
     >
-      <div className="ostler-project-settings">
+      <div className="ostler-project-settings" ref={rootRef}>
         {error && (
           <InlineAlert
             tone="danger"
@@ -542,7 +543,11 @@ export function ProjectSettingsDialog({
           orientation="vertical"
           label={t('projects:projectSettingsDialog.sections.label')}
           value={shown}
-          onChange={setSection}
+          onChange={(value) => {
+            setSection(value)
+            // A long section may have scrolled the dialog body; start the new one at the top.
+            rootRef.current?.closest('.ui-dialog__body')?.scrollTo?.({ top: 0 })
+          }}
           items={sections.map((value) => ({
             value,
             label:
