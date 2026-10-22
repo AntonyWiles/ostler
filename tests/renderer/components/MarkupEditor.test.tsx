@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Mark } from '@shared/markup'
 import { MarkupEditor } from '@renderer/components/markup/MarkupEditor'
 import { ConfirmProvider, ToastProvider } from '@renderer/ui'
+import { installOstlerApi } from '../fixtures/ostler-api'
 
 /**
  * Mark up (N4.2b): every tool by mouse and by keyboard, selecting, moving
@@ -66,6 +67,7 @@ function layout() {
 }
 
 beforeEach(() => {
+  installOstlerApi()
   // jsdom has no canvas: the editor draws nothing, as when a context is lost.
   HTMLCanvasElement.prototype.getContext = (() => null) as never
   flattened.length = 0

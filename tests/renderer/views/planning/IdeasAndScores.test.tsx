@@ -35,6 +35,7 @@ function gridWorkspace(overrides: Partial<IdeaGridWorkspace> = {}): IdeaGridWork
 }
 
 function renderGrid(ideas: PlanningWorkItem[], ws = gridWorkspace()) {
+  installOstlerApi()
   render(
     <AnnouncerProvider>
       <ToastProvider>

@@ -1472,7 +1472,7 @@ const agentsRun: Phase = {
     }
     if (options.agents === 'external') {
       session.recorder.journal(
-        '- Waiting for an external agent. Start one from the Agents tab (Start this task, or Copy prompt and token), give it docs/e2e-run/external-agent.md, and let it work.'
+        '- Waiting for an external agent. Start one from the Agents tab (Start this task, or Copy prompt and token), give it tests/monkey/dummy-project/external-agent.md, and let it work.'
       )
     }
     const deadline = Date.now() + options.minutes * 60_000

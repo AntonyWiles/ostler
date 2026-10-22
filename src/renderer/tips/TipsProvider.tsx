@@ -369,7 +369,7 @@ export function TipsProvider({ children }: { children: ReactNode }) {
             size="sm"
             variant="primary"
             onClick={() => {
-              dismissForGood(tip.id)
+              skipped.current.add(tip.id)
               close()
             }}
           >
@@ -377,9 +377,21 @@ export function TipsProvider({ children }: { children: ReactNode }) {
           </Button>
         }
         footer={
-          <button type="button" className="ostler-coachmark__link" onClick={turnOff}>
-            {t('onboarding:tips.turnOffTips')}
-          </button>
+          <>
+            <button
+              type="button"
+              className="ostler-coachmark__link"
+              onClick={() => {
+                dismissForGood(tip.id)
+                close()
+              }}
+            >
+              {t('onboarding:tips.dontShowTipAgain')}
+            </button>
+            <button type="button" className="ostler-coachmark__link" onClick={turnOff}>
+              {t('onboarding:tips.turnOffTips')}
+            </button>
+          </>
         }
       />
     )

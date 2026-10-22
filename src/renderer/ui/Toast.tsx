@@ -20,6 +20,7 @@ import { cx } from './cx'
 import './Toast.css'
 import { t } from '@shared/i18n'
 import type { InAppNotificationDuration } from '@shared/ostler-api'
+import { normalizeTipsSettings } from '@shared/tips'
 
 /**
  * How long each "Keep in-app notifications on screen" choice keeps a toast,
@@ -40,6 +41,9 @@ export const MAX_VISIBLE_TOASTS = 3
 
 /** The notification centre keeps this many, newest first, until Ostler closes. */
 export const NOTIFICATION_HISTORY_LIMIT = 50
+
+/** The "kept under the bell" hint's id in `ui.tips.dismissed`: shown with the first toast, then never again. */
+export const NOTIFICATION_CENTER_HINT_ID = 'hint:notification-center'
 
 export type ToastTone = 'info' | 'success' | 'warning' | 'danger'
 
@@ -139,7 +143,30 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const [open, setOpenState] = useState(false)
   const [duration, setDuration] = useState<InAppNotificationDuration>('normal')
   const [centers, setCenters] = useState(0)
+  // Starts true so nothing flashes before the config loads.
+  const [hintSeen, setHintSeen] = useState(true)
+  // 'showing' once the hint has come up this run; 'over' once the toasts it came with are gone.
+  const hintShownThisRun = useRef<'none' | 'showing' | 'over'>('none')
   const nextId = useRef(1)
+
+  useEffect(() => {
+    let cancelled = false
+    const load = async () => {
+      const result = await window.ostlerAPI.getConfig()
+      if (!cancelled && result.ok) {
+        const tips = normalizeTipsSettings(result.value.ui?.tips)
+        setHintSeen(!tips.enabled || tips.dismissed.includes(NOTIFICATION_CENTER_HINT_ID))
+      }
+    }
+    void load()
+    const unsubscribe = window.ostlerAPI.onProjectStateChange((update) => {
+      if (update.field === 'config') void load()
+    })
+    return () => {
+      cancelled = true
+      unsubscribe()
+    }
+  }, [])
 
   const update = useCallback((id: number, changes: Partial<NotificationRecord>) => {
     setRecords((list) =>
@@ -278,6 +305,42 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     .filter((record): record is NotificationRecord => !!record)
   const durationMs = TOAST_DURATIONS_MS[duration] ?? null
 
+  // The hint comes up with the first toast it can show with, then stays until
+  // those toasts are gone; the seen id is saved with the tips so it never returns.
+  const showHint =
+    shown.length > 0 &&
+    centers > 0 &&
+    (hintShownThisRun.current === 'showing' || (hintShownThisRun.current === 'none' && !hintSeen))
+
+  useEffect(() => {
+    if (shown.length === 0 && hintShownThisRun.current === 'showing') {
+      hintShownThisRun.current = 'over'
+    }
+  }, [shown.length])
+
+  useEffect(() => {
+    if (hintShownThisRun.current !== 'none' || hintSeen || shown.length === 0 || centers === 0) {
+      return
+    }
+    hintShownThisRun.current = 'showing'
+    const markSeen = async () => {
+      const result = await window.ostlerAPI.getConfig()
+      if (!result.ok) return
+      const tips = normalizeTipsSettings(result.value.ui?.tips)
+      if (tips.dismissed.includes(NOTIFICATION_CENTER_HINT_ID)) {
+        setHintSeen(true)
+        return
+      }
+      const saved = await window.ostlerAPI.updateConfig({
+        ui: {
+          tips: { ...tips, dismissed: [...tips.dismissed, NOTIFICATION_CENTER_HINT_ID] }
+        }
+      })
+      if (saved.ok) setHintSeen(true)
+    }
+    void markSeen()
+  }, [hintSeen, shown.length, centers])
+
   return (
     <ToastContext.Provider value={api}>
       <NotificationCenterContext.Provider value={center}>
@@ -296,7 +359,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                 />
               ))}
             </ol>
-            {shown.length > 0 && centers > 0 && (
+            {showHint && (
               <button type="button" className="ui-toaster__all" onClick={() => setOpen(true)}>
                 {t('common:toast.keptInCenter')}
               </button>

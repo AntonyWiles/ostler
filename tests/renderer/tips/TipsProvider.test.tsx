@@ -226,7 +226,7 @@ describe('tips and the tour', () => {
     })
   })
 
-  it('shows a view\'s tip once the tour is answered; "Got it" keeps it closed', async () => {
+  it('shows a view\'s tip once the tour is answered; "Got it" closes it without saving it', async () => {
     const { updateConfig } = await setUp('/projects/sample/board', {
       enabled: true,
       dismissed: ['tour:sample']
@@ -240,6 +240,23 @@ describe('tips and the tour', () => {
     expect(document.querySelector('.ostler-tip-highlight.is-drop')).not.toBeNull()
     expect(document.querySelector('.ostler-tip-ghost')).not.toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Got it' }))
+    await wait(50)
+    expect(screen.queryByRole('region', { name: /drag to move a task on/i })).toBeNull()
+    expect(updateConfig).not.toHaveBeenCalledWith({
+      ui: { tips: { enabled: true, dismissed: ['tour:sample', 'tip:board-drag'] } }
+    })
+  })
+
+  it('"Don\'t show this tip again" saves only that tip as dismissed, and closes it', async () => {
+    const { updateConfig } = await setUp('/projects/sample/board', {
+      enabled: true,
+      dismissed: ['tour:sample']
+    })
+    await wait(TIP_DELAY_MS + 700)
+    expect(screen.getByRole('region', { name: /drag to move a task on/i })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: "Don't show this tip again" }))
+    await wait(50)
+    expect(screen.queryByRole('region', { name: /drag to move a task on/i })).toBeNull()
     expect(updateConfig).toHaveBeenCalledWith({
       ui: { tips: { enabled: true, dismissed: ['tour:sample', 'tip:board-drag'] } }
     })

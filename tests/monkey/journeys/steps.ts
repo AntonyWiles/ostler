@@ -17,7 +17,7 @@ export function day(offset: number): string {
 
 export function conventionsText(): string {
   return fs.readFileSync(
-    path.resolve(__dirname, '../../../docs/e2e-run/dummy-project/agent-conventions.md'),
+    path.resolve(__dirname, '../../dummy-project/agent-conventions.md'),
     'utf8'
   )
 }
