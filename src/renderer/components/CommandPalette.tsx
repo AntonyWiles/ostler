@@ -39,6 +39,7 @@ import { useAskOstler } from './ask-ostler/AskOstlerProvider'
 import { agentsDestination } from './Sidebar'
 import { useAgentActivity } from '../shell/AgentActivity'
 import { useOpenDemoProject } from '../hooks/useOpenDemoProject'
+import { useRemoveDemoProjects } from './project-care/useRemoveDemoProjects'
 import { usePrintMyWeek } from '../hooks/usePrintMyWeek'
 import { usePrintYearInReview } from '../hooks/usePrintYearInReview'
 import { useShowProgress } from '../hooks/useShowProgress'
@@ -71,6 +72,7 @@ import {
   Square,
   Timer,
   Target,
+  Trash2,
   type LucideIcon
 } from '../ui/icons'
 import { useTimer } from '../time/TimerProvider'
@@ -142,6 +144,7 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
   const { toast } = useToast()
   const askOstler = useAskOstler()
   const openDemoProject = useOpenDemoProject()
+  const removeDemoProjects = useRemoveDemoProjects()
   const printMyWeek = usePrintMyWeek()
   const printYearInReview = usePrintYearInReview()
   const showProgress = useShowProgress()
@@ -505,6 +508,18 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
         void openDemoProject('advanced')
       }
     })
+    if (projects.some((project) => project.demo))
+      list.push({
+        id: 'remove-demo-projects',
+        group: t('navigation:commandPalette.create'),
+        label: t('projects:demoRemoval.menu'),
+        icon: Trash2,
+        keywords: keywordList('navigation:commandPalette.keywords.sampleProject'),
+        run: () => {
+          setOpen(false)
+          void removeDemoProjects()
+        }
+      })
 
     for (const output of ['printer', 'pdf'] as const) {
       list.push({
@@ -772,6 +787,7 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
     openInNewWindow,
     activity.byProject,
     openDemoProject,
+    removeDemoProjects,
     printMyWeek,
     printYearInReview,
     showProgress,

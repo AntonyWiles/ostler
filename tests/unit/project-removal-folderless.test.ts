@@ -82,6 +82,14 @@ describe('ProjectRemovalService for a project without a folder', () => {
     )
   })
 
+  it('counts only the tasks and comments made after the project was', () => {
+    // The task from beforeEach came in with the project; this one came later.
+    const later = { ...project, addedAt: Date.now() - 2 * 60_000 }
+    expect(removal.addedSinceMade([later])).toEqual({ addedTasks: 1, addedComments: 0 })
+    const now = { ...project, addedAt: Date.now() }
+    expect(removal.addedSinceMade([now])).toEqual({ addedTasks: 0, addedComments: 0 })
+  })
+
   it('archives to the folder the human chose, and refuses without one', async () => {
     await expect(removal.writeArchive(project)).rejects.toThrow(/Choose a folder/)
 

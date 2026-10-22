@@ -15,6 +15,7 @@ import type {
   SaveProjectTemplateInput,
   WatchedProject,
   EstimateUnit,
+  DemoKind,
   PlanningFieldDefinition,
   PlanningFieldValue,
   PlanningFieldValues,
@@ -25,7 +26,7 @@ import type {
 } from '@shared/ostler-api'
 import { BRAND } from '@shared/brand'
 import { LEGACY_NAMES } from '@shared/legacy-names'
-import { MAX_GITHUB_LINKS_PER_TASK } from '@shared/ostler-api'
+import { DEMO_KIND_BY_TEMPLATE, MAX_GITHUB_LINKS_PER_TASK } from '@shared/ostler-api'
 import { parseGithubReference } from '@shared/github/github-reference'
 import { todayIsoDate } from '@shared/dates'
 import {
@@ -107,6 +108,8 @@ export interface CreateFromPackageOptions {
    * from a template: the demo projects. Left out, only project files keep it.
    */
   keepHistory?: boolean
+  /** Made from a demo's built-in package: marks the project as that demo. */
+  demo?: DemoKind
 }
 
 /** A Library file a full export copies beside its package. */
@@ -132,7 +135,7 @@ export interface ProjectPackageServiceDependencies {
    */
   registerProject(
     request: NewProjectRequest,
-    fixed: { id: string; estimateUnit: EstimateUnit; taskPrefix?: string }
+    fixed: { id: string; estimateUnit: EstimateUnit; taskPrefix?: string; demo?: DemoKind }
   ): Promise<NewProjectResult<WatchedProject>>
   /** A registered project, or throws. */
   getProject(projectId: string): WatchedProject
@@ -205,8 +208,11 @@ export class ProjectPackageService {
             (this.deps.agentsOn?.() ?? false) && (options.folder ?? null) !== null
           )
         ),
-      // A project file keeps its task prefix (N9.8a); a template starts afresh.
-      options.templateName ? undefined : source.project.taskPrefix
+      {
+        // A project file keeps its task prefix (N9.8a); a template starts afresh.
+        taskPrefix: options.templateName ? undefined : source.project.taskPrefix,
+        demo: options.demo
+      }
     )
   }
 
@@ -220,8 +226,11 @@ export class ProjectPackageService {
     request: NewProjectRequest,
     estimateUnit: EstimateUnit,
     write: (projectId: string) => string[],
-    /** A project file's task prefix (N9.8a), kept when no other project uses it. */
-    taskPrefix?: string
+    fixed: {
+      /** A project file's task prefix (N9.8a), kept when no other project uses it. */
+      taskPrefix?: string
+      demo?: DemoKind
+    } = {}
   ): Promise<NewProjectResult<WatchedProject>> {
     const projectId = uuidv4()
     const createdPeople = this.deps.planning.createRecordsForNewProject(projectId, () =>
@@ -231,7 +240,8 @@ export class ProjectPackageService {
       return await this.deps.registerProject(request, {
         id: projectId,
         estimateUnit,
-        ...(taskPrefix ? { taskPrefix } : {})
+        ...(fixed.taskPrefix ? { taskPrefix: fixed.taskPrefix } : {}),
+        ...(fixed.demo ? { demo: fixed.demo } : {})
       })
     } catch (error) {
       this.removeRecords(projectId, createdPeople)
@@ -249,7 +259,12 @@ export class ProjectPackageService {
     const demo = BUILT_IN_TEMPLATES.find((entry) => entry.id === templateId)?.demo
     return this.createProjectFromPackage(
       demo ? shiftDemoDates(pkg, demo.anchor, today) : pkg,
-      { ...request, templateName: pkg.project.name, ...(demo ? { keepHistory: true } : {}) },
+      {
+        ...request,
+        templateName: pkg.project.name,
+        ...(demo ? { keepHistory: true } : {}),
+        ...(DEMO_KIND_BY_TEMPLATE[templateId] ? { demo: DEMO_KIND_BY_TEMPLATE[templateId] } : {})
+      },
       today
     )
   }

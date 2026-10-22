@@ -9,7 +9,7 @@ import { addDemoProjects, type DemoKind } from './sample-project'
 /**
  * "Open the demo project" (P5.8): adds whichever demo projects are missing
  * (they come together), then opens the one asked for, the simple one when
- * left out. They are projects like any other, so they are removed like one.
+ * left out. Both go together too, from `useRemoveDemoProjects`.
  */
 export function useOpenDemoProject(): (kind?: DemoKind) => Promise<void> {
   const { projects, refreshProjects } = useOstler()

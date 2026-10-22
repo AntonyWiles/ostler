@@ -99,7 +99,17 @@ export interface WatchedProject {
    * `ConfigStore.updateProject`, which checks it with `parseTaskPrefix`.
    */
   taskPrefix?: string
+  /**
+   * Which demo project this is, set by main when a demo is made from its
+   * built-in package (config migration 44 tags the demos made before). A
+   * copy opened from a backup or a project file is not a demo. The renderer
+   * cannot set it (`PROTECTED_PROJECT_FIELDS`).
+   */
+  demo?: DemoKind
 }
+
+/** The two demo projects: the simple one, a weekend away, and the advanced one, a café refit. */
+export type DemoKind = 'simple' | 'advanced'
 
 /** One lesson (N9.6a): at most 500 characters, at most 100 per project. */
 export interface ProjectLesson {
@@ -428,6 +438,19 @@ export interface ProjectRemovalArchive {
 }
 
 /** What a completed purge actually deleted. */
+/**
+ * The demo projects there are, archived ones too, and what the person added
+ * to them since they were made: the one confirmation for removing both says
+ * so when it is not nothing.
+ */
+export interface DemoProjectsStatus {
+  projects: { id: string; name: string; kind: DemoKind; enabled: boolean }[]
+  /** Tasks made in a demo after it was made. */
+  addedTasks: number
+  /** Comments written in a demo after it was made. */
+  addedComments: number
+}
+
 export interface ProjectRemovalPurge {
   deletedRows: { table: string; rows: number }[]
   removedPaths: string[]

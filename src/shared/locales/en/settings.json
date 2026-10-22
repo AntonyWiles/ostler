@@ -480,8 +480,6 @@
     "open": "Open",
     "settings": "Settings…",
     "settings2": "Settings for {{projectName}}",
-    "remove": "Remove…",
-    "remove2": "Remove {{projectName}}",
     "archived2": "Archived {{projectName}}",
     "noFolder": "No folder",
     "archive": "Archive",

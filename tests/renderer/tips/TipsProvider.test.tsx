@@ -12,7 +12,10 @@ import { installOstlerApi, RENDERER_DEFAULT_CONFIG } from '../fixtures/ostler-ap
 const project = (id: string, name: string) =>
   ({ id, name, enabled: true, path: null }) as unknown as RendererProject
 
-const projects = [project('sample', BRAND.sampleProjectName), project('mine', 'My project')]
+const projects = [
+  { ...project('sample', BRAND.sampleProjectName), demo: 'simple' } as RendererProject,
+  project('mine', 'My project')
+]
 
 vi.mock('@renderer/context/OstlerContext', () => ({
   useOstler: () => ({ projects, refreshProjects: async () => {} })

@@ -9,6 +9,7 @@ import type {
   NewProjectRequest,
   RendererConfigUpdate,
   SaveProjectTemplateInput,
+  DemoProjectsStatus,
   RendererProjectUpdate,
   WatchedProject
 } from '@shared/ostler-api'
@@ -191,6 +192,29 @@ export function registerProjectHandlers(dependencies: ProjectHandlerDependencies
     const purge = await projectRemovalService.purge(project)
     configStore.removeProject(id)
     return purge
+  })
+  // The demos go together, with no backup: they come back from their packages.
+  handleIpc(IPC_CHANNELS.GET_DEMO_PROJECTS, (): DemoProjectsStatus => {
+    const demos = configStore.getProjects().filter((project) => project.demo)
+    const added = projectRemovalService.addedSinceMade(demos)
+    return {
+      projects: demos.map((project) => ({
+        id: project.id,
+        name: project.name,
+        kind: project.demo!,
+        enabled: project.enabled
+      })),
+      ...added
+    }
+  })
+  handleIpc(IPC_CHANNELS.REMOVE_DEMO_PROJECTS, async () => {
+    const demos = configStore.getProjects().filter((project) => project.demo)
+    for (const project of demos) {
+      runtimeController.stop(project.id)
+      await projectRemovalService.purge(project)
+      configStore.removeProject(project.id)
+    }
+    return demos.length
   })
   handleIpc(IPC_CHANNELS.REMOVE_PROJECT, async (_event, id: string) => {
     const project = configStore.getProjects().find((item) => item.id === id)

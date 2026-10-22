@@ -1,4 +1,5 @@
 import type { TemplateIcon } from '../project-package'
+import type { DemoKind } from './project-types'
 
 // ─── Templates and the sample project (P5.8) ────────────────────────────────
 
@@ -8,6 +9,11 @@ export const SAMPLE_TEMPLATE_ID = 'sample'
 export const ADVANCED_DEMO_TEMPLATE_ID = 'demo-advanced'
 /** The demo projects: offered as demos of their own, never in the template picker. */
 export const DEMO_TEMPLATE_IDS: readonly string[] = [SAMPLE_TEMPLATE_ID, ADVANCED_DEMO_TEMPLATE_ID]
+/** Which demo each demo template makes; any other template makes no demo. */
+export const DEMO_KIND_BY_TEMPLATE: Readonly<Record<string, DemoKind>> = {
+  [SAMPLE_TEMPLATE_ID]: 'simple',
+  [ADVANCED_DEMO_TEMPLATE_ID]: 'advanced'
+}
 /** The id of the built-in empty template; the wizard offers it as "Blank". */
 export const BLANK_TEMPLATE_ID = 'blank'
 

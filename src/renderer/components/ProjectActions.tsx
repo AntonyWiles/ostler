@@ -4,6 +4,7 @@ import type { RendererProject } from '@shared/ostler-api'
 import { useOstler } from '../context/OstlerContext'
 import { boardLayoutPath, statusUpdatePath } from '../navigation/paths'
 import { useProjectLifecycle } from './project-care/useProjectLifecycle'
+import { useRemoveDemoProjects } from './project-care/useRemoveDemoProjects'
 import type { ProjectSettingsSection } from './ProjectSettingsDialog'
 import { ProjectColorPicker } from './ProjectColorPicker'
 import { useImportDialog } from './import/useImportDialog'
@@ -66,6 +67,7 @@ export function useProjectActions(): {
   const navigate = useNavigate()
   const { refreshProjects } = useOstler()
   const { archive, exportTasks } = useProjectLifecycle()
+  const removeDemos = useRemoveDemoProjects()
   const [renaming, setRenaming] = useState<RendererProject | null>(null)
   const [colouring, setColouring] = useState<RendererProject | null>(null)
   // Project settings, on the section it was opened for: Remove opens on Remove.
@@ -142,12 +144,21 @@ export function useProjectActions(): {
       icon: Archive,
       onSelect: () => void archive(project)
     }),
-    remove: (project) => ({
-      label: t('projects:projectActions.remove'),
-      icon: Trash2,
-      tone: 'danger',
-      onSelect: () => setConfiguring({ project, section: 'remove' })
-    })
+    // A demo goes with the other demo, after one confirmation.
+    remove: (project) =>
+      project.demo
+        ? {
+            label: t('projects:demoRemoval.menu'),
+            icon: Trash2,
+            tone: 'danger',
+            onSelect: () => void removeDemos()
+          }
+        : {
+            label: t('projects:projectActions.remove'),
+            icon: Trash2,
+            tone: 'danger',
+            onSelect: () => setConfiguring({ project, section: 'remove' })
+          }
   }
 
   const items = (

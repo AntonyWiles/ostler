@@ -118,6 +118,9 @@ export function deleteProjectRows(
   return deletedRows
 }
 
+/** Records a package writes are older than its project's `addedAt` by less than this. */
+const ADDED_SINCE_MADE_MARGIN_MS = 60_000
+
 export class ProjectRemovalService {
   constructor(
     private readonly databasePath: string,
@@ -160,6 +163,35 @@ export class ProjectRemovalService {
 
   private projectScopedTables(db: Database.Database): string[] {
     return projectScopedTables(db)
+  }
+
+  /**
+   * Tasks and comments made in these projects more than a minute after each
+   * was added: what the person wrote, not what came in the package.
+   */
+  addedSinceMade(projects: readonly WatchedProject[]): {
+    addedTasks: number
+    addedComments: number
+  } {
+    const db = this.openDatabase()
+    try {
+      const count = (table: string) =>
+        projects.reduce(
+          (total, project) =>
+            total +
+            (
+              db
+                .prepare(
+                  `SELECT COUNT(*) AS count FROM ${table} WHERE project_id = ? AND created_at > ?`
+                )
+                .get(project.id, project.addedAt + ADDED_SINCE_MADE_MARGIN_MS) as { count: number }
+            ).count,
+          0
+        )
+      return { addedTasks: count('planning_work_items'), addedComments: count('planning_comments') }
+    } finally {
+      db.close()
+    }
   }
 
   /** Read-only: what Ostler is holding for this project, and what removal would touch. */

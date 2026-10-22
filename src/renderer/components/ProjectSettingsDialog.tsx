@@ -71,6 +71,7 @@ import { ProjectBackupPanel } from './project-care/ProjectBackupPanel'
 import { ProjectCheckPanel } from './project-care/ProjectCheckPanel'
 import { ProjectExportImportPanel } from './project-care/ProjectExportImportPanel'
 import { ProjectRemovePanel } from './project-care/ProjectRemovePanel'
+import { DemoRemovePanel } from './project-care/DemoRemovePanel'
 import { ProjectRemovedDialog } from './project-care/ProjectRemovedSummary'
 import './project-care/ProjectCare.css'
 
@@ -533,8 +534,8 @@ export function ProjectSettingsDialog({
         return <ProjectCheckPanel project={current} />
       case 'exportImport':
         return <ProjectExportImportPanel project={current} />
-      case 'remove':
-        return (
+      case 'remove': {
+        const panel = (
           <ProjectRemovePanel
             project={current}
             onArchived={() => {
@@ -545,6 +546,15 @@ export function ProjectSettingsDialog({
             onRemoved={(purge, backup) => setRemoved({ purge, backup })}
           />
         )
+        // A demo goes with the other demo, in one click; the rest stays a click away.
+        return current.demo ? (
+          <DemoRemovePanel project={current} onRemoved={onClose}>
+            {panel}
+          </DemoRemovePanel>
+        ) : (
+          panel
+        )
+      }
       case 'agents':
         return autoRun ? (
           <AgentGroup

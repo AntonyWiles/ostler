@@ -83,4 +83,4 @@ export function fromRendererProjectUpdate(updates: RendererProjectUpdate): Parti
   return rest as Partial<WatchedProject>
 }
 
-const PROTECTED_PROJECT_FIELDS = ['id', 'path', 'automationToken', 'hasAutomationToken']
+const PROTECTED_PROJECT_FIELDS = ['id', 'path', 'automationToken', 'hasAutomationToken', 'demo']

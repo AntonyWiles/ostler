@@ -3,6 +3,7 @@ import { normalizeProjectIcon, type ProjectIcon } from '@shared/project-icons'
 import * as path from 'path'
 import simpleGit from 'simple-git'
 import type {
+  DemoKind,
   EstimateUnit,
   NewProjectDefaults,
   NewProjectGitignoreTemplate,
@@ -233,7 +234,7 @@ export class ProjectScaffoldService {
   /** `fixed` is set when the project's records were written first (P5.8). */
   async createProject(
     request: NewProjectRequest,
-    fixed: { id?: string; estimateUnit?: EstimateUnit; taskPrefix?: string } = {}
+    fixed: { id?: string; estimateUnit?: EstimateUnit; taskPrefix?: string; demo?: DemoKind } = {}
   ): Promise<NewProjectResult<WatchedProject>> {
     const name = (request?.name ?? '').trim()
     if (!name) throw new Error(t('errors:projectScaffoldService.projectNameRequired'))

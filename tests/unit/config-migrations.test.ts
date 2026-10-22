@@ -1,4 +1,5 @@
 import * as fs from 'fs'
+import { fromRendererProjectUpdate } from '../../src/shared/renderer-config'
 import * as os from 'os'
 import * as path from 'path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -1258,6 +1259,38 @@ describe('config migrations', () => {
       expect(() => store.updateProject(project.id, { stage: 'paused' as never })).toThrow(/stage/)
       store.update({ ui: { projectStageNames: { ...defaultNames, 'on-hold': ' Summer ' } } })
       expect(new ConfigStore(configPath).get().ui.projectStageNames['on-hold']).toBe('Summer')
+    })
+  })
+
+  describe('44 mark-demo-projects', () => {
+    it('marks the demos by their names, and not copies opened from a backup', () => {
+      const raw: Record<string, unknown> = {
+        projects: [
+          { name: 'Welcome to Ostler (Demo Project)' },
+          { name: 'Harbour Café refit (Advanced Demo)' },
+          { name: 'Backup copy of Welcome to Ostler (Demo Project)' },
+          { name: 'Garden' },
+          'not a project'
+        ]
+      }
+      CONFIG_MIGRATIONS.find((entry) => entry.version === 44)!.up(raw, { newInstall: false })
+      expect(raw.projects).toEqual([
+        { name: 'Welcome to Ostler (Demo Project)', demo: 'simple' },
+        { name: 'Harbour Café refit (Advanced Demo)', demo: 'advanced' },
+        { name: 'Backup copy of Welcome to Ostler (Demo Project)' },
+        { name: 'Garden' },
+        'not a project'
+      ])
+    })
+
+    it('keeps a demo mark on a new project, and the renderer cannot set or clear it', () => {
+      const store = new ConfigStore(configPath)
+      const demo = store.registerProject({ name: 'D', folder: null, demo: 'simple' })
+      expect(demo.demo).toBe('simple')
+      expect(store.registerProject({ name: 'P', folder: null }).demo).toBeUndefined()
+      expect(fromRendererProjectUpdate({ demo: 'simple', name: 'E' } as never)).toEqual({
+        name: 'E'
+      })
     })
   })
 })

@@ -79,6 +79,7 @@ const purge: ProjectRemovalPurge = {
 function renderRemove(options: {
   found?: ProjectRemovalInventory
   backups?: ProjectBackupEntry[]
+  project?: RendererProject
 }) {
   const calls: string[] = []
   const onClose = vi.fn()
@@ -101,6 +102,21 @@ function renderRemove(options: {
     purgeProjectData: async () => {
       calls.push('purge')
       return { ok: true, value: purge }
+    },
+    getDemoProjects: async () => ({
+      ok: true,
+      value: {
+        projects: [
+          { id: 'd1', name: 'Welcome to Ostler (Demo Project)', kind: 'simple', enabled: true },
+          { id: 'd2', name: 'Harbour Café refit (Advanced Demo)', kind: 'advanced', enabled: true }
+        ],
+        addedTasks: 2,
+        addedComments: 0
+      }
+    }),
+    removeDemoProjects: async () => {
+      calls.push('removeDemos')
+      return { ok: true, value: 2 }
     }
   })
   render(
@@ -109,7 +125,7 @@ function renderRemove(options: {
         <ConfirmProvider>
           <StaticFeaturesProvider value={{ agents: false, ai: false }}>
             <ProjectSettingsDialog
-              project={project}
+              project={options.project ?? project}
               section="remove"
               onClose={onClose}
               onChanged={() => undefined}
@@ -184,6 +200,37 @@ describe('Project settings › Remove', () => {
       expect(screen.getByRole('button', { name: 'Back up and remove…' })).toBeDisabled()
     )
     expect(screen.getByRole('button', { name: 'Archive project' })).toBeEnabled()
+  })
+})
+
+describe('Project settings › Remove for a demo project', () => {
+  const demo: RendererProject = {
+    ...project,
+    id: 'd1',
+    name: 'Welcome to Ostler (Demo Project)',
+    path: null,
+    demo: 'simple'
+  }
+
+  it('removes both demos after one confirmation that names what you added', async () => {
+    const { calls, onClose } = renderRemove({ project: demo })
+    expect(screen.queryByRole('button', { name: 'Remove permanently…' })).toBeNull()
+    fireEvent.click(await screen.findByRole('button', { name: 'Remove the demos…' }))
+    const confirm = await screen.findByRole('alertdialog', { name: 'Remove both demo projects?' })
+    expect(within(confirm).getByText(/You added 2 tasks to them/)).toBeInTheDocument()
+    expect(within(confirm).getByText(/Harbour Café refit/)).toBeInTheDocument()
+    fireEvent.click(within(confirm).getByRole('button', { name: 'Remove the demos' }))
+    await waitFor(() => expect(onClose).toHaveBeenCalled())
+    expect(calls).toEqual(['removeDemos'])
+    expect(ostler.refreshProjects).toHaveBeenCalled()
+  })
+
+  it('keeps the other ways to remove one demo a click away', async () => {
+    renderRemove({ project: demo })
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Back it up, archive it or remove only this one' })
+    )
+    expect(await screen.findByRole('button', { name: 'Remove permanently…' })).toBeInTheDocument()
   })
 })
 

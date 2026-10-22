@@ -249,6 +249,20 @@ describe('createProjectFromPackage', () => {
     )
   })
 
+  it('marks a demo made from its package as that demo, and no other project', async () => {
+    const simple = await service.createProjectFromTemplate('sample', {}, TODAY)
+    const advanced = await service.createProjectFromTemplate('demo-advanced', {}, TODAY)
+    const other = await service.createProjectFromTemplate('event-planning', {}, TODAY)
+    expect(simple.project.demo).toBe('simple')
+    expect(advanced.project.demo).toBe('advanced')
+    expect(other.project.demo).toBeUndefined()
+    // A copy from a project file is not a demo, even of a demo.
+    const copy = await service.createProjectFromPackage(
+      service.exportProjectAsPackage(simple.project.id, { kind: 'export', relativeDates: false })
+    )
+    expect(copy.project.demo).toBeUndefined()
+  })
+
   it('gives the sample project none of the old feature-level labels', async () => {
     const { project } = await service.createProjectFromTemplate('sample', {}, TODAY)
     const labels = planning.listWorkItems(project.id).flatMap((item) => item.labels)

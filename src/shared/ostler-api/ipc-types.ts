@@ -393,6 +393,7 @@ import type {
   ProjectRemovalArchive,
   ProjectRemovalInventory,
   ProjectRemovalPurge,
+  DemoProjectsStatus,
   ProjectBackupEntry,
   ChecksumVerdict,
   ChecksumWritten,
@@ -463,6 +464,8 @@ export const IPC_CHANNELS = {
   GET_PROJECT_REMOVAL_INVENTORY: 'ostler:get-project-removal-inventory',
   ARCHIVE_PROJECT_DATA: 'ostler:archive-project-data',
   PURGE_PROJECT_DATA: 'ostler:purge-project-data',
+  GET_DEMO_PROJECTS: 'ostler:get-demo-projects',
+  REMOVE_DEMO_PROJECTS: 'ostler:remove-demo-projects',
   LIST_PROJECT_BACKUPS: 'ostler:list-project-backups',
   CREATE_PROJECT_BACKUP: 'ostler:create-project-backup',
   DELETE_PROJECT_BACKUP: 'ostler:delete-project-backup',
@@ -1215,6 +1218,10 @@ export interface OstlerAPI {
   archiveProjectData(id: string): Promise<Result<ProjectRemovalArchive | null>>
   /** Irreversible: deletes every Ostler-held record and directory, then forgets the project. */
   purgeProjectData(id: string): Promise<Result<ProjectRemovalPurge>>
+  /** The demo projects there are, and what the person added to them. */
+  getDemoProjects(): Promise<Result<DemoProjectsStatus>>
+  /** Irreversible: removes every demo project, as Remove permanently does, with no backup. Returns how many. */
+  removeDemoProjects(): Promise<Result<number>>
   /** This project's own backups (project files under the data folder), newest first. */
   listProjectBackups(id: string): Promise<Result<ProjectBackupEntry[]>>
   /** Writes a project file of this project under the data folder, with a checksum file. */

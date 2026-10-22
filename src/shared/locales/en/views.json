@@ -1524,5 +1524,10 @@
       "work": "Work",
       "fax": "Fax"
     }
+  },
+  "demoOffer": {
+    "title": "Done with the demos?",
+    "text": "Remove both demo projects in one go. You can bring them back any time from Ctrl+K.",
+    "keep": "Keep the demos"
   }
 }

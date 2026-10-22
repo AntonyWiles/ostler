@@ -270,3 +270,21 @@
   flex-direction: column;
   gap: var(--space-300);
 }
+
+/* A demo's Remove tab: one choice, the others a click away. */
+.project-care-demo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-300);
+  max-width: calc(var(--space-1000) * 14);
+}
+
+.project-care-demo__other {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-200);
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--text-body-sm);
+}

@@ -38,6 +38,7 @@ import {
   START_PAGE_SETTINGS,
   ESTIMATE_UNITS,
   type EstimateUnit,
+  type DemoKind,
   type StartPageSetting,
   type ThemeSetting,
   type DensitySetting,
@@ -776,6 +777,23 @@ export const CONFIG_MIGRATIONS: readonly ConfigMigration[] = [
           project.name = BRAND.sampleProjectName
       }
     }
+  },
+  {
+    // Demos made before they were marked: known by their names then. A copy
+    // opened from a backup ("Backup copy of …", "… (from backup)") is no demo.
+    version: 44,
+    name: 'mark-demo-projects',
+    up: (config) => {
+      if (!Array.isArray(config.projects)) return
+      const kinds: Record<string, string> = {
+        'Welcome to Ostler (Demo Project)': 'simple',
+        'Harbour Café refit (Advanced Demo)': 'advanced'
+      }
+      for (const project of config.projects) {
+        if (isRecord(project) && typeof project.name === 'string' && kinds[project.name])
+          project.demo = kinds[project.name]
+      }
+    }
   }
 ]
 
@@ -1134,6 +1152,8 @@ export class ConfigStore {
     icon?: WatchedProject['icon']
     /** A project file's task prefix (N9.8a): kept when no other project uses it. */
     taskPrefix?: string
+    /** Set only when the project is made from a demo's built-in package. */
+    demo?: DemoKind
   }): WatchedProject {
     if (details.id !== undefined && this.config.projects.some((p) => p.id === details.id))
       throw new Error('A project with that id already exists')
@@ -1164,7 +1184,8 @@ export class ConfigStore {
       tryItWarningSeen: false,
       triageCaptures: false,
       agentLessons: [],
-      taskPrefix: this.freeTaskPrefix(details.name, details.taskPrefix)
+      taskPrefix: this.freeTaskPrefix(details.name, details.taskPrefix),
+      ...(details.demo ? { demo: details.demo } : {})
     }
 
     this.config.projects.push(newProject)

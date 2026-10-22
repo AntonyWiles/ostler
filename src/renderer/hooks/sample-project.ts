@@ -1,6 +1,8 @@
 import { BRAND } from '@shared/brand'
 import { ADVANCED_DEMO_TEMPLATE_ID, SAMPLE_TEMPLATE_ID } from '@shared/ostler-api'
-import type { RendererProject, Result } from '@shared/ostler-api'
+import type { DemoKind, RendererProject, Result } from '@shared/ostler-api'
+
+export type { DemoKind }
 
 /**
  * The two demo projects, always added together: the simple one, a weekend
@@ -8,25 +10,27 @@ import type { RendererProject, Result } from '@shared/ostler-api'
  * the advanced one, a café refit with the features and settings the simple
  * one leaves out.
  */
-export type DemoKind = 'simple' | 'advanced'
-
 export const DEMO_PROJECTS: Record<DemoKind, { templateId: string; name: string }> = {
   simple: { templateId: SAMPLE_TEMPLATE_ID, name: BRAND.sampleProjectName },
   advanced: { templateId: ADVANCED_DEMO_TEMPLATE_ID, name: BRAND.advancedDemoProjectName }
 }
 
-const DEMO_KINDS = Object.keys(DEMO_PROJECTS) as DemoKind[]
+export const DEMO_KINDS = Object.keys(DEMO_PROJECTS) as DemoKind[]
 
-/** A demo project is the one with its name; removed or archived, it is no longer offered. */
+/**
+ * A demo project is one main marked when it made it from the demo's package
+ * (`demo`), whatever it is called now; archived, it is no longer offered.
+ * Leave `kind` out for either demo.
+ */
 export function isDemoProject(
-  project: Pick<RendererProject, 'enabled' | 'name'>,
-  kind: DemoKind
+  project: Pick<RendererProject, 'enabled' | 'demo'>,
+  kind?: DemoKind
 ): boolean {
-  return project.enabled && project.name === DEMO_PROJECTS[kind].name
+  return project.enabled && !!project.demo && (kind === undefined || project.demo === kind)
 }
 
 /** The sample project (P5.8): the simple demo. */
-export function isSampleProject(project: Pick<RendererProject, 'enabled' | 'name'>): boolean {
+export function isSampleProject(project: Pick<RendererProject, 'enabled' | 'demo'>): boolean {
   return isDemoProject(project, 'simple')
 }
 

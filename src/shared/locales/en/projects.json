@@ -1126,5 +1126,29 @@
     "confirmBackupFirst": "A fresh backup of this project is made first; if that fails, nothing is deleted.",
     "confirmNoNewBackup": "No new backup is made. The newest backup of this project is from {{when}}: anything since then is lost.",
     "confirmNoBackupAtAll": "There is no backup of this project. This cannot be undone."
+  },
+  "demoRemoval": {
+    "heading": "Remove the demo projects",
+    "text": "{{projectName}} is one of the two demo projects. This removes both, with everything in them, in one go. Nothing outside {{brand}} is touched, and you can bring them back any time from Ctrl+K: Open the sample project.",
+    "button": "Remove the demos…",
+    "menu": "Remove the demo projects…",
+    "otherWaysText": "Made this demo your own?",
+    "otherWays": "Back it up, archive it or remove only this one",
+    "title_one": "Remove the demo project?",
+    "title_other": "Remove both demo projects?",
+    "body_one": "{{brand}} removes {{names}} and everything in it. Bring it back any time from Ctrl+K: Open the sample project.",
+    "body_other": "{{brand}} removes {{names}} and everything in them. Bring them back any time from Ctrl+K: Open the sample project.",
+    "and": " and ",
+    "added": "You added {{what}} to them, which go too.",
+    "taskCount_one": "{{count}} task",
+    "taskCount_other": "{{count}} tasks",
+    "commentCount_one": "{{count}} comment",
+    "commentCount_other": "{{count}} comments",
+    "confirm_one": "Remove the demo",
+    "confirm_other": "Remove the demos",
+    "removed_one": "Removed the demo project",
+    "removed_other": "Removed the demo projects",
+    "bringBack": "Bring them back any time from Ctrl+K: Open the sample project.",
+    "couldntRemove": "Couldn't remove the demo projects"
   }
 }

@@ -113,6 +113,8 @@ const api: OstlerAPI = {
     ipcRenderer.invoke(IPC_CHANNELS.GET_PROJECT_REMOVAL_INVENTORY, id),
   archiveProjectData: (id) => ipcRenderer.invoke(IPC_CHANNELS.ARCHIVE_PROJECT_DATA, id),
   purgeProjectData: (id) => ipcRenderer.invoke(IPC_CHANNELS.PURGE_PROJECT_DATA, id),
+  getDemoProjects: () => ipcRenderer.invoke(IPC_CHANNELS.GET_DEMO_PROJECTS),
+  removeDemoProjects: () => ipcRenderer.invoke(IPC_CHANNELS.REMOVE_DEMO_PROJECTS),
   listProjectBackups: (id) => ipcRenderer.invoke(IPC_CHANNELS.LIST_PROJECT_BACKUPS, id),
   createProjectBackup: (id) => ipcRenderer.invoke(IPC_CHANNELS.CREATE_PROJECT_BACKUP, id),
   deleteProjectBackup: (id, backupId) =>

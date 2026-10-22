@@ -7,7 +7,7 @@ import { installOstlerApi } from '../fixtures/ostler-api'
 
 // The projects already in Ostler, for the name's duplicate warning.
 const ostler = vi.hoisted(() => ({
-  projects: [] as { id: string; name: string; enabled?: boolean }[]
+  projects: [] as { id: string; name: string; enabled?: boolean; demo?: string }[]
 }))
 vi.mock('@renderer/context/OstlerContext', () => ({
   useOstler: () => ({ projects: ostler.projects, loading: false, refreshProjects: async () => {} })
@@ -239,7 +239,9 @@ describe('NewProjectWizard', () => {
   })
 
   it('adds only the demo project that is missing', async () => {
-    ostler.projects = [{ id: 'old', name: 'Welcome to Ostler (Demo Project)', enabled: true }]
+    ostler.projects = [
+      { id: 'old', name: 'Welcome to Ostler (Demo Project)', enabled: true, demo: 'simple' }
+    ]
     try {
       const { requests } = setup()
       fireEvent.click(screen.getByRole('radio', { name: 'The demo projects' }))

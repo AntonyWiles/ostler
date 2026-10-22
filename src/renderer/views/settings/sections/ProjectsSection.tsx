@@ -6,7 +6,6 @@ import { useOstler } from '../../../context/OstlerContext'
 import { projectPath } from '../../../navigation/paths'
 import { NewProjectWizard } from '../../../components/NewProjectWizard'
 import { ProjectSettingsDialog } from '../../../components/ProjectSettingsDialog'
-import type { ProjectSettingsSection } from '../../../components/ProjectSettingsDialog'
 import { Badge, Button, EmptyState, useToast } from '../../../ui'
 import { FolderKanban } from '../../../ui/icons'
 import { SettingsGroup, useSettings } from '../settings-form'
@@ -24,11 +23,8 @@ export function ProjectsSection() {
   const navigate = useNavigate()
   const { toastUndo } = useToast()
   const [creating, setCreating] = useState(false)
-  // Project settings, on Remove when that is what was asked for.
-  const [configuring, setConfiguring] = useState<{
-    project: RendererProject
-    section?: ProjectSettingsSection
-  } | null>(null)
+  // Project settings, where the project is also backed up, exported or removed.
+  const [configuring, setConfiguring] = useState<RendererProject | null>(null)
   const projects = config.projects
 
   const reload = async () => {
@@ -107,7 +103,7 @@ export function ProjectsSection() {
                     ) : null}
                     <Button
                       size="sm"
-                      onClick={() => setConfiguring({ project })}
+                      onClick={() => setConfiguring(project)}
                       aria-label={t('settings:projectsSection.settings2', {
                         projectName: project.name
                       })}
@@ -126,16 +122,6 @@ export function ProjectsSection() {
                       {project.enabled
                         ? t('settings:projectsSection.archive')
                         : t('settings:projectsSection.restore')}
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="danger"
-                      onClick={() => setConfiguring({ project, section: 'remove' })}
-                      aria-label={t('settings:projectsSection.remove2', {
-                        projectName: project.name
-                      })}
-                    >
-                      {t('settings:projectsSection.remove')}
                     </Button>
                   </div>
                 </li>
@@ -166,8 +152,7 @@ export function ProjectsSection() {
 
       {configuring && (
         <ProjectSettingsDialog
-          project={configuring.project}
-          section={configuring.section}
+          project={configuring}
           onClose={() => setConfiguring(null)}
           onChanged={() => void reload()}
         />

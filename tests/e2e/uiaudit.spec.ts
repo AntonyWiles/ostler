@@ -355,11 +355,52 @@ test('capture ui', async () => {
     console.log('settings fail', String(e))
   }
 
+  // The demos: added from Ctrl+K, offered for removal on Home beside a project of one's own,
+  // listed in Settings › Projects, then both removed from a demo's Remove tab.
+  try {
+    await win.keyboard.press('Control+K')
+    await win.getByRole('combobox', { name: 'Command palette search' }).fill('sample project')
+    await win.getByRole('option', { name: /Open the sample project/ }).click()
+    await win.waitForTimeout(2500)
+    await win.getByRole('link', { name: 'Home', exact: true }).first().click()
+    await win.getByRole('region', { name: 'Done with the demos?' }).waitFor()
+    await win.waitForTimeout(600)
+    await shot('19-home-demo-offer')
+    await win.getByRole('link', { name: 'Settings', exact: true }).first().click()
+    await win.getByRole('link', { name: 'Projects', exact: true }).click()
+    await win.waitForTimeout(800)
+    await shot('12-settings-projects')
+    await win.getByRole('button', { name: 'Settings for Welcome to Ostler (Demo Project)' }).click()
+    const demoDialog = win.getByRole('dialog', {
+      name: 'Welcome to Ostler (Demo Project) settings'
+    })
+    await demoDialog.getByRole('tab', { name: 'Remove' }).click()
+    await demoDialog.getByRole('button', { name: 'Remove the demos…' }).waitFor()
+    await win.waitForTimeout(400)
+    await shot('19b-demo-remove')
+    await demoDialog.getByRole('button', { name: 'Remove the demos…' }).click()
+    await win.getByRole('alertdialog').waitFor()
+    await win.waitForTimeout(300)
+    await shot('19c-demo-remove-confirm')
+    await win.getByRole('alertdialog').getByRole('button', { name: 'Remove the demos' }).click()
+    await win.waitForTimeout(1500)
+    const left = await win.evaluate(async () => {
+      const api = (globalThis as unknown as { ostlerAPI: OstlerAPI }).ostlerAPI
+      const config = await api.getConfig()
+      return config.ok ? config.value.projects.map((p) => p.name).join(', ') : ''
+    })
+    console.log('AFTER REMOVING DEMOS:', left)
+    await shot('19d-demos-removed')
+  } catch (e) {
+    console.log('demo removal fail', String(e))
+  }
+
   // Project settings' care sections: Remove opens from Settings › Projects, then each other one.
   try {
     await win.getByRole('link', { name: 'Projects', exact: true }).click()
-    await win.getByRole('button', { name: 'Remove Ostler' }).click()
+    await win.getByRole('button', { name: 'Settings for Ostler' }).click()
     const dialog = win.getByRole('dialog', { name: 'Ostler settings' })
+    await dialog.getByRole('tab', { name: 'Remove' }).click()
     await dialog.getByRole('button', { name: 'Archive project' }).waitFor()
     await win.waitForTimeout(600)
     await shot('13-project-remove')
@@ -387,7 +428,8 @@ test('capture ui', async () => {
     await dialog.getByRole('button', { name: 'Archive project' }).click()
     await win.waitForTimeout(1500)
     const enabled = await win.evaluate(async () => {
-      const config = await window.ostlerAPI.getConfig()
+      const api = (globalThis as unknown as { ostlerAPI: OstlerAPI }).ostlerAPI
+      const config = await api.getConfig()
       return config.ok ? config.value.projects.map((p) => `${p.name}=${p.enabled}`).join(', ') : ''
     })
     const sidebar = await win.locator('.ostler-sidebar, nav').first().innerText()
@@ -404,7 +446,8 @@ test('capture ui', async () => {
       .click()
     await win.waitForTimeout(1500)
     const enabled2 = await win.evaluate(async () => {
-      const config = await window.ostlerAPI.getConfig()
+      const api = (globalThis as unknown as { ostlerAPI: OstlerAPI }).ostlerAPI
+      const config = await api.getConfig()
       return config.ok ? config.value.projects.map((p) => `${p.name}=${p.enabled}`).join(', ') : ''
     })
     const sidebar2 = await win.locator('.ostler-sidebar, nav').first().innerText()

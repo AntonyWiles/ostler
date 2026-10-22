@@ -69,6 +69,7 @@ import { HOME_LIST_LIMIT, HomeListMore, shareLimit } from './HomeListMore'
 import { listDayName } from './my-day-text'
 import { NewProjectWizardLazy as NewProjectWizard } from '../../components/NewProjectWizardLazy'
 import { useOpenDemoProject } from '../../hooks/useOpenDemoProject'
+import { DemoProjectsOffer } from './DemoProjectsOffer'
 import { GettingStartedCard } from './GettingStartedCard'
 import { BriefingCard } from './BriefingCard'
 import { ProgressCard } from './ProgressCard'
@@ -232,6 +233,7 @@ export function HomeView() {
       ) : (
         <>
           <GettingStartedCard />
+          <DemoProjectsOffer />
           <HomeCountdowns today={today} />
           <QuickAddForm />
 
