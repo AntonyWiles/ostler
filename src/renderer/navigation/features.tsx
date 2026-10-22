@@ -8,6 +8,7 @@ import type {
 import { isAiConfigured } from '@shared/ai-configured'
 import { projectFolder } from '@shared/project-folder'
 import type { ViewContext } from './registry'
+import { effectiveTabPrefs, useTabPrefs } from './tab-prefs'
 
 /**
  * The feature switches every view's `isAvailable` reads (information-
@@ -171,7 +172,8 @@ export function viewContext(features: Features, project?: ViewProject | null): V
     agents: features.agents,
     ai: features.ai,
     ...(triage === undefined ? {} : { triage }),
-    ...(uses === undefined ? {} : { uses })
+    ...(uses === undefined ? {} : { uses }),
+    tabPrefs: effectiveTabPrefs(project?.id ?? undefined)
   }
 }
 
@@ -199,8 +201,12 @@ export function useViewContext(project?: ViewProject | null): ViewContext {
   const path = project?.path ?? null
   const id = project?.id
   const triageCaptures = project?.triageCaptures
+  const tabPrefs = useTabPrefs(id)
   return useMemo(
-    () => viewContext(features, project ? { path, id, triageCaptures } : null),
-    [features, project ? 1 : 0, path, id, triageCaptures]
+    () => ({
+      ...viewContext(features, project ? { path, id, triageCaptures } : null),
+      tabPrefs
+    }),
+    [features, project ? 1 : 0, path, id, triageCaptures, tabPrefs]
   )
 }

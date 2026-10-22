@@ -35,6 +35,7 @@ import {
 import { keywordList, t } from '@shared/i18n'
 import type { ProjectUsageFact } from '@shared/ostler-api'
 import type { ProjectViewProps } from './view-props'
+import type { TabPrefs } from './tab-prefs'
 
 /**
  * The single list of views (one registry). The sidebar, the project tabs and More menu, the command
@@ -61,6 +62,8 @@ export interface ViewContext {
    * yet, and every such view stays in More.
    */
   uses?: readonly ProjectUsageFact[]
+  /** The viewer's pinned and unpinned tabs (`tab-prefs.ts`); absent: the registry's own placement. */
+  tabPrefs?: TabPrefs | null
 }
 
 export interface ViewDefinition<Props = object> {
@@ -730,6 +733,17 @@ function earnsTab(view: ProjectViewDefinition, ctx: ViewContext): boolean {
 }
 
 /**
+ * Whether a project view is a tab in `ctx`: the viewer's unpinned views never
+ * are, their pinned ones always are, and the rest follow their placement or
+ * the tab they have earned.
+ */
+function isTab(view: ProjectViewDefinition, ctx: ViewContext): boolean {
+  if (ctx.tabPrefs?.unpinned.includes(view.id)) return false
+  if (ctx.tabPrefs?.pinned.includes(view.id)) return true
+  return view.placement === 'tab' || earnsTab(view, ctx)
+}
+
+/**
  * The project views available and offered in `ctx`, in order: 'tab', the tab
  * row (the everyday views and those the project uses); 'more', the rest, in
  * the More views menu.
@@ -740,7 +754,7 @@ export function projectViews(
 ): ProjectViewDefinition[] {
   return byOrder(PROJECT_VIEWS).filter((view) => {
     if (!view.isAvailable(ctx) || !isOffered(view, ctx)) return false
-    const tab = view.placement === 'tab' || earnsTab(view, ctx)
+    const tab = isTab(view, ctx)
     return placement === 'tab' ? tab : !tab
   })
 }
