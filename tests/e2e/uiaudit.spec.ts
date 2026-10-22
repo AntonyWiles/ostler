@@ -211,7 +211,17 @@ test('capture ui', async () => {
     'Agents'
   ]) {
     try {
-      await win.getByRole('tab', { name: tab }).click()
+      const tabButton = win.getByRole('tab', { name: tab })
+      if ((await tabButton.count()) > 0) {
+        await tabButton.click()
+      } else {
+        await win.locator('.ostler-workspace-tabs__more').click()
+        await win.waitForTimeout(400)
+        await win
+          .getByRole('menuitem', { name: new RegExp('^' + tab) })
+          .first()
+          .click()
+      }
       await win.waitForTimeout(900)
       await shot('02-' + tab.toLowerCase())
     } catch (e) {
