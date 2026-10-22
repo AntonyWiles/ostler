@@ -234,6 +234,36 @@ test('capture ui', async () => {
     console.log('drawer fail', String(e))
   }
 
+  // Timeline: the grid fits the page, so its horizontal scrollbar is in view.
+  try {
+    const timelineTab = win.getByRole('tab', { name: 'Timeline' })
+    if ((await timelineTab.count()) > 0) {
+      await timelineTab.click()
+    } else {
+      await win.locator('.ostler-workspace-tabs__more').click()
+      await win.waitForTimeout(400)
+      await win
+        .getByRole('menuitem', { name: /^Timeline/ })
+        .first()
+        .click()
+    }
+    await win.waitForTimeout(1200)
+    await shot('12-timeline')
+    const fits = await win.evaluate(() => {
+      const g = globalThis as unknown as {
+        document: {
+          querySelector: (s: string) => { getBoundingClientRect: () => { bottom: number } } | null
+        }
+        innerHeight: number
+      }
+      const grid = g.document.querySelector('.ui-timeline')
+      return !!grid && grid.getBoundingClientRect().bottom <= g.innerHeight
+    })
+    console.log('TIMELINE GRID FITS WINDOW:', fits)
+  } catch (e) {
+    console.log('timeline fail', String(e))
+  }
+
   // Task queue: completed tasks hidden by default, revealed by the toggle.
   try {
     await win.getByRole('tab', { name: /^Agents/ }).click()
