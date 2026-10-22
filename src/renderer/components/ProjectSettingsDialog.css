@@ -4,9 +4,9 @@
   gap: var(--space-500);
 }
 
-/* One height for every section, so switching sections never resizes or re-centres the dialog. */
+/* Fills the window's height, less a gutter above and below. It is the same for every section, so switching sections never resizes or re-centres the dialog. */
 .ui-dialog.ostler-project-settings-dialog {
-  height: calc(var(--space-1000) * 18);
+  height: calc(100% - 2 * var(--space-600));
 }
 
 /* A section's groups, one under the other. */
