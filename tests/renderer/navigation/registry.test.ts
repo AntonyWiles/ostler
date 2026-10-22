@@ -112,6 +112,22 @@ describe('navigation registry', () => {
     ])
   })
 
+  it('moves a view between the tab row and More as the viewer pins or unpins it', () => {
+    const base: ViewContext = { hasFolder: false, agents: false, ai: false }
+    // No prefs: the registry's own placement.
+    expect(ids(projectViews({ ...base, tabPrefs: null }, 'tab'))).toEqual(
+      ids(projectViews(base, 'tab'))
+    )
+    // Pinning a More view makes it a tab, in its own order.
+    const pinned: ViewContext = { ...base, tabPrefs: { pinned: ['someday'], unpinned: [] } }
+    expect(ids(projectViews(pinned, 'tab'))).toEqual([...everyday, 'someday'])
+    expect(ids(projectViews(pinned, 'more'))).not.toContain('someday')
+    // Unpinning a tab moves it to More, in its own place there.
+    const unpinned: ViewContext = { ...base, tabPrefs: { pinned: [], unpinned: ['board'] } }
+    expect(ids(projectViews(unpinned, 'tab'))).toEqual(['overview', 'list', 'calendar', 'library'])
+    expect(ids(projectViews(unpinned, 'more'))).toEqual(['board', ...inMore])
+  })
+
   it('shows a view opened from More as a tab while it is open', () => {
     const ctx: ViewContext = { hasFolder: false, agents: false, ai: false, uses: [] }
     expect(ids(projectTabs(ctx, 'board'))).toEqual(ids(projectViews(ctx, 'tab')))
