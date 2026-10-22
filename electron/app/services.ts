@@ -99,6 +99,9 @@ import { registerWritingHelpHandlers } from '../ipc/writing-help-handlers'
 import { registerHomeHandlers } from '../ipc/home-handlers'
 import { registerSearchHandlers } from '../ipc/search-handlers'
 import { registerPinHandlers } from '../ipc/pin-handlers'
+import { registerChangeHistoryHandlers } from '../ipc/change-history-handlers'
+import { ChangeHistoryService, type UndoneRow } from '../services/change-history/history-service'
+import type { IndexedEntityType } from '../services/search-service'
 import { registerStatusUpdateHandlers } from '../ipc/status-update-handlers'
 import { registerGoalCheckInHandlers } from '../ipc/goal-check-in-handlers'
 import { registerPersonalGoalHandlers } from '../ipc/personal-goal-handlers'
@@ -222,6 +225,7 @@ let taskPlans!: TaskPlansService
 let tryIt!: TryItService
 let planningService!: PlanningService
 let peopleService!: PeopleService
+let changeHistory!: ChangeHistoryService
 let daysOffService!: DaysOffService
 let outsideCalendarService!: OutsideCalendarService
 let calendarLinkSchedule: CalendarLinkSchedule | null = null
@@ -685,6 +689,64 @@ function notifyContactsChanged(): void {
   })
 }
 
+/** The undo history gained, lost or undid a step: its view and the toolbar re-read it. */
+function notifyChangeHistory(): void {
+  sendToRenderer(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
+    projectId: '',
+    field: 'history',
+    data: null
+  })
+}
+
+const UNDO_SEARCH_TYPES: Readonly<Record<string, IndexedEntityType>> = {
+  planning_work_items: 'task',
+  planning_comments: 'comment',
+  planning_milestones: 'milestone',
+  planning_goals: 'goal',
+  planning_decisions: 'decision'
+}
+
+/**
+ * An undo wrote these rows straight to the database: search learns their
+ * text again, and every window re-reads what they show.
+ */
+function afterChangeUndone(rows: UndoneRow[]): void {
+  const projects = new Set<string>()
+  const columns = new Set<string>()
+  const global = new Set<string>()
+  for (const row of rows) {
+    if (row.projectId) projects.add(row.projectId)
+    const type = UNDO_SEARCH_TYPES[row.table]
+    try {
+      if (type && row.id) planningService.search.indexEntity(type, row.id)
+      if (row.workItemId) planningService.search.indexEntity('task', row.workItemId)
+    } catch (error) {
+      console.error('Reindexing after an undo failed:', error)
+    }
+    if (row.table === 'planning_column_settings' || row.table === 'planning_wip_limits')
+      if (row.projectId) columns.add(row.projectId)
+    if (row.table === 'people') global.add('people')
+    if (row.table === 'contacts' || row.table === 'task_contacts') global.add('contacts')
+    if (row.table === 'days_off') global.add('daysOff')
+  }
+  for (const projectId of projects)
+    sendToRenderer(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
+      projectId,
+      field: 'planning',
+      data: null
+    })
+  for (const projectId of columns)
+    sendToRenderer(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
+      projectId,
+      field: 'columns',
+      data: null
+    })
+  if (global.has('people')) notifyPeopleChanged()
+  if (global.has('contacts')) notifyContactsChanged()
+  if (global.has('daysOff')) notifyDaysOffChanged()
+  notifyHomeChanged()
+}
+
 /** Someone was added, renamed, recoloured, archived or made Me: pickers re-read people. */
 function notifyPeopleChanged(): void {
   sendToRenderer(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
@@ -744,6 +806,12 @@ let housekeepingTimer: ReturnType<typeof setInterval> | null = null
 
 /** Recycle-bin purge and opt-in auto-archive for every project; tells the Board when items moved. */
 function runHousekeeping(): void {
+  // Undo history past its keep period.
+  try {
+    changeHistory.prune()
+  } catch (error) {
+    console.error('Tidying the undo history failed:', error)
+  }
   for (const project of configStore.get().projects) {
     // Restore points and discarded agent work past the retention period (§3.5).
     if (projectFolder(project) !== null) {
@@ -816,6 +884,7 @@ async function stopServices(): Promise<void> {
   automationHttpServer.stop()
   planningService.close()
   peopleService.close()
+  changeHistory.close()
   daysOffService.close()
   calendarLinkSchedule?.stop()
   outsideCalendarService.close()
@@ -1038,6 +1107,7 @@ function registerHandlers(): void {
   registerProgressHandlers({ progressService })
   registerSearchHandlers({ planningService, getProject })
   registerPinHandlers({ planningService })
+  registerChangeHistoryHandlers({ changeHistory })
   registerStatusUpdateHandlers({
     planningService,
     aiPlanningService,
@@ -1784,6 +1854,13 @@ export async function createAppServices(dir: string): Promise<AppServices> {
     getQuietHours: () => configStore.get().notifications
   })
   peopleService = new PeopleService(databasePath)
+  // Undo history: every change made in a window, kept history.keepChangesDays.
+  changeHistory = new ChangeHistoryService(databasePath, {
+    getProjectIds: () => configStore.getProjects().map((project) => project.id),
+    keepDays: () => configStore.get().history.keepChangesDays ?? 30,
+    afterUndo: afterChangeUndone,
+    changed: notifyChangeHistory
+  })
   daysOffService = new DaysOffService(databasePath, {
     personExists: (id) => peopleService.exists(id)
   })

@@ -3,7 +3,11 @@ import * as fs from 'fs'
 import * as os from 'os'
 import * as path from 'path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { MIGRATIONS, migrateOstlerDatabase } from '../../electron/services/database/migrations'
+import {
+  LATEST_SCHEMA_VERSION,
+  MIGRATIONS,
+  migrateOstlerDatabase
+} from '../../electron/services/database/migrations'
 import { CONFIG_MIGRATIONS } from '../../electron/config-store'
 import { moveLegacyDataFolder, renameLegacyFiles } from '../../electron/app/rename-migration'
 import { resolveDataDir } from '../../electron/app/data-dir'
@@ -27,7 +31,7 @@ describe('database migration 57 (ostler-names)', () => {
   it("rewrites Nexus AI's actor token and the CHECK constraints that name it", async () => {
     const dbPath = path.join(dir, 'ostler.db')
     const options = { backupDir: path.join(dir, 'backups'), appVersion: 'test' }
-    await migrateOstlerDatabase(dbPath, options, MIGRATIONS.slice(0, -1))
+    await migrateOstlerDatabase(dbPath, options, MIGRATIONS.filter((migration) => migration.version < 57))
 
     const before = new Database(dbPath)
     before.exec(`
@@ -74,7 +78,7 @@ describe('database migration 57 (ostler-names)', () => {
 
     const db = new Database(dbPath, { readonly: true })
     try {
-      expect(db.pragma('user_version', { simple: true })).toBe(57)
+      expect(db.pragma('user_version', { simple: true })).toBe(LATEST_SCHEMA_VERSION)
       expect(
         db
           .prepare('SELECT attached_by FROM library_work_item_attachments ORDER BY library_item_id')

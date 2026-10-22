@@ -4,6 +4,7 @@ import { appLog } from '../app/logging'
 import { countIpcCall } from '../app/ipc-call-counter'
 import { isRefusal, refusalLogLine } from '@shared/refusal'
 import { runAsking } from '../services/send-to-window'
+import { recordChanges } from '../services/change-history/context'
 
 type IpcHandler<TArgs extends unknown[], TValue> = (
   event: IpcMainInvokeEvent,
@@ -15,7 +16,8 @@ type IpcHandler<TArgs extends unknown[], TValue> = (
  * Domain handlers can throw normally; raw exceptions never cross the bridge.
  * The user sees the error's message alone (no "Error: " prefix). A refusal
  * (`@shared/refusal`) is an expected "no" and goes to main.log as one INFO
- * line; anything else is an ERROR with its stack.
+ * line; anything else is an ERROR with its stack. Each call is one step of
+ * the undo history: what it writes is recorded (`change-history/context.ts`).
  */
 export function handleIpc<TArgs extends unknown[], TValue>(
   channel: string,
@@ -25,7 +27,12 @@ export function handleIpc<TArgs extends unknown[], TValue>(
     countIpcCall(channel)
     try {
       // The window that asked (N5.8a): its dialogs and replies go to it.
-      return { ok: true, value: await runAsking(event?.sender, () => handler(event, ...args)) }
+      return {
+        ok: true,
+        value: await recordChanges(channel, async () =>
+          runAsking(event?.sender, () => handler(event, ...args))
+        )
+      }
     } catch (error) {
       if (isRefusal(error)) appLog.info(refusalLogLine(`IPC ${channel} refused`, error))
       else appLog.error(`IPC ${channel} failed`, error)

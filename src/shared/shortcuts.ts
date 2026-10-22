@@ -19,11 +19,13 @@
  * "G then H"); the renderer translates key names and joining words as it
  * shows them.
  *
- * Ctrl+Z: in a text field, the browser's own undo (the Edit menu's Undo role)
- * undoes typing. Everywhere else it is the app's undo: the `undo` entry below
- * undoes the last action while its toast is shown, or a task drawer's last
- * saved change while the drawer is open. `undo` is not allowed in
- * text fields for that reason, so the two never compete.
+ * Ctrl+Z: in a text field, the browser's own undo undoes typing. Everywhere
+ * else it is the app's undo: the `undo` entry below undoes the last action
+ * while its toast is shown, or a task drawer's last saved change while the
+ * drawer is open, and otherwise the newest step of the undo history
+ * (`ChangeHistoryProvider`, which handles Ctrl+Z, Ctrl+Y and Ctrl+Shift+Z
+ * itself, after the toast and the drawer). `undo` and `redo` are not allowed
+ * in text fields for that reason, so the two never compete.
  */
 
 /** Where a shortcut works, in the order the overlay and the user guide list them. */
@@ -87,6 +89,8 @@ export const SHORTCUTS = [
     keys: 'Ctrl+Z',
     group: 'anywhere'
   },
+  { id: 'redo', keys: 'Ctrl+Y', group: 'anywhere' },
+  { id: 'undo-history', keys: 'G then U', group: 'anywhere' },
   {
     id: 'escape',
     keys: 'Esc',

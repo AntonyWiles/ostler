@@ -18,7 +18,8 @@ import {
   myWorkPath,
   projectPath,
   settingsPath,
-  taskPath
+  taskPath,
+  undoHistoryPath
 } from '../navigation/paths'
 import { isProjectViewId } from '../navigation/registry'
 import { QuickAddProvider, useQuickAdd } from '../components/quick-add/QuickAddProvider'
@@ -38,6 +39,8 @@ import { SkipLink } from './SkipLink'
 import { useUpdateToast } from './useUpdateToast'
 import { useAppCommandChannel, useAppCommands } from './app-commands'
 import { useFlushOnQuitChannel } from './flush-on-quit'
+import { ChangeHistoryProvider } from '../history/ChangeHistoryProvider'
+import { UndoRedoControls } from '../history/UndoRedoControls'
 import './AppShell.css'
 
 /** Below this window width the sidebar collapses to icons by itself. */
@@ -95,7 +98,9 @@ export function ShellProviders({ children }: { children: ReactNode }) {
           <HelpProvider>
             <TimerProvider>
               <FocusProvider>
-                <PinsProvider>{children}</PinsProvider>
+                <PinsProvider>
+                  <ChangeHistoryProvider>{children}</ChangeHistoryProvider>
+                </PinsProvider>
               </FocusProvider>
             </TimerProvider>
           </HelpProvider>
@@ -171,6 +176,7 @@ function Shell() {
     'go-home': () => navigate(homePath()),
     'go-inbox': () => navigate(inboxPath()),
     'go-my-work': () => navigate(myWorkPath()),
+    'undo-history': () => navigate(undoHistoryPath()),
     'quick-add': () => quickAdd.open(),
     // Outside a project; a project workspace handles Ctrl+N itself.
     'new-task': () => quickAdd.open()
@@ -261,7 +267,7 @@ function Shell() {
           </ErrorBoundary>
         </main>
       </div>
-      <StatusBar />
+      <StatusBar leading={customTitleBar ? null : <UndoRedoControls />} />
       <CommandPalette
         open={paletteOpen}
         onOpenChange={setPaletteOpen}

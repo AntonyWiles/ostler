@@ -14,6 +14,7 @@ import { compareIsoDates, isIsoDate, isoDaysBetween, todayIsoDate } from '@share
 import { readIcs } from '@shared/import/ics-read'
 import { t } from '@shared/i18n'
 import { DaysOffRepository } from './database/days-off-repository'
+import { attachChangeRecorder } from './change-history/recorder'
 
 const MAX_FILE_NAME = 255
 /** The most days off one restore (an undo) may put back. */
@@ -48,6 +49,7 @@ export class DaysOffService {
     this.db = new Database(dbPath)
     this.db.pragma('journal_mode = WAL')
     this.db.pragma('foreign_keys = ON')
+    attachChangeRecorder(this.db)
     this.repository = new DaysOffRepository(this.db)
   }
 

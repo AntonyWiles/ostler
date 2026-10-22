@@ -46,6 +46,12 @@ function shortcutItem(id: ShortcutId, label: string): MenuTemplateItem {
   }
 }
 
+/** A menu-only command shown with a shortcut's key, which the renderer handles itself. */
+function commandItem(id: ShortcutId, command: AppCommand, label: string): MenuTemplateItem {
+  const accelerator = menuAccelerator(keysOf(id))
+  return { label, command, ...(accelerator ? { accelerator, registerAccelerator: false } : {}) }
+}
+
 /** A zoom item, with the table's key registered: nothing else handles zoom keys. */
 function zoomItem(zoom: ZoomStep, label: string, id: ShortcutId): MenuTemplateItem {
   const accelerator = menuAccelerator(keysOf(id))
@@ -139,8 +145,10 @@ export function buildMenuTemplate({
   const edit: MenuTemplateItem = {
     label: t('desktop:appMenu.menu.edit'),
     submenu: [
-      { role: 'undo', label: t('desktop:appMenu.edit.undo') },
-      { role: 'redo', label: t('desktop:appMenu.edit.redo') },
+      // The app's undo history, or the text field's own undo while one has focus.
+      commandItem('undo', { kind: 'undo' }, t('desktop:appMenu.edit.undo')),
+      commandItem('redo', { kind: 'redo' }, t('desktop:appMenu.edit.redo')),
+      commandItem('undo-history', { kind: 'undo-history' }, t('desktop:appMenu.edit.undoHistory')),
       separator,
       { role: 'cut', label: t('desktop:appMenu.edit.cut') },
       { role: 'copy', label: t('desktop:appMenu.edit.copy') },

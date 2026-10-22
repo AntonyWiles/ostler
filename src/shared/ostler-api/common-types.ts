@@ -49,6 +49,8 @@ export interface ProjectStateUpdate {
     | 'calendars'
     | 'home'
     | 'columns'
+    /** Undo history gained, lost or undid a step (projectId is empty). */
+    | 'history'
   data: unknown
 }
 

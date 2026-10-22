@@ -220,6 +220,11 @@ export interface OstlerConfig {
      * then refuses to touch a file with unsaved edits.
      */
     saveMyEdits: boolean
+    /**
+     * Days the undo history keeps each step (the Undo history view). Config
+     * migration 45 writes 30.
+     */
+    keepChangesDays: number
   }
   /** Windows integration: title bar, background mode, sign-in and the Quick add key (P8.2). */
   desktop: DesktopSettings
@@ -439,7 +444,7 @@ export const DEFAULT_CONFIG: OstlerConfig = {
   },
   automationApi: { enabled: false, port: 8935 },
   // Config migration 21 writes these into every config (simplify pass §9).
-  history: { retentionDays: 30, saveMyEdits: true },
+  history: { retentionDays: 30, saveMyEdits: true, keepChangesDays: 30 },
   backups: { ...DEFAULT_BACKUP_SETTINGS },
   // Config migration 11 writes these into every config (P8.2).
   desktop: { ...DEFAULT_DESKTOP_SETTINGS },

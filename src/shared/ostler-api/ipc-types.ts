@@ -1,5 +1,14 @@
 import type { TryRun } from '../try-it'
 import type {
+  ChangeDetail,
+  ChangeHistoryClear,
+  ChangeHistoryHead,
+  ChangeHistoryPage,
+  ChangeHistoryQuery,
+  ChangeHistoryStats,
+  ChangeUndoResult
+} from './change-history-types'
+import type {
   CreatePlanningRuleInput,
   PlanningRule,
   PlanningRuleDeletion,
@@ -789,6 +798,18 @@ export const IPC_CHANNELS = {
   SET_DEFAULT_SAVED_VIEW: 'ostler:set-default-saved-view',
   LIST_SHARED_SAVED_VIEWS: 'ostler:list-shared-saved-views',
   CLEAR_DEFAULT_SAVED_VIEW: 'ostler:clear-default-saved-view',
+  // Undo history: every change the person made, step by step
+  CHANGE_HISTORY_LIST: 'ostler:change-history-list',
+  CHANGE_HISTORY_DETAILS: 'ostler:change-history-details',
+  CHANGE_HISTORY_HEAD: 'ostler:change-history-head',
+  CHANGE_HISTORY_STATS: 'ostler:change-history-stats',
+  CHANGE_HISTORY_UNDO: 'ostler:change-history-undo',
+  CHANGE_HISTORY_REDO: 'ostler:change-history-redo',
+  CHANGE_HISTORY_UNDO_LATEST: 'ostler:change-history-undo-latest',
+  CHANGE_HISTORY_REDO_LATEST: 'ostler:change-history-redo-latest',
+  CHANGE_HISTORY_DELETE: 'ostler:change-history-delete',
+  CHANGE_HISTORY_CLEAR: 'ostler:change-history-clear',
+
   LIST_PINS: 'ostler:list-pins',
   CREATE_PIN: 'ostler:create-pin',
   DELETE_PIN: 'ostler:delete-pin',
@@ -2166,6 +2187,25 @@ export interface OstlerAPI {
     projectId: string | null,
     viewType: SavedViewType
   ): Promise<Result<SavedView | null>>
+  /** Undo history, newest first: every change made in a window, step by step. */
+  listChangeHistory(query?: ChangeHistoryQuery): Promise<Result<ChangeHistoryPage>>
+  /** Every value one step changed, before and after. */
+  getChangeHistoryDetails(entryId: string): Promise<Result<ChangeDetail[]>>
+  /** The steps the toolbar's Undo and Redo would act on now. */
+  getChangeHistoryHead(): Promise<Result<ChangeHistoryHead>>
+  getChangeHistoryStats(): Promise<Result<ChangeHistoryStats>>
+  /** Undoes one step, keeping whatever changed after it. */
+  undoChange(entryId: string): Promise<Result<ChangeUndoResult>>
+  /** Puts an undone step back (undoes its undo). */
+  redoChange(entryId: string): Promise<Result<ChangeUndoResult>>
+  /** Undoes the newest step still in force. */
+  undoLatestChange(): Promise<Result<ChangeUndoResult>>
+  /** Puts back the newest undone step. */
+  redoLatestChange(): Promise<Result<ChangeUndoResult>>
+  /** Forgets a step and its undos; what it changed stays. Returns how many entries went. */
+  deleteChangeHistoryEntry(entryId: string): Promise<Result<number>>
+  /** Forgets every step, or the older ones, or one project's. */
+  clearChangeHistory(options?: ChangeHistoryClear): Promise<Result<number>>
   /** The sidebar's pins, or a project's Overview's, in order, with current titles (N5.2a). */
   listPins(query: ListPinsQuery): Promise<Result<PinView[]>>
   /** Pins an item; pinning one already pinned there returns that pin. */

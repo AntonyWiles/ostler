@@ -48,6 +48,8 @@ const WeeklyReviewView = GLOBAL_VIEWS.find((view) => view.id === 'weekly-review'
 const TimelineOverviewView = GLOBAL_VIEWS.find((view) => view.id === 'timeline-overview')!.element!
 // And Contacts' (N6.5).
 const ContactsView = GLOBAL_VIEWS.find((view) => view.id === 'contacts')!.element!
+// And the undo history's.
+const UndoHistoryView = GLOBAL_VIEWS.find((view) => view.id === 'undo-history')!.element!
 // And Goals' (N5.6b).
 const GoalsView = GLOBAL_VIEWS.find((view) => view.id === 'goals')!.element!
 const HelpView = lazyNamed(() => import('./views/help/HelpView'), 'HelpView')
@@ -185,6 +187,14 @@ export function App({
                                             element={
                                               <Page>
                                                 <ContactsView />
+                                              </Page>
+                                            }
+                                          />
+                                          <Route
+                                            path="undo-history"
+                                            element={
+                                              <Page>
+                                                <UndoHistoryView />
                                               </Page>
                                             }
                                           />

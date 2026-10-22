@@ -51,6 +51,10 @@
     "goals": {
       "label": "Goals",
       "keywords": "goals of your own, personal goals, targets, aims, savings, measures, check in, progress"
+    },
+    "undoHistory": {
+      "label": "Undo history",
+      "keywords": "history, undo, redo, changes, log, timeline, restore, what did I change, activity"
     }
   },
   "views": {
@@ -226,7 +230,9 @@
     "go-my-work": "Go to My work",
     "focus-search": "Focus the view's search or filter",
     "shortcut-help": "Show keyboard shortcuts",
-    "undo": "Undo the last action, while its toast is shown or a task drawer is open",
+    "undo": "Undo your last change (a text field undoes its typing)",
+    "redo": "Redo the last change you undid",
+    "undo-history": "Open the undo history",
     "escape": "Close the top layer, then clear the selection",
     "project-view": "Project views, in order",
     "next-task": "Move between tasks",

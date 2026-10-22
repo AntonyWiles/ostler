@@ -15,6 +15,8 @@ const EXPECTED_TABLES = [
   'agent_runs',
   'ai_conversations',
   'billings',
+  'change_history_entries',
+  'change_history_rows',
   'commit_link_scans',
   'contacts',
   'costs',

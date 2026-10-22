@@ -77,12 +77,26 @@ exports[`buildMenuTemplate > builds File, Edit, View, Go and Help from the share
     "label": "&Edit",
     "submenu": [
       {
+        "accelerator": "CmdOrCtrl+Z",
+        "command": {
+          "kind": "undo",
+        },
         "label": "Undo",
-        "role": "undo",
+        "registerAccelerator": false,
       },
       {
+        "accelerator": "CmdOrCtrl+Y",
+        "command": {
+          "kind": "redo",
+        },
         "label": "Redo",
-        "role": "redo",
+        "registerAccelerator": false,
+      },
+      {
+        "command": {
+          "kind": "undo-history",
+        },
+        "label": "Undo history…",
       },
       {
         "type": "separator",

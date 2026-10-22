@@ -40,6 +40,7 @@
     "edit": {
       "undo": "Undo",
       "redo": "Redo",
+      "undoHistory": "Undo history…",
       "cut": "Cut",
       "copy": "Copy",
       "paste": "Paste",

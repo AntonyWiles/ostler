@@ -951,7 +951,8 @@ describe('config migrations', () => {
     it('gives a fresh config 30 days and "Your edits" entries on', () => {
       expect(new ConfigStore(configPath).get().history).toEqual({
         retentionDays: 30,
-        saveMyEdits: true
+        saveMyEdits: true,
+        keepChangesDays: 30
       })
     })
   })

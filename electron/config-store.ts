@@ -794,6 +794,16 @@ export const CONFIG_MIGRATIONS: readonly ConfigMigration[] = [
           project.demo = kinds[project.name]
       }
     }
+  },
+  {
+    // Undo history: every change the person makes is kept 30 days by default.
+    version: 45,
+    name: 'undo-history-days',
+    up: (config) => {
+      const history: Record<string, unknown> = isRecord(config.history) ? config.history : {}
+      if (typeof history.keepChangesDays !== 'number') history.keepChangesDays = 30
+      config.history = history
+    }
   }
 ]
 

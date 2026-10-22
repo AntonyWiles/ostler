@@ -48,6 +48,7 @@ import { t } from '@shared/i18n'
 import { isMarkableImage, isPng, markedUpFileName } from '@shared/markup'
 import { readFileText, textSourceFor, type TextSource } from './library-file-text'
 import { OFFICE_MIME, officeKind } from './office-text'
+import { attachChangeRecorder } from './change-history/recorder'
 
 const STORAGE_LABEL = 'Library storage'
 const THUMBNAIL_MAX_EDGE = 480
@@ -178,6 +179,7 @@ export class LibraryService {
     this.db = new Database(dbPath)
     this.db.pragma('journal_mode = WAL')
     this.db.pragma('foreign_keys = ON')
+    attachChangeRecorder(this.db)
     this.repository = new LibraryRepository(this.db)
   }
 

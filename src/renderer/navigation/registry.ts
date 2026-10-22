@@ -290,6 +290,24 @@ export const GLOBAL_VIEWS = [
     ...lazyView(() => import('../views/goals/GoalsView'), 'GoalsView')
   },
   {
+    // The undo history: no sidebar row. Reached from the title bar's History
+    // button, the Edit menu, G then U and the command palette.
+    id: 'undo-history',
+    scope: 'global',
+    get label() {
+      return t('navigation:globalViews.undoHistory.label')
+    },
+    icon: History,
+    order: 46,
+    placement: 'more',
+    shortcut: 'undo-history',
+    get keywords() {
+      return keywordList('navigation:globalViews.undoHistory.keywords')
+    },
+    isAvailable: always,
+    ...lazyView(() => import('../views/undo-history/UndoHistoryView'), 'UndoHistoryView')
+  },
+  {
     // The Timeline across projects (N5.4, N39): no sidebar row. Reached from
     // the command palette and Home's Projects section (D35).
     id: 'timeline-overview',

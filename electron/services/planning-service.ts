@@ -148,6 +148,7 @@ import { currentIteration } from '@shared/planning/iterations'
 import { readScore, type ScoreField } from '@shared/planning/idea-scores'
 import { PLAN_FIRST_CHOICES, type PlanFirstChoice } from '@shared/plan-first'
 import { taskKey } from '@shared/task-key'
+import { attachChangeRecorder } from './change-history/recorder'
 
 const GOAL_STATUSES: PlanningGoalStatus[] = ['active', 'achieved', 'archived']
 const MILESTONE_STATUSES: PlanningMilestoneStatus[] = ['planned', 'active', 'complete', 'archived']
@@ -417,6 +418,7 @@ export class PlanningService {
     this.db = new Database(dbPath)
     this.db.pragma('journal_mode = WAL')
     this.db.pragma('foreign_keys = ON')
+    attachChangeRecorder(this.db)
     this.workflows = new PlanningWorkflowService(this)
     this.people = new PeopleRepository(this.db)
     this.columns = new PlanningColumns(this.db, getProjectIds, (projectId) =>

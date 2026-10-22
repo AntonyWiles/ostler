@@ -10,6 +10,7 @@ import {
 import { isHexColor, paletteColorFor } from '@shared/project-colors'
 import { PeopleRepository } from './database/people-repository'
 import { t } from '@shared/i18n'
+import { attachChangeRecorder } from './change-history/recorder'
 
 const MAX_NAME = 80
 const MAX_INITIALS = 3
@@ -30,6 +31,7 @@ export class PeopleService {
     this.db = new Database(dbPath)
     this.db.pragma('journal_mode = WAL')
     this.db.pragma('foreign_keys = ON')
+    attachChangeRecorder(this.db)
     this.repository = new PeopleRepository(this.db)
   }
 

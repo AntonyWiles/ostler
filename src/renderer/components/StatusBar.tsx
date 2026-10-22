@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { useFeatures } from '../navigation/features'
 import { useAgentActivity } from '../shell/AgentActivity'
 import { Bot, Icon, OctagonX, Sparkles } from '../ui/icons'
@@ -11,9 +11,9 @@ import { t } from '@shared/i18n'
 /**
  * The app's footer: the running timer (R2.3), then background activity. Agents running, Ostler AI busy, and Stop all AI while
  * AI or agents are on. The notification centre's bell is always at the far right. The watcher, database size and AI setup live in
- * Settings.
+ * Settings. `leading` holds Undo and Redo when Windows draws the title bar.
  */
-export function StatusBar() {
+export function StatusBar({ leading = null }: { leading?: ReactNode } = {}) {
   const features = useFeatures()
   const activity = useAgentActivity()
   const [activeRequests, setActiveRequests] = useState(0)
@@ -76,6 +76,7 @@ export function StatusBar() {
   return (
     <footer className="ostler-statusbar tabular-nums">
       <div className="statusbar-left">
+        {leading}
         <StatusBarFocus />
         <StatusBarTimer />
         <span className="statusbar-activity" role="status" aria-live="polite">

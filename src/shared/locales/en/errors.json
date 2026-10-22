@@ -722,6 +722,15 @@
     "messageTooLong": "A notification message can be at most {{max}} characters.",
     "ruleFailed": "The rule “{{name}}” couldn’t run, so nothing was changed: {{reason}}"
   },
+  "changeHistory": {
+    "entryNotFound": "That step is no longer in your undo history.",
+    "alreadyUndone": "That step is already undone. Use Redo to put it back.",
+    "notUndone": "That step is not undone, so there is nothing to redo.",
+    "nothingToUndo": "There is nothing to undo.",
+    "nothingToRedo": "There is nothing to redo.",
+    "projectGone": "That step changed a project that is no longer in {{brand}}, so it can't be undone.",
+    "badCursor": "That page of history could not be read. Reload the list and try again."
+  },
   "history": {
     "folderDetached": "The project folder is not on a version {{brand}} can follow. Switch it to a version (for example main) and try again.",
     "unsavedEditsInTheWay": "You have unsaved edits to files this would change. Save or set aside your edits, or turn on saving your edits automatically in Settings › Advanced, and try again.",

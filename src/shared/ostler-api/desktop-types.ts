@@ -29,6 +29,10 @@ export type AppCommand =
         | 'report-problem'
         | 'copy-diagnostics'
         | 'about'
+        // The undo history: in a text field, Undo and Redo undo its typing instead.
+        | 'undo'
+        | 'redo'
+        | 'undo-history'
     }
 
 /** A project view as the menu's Go list shows it. */

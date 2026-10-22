@@ -8,6 +8,7 @@ import type { WhereAmI } from './useWhereAmI'
 import './TitleBar.css'
 import { t } from '@shared/i18n'
 import { ProjectMark } from '../components/ProjectMark'
+import { UndoRedoControls } from '../history/UndoRedoControls'
 
 /**
  * Whether this window draws its own title bar (Settings › General: "Use the
@@ -50,8 +51,8 @@ export function useReserveTitleBar(): void {
 /**
  * The window's top strip with Windows' own buttons drawn over its right end
  * (P8.2, `titleBarOverlay`): the app icon, a menu button that pops up the
- * application menu, and where the person is. The strip drags the window;
- * the button does not.
+ * application menu, Undo, Redo and the undo history, and where the person
+ * is. The strip drags the window; the buttons do not.
  */
 export function TitleBar({ where, menu = true }: { where: WhereAmI; menu?: boolean }) {
   const menuButton = useRef<HTMLButtonElement>(null)
@@ -82,6 +83,7 @@ export function TitleBar({ where, menu = true }: { where: WhereAmI; menu?: boole
           }}
         />
       )}
+      <UndoRedoControls className="ostler-titlebar-undo" />
       <p className="ostler-titlebar-title">
         {place ? (
           <>

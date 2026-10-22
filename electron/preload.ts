@@ -689,6 +689,18 @@ const api: OstlerAPI = {
     ipcRenderer.invoke(IPC_CHANNELS.LIST_SHARED_SAVED_VIEWS, viewType),
   clearDefaultSavedView: (projectId, viewType) =>
     ipcRenderer.invoke(IPC_CHANNELS.CLEAR_DEFAULT_SAVED_VIEW, projectId, viewType),
+  listChangeHistory: (query) => ipcRenderer.invoke(IPC_CHANNELS.CHANGE_HISTORY_LIST, query),
+  getChangeHistoryDetails: (entryId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.CHANGE_HISTORY_DETAILS, entryId),
+  getChangeHistoryHead: () => ipcRenderer.invoke(IPC_CHANNELS.CHANGE_HISTORY_HEAD),
+  getChangeHistoryStats: () => ipcRenderer.invoke(IPC_CHANNELS.CHANGE_HISTORY_STATS),
+  undoChange: (entryId) => ipcRenderer.invoke(IPC_CHANNELS.CHANGE_HISTORY_UNDO, entryId),
+  redoChange: (entryId) => ipcRenderer.invoke(IPC_CHANNELS.CHANGE_HISTORY_REDO, entryId),
+  undoLatestChange: () => ipcRenderer.invoke(IPC_CHANNELS.CHANGE_HISTORY_UNDO_LATEST),
+  redoLatestChange: () => ipcRenderer.invoke(IPC_CHANNELS.CHANGE_HISTORY_REDO_LATEST),
+  deleteChangeHistoryEntry: (entryId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.CHANGE_HISTORY_DELETE, entryId),
+  clearChangeHistory: (options) => ipcRenderer.invoke(IPC_CHANNELS.CHANGE_HISTORY_CLEAR, options),
   listPins: (query) => ipcRenderer.invoke(IPC_CHANNELS.LIST_PINS, query),
   createPin: (input) => ipcRenderer.invoke(IPC_CHANNELS.CREATE_PIN, input),
   deletePin: (pinId) => ipcRenderer.invoke(IPC_CHANNELS.DELETE_PIN, pinId),
