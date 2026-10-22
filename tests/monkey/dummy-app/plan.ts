@@ -14,10 +14,7 @@ export const PROJECT_NAME = 'Pomodoro Desk'
 export const PROJECT_FOLDER = 'pomodoro-desk'
 
 export function readBrief(): string {
-  return fs.readFileSync(
-    path.resolve(__dirname, '../../dummy-project/brief.md'),
-    'utf8'
-  )
+  return fs.readFileSync(path.resolve(__dirname, '../../dummy-project/brief.md'), 'utf8')
 }
 
 export const GOAL = {
