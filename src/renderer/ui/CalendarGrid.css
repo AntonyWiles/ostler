@@ -177,10 +177,6 @@
   height: var(--calendar-chip);
 }
 
-.ui-calendar__day.is-outside .ui-calendar__item {
-  opacity: 0.6;
-}
-
 .ui-calendar__more {
   position: absolute;
   top: calc(var(--calendar-head) + (var(--calendar-lanes) - 1) * var(--calendar-row));

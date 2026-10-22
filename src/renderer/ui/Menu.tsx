@@ -269,10 +269,22 @@ export interface MenuProps {
 /** Menu entries, or a function that builds them only when the menu opens (P9.1). */
 export type MenuItems = readonly MenuEntry[] | (() => readonly MenuEntry[])
 
-/** The entries of an open menu; a closed one builds none. */
-export function resolveMenuItems(items: MenuItems, open: boolean): readonly MenuEntry[] {
-  if (typeof items !== 'function') return items
-  return open ? items() : []
+/**
+ * The entries of an open menu, as they were when it opened. Whatever changes
+ * behind it meanwhile (a view joining the tabs, a list that refreshes) waits
+ * until it closes, so no item moves under the pointer. Every choice closes the
+ * menu, so nothing in it needs to change while it is open. A closed menu
+ * builds none.
+ */
+export function useMenuEntries(items: MenuItems, open: boolean): readonly MenuEntry[] {
+  const [taken, setTaken] = useState<readonly MenuEntry[] | null>(null)
+  if (open && taken === null) {
+    const entries = typeof items === 'function' ? items() : items
+    setTaken(entries)
+    return entries
+  }
+  if (!open && taken !== null) setTaken(null)
+  return open && taken !== null ? taken : []
 }
 
 /** A button that opens a menu of actions. */
@@ -281,6 +293,7 @@ export function Menu({ label, items, renderTrigger, placement = 'bottom-start' }
   const triggerRef = useRef<HTMLButtonElement | null>(null)
   const [open, setOpen] = useState(false)
   const [initialFocus, setInitialFocus] = useState<'first' | 'last'>('first')
+  const entries = useMenuEntries(items, open)
 
   const triggerProps: MenuTriggerProps = {
     ref: triggerRef,
@@ -309,7 +322,7 @@ export function Menu({ label, items, renderTrigger, placement = 'bottom-start' }
       <MenuList
         id={menuId}
         label={label}
-        entries={resolveMenuItems(items, open)}
+        entries={entries}
         open={open}
         onClose={() => setOpen(false)}
         anchorRef={triggerRef}

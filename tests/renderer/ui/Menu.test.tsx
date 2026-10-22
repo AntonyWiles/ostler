@@ -164,4 +164,23 @@ describe('Menu', () => {
       'Not now'
     )
   })
+
+  it('keeps its items in place while open, and shows the new ones next time', () => {
+    const before: MenuEntry[] = [
+      { label: 'Costs', onSelect: vi.fn() },
+      { label: 'Shopping list', onSelect: vi.fn() },
+      { label: 'Time report', onSelect: vi.fn() }
+    ]
+    // Costs joins the tabs while the menu is open.
+    const after = before.slice(1)
+    const { rerender } = render(<Menu label="More views" items={before} />)
+    const trigger = screen.getByRole('button', { name: 'More views' })
+    const names = () => screen.getAllByRole('menuitem').map((item) => item.textContent)
+    fireEvent.click(trigger)
+    rerender(<Menu label="More views" items={after} />)
+    expect(names()).toEqual(['Costs', 'Shopping list', 'Time report'])
+    fireEvent.keyDown(window, { key: 'Escape' })
+    fireEvent.click(trigger)
+    expect(names()).toEqual(['Shopping list', 'Time report'])
+  })
 })

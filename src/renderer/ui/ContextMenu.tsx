@@ -7,7 +7,7 @@ import {
   type ReactElement,
   type Ref
 } from 'react'
-import { MenuList, resolveMenuItems, type MenuItems } from './Menu'
+import { MenuList, useMenuEntries, type MenuItems } from './Menu'
 import { assignRef } from './assign-ref'
 import './ContextMenu.css'
 
@@ -33,6 +33,7 @@ export interface ContextMenuProps {
 export function ContextMenu({ label, items, children }: ContextMenuProps) {
   const targetRef = useRef<HTMLElement | null>(null)
   const [point, setPoint] = useState<{ x: number; y: number } | null>(null)
+  const entries = useMenuEntries(items, point !== null)
   const props = children.props
 
   return (
@@ -60,7 +61,7 @@ export function ContextMenu({ label, items, children }: ContextMenuProps) {
       })}
       <MenuList
         label={label}
-        entries={resolveMenuItems(items, point !== null)}
+        entries={entries}
         open={point !== null}
         point={point}
         onClose={() => setPoint(null)}

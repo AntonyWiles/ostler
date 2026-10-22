@@ -4,19 +4,26 @@ import { expect, type Locator, type Page } from '@playwright/test'
  * Opens a project view by name: its tab, or More views beside the tabs for a
  * view the project doesn't use (yet). A view earns its tab once the project's
  * usage loads, which can be a moment after the project opens, so this tries
- * again until one or the other is there.
+ * again until one or the other is there. That can also happen while More
+ * views is open, moving its items under the pointer, so it checks the view it
+ * asked for is the one that opened (one opened from More joins the tabs).
  */
 export async function openProjectView(page: Page, name: string): Promise<void> {
   const tab = page.getByRole('tab', { name, exact: true })
   await expect(async () => {
-    if ((await tab.count()) > 0) return tab.click({ timeout: 2000 })
-    await page.getByRole('button', { name: 'More views' }).click({ timeout: 2000 })
-    try {
-      await page.getByRole('menuitem', { name, exact: true }).click({ timeout: 2000 })
-    } catch (error) {
-      await page.keyboard.press('Escape')
-      throw error
+    if ((await tab.count()) > 0) await tab.click({ timeout: 2000 })
+    else {
+      await page.getByRole('button', { name: 'More views' }).click({ timeout: 2000 })
+      try {
+        await page.getByRole('menuitem', { name, exact: true }).click({ timeout: 2000 })
+      } catch (error) {
+        await page.keyboard.press('Escape')
+        throw error
+      }
     }
+    await expect(page.getByRole('tab', { name, exact: true, selected: true })).toBeVisible({
+      timeout: 2000
+    })
   }).toPass({ timeout: 20_000 })
 }
 

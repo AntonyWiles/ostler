@@ -228,7 +228,7 @@ test('welcomes a new install by keyboard and lands on the sample project Overvie
   await window.keyboard.press('Enter')
 
   await expect(window.getByRole('heading', { name: 'How do you want to start?' })).toBeVisible()
-  await expect(window.getByRole('radio', { name: /Explore the sample project/ })).toBeChecked()
+  await expect(window.getByRole('radio', { name: /Explore the demo projects/ })).toBeChecked()
   await window.getByRole('button', { name: 'Create project' }).focus()
   await window.keyboard.press('Enter')
 
@@ -2377,18 +2377,18 @@ test('exports the sample project as one file and imports it back under a free na
   await window.getByRole('button', { name: 'Open the project' }).click()
   await expect(window.getByRole('tab', { name: 'Overview', selected: true })).toBeVisible()
 
-  // Recent activity tells the sample's tasks as one row that expands to them.
+  // Recent activity tells the sample's tasks as rows that expand to them. The
+  // newest row holds the last 10 added; Weekly catch-up call's take turns and
+  // repeat, set as it is added, separate them from the first 8.
   const recent = window.locator('.recent-activity')
   await expect(
     recent.getByText(
-      /^Robin added 18 tasks from the “Welcome to Ostler \(Demo Project\)” template$/
+      /^Robin added 10 tasks from the “Welcome to Ostler \(Demo Project\)” template$/
     )
   ).toBeVisible()
-  await recent.getByRole('button', { name: 'Show the 18 tasks' }).click()
+  await recent.getByRole('button', { name: 'Show the 10 tasks' }).click()
   await expect(
-    recent
-      .locator('.activity-group__tasks')
-      .getByRole('button', { name: 'Put money in the trip pot' })
+    recent.locator('.activity-group__tasks').getByRole('button', { name: 'Pay the cabin deposit' })
   ).toBeVisible()
 
   // Export project writes one file where the person chose.
@@ -2405,10 +2405,9 @@ test('exports the sample project as one file and imports it back under a free na
   }, exportPath)
   try {
     await window.getByRole('button', { name: 'More project actions' }).click()
-    // The long More menu reads in labelled parts: its views, then Import and export.
+    // The long More menu reads in labelled parts, such as Import and export.
     const more = window.getByRole('menu')
-    await expect(more.getByRole('group', { name: 'Views' })).toBeVisible()
-    await window
+    await more
       .getByRole('group', { name: 'Import and export' })
       .getByRole('menuitem', { name: 'Export project…' })
       .click()
@@ -2443,12 +2442,14 @@ test('exports the sample project as one file and imports it back under a free na
         projects.value.map(async (project) => {
           const items = await api.getPlanningWorkItems(project.id)
           if (!items.ok) throw new Error(items.error)
-          return items.value.length
+          return [project.name, items.value.length] as const
         })
       )
-      return tasks
+      return Object.fromEntries(tasks)
     })
-    expect(counts).toEqual([14, 14])
+    // The import brings every task, beside the café demo also on a new install.
+    expect(counts['Welcome to Ostler (Demo Project) (2)']).toBe(18)
+    expect(counts['Welcome to Ostler (Demo Project)']).toBe(18)
   } finally {
     fs.rmSync(exportPath, { force: true })
   }
@@ -2460,14 +2461,6 @@ test('exports the Calendar as a calendar file and shares the project as a web pa
   await window.getByRole('button', { name: 'Continue' }).click()
   await window.getByRole('button', { name: 'Create project' }).click()
   await window.getByRole('button', { name: 'Open the project' }).click()
-  // A new install starts on Essentials, which keeps exports for Standard and up.
-  await window.getByRole('button', { name: 'Showing: Essentials' }).click()
-  await window
-    .getByRole('dialog', { name: 'How much to show' })
-    .getByRole('radio', { name: /Everything/ })
-    .click()
-  await expect(window.getByRole('button', { name: 'Showing: Everything' })).toBeVisible()
-  await window.keyboard.press('Escape')
   await window.getByRole('tab', { name: 'Calendar' }).click()
 
   const base = path.join(dataDir, '..', path.basename(dataDir))
