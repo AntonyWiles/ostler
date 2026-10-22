@@ -506,6 +506,7 @@ export function ProjectSettingsDialog({
     <Dialog
       open
       size="lg"
+      className="ostler-project-settings-dialog"
       title={t('projects:projectSettingsDialog.settings', { currentName: current.name })}
       onClose={onClose}
       footer={
@@ -534,7 +535,9 @@ export function ProjectSettingsDialog({
           </InlineAlert>
         )}
 
-        {/* One section at a time, every one in reach down the side. */}
+        {/* One section shown at a time, every one in reach down the side. All
+            sections stay mounted so switching never reloads them; only the
+            shown one is visible. */}
         <Tabs
           orientation="vertical"
           label={t('projects:projectSettingsDialog.sections.label')}
@@ -546,7 +549,14 @@ export function ProjectSettingsDialog({
               value === 'agents'
                 ? t('projects:projectSettingsDialog.agents')
                 : t(`projects:projectSettingsDialog.sections.${value}`),
-            content: value === shown ? panel(value) : undefined
+            content:
+              value === shown
+                ? sections.map((s) => (
+                    <div key={s} className="ostler-project-settings-section" hidden={s !== shown}>
+                      {panel(s)}
+                    </div>
+                  ))
+                : undefined
           }))}
         />
       </div>

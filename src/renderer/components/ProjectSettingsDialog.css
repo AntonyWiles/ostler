@@ -4,11 +4,20 @@
   gap: var(--space-500);
 }
 
+/* One height for every section, so switching sections never resizes or re-centres the dialog. */
+.ui-dialog.ostler-project-settings-dialog {
+  height: calc(var(--space-1000) * 18);
+}
+
 /* A section's groups, one under the other. */
-.ostler-project-settings .ui-tabs__panel {
+.ostler-project-settings-section {
   display: flex;
   flex-direction: column;
   gap: var(--space-500);
+}
+
+.ostler-project-settings-section[hidden] {
+  display: none;
 }
 
 .ostler-project-settings-rows {
