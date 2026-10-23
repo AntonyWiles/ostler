@@ -158,46 +158,54 @@ describe('the first-run welcome (P8.1)', () => {
     expect(screen.queryByRole('heading', { name: /^Welcome to/ })).toBeNull()
   })
 
-  it('goes from a name and a theme to the demo projects, and lands on the simple one’s Overview', async () => {
+  it('starts with the demo projects, skipping the rest, and lands on the simple one’s Overview', async () => {
     setup()
     renderGate()
     expect(await screen.findByRole('heading', { name: 'Welcome to Ostler' })).toBeTruthy()
     // Every choice is a native control, so it works from the keyboard.
     expect(screen.getByRole('radio', { name: /Dark/ })).toBeTruthy()
     await introduce()
-    expect(renamed).toEqual([{ personId: 'me', name: 'Jordan Reyes' }])
+    // The demos are set apart, not one of the ways to start a project.
+    expect(screen.queryByRole('radio', { name: /demo/i })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Start with the demo projects' }))
 
-    expect(screen.getByRole('radio', { name: /Explore the demo projects/ })).toHaveProperty(
-      'checked',
-      true
-    )
-    fireEvent.click(screen.getByRole('button', { name: 'Create project' }))
-    await screen.findByRole('heading', { name: 'A few optional extras' })
+    // No optional extras: straight into the simple demo.
+    await screen.findByText('The app')
+    expect(renamed).toEqual([{ personId: 'me', name: 'Jordan Reyes' }])
     // Both demo projects come together; the welcome lands in the simple one.
     expect(created).toMatchObject([
       { name: 'Welcome to Ostler (Demo Project)', templateId: SAMPLE_TEMPLATE_ID },
       { name: 'Harbour Café refit (Advanced Demo)', templateId: ADVANCED_DEMO_TEMPLATE_ID }
     ])
-    // Agents are offered only once a folder is linked.
-    expect(screen.queryByRole('heading', { name: 'Use AI agents?' })).toBeNull()
-
-    fireEvent.click(screen.getByRole('button', { name: 'Open the project' }))
-    await screen.findByText('The app')
     expect(screen.getByTestId('where').textContent).toBe('/projects/p1/overview')
     expect(configUpdates).toContainEqual({
       ui: { firstRunCompleted: true, lastSeenVersion: '1.2.3' }
     })
   })
 
-  it('starts from a template', async () => {
+  it('starts from a template by default, chosen on a step of its own, then offers the optional extras', async () => {
     setup()
     renderGate()
     await introduce()
-    fireEvent.click(screen.getByRole('radio', { name: /Start from a template/ }))
+    expect(screen.getByRole('radio', { name: /Start from a template/ })).toHaveProperty(
+      'checked',
+      true
+    )
+    // Unnumbered progress: a template's path has four steps.
+    expect(screen.getByRole('progressbar').getAttribute('aria-valuetext')).toBe('Step 2 of 4')
+    expect(screen.queryByRole('radio', { name: /Event planning/ })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }))
+    await screen.findByRole('heading', { name: 'Choose a template' })
     expect(await screen.findByRole('radio', { name: /Event planning/ })).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Create project' }))
     await screen.findByRole('heading', { name: 'A few optional extras' })
     expect(created).toMatchObject([{ name: 'Event planning', templateId: 'event-planning' }])
+    // Agents are offered only once a folder is linked.
+    expect(screen.queryByRole('heading', { name: 'Use AI agents?' })).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Open the project' }))
+    await screen.findByText('The app')
+    expect(screen.getByTestId('where').textContent).toBe('/projects/p1/overview')
   })
 
   it('starts a blank project once it has a name', async () => {
@@ -205,6 +213,7 @@ describe('the first-run welcome (P8.1)', () => {
     renderGate()
     await introduce()
     fireEvent.click(screen.getByRole('radio', { name: /A blank project/ }))
+    expect(screen.getByRole('progressbar').getAttribute('aria-valuetext')).toBe('Step 2 of 3')
     const create = screen.getByRole('button', { name: 'Create project' })
     expect(create).toHaveProperty('disabled', true)
     fireEvent.change(screen.getByRole('textbox', { name: 'Project name' }), {
@@ -230,7 +239,8 @@ describe('the first-run welcome (P8.1)', () => {
     setup()
     renderGate()
     await introduce()
-    fireEvent.click(screen.getByRole('button', { name: 'Create project' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Create project' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Link a folder…' }))
     expect(await screen.findByRole('heading', { name: 'Use AI agents?' })).toBeTruthy()
     expect(screen.getByText(/Linked to C:\\work\\site/)).toBeTruthy()

@@ -15,39 +15,33 @@ import { usePeople } from '../context/PeopleContext'
 import { ImportFlow } from '../components/import/useImportDialog'
 import { TemplatePicker } from '../components/TemplatePicker'
 import { addDemoProjects } from '../hooks/sample-project'
-import { WizardSteps } from '../components/WizardSteps'
 import { AiSetupDialog } from '../views/settings/AiSetupDialog'
 import { AgentSetupDialog } from '../views/settings/AgentSetupDialog'
 import { useAppearance } from '../ui/theme/ThemeProvider'
-import { Button, Icon, InlineAlert, Radio, RadioGroup, TextField, Tooltip } from '../ui'
+import {
+  Button,
+  Icon,
+  InlineAlert,
+  ProgressBar,
+  Radio,
+  RadioGroup,
+  TextField,
+  Tooltip
+} from '../ui'
 import { Bot, Check, Folder, Hexagon, Sparkles } from '../ui/icons'
 import { ThemePreview } from './ThemePreview'
 import './Welcome.css'
 import { t } from '@shared/i18n'
 
-type Step = 'hello' | 'start' | 'extras'
-type Start = 'sample' | 'template' | 'blank' | 'import'
+type Step = 'hello' | 'start' | 'template' | 'extras'
+type Start = 'template' | 'blank' | 'import'
 
-const STEPS: { id: Step; label: string }[] = [
-  {
-    id: 'hello',
-    get label() {
-      return t('onboarding:welcome.welcome2')
-    }
-  },
-  {
-    id: 'start',
-    get label() {
-      return t('onboarding:welcome.firstProject')
-    }
-  },
-  {
-    id: 'extras',
-    get label() {
-      return t('onboarding:welcome.optionalExtras')
-    }
-  }
-]
+/** The steps a start goes through: only a template has one of its own, for choosing it. */
+function stepsFor(start: Start): Step[] {
+  return start === 'template'
+    ? ['hello', 'start', 'template', 'extras']
+    : ['hello', 'start', 'extras']
+}
 
 const THEMES: { value: ThemeSetting; label: string; hint: string }[] = [
   {
@@ -85,10 +79,15 @@ const THEMES: { value: ThemeSetting; label: string; hint: string }[] = [
  * uses only app-wide state: the config, people and the project list.
  *
  * 1. Your name (Me's name) and the theme, applied as you choose.
- * 2. How to start: the sample project, a template, a blank project, or an
- *    import. This creates the project.
- * 3. Optional extras, each skippable: link a folder, set up Ostler AI, and
+ * 2. How to start: a template, a blank project, or an import. Below a
+ *    divider, the demo projects: they are added at once and the welcome ends
+ *    in the simple one, skipping the rest.
+ * 3. A template is chosen on a step of its own. This creates the project.
+ * 4. Optional extras, each skippable: link a folder, set up Ostler AI, and
  *    (only with a folder linked) set up agents.
+ *
+ * The steps vary with the start, so a progress bar, not numbered steps, shows
+ * how far along it is.
  *
  * "Skip for now" is always there. Before step 2 creates anything it creates
  * nothing; afterwards it finishes. Finishing lands in the new project.
@@ -108,7 +107,7 @@ export function Welcome({
   const [step, setStep] = useState<Step>('hello')
   const [name, setName] = useState('')
   const [nameTouched, setNameTouched] = useState(false)
-  const [start, setStart] = useState<Start>('sample')
+  const [start, setStart] = useState<Start>('template')
   const [templates, setTemplates] = useState<ProjectTemplateSummary[]>([])
   const [templateId, setTemplateId] = useState<string | null>(null)
   const [blankName, setBlankName] = useState('')
@@ -137,6 +136,7 @@ export function Welcome({
         (template) => template.id !== BLANK_TEMPLATE_ID && !DEMO_TEMPLATE_IDS.includes(template.id)
       )
       setTemplates(choices)
+      if (choices.length === 0) setStart((current) => (current === 'template' ? 'blank' : current))
       setTemplateId((current) => current ?? choices[0]?.id ?? null)
     })
     void window.ostlerAPI.getConfig().then((result) => {
@@ -170,6 +170,21 @@ export function Welcome({
     return true
   }
 
+  // Both demo projects come together; the welcome lands in the simple one and
+  // ends there, since the extras are for a project of your own.
+  const openDemos = async () => {
+    setBusy(true)
+    setError(null)
+    const demos = await addDemoProjects(projects)
+    setBusy(false)
+    if (!demos.ok) {
+      await refreshProjects()
+      setError(demos.error)
+      return
+    }
+    await finish(demos.value.simple)
+  }
+
   const createProject = async () => {
     if (start === 'import') {
       setImporting(true)
@@ -177,19 +192,6 @@ export function Welcome({
     }
     setBusy(true)
     setError(null)
-    // Both demo projects come together; the welcome lands in the simple one.
-    if (start === 'sample') {
-      const demos = await addDemoProjects(projects)
-      setBusy(false)
-      await refreshProjects()
-      if (!demos.ok) {
-        setError(demos.error)
-        return
-      }
-      setProject(demos.value.simple)
-      setStep('extras')
-      return
-    }
     const template =
       start === 'template' ? templates.find((entry) => entry.id === templateId) : undefined
     const result = await window.ostlerAPI.createProject({
@@ -235,13 +237,15 @@ export function Welcome({
     setConfig(result.value)
   }
 
-  const stepIndex = STEPS.findIndex((entry) => entry.id === step)
+  const steps = stepsFor(start)
+  const stepIndex = steps.indexOf(step)
   const startReady =
     start === 'blank'
       ? blankName.trim() !== ''
       : start === 'template'
-        ? templates.some((entry) => entry.id === templateId)
+        ? templates.length > 0
         : true
+  const templateReady = templates.some((entry) => entry.id === templateId)
   const folder = project ? projectFolder(project) : null
   const aiOn = config ? isAiConfigured(config.ai) : false
 
@@ -285,7 +289,16 @@ export function Welcome({
           </Tooltip>
         </header>
 
-        <WizardSteps steps={STEPS.map((entry) => entry.label)} current={stepIndex} />
+        <ProgressBar
+          className="ostler-welcome-progress"
+          label={t('onboarding:welcome.progress')}
+          value={stepIndex + 1}
+          max={steps.length}
+          valueText={t('onboarding:welcome.stepOf', {
+            current: stepIndex + 1,
+            total: steps.length
+          })}
+        />
         {error && <InlineAlert tone="danger">{error}</InlineAlert>}
 
         {step === 'hello' && (
@@ -349,19 +362,12 @@ export function Welcome({
             <RadioGroup legend={t('onboarding:welcome.firstProject')}>
               <Radio
                 name="welcome-start"
-                label={t('onboarding:welcome.exploreSampleProject')}
-                hint={t('onboarding:welcome.shortTourWhoseTasks')}
-                checked={start === 'sample'}
-                onChange={() => setStart('sample')}
-                data-autofocus
-              />
-              <Radio
-                name="welcome-start"
                 label={t('onboarding:welcome.startTemplate')}
                 hint={t('onboarding:welcome.readyMadePlanSuch')}
                 checked={start === 'template'}
                 disabled={templates.length === 0}
                 onChange={() => setStart('template')}
+                {...(templates.length > 0 ? { 'data-autofocus': true } : {})}
               />
               <Radio
                 name="welcome-start"
@@ -369,6 +375,7 @@ export function Welcome({
                 hint={t('onboarding:welcome.emptyProjectFillYourself')}
                 checked={start === 'blank'}
                 onChange={() => setStart('blank')}
+                {...(templates.length === 0 ? { 'data-autofocus': true } : {})}
               />
               <Radio
                 name="welcome-start"
@@ -378,9 +385,6 @@ export function Welcome({
                 onChange={() => setStart('import')}
               />
             </RadioGroup>
-            {start === 'template' && (
-              <TemplatePicker templates={templates} value={templateId} onChange={setTemplateId} />
-            )}
             {start === 'blank' && (
               <TextField
                 label={t('onboarding:welcome.projectName')}
@@ -398,11 +402,38 @@ export function Welcome({
                 variant="primary"
                 loading={busy}
                 disabled={busy || !startReady}
+                onClick={() => (start === 'template' ? setStep('template') : void createProject())}
+              >
+                {start === 'template'
+                  ? t('onboarding:welcome.next')
+                  : start === 'import'
+                    ? t('onboarding:welcome.chooseFile')
+                    : t('onboarding:welcome.createProject')}
+              </Button>
+            </footer>
+            <div className="ostler-welcome-demos">
+              <Button disabled={busy} onClick={() => void openDemos()}>
+                {t('onboarding:welcome.startWithDemos')}
+              </Button>
+            </div>
+          </section>
+        )}
+
+        {step === 'template' && (
+          <section className="ostler-welcome-step">
+            <h1 id="ostler-welcome-title">{t('onboarding:welcome.chooseTemplate')}</h1>
+            <TemplatePicker templates={templates} value={templateId} onChange={setTemplateId} />
+            <footer className="ostler-welcome-footer">
+              <Button disabled={busy} onClick={() => setStep('start')}>
+                {t('onboarding:welcome.back')}
+              </Button>
+              <Button
+                variant="primary"
+                loading={busy}
+                disabled={busy || !templateReady}
                 onClick={() => void createProject()}
               >
-                {start === 'import'
-                  ? t('onboarding:welcome.chooseFile')
-                  : t('onboarding:welcome.createProject')}
+                {t('onboarding:welcome.createProject')}
               </Button>
             </footer>
           </section>

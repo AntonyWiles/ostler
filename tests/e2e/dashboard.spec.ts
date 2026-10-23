@@ -227,14 +227,11 @@ test('welcomes a new install by keyboard and lands on the sample project Overvie
   await window.getByRole('button', { name: 'Continue' }).focus()
   await window.keyboard.press('Enter')
 
+  // The demos sit below the divider and skip the rest of the welcome.
   await expect(window.getByRole('heading', { name: 'How do you want to start?' })).toBeVisible()
-  await expect(window.getByRole('radio', { name: /Explore the demo projects/ })).toBeChecked()
-  await window.getByRole('button', { name: 'Create project' }).focus()
-  await window.keyboard.press('Enter')
-
-  await expect(window.getByRole('heading', { name: 'A few optional extras' })).toBeVisible()
-  await expect(window.getByRole('heading', { name: 'Use AI agents?' })).toHaveCount(0)
-  await expect(window.getByRole('button', { name: 'Open the project' })).toBeFocused()
+  await window.getByRole('button', { name: 'Next' }).focus()
+  await window.keyboard.press('Tab')
+  await expect(window.getByRole('button', { name: 'Start with the demo projects' })).toBeFocused()
   await window.keyboard.press('Enter')
 
   await expect(

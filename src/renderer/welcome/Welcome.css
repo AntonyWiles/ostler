@@ -227,6 +227,13 @@
   overflow-wrap: anywhere;
 }
 
+/* The demo projects: a side road out of the welcome, set apart by a hairline. */
+.ostler-welcome-demos {
+  display: flex;
+  padding-top: var(--space-400);
+  border-top: var(--border-width) solid var(--color-border);
+}
+
 @media (max-width: 720px) {
   .ostler-welcome {
     padding: var(--space-400) var(--space-200);

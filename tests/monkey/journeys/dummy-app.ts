@@ -75,10 +75,7 @@ const welcome: Phase = {
     })
     await hand.click(ui.button('Continue'))
     await hand.expect(ui.heading('How do you want to start?'))
-    await hand.click(ui.radio('Explore the sample project'))
-    await hand.click(ui.button('Create project'))
-    await hand.expect(ui.heading('A few optional extras'), 15_000)
-    await hand.click(ui.button('Open the project'))
+    await hand.click(ui.button('Start with the demo projects'))
     await hand.expect(ui.tab('Overview'), 15_000)
     const sample = (await projects(session)).find((project) => project.name === SAMPLE_PROJECT)
     verify(
