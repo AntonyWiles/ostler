@@ -28,6 +28,14 @@ const FORMAT_VERSION = 1
 /** `[table, rowKey, column, stamp]`, one per row of `sync_field_stamps`. */
 export type SnapshotStamp = [string, string, string, string]
 
+/** The project's own settings a joining PC needs; never its folder path. */
+export interface SnapshotProject {
+  name: string
+  color: string
+  notes: string
+  tags: string[]
+}
+
 export interface Snapshot {
   formatVersion: 1
   shareId: string
@@ -39,9 +47,10 @@ export interface Snapshot {
   applied: Record<string, number>
   rows: Record<string, Record<string, unknown>[]>
   stamps: SnapshotStamp[]
+  project?: SnapshotProject
 }
 
-type SnapshotHeader = Omit<Snapshot, 'formatVersion' | 'rows' | 'stamps'>
+type SnapshotHeader = Omit<Snapshot, 'formatVersion' | 'rows' | 'stamps' | 'project'>
 
 function refuse(reason: SnapshotFileErrorReason): never {
   throw new SnapshotFileError(reason)
@@ -74,7 +83,7 @@ export function encodeSnapshot(
       stamp: snapshot.stamp,
       applied: snapshot.applied
     },
-    { rows: snapshot.rows, stamps: snapshot.stamps },
+    { rows: snapshot.rows, stamps: snapshot.stamps, project: snapshot.project ?? null },
     keys
   )
 }
@@ -85,7 +94,7 @@ export function decodeSnapshot(
 ): Snapshot {
   const { header, payload } = openEnvelope(SNAPSHOT_FILE, bytes, keys, parseHeader)
   if (typeof payload !== 'object' || payload === null) refuse('not-a-change-file')
-  const { rows, stamps } = payload as Record<string, unknown>
+  const { rows, stamps, project } = payload as Record<string, unknown>
   if (
     typeof rows !== 'object' ||
     rows === null ||
@@ -97,16 +106,31 @@ export function decodeSnapshot(
         Array.isArray(entry) &&
         entry.length === 4 &&
         entry.every((part) => typeof part === 'string')
-    )
+    ) ||
+    (project !== undefined && project !== null && !validProject(project))
   ) {
     refuse('not-a-change-file')
   }
-  return {
+  const snapshot: Snapshot = {
     formatVersion: FORMAT_VERSION,
     ...header,
     rows: rows as Snapshot['rows'],
     stamps: stamps as SnapshotStamp[]
   }
+  if (project) snapshot.project = project as SnapshotProject
+  return snapshot
+}
+
+function validProject(project: unknown): project is SnapshotProject {
+  if (typeof project !== 'object' || project === null) return false
+  const { name, color, notes, tags } = project as Record<string, unknown>
+  return (
+    typeof name === 'string' &&
+    typeof color === 'string' &&
+    typeof notes === 'string' &&
+    Array.isArray(tags) &&
+    tags.every((tag) => typeof tag === 'string')
+  )
 }
 
 function validApplied(applied: unknown): applied is Record<string, number> {
