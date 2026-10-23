@@ -90,6 +90,14 @@ describe('ProjectRemovalService for a project without a folder', () => {
     expect(removal.addedSinceMade([now])).toEqual({ addedTasks: 0, addedComments: 0 })
   })
 
+  it('knows a project is edited once a task is made or changed after it was', () => {
+    const now = { ...project, addedAt: Date.now() }
+    expect(removal.editedSinceMade([now])).toBe(false)
+    // The project was made two minutes before its task.
+    const later = { ...project, addedAt: Date.now() - 2 * 60_000 }
+    expect(removal.editedSinceMade([later])).toBe(true)
+  })
+
   it('archives to the folder the human chose, and refuses without one', async () => {
     await expect(removal.writeArchive(project)).rejects.toThrow(/Choose a folder/)
 

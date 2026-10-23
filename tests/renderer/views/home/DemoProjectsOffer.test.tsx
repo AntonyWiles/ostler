@@ -26,7 +26,8 @@ function renderOffer() {
       value: {
         projects: [{ id: 'd1', name: 'Demo', kind: 'simple', enabled: true }],
         addedTasks: 0,
-        addedComments: 0
+        addedComments: 0,
+        untouched: false
       }
     }),
     removeDemoProjects: async () => {

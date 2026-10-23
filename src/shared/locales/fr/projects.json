@@ -1170,6 +1170,15 @@
     "confirmNoNewBackup": "Aucune nouvelle sauvegarde n’est faite. La plus récente de ce projet date du {{when}} : tout ce qui s’est passé depuis est perdu.",
     "confirmNoBackupAtAll": "Ce projet n’a aucune sauvegarde. Cette action est irréversible."
   },
+  "demoLanguage": {
+    "title": "Afficher les projets de démo en {{language}} ?",
+    "body": "Ils sont toujours tels qu’ils ont été créés : ils peuvent donc être recréés dans cette langue. Rien d’autre ne change.",
+    "switch": "Changer les démos",
+    "keep": "Les laisser tels quels",
+    "switched": "Les projets de démo sont maintenant dans votre langue",
+    "changedSince": "Les projets de démo ont été modifiés entre-temps ; ils ont été laissés tels quels",
+    "couldntSwitch": "Impossible de changer les projets de démo"
+  },
   "demoRemoval": {
     "heading": "Supprimer les projets de démonstration",
     "text": "{{projectName}} est l’un des deux projets de démonstration. Cette action supprime les deux, avec tout ce qu’ils contiennent, d’un coup. Rien en dehors de {{brand}} n’est touché, et vous pouvez les restaurer à tout moment depuis Ctrl+K : Ouvrir le projet d’exemple.",

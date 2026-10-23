@@ -1187,6 +1187,15 @@
     "confirmNoNewBackup": "No new backup is made. The newest backup of this project is from {{when}}: anything since then is lost.",
     "confirmNoBackupAtAll": "There is no backup of this project. This cannot be undone."
   },
+  "demoLanguage": {
+    "title": "Show the demo projects in {{language}}?",
+    "body": "They are still as they were made, so they can be made again in this language. Nothing else changes.",
+    "switch": "Switch the demos",
+    "keep": "Keep them as they are",
+    "switched": "The demo projects are in your language now",
+    "changedSince": "The demo projects have changed since, so they were left as they are",
+    "couldntSwitch": "The demo projects couldn’t be switched"
+  },
   "demoRemoval": {
     "heading": "Remove the demo projects",
     "text": "{{projectName}} is one of the two demo projects. This removes both, with everything in them, in one go. Nothing outside {{brand}} is touched, and you can bring them back any time from Ctrl+K: Open the sample project.",

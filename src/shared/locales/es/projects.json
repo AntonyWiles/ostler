@@ -1170,6 +1170,15 @@
     "confirmNoNewBackup": "No se hace una copia nueva. La copia más reciente de este proyecto es del {{when}}: todo lo posterior se pierde.",
     "confirmNoBackupAtAll": "No hay copia de seguridad de este proyecto. Esto no se puede deshacer."
   },
+  "demoLanguage": {
+    "title": "¿Mostrar los proyectos de demostración en {{language}}?",
+    "body": "Siguen como se crearon, así que se pueden volver a crear en este idioma. Nada más cambia.",
+    "switch": "Cambiar las demos",
+    "keep": "Dejarlas como están",
+    "switched": "Los proyectos de demostración ya están en tu idioma",
+    "changedSince": "Los proyectos de demostración han cambiado desde entonces, así que se han dejado como están",
+    "couldntSwitch": "No se pudieron cambiar los proyectos de demostración"
+  },
   "demoRemoval": {
     "heading": "Quitar los proyectos de demostración",
     "text": "{{projectName}} es uno de los dos proyectos de demostración. Esto quita los dos, con todo lo que contienen, de una vez. No se toca nada fuera de {{brand}}, y puedes recuperarlos cuando quieras desde Ctrl+K: Abrir el proyecto de ejemplo.",

@@ -34,6 +34,7 @@ import { ProjectFolderService } from '../services/project-folder-service'
 import { handleIpc } from './handle-ipc'
 import { safeFileName } from '../app/file-names'
 import { projectFolder } from '@shared/project-folder'
+import { isDemoProjectName } from '@shared/templates/template-text'
 import { applyNativeTheme, assertValidAppearanceUpdate } from '../app/appearance'
 import {
   fromRendererConfigUpdate,
@@ -204,7 +205,10 @@ export function registerProjectHandlers(dependencies: ProjectHandlerDependencies
         kind: project.demo!,
         enabled: project.enabled
       })),
-      ...added
+      ...added,
+      untouched:
+        demos.every((project) => isDemoProjectName(project.demo!, project.name)) &&
+        !projectRemovalService.editedSinceMade(demos)
     }
   })
   handleIpc(IPC_CHANNELS.REMOVE_DEMO_PROJECTS, async () => {

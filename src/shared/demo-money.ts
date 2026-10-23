@@ -8,10 +8,12 @@ import { currencyDigits, defaultCurrency, type CurrencyCode } from './money'
  * so it turns into minor units by the currency's decimal places: 1200000 for
  * GBP, 12000 for JPY, 12000000 for KWD. Nothing is converted: the figures are
  * made up, so £500 becomes €500 or $500. Prose names an amount as
- * `{{money:400}}`, written out in the currency and the locale.
+ * `{{money:400}}`, written out in the currency and the locale, and the
+ * currency itself as `{{currency}}`, its symbol ("£", "€", "CHF").
  */
 
 const MONEY_IN_TEXT = /\{\{money:(\d+(?:\.\d+)?)\}\}/g
+const CURRENCY_IN_TEXT = /\{\{currency\}\}/g
 
 type Json = Record<string, unknown>
 
@@ -34,11 +36,21 @@ function moneyText(major: number, currency: CurrencyCode): string {
   }).format(major)
 }
 
+/** "£", "€", "CHF": the currency's narrow symbol in the locale. */
+function currencySymbol(currency: CurrencyCode): string {
+  const parts = numberFormat({
+    style: 'currency',
+    currency,
+    currencyDisplay: 'narrowSymbol'
+  }).formatToParts(0)
+  return parts.find((part) => part.type === 'currency')?.value ?? currency
+}
+
 function withMoneyText(value: unknown, currency: CurrencyCode): unknown {
   if (typeof value === 'string')
-    return value.replace(MONEY_IN_TEXT, (_match, amount: string) =>
-      moneyText(Number(amount), currency)
-    )
+    return value
+      .replace(MONEY_IN_TEXT, (_match, amount: string) => moneyText(Number(amount), currency))
+      .replace(CURRENCY_IN_TEXT, () => currencySymbol(currency))
   if (Array.isArray(value)) return value.map((entry) => withMoneyText(entry, currency))
   if (value !== null && typeof value === 'object')
     return Object.fromEntries(

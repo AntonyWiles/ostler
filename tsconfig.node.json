@@ -21,7 +21,7 @@
   "include": [
     "electron/**/*.ts",
     "src/shared/**/*.ts",
-    "src/shared/templates/*.json",
+    "src/shared/templates/**/*.json",
     "src/shared/locales/**/*.json",
     "electron.vite.config.ts",
     "vitest.config.ts",

@@ -9,7 +9,11 @@ import { PeopleService } from '../../electron/services/people-service'
 import { LibraryService } from '../../electron/services/library-service'
 import { ProjectScaffoldService } from '../../electron/services/project-scaffold-service'
 import { ProjectPackageService } from '../../electron/services/project-package-service'
-import { projectScopedTables } from '../../electron/services/project-removal-service'
+import {
+  ProjectRemovalService,
+  projectScopedTables
+} from '../../electron/services/project-removal-service'
+import { applyLocale } from '../../src/shared/i18n'
 import {
   resolvePackageDate,
   validateProjectPackage,
@@ -261,6 +265,25 @@ describe('createProjectFromPackage', () => {
       service.exportProjectAsPackage(simple.project.id, { kind: 'export', relativeDates: false })
     )
     expect(copy.project.demo).toBeUndefined()
+  })
+
+  it('makes the demos in the language shown, untouched until someone works in them', async () => {
+    applyLocale({ language: 'de', formatLocale: 'de-DE' })
+    try {
+      const simple = await service.createProjectFromTemplate('sample', {}, TODAY)
+      const advanced = await service.createProjectFromTemplate('demo-advanced', {}, TODAY)
+      const titles = planning.listWorkItems(simple.project.id).map((item) => item.title)
+      expect(titles).toContain('Das Wochenende auswählen')
+      const removal = new ProjectRemovalService(databasePath, tempDir, planning, {} as never)
+      const demos = [simple.project, advanced.project]
+      expect(removal.editedSinceMade(demos)).toBe(false)
+      vi.setSystemTime(Date.now() + 5 * 60_000)
+      const task = planning.listWorkItems(advanced.project.id)[0]
+      planning.updateWorkItem(task.id, { title: 'Meins' }, { kind: 'human' })
+      expect(removal.editedSinceMade(demos)).toBe(true)
+    } finally {
+      applyLocale({ language: 'en', formatLocale: 'en' })
+    }
   })
 
   it('gives the sample project none of the old feature-level labels', async () => {

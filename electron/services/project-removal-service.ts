@@ -214,6 +214,32 @@ export class ProjectRemovalService {
     }
   }
 
+  /**
+   * Whether the person has worked in any of these projects since each was
+   * added: a task made or changed, or a comment written, more than a minute
+   * later. Untouched demos can be made again in another language.
+   */
+  editedSinceMade(projects: readonly WatchedProject[]): boolean {
+    const db = this.openDatabase()
+    try {
+      const after = (sql: string, project: WatchedProject) =>
+        db.prepare(sql).get(project.id, project.addedAt + ADDED_SINCE_MADE_MARGIN_MS) !== undefined
+      return projects.some(
+        (project) =>
+          after(
+            'SELECT 1 FROM planning_work_items WHERE project_id = ? AND MAX(created_at, updated_at) > ? LIMIT 1',
+            project
+          ) ||
+          after(
+            'SELECT 1 FROM planning_comments WHERE project_id = ? AND created_at > ? LIMIT 1',
+            project
+          )
+      )
+    } finally {
+      db.close()
+    }
+  }
+
   /** Read-only: what Ostler is holding for this project, and what removal would touch. */
   async buildInventory(project: WatchedProject): Promise<ProjectRemovalInventory> {
     const db = this.openDatabase()

@@ -449,6 +449,12 @@ export interface DemoProjectsStatus {
   addedTasks: number
   /** Comments written in a demo after it was made. */
   addedComments: number
+  /**
+   * Untouched since made: no task added or changed, no comment, and both
+   * still called what they were made as. Only then are they offered again
+   * in a new language.
+   */
+  untouched: boolean
 }
 
 export interface ProjectRemovalPurge {

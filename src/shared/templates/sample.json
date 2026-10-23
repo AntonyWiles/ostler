@@ -61,7 +61,7 @@
       "title": "A relaxed weekend away together",
       "outcome": "Four friends get a weekend at the lake, without anyone doing all the organising.",
       "measure": {
-        "unit": "£ in the trip pot",
+        "unit": "{{currency}} in the pot",
         "startValue": 0,
         "targetValue": 400,
         "startDate": "+0d",

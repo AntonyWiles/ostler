@@ -1,7 +1,10 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import { localizeDemoMoney } from '../../src/shared/demo-money'
+import { applyLocale, SOURCE_LANGUAGE } from '../../src/shared/i18n'
 import { defaultCurrency } from '../../src/shared/money'
-import { BUILT_IN_TEMPLATES } from '../../src/shared/templates'
+import { MAX_MEASURE_UNIT_LENGTH } from '../../src/shared/goal-measures'
+import { BUILT_IN_TEMPLATES, DEMO_SOURCES } from '../../src/shared/templates'
+import { TEMPLATE_TEXT, translateTemplate } from '../../src/shared/templates/template-text'
 import { ADVANCED_DEMO_TEMPLATE_ID, SAMPLE_TEMPLATE_ID } from '../../src/shared/ostler-api'
 
 const demo = {
@@ -13,10 +16,13 @@ const demo = {
     { name: 'Lemonade', quantity: 3, estimate: 4.5 },
     { name: 'Plates', quantity: 1 }
   ],
-  decisions: [{ consequences: 'Saves {{money:400}} for the lights.' }]
+  decisions: [{ consequences: 'Saves {{money:400}} for the lights.' }],
+  goals: [{ measure: { unit: '{{currency}} in the pot' } }]
 }
 
 describe('localizeDemoMoney', () => {
+  afterEach(() => applyLocale({ language: SOURCE_LANGUAGE, formatLocale: SOURCE_LANGUAGE }))
+
   it('turns major units into minor units of the currency, and fills it in', () => {
     const pkg = localizeDemoMoney(demo, 'GBP')
     expect(pkg.budget).toEqual({ amount: 1_200_000, currency: 'GBP' })
@@ -48,6 +54,30 @@ describe('localizeDemoMoney', () => {
       }
       expect(json.budget.currency, id).toBe(defaultCurrency())
       expect(JSON.stringify(json), id).not.toContain('{{money:')
+    }
+  })
+
+  it('names the currency by its symbol', () => {
+    const unit = (currency: string) =>
+      (localizeDemoMoney(demo, currency).goals as { measure: { unit: string } }[])[0].measure.unit
+    expect(unit('GBP')).toBe('£ in the pot')
+    expect(unit('EUR')).toBe('€ in the pot')
+    expect(unit('USD')).toBe('$ in the pot')
+    expect(unit('CHF')).toBe('CHF in the pot')
+  })
+
+  // A narrow symbol can be four characters ("FCFA"), and differs by locale.
+  it('keeps the weekend demo’s goal unit within its limit in every language and currency', () => {
+    for (const language of [SOURCE_LANGUAGE, ...Object.keys(TEMPLATE_TEXT)]) {
+      applyLocale({ language, formatLocale: language })
+      const json = translateTemplate(DEMO_SOURCES.simple, language)
+      for (const currency of Intl.supportedValuesOf('currency')) {
+        const goals = localizeDemoMoney(json, currency).goals as { measure: { unit: string } }[]
+        const unit = goals[0].measure.unit
+        expect(unit.length, `${language} ${currency}: ${unit}`).toBeLessThanOrEqual(
+          MAX_MEASURE_UNIT_LENGTH
+        )
+      }
     }
   })
 })

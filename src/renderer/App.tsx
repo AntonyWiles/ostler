@@ -21,6 +21,7 @@ import { homePath } from './navigation/paths'
 import { GLOBAL_VIEWS } from './navigation/registry'
 import { FirstRunGate } from './welcome/FirstRunGate'
 import { LanguageBoundary, LocaleProvider } from './i18n/LocaleProvider'
+import { DemoLanguageOffer } from './components/DemoLanguageOffer'
 import { lazyNamed } from './lib/lazy-named'
 import { Spinner } from './ui'
 import './styles/ostler-theme.css'
@@ -108,6 +109,7 @@ export function App({
                               <MemoryRouter
                                 initialEntries={[startPath(popOutRoute, stickyTask !== null)]}
                               >
+                                {!popOutRoute && !stickyTask && <DemoLanguageOffer />}
                                 <LanguageBoundary>
                                   {stickyTask ? (
                                     <StickyTaskWindow taskRef={stickyTask} />

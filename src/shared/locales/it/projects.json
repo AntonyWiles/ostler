@@ -1170,6 +1170,15 @@
     "confirmNoNewBackup": "Non viene creato alcun nuovo backup. L’ultimo backup di questo progetto è del {{when}}: tutto ciò che è successo da allora va perso.",
     "confirmNoBackupAtAll": "Non c’è un backup di questo progetto. Non si può annullare."
   },
+  "demoLanguage": {
+    "title": "Mostrare i progetti demo in {{language}}?",
+    "body": "Sono ancora come sono stati creati, quindi si possono ricreare in questa lingua. Nient’altro cambia.",
+    "switch": "Cambia le demo",
+    "keep": "Lasciale come sono",
+    "switched": "I progetti demo ora sono nella tua lingua",
+    "changedSince": "I progetti demo sono stati modificati nel frattempo, quindi sono rimasti come sono",
+    "couldntSwitch": "Non è stato possibile cambiare i progetti demo"
+  },
   "demoRemoval": {
     "heading": "Rimuovi i progetti dimostrativi",
     "text": "{{projectName}} è uno dei due progetti dimostrativi. Questo rimuove entrambi, con tutto ciò che contengono, in un colpo solo. Nulla al di fuori di {{brand}} viene toccato, e puoi riportarli quando vuoi da Ctrl+K: Apri il progetto di esempio.",

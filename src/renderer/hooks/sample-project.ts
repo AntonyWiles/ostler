@@ -1,6 +1,6 @@
-import { BRAND } from '@shared/brand'
 import { ADVANCED_DEMO_TEMPLATE_ID, SAMPLE_TEMPLATE_ID } from '@shared/ostler-api'
 import type { DemoKind, RendererProject, Result } from '@shared/ostler-api'
+import { demoProjectName } from '@shared/templates/template-text'
 
 export type { DemoKind }
 
@@ -8,11 +8,11 @@ export type { DemoKind }
  * The two demo projects, always added together: the simple one, a weekend
  * away (the sample project, P5.8, where the tips and walkthrough run), and
  * the advanced one, a café refit with the features and settings the simple
- * one leaves out.
+ * one leaves out. Each is made in the language shown (`demoProjectName`).
  */
-export const DEMO_PROJECTS: Record<DemoKind, { templateId: string; name: string }> = {
-  simple: { templateId: SAMPLE_TEMPLATE_ID, name: BRAND.sampleProjectName },
-  advanced: { templateId: ADVANCED_DEMO_TEMPLATE_ID, name: BRAND.advancedDemoProjectName }
+export const DEMO_PROJECTS: Record<DemoKind, { templateId: string }> = {
+  simple: { templateId: SAMPLE_TEMPLATE_ID },
+  advanced: { templateId: ADVANCED_DEMO_TEMPLATE_ID }
 }
 
 export const DEMO_KINDS = Object.keys(DEMO_PROJECTS) as DemoKind[]
@@ -49,14 +49,13 @@ export async function addDemoProjects(
       made[kind] = existing
       continue
     }
-    const demo = DEMO_PROJECTS[kind]
     const result = await window.ostlerAPI.createProject({
-      name: demo.name,
+      name: demoProjectName(kind),
       color: '',
       tags: [],
       notes: '',
       folder: null,
-      templateId: demo.templateId
+      templateId: DEMO_PROJECTS[kind].templateId
     })
     if (!result.ok) return result
     made[kind] = result.value.project

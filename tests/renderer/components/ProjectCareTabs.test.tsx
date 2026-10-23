@@ -111,7 +111,8 @@ function renderRemove(options: {
           { id: 'd2', name: 'Harbour Café refit (Advanced Demo)', kind: 'advanced', enabled: true }
         ],
         addedTasks: 2,
-        addedComments: 0
+        addedComments: 0,
+        untouched: false
       }
     }),
     removeDemoProjects: async () => {

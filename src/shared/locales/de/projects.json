@@ -1127,6 +1127,15 @@
     "confirmNoNewBackup": "Es wird keine neue Sicherung erstellt. Die neueste Sicherung dieses Projekts ist von {{when}}: Alles seither geht verloren.",
     "confirmNoBackupAtAll": "Es gibt keine Sicherung dieses Projekts. Dies kann nicht rückgängig gemacht werden."
   },
+  "demoLanguage": {
+    "title": "Die Demoprojekte auf {{language}} anzeigen?",
+    "body": "Sie sind noch so, wie sie angelegt wurden, und lassen sich daher in dieser Sprache neu anlegen. Sonst ändert sich nichts.",
+    "switch": "Demos umstellen",
+    "keep": "So lassen",
+    "switched": "Die Demoprojekte sind jetzt in Ihrer Sprache",
+    "changedSince": "Die Demoprojekte wurden inzwischen geändert und bleiben deshalb, wie sie sind",
+    "couldntSwitch": "Die Demoprojekte konnten nicht umgestellt werden"
+  },
   "demoRemoval": {
     "heading": "Demoprojekte löschen",
     "text": "{{projectName}} ist eines der zwei Demoprojekte. Dies löscht beide mit allem darin auf einmal. Nichts außerhalb von {{brand}} wird berührt, und Sie können sie jederzeit über Strg+K zurückholen: Beispielprojekt öffnen.",

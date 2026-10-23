@@ -24,7 +24,7 @@
     "src/renderer/**/*.ts",
     "src/renderer/**/*.tsx",
     "src/shared/**/*.ts",
-    "src/shared/templates/*.json",
+    "src/shared/templates/**/*.json",
     "src/shared/locales/**/*.json",
     "electron/preload-clipboard.ts",
     "tests/renderer/**/*.ts",

@@ -1084,6 +1084,15 @@
     "confirmNoNewBackup": "不会生成新备份。此项目最新的备份创建于 {{when}}：之后的任何内容都会丢失。",
     "confirmNoBackupAtAll": "此项目没有备份。此操作无法撤销。"
   },
+  "demoLanguage": {
+    "title": "用{{language}}显示演示项目？",
+    "body": "演示项目仍保持创建时的样子，因此可以用这种语言重新创建。其他内容都不会改变。",
+    "switch": "切换演示项目",
+    "keep": "保持原样",
+    "switched": "演示项目现在使用你的语言",
+    "changedSince": "演示项目之后已被修改，因此保持原样",
+    "couldntSwitch": "无法切换演示项目"
+  },
   "demoRemoval": {
     "heading": "移除演示项目",
     "text": "{{projectName}} 是两个演示项目之一。这将一次性删除两个项目及其中的全部内容。{{brand}} 之外的内容不会被改动，你随时可以通过 Ctrl+K：打开示例项目找回它们。",
