@@ -1,0 +1,368 @@
+/**
+ * What a shared project sends besides its rows (docs/plans/integrations/shared-folder-sync.md, S10c):
+ *
+ * - **People** its tasks and their records name (decision 3). People belong to
+ *   no project, so their rows are not captured; instead each named person is
+ *   written as `people/<person id>/<stamp>.ostlerperson` whenever their name,
+ *   initials, colour or archive state differs from what was last sent or
+ *   received. Who is Me is never sent.
+ * - **The project's own settings** (name, colour, notes, tags, task prefix;
+ *   never its folder), which live in the config store, as
+ *   `project/<stamp>.ostlerproject` whenever they change.
+ *
+ * Every file is a sealed envelope (envelope.ts), written once. The newest stamp
+ * wins; `sync_records` keeps the newest seen and a hash of its content.
+ */
+import { createHash } from 'node:crypto'
+import type Database from 'better-sqlite3'
+import { quote, tableShape } from '../change-history/recorder'
+import { localStamp, observeRemoteStamp } from './capture'
+import { openEnvelope, sealEnvelope, type EnvelopeKind, type SyncFileRefusal } from './envelope'
+import { SyncTransportError, type SyncTransport } from './folder-transport'
+import { type SnapshotProject } from './snapshot-file'
+import { SYNCED_TABLES } from './synced-tables'
+
+export interface SharedPerson {
+  name: string
+  initials: string
+  color: string
+  archivedAt: number | null
+}
+
+export interface RecordProblem {
+  path: string
+  reason: SyncFileRefusal | 'unreadable' | 'mismatch'
+}
+
+export interface RecordsResult {
+  people: number
+  project: SnapshotProject | null
+  problems: RecordProblem[]
+}
+
+/** Person columns in the synced tables: every one that names a person. */
+const PERSON_COLUMN = /^(assignee_id|.*person_id)$/
+const STAMP = '\\d{15}-\\d{6}-\\S+'
+const PERSON_FILE = new RegExp(`^people/([A-Za-z0-9-]+)/(${STAMP})\\.ostlerperson$`)
+const PROJECT_FILE = new RegExp(`^project/(${STAMP})\\.ostlerproject$`)
+
+class RecordFileError extends Error {
+  constructor(readonly reason: SyncFileRefusal) {
+    super(`Sync record refused: ${reason}`)
+  }
+}
+
+const RECORD_FILE: EnvelopeKind = {
+  magic: Buffer.from('OSTLERRC', 'ascii'),
+  version: 1,
+  maxBytes: 1024 * 1024,
+  refuse: (reason) => {
+    throw new RecordFileError(reason)
+  }
+}
+
+interface ShareRow {
+  share_id: string
+  member_id: string
+  device_id: string
+}
+
+/** Writes every named person and the project's settings that changed since they were last sent. */
+export async function pushRecords(
+  db: Database.Database,
+  transport: SyncTransport,
+  projectId: string,
+  keys: { projectKey: Buffer; privateKey: string },
+  project: SnapshotProject | null
+): Promise<number> {
+  const share = shareOf(db, projectId)
+  let written = 0
+  for (const person of namedPeople(db, projectId)) {
+    const { id, ...content } = person
+    if (
+      await writeRecord(db, transport, share, keys, 'person', id, content, (stamp) => {
+        return `people/${id}/${stamp}.ostlerperson`
+      })
+    ) {
+      written++
+    }
+  }
+  if (
+    project &&
+    (await writeRecord(db, transport, share, keys, 'project', projectId, project, (stamp) => {
+      return `project/${stamp}.ostlerproject`
+    }))
+  ) {
+    written++
+  }
+  return written
+}
+
+/**
+ * Reads the newest file of every person and of the project's settings. People
+ * are written here at once; the project's settings are returned for the caller
+ * to put in the config store, or null when nothing newer arrived.
+ */
+export async function pullRecords(
+  db: Database.Database,
+  transport: SyncTransport,
+  projectId: string,
+  keys: { projectKey: Buffer }
+): Promise<RecordsResult> {
+  const share = shareOf(db, projectId)
+  const result: RecordsResult = { people: 0, project: null, problems: [] }
+
+  const newest = new Map<string, { stamp: string; path: string }>()
+  for (const relativePath of await transport.list('people')) {
+    const match = PERSON_FILE.exec(relativePath)
+    if (!match) continue
+    const current = newest.get(match[1])
+    if (!current || match[2] > current.stamp)
+      newest.set(match[1], { stamp: match[2], path: relativePath })
+  }
+  for (const [personId, file] of newest) {
+    if (!isNewer(db, share, 'person', personId, file.stamp)) continue
+    const content = await readRecord(db, transport, share, keys, file.path, result.problems)
+    if (!content || content.recordId !== personId || !isPerson(content.payload)) continue
+    writePerson(db, personId, content.payload)
+    remember(db, share, 'person', personId, file.stamp, hashOf(content.payload))
+    result.people++
+  }
+
+  let newestProject: { stamp: string; path: string } | null = null
+  for (const relativePath of await transport.list('project')) {
+    const match = PROJECT_FILE.exec(relativePath)
+    if (match && (!newestProject || match[1] > newestProject.stamp)) {
+      newestProject = { stamp: match[1], path: relativePath }
+    }
+  }
+  if (newestProject && isNewer(db, share, 'project', projectId, newestProject.stamp)) {
+    const content = await readRecord(
+      db,
+      transport,
+      share,
+      keys,
+      newestProject.path,
+      result.problems
+    )
+    if (content && content.recordId === projectId && isProject(content.payload)) {
+      remember(db, share, 'project', projectId, newestProject.stamp, hashOf(content.payload))
+      result.project = content.payload
+    }
+  }
+  return result
+}
+
+/** The people the project's shared rows name, with what is shared of each. */
+function namedPeople(db: Database.Database, projectId: string): (SharedPerson & { id: string })[] {
+  const ids = new Set<string>()
+  for (const [table, entry] of Object.entries(SYNCED_TABLES)) {
+    if (!('column' in entry.project)) continue
+    const shape = tableShape(db, table)
+    if (!shape) continue
+    for (const column of shape.columns.filter((name) => PERSON_COLUMN.test(name))) {
+      const rows = db
+        .prepare(
+          `SELECT DISTINCT ${quote(column)} AS id FROM ${quote(table)}
+           WHERE ${quote(entry.project.column)} = @projectId AND ${quote(column)} IS NOT NULL`
+        )
+        .all({ projectId }) as { id: unknown }[]
+      for (const row of rows) if (typeof row.id === 'string') ids.add(row.id)
+    }
+  }
+  if (ids.size === 0) return []
+  const read = db.prepare(
+    'SELECT id, name, initials, color, archived_at FROM people WHERE id = @id'
+  )
+  const people: (SharedPerson & { id: string })[] = []
+  for (const id of [...ids].sort()) {
+    const row = read.get({ id }) as
+      | { id: string; name: string; initials: string; color: string; archived_at: number | null }
+      | undefined
+    if (row) {
+      people.push({
+        id: row.id,
+        name: row.name,
+        initials: row.initials,
+        color: row.color,
+        archivedAt: row.archived_at
+      })
+    }
+  }
+  return people
+}
+
+async function writeRecord(
+  db: Database.Database,
+  transport: SyncTransport,
+  share: ShareRow,
+  keys: { projectKey: Buffer; privateKey: string },
+  kind: 'person' | 'project',
+  recordId: string,
+  payload: unknown,
+  pathFor: (stamp: string) => string
+): Promise<boolean> {
+  const hash = hashOf(payload)
+  const known = db
+    .prepare(
+      'SELECT hash FROM sync_records WHERE share_id = @shareId AND kind = @kind AND record_id = @recordId'
+    )
+    .get({ shareId: share.share_id, kind, recordId }) as { hash: string } | undefined
+  if (known?.hash === hash) return false
+  const stamp = localStamp(share.device_id)
+  const bytes = sealEnvelope(
+    RECORD_FILE,
+    { formatVersion: 1, shareId: share.share_id, memberId: share.member_id, kind, recordId, stamp },
+    payload,
+    keys
+  )
+  try {
+    await transport.writeOnce(pathFor(stamp), bytes)
+  } catch (error) {
+    if (!(error instanceof SyncTransportError && error.reason === 'exists')) throw error
+  }
+  remember(db, share, kind, recordId, stamp, hash)
+  return true
+}
+
+async function readRecord(
+  db: Database.Database,
+  transport: SyncTransport,
+  share: ShareRow,
+  keys: { projectKey: Buffer },
+  path: string,
+  problems: RecordProblem[]
+): Promise<{ recordId: string; payload: unknown } | null> {
+  const memberKey = db.prepare(
+    'SELECT public_key FROM sync_members WHERE share_id = @shareId AND member_id = @memberId'
+  )
+  try {
+    const { header, payload } = openEnvelope(
+      RECORD_FILE,
+      await transport.read(path),
+      {
+        projectKey: keys.projectKey,
+        publicKeyFor: (memberId) =>
+          (
+            memberKey.get({ shareId: share.share_id, memberId }) as
+              { public_key: string } | undefined
+          )?.public_key ?? null
+      },
+      parseHeader
+    )
+    if (header.shareId !== share.share_id || !path.includes(header.stamp)) {
+      problems.push({ path, reason: 'mismatch' })
+      return null
+    }
+    observeRemoteStamp(header.stamp)
+    return { recordId: header.recordId, payload }
+  } catch (error) {
+    problems.push({
+      path,
+      reason: error instanceof RecordFileError ? error.reason : 'unreadable'
+    })
+    return null
+  }
+}
+
+/** Adds or updates a person from another PC. Never makes them Me. */
+function writePerson(db: Database.Database, id: string, person: SharedPerson): void {
+  const now = Date.now()
+  db.prepare(
+    `INSERT INTO people (id, name, initials, color, is_me, archived_at, created_at, updated_at)
+     VALUES (@id, @name, @initials, @color, 0, @archivedAt, @now, @now)
+     ON CONFLICT(id) DO UPDATE SET name = excluded.name, initials = excluded.initials,
+       color = excluded.color, archived_at = excluded.archived_at, updated_at = excluded.updated_at`
+  ).run({ id, ...person, now })
+}
+
+function isNewer(
+  db: Database.Database,
+  share: ShareRow,
+  kind: 'person' | 'project',
+  recordId: string,
+  stamp: string
+): boolean {
+  const known = db
+    .prepare(
+      'SELECT stamp FROM sync_records WHERE share_id = @shareId AND kind = @kind AND record_id = @recordId'
+    )
+    .get({ shareId: share.share_id, kind, recordId }) as { stamp: string } | undefined
+  return !known || stamp > known.stamp
+}
+
+function remember(
+  db: Database.Database,
+  share: ShareRow,
+  kind: 'person' | 'project',
+  recordId: string,
+  stamp: string,
+  hash: string
+): void {
+  db.prepare(
+    `INSERT INTO sync_records (share_id, kind, record_id, stamp, hash)
+     VALUES (@shareId, @kind, @recordId, @stamp, @hash)
+     ON CONFLICT(share_id, kind, record_id) DO UPDATE SET stamp = excluded.stamp, hash = excluded.hash`
+  ).run({ shareId: share.share_id, kind, recordId, stamp, hash })
+}
+
+function hashOf(payload: unknown): string {
+  return createHash('sha256').update(JSON.stringify(payload)).digest('hex')
+}
+
+function isPerson(value: unknown): value is SharedPerson {
+  if (typeof value !== 'object' || value === null) return false
+  const { name, initials, color, archivedAt } = value as Record<string, unknown>
+  return (
+    typeof name === 'string' &&
+    name.trim().length > 0 &&
+    typeof initials === 'string' &&
+    typeof color === 'string' &&
+    (archivedAt === null || typeof archivedAt === 'number')
+  )
+}
+
+function isProject(value: unknown): value is SnapshotProject {
+  if (typeof value !== 'object' || value === null) return false
+  const { name, color, notes, tags, taskPrefix } = value as Record<string, unknown>
+  return (
+    typeof name === 'string' &&
+    name.trim().length > 0 &&
+    typeof color === 'string' &&
+    typeof notes === 'string' &&
+    Array.isArray(tags) &&
+    tags.every((tag) => typeof tag === 'string') &&
+    (taskPrefix === undefined || typeof taskPrefix === 'string')
+  )
+}
+
+function parseHeader(header: Record<string, unknown>): {
+  shareId: string
+  memberId: string
+  recordId: string
+  stamp: string
+} {
+  if (
+    header.formatVersion !== 1 ||
+    typeof header.shareId !== 'string' ||
+    typeof header.memberId !== 'string' ||
+    typeof header.recordId !== 'string' ||
+    typeof header.stamp !== 'string'
+  ) {
+    throw new RecordFileError('not-a-change-file')
+  }
+  return {
+    shareId: header.shareId,
+    memberId: header.memberId,
+    recordId: header.recordId,
+    stamp: header.stamp
+  }
+}
+
+function shareOf(db: Database.Database, projectId: string): ShareRow {
+  const share = db
+    .prepare('SELECT share_id, member_id, device_id FROM sync_shares WHERE project_id = @projectId')
+    .get({ projectId }) as ShareRow | undefined
+  if (!share) throw new Error('Project is not shared')
+  return share
+}

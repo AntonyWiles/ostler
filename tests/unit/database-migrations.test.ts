@@ -85,6 +85,7 @@ const EXPECTED_TABLES = [
   'sync_members',
   'sync_outbox',
   'sync_pending',
+  'sync_records',
   'sync_shares',
   'task_commit_links',
   'task_contacts',
@@ -1383,6 +1384,7 @@ describe('migrateOstlerDatabase', () => {
         { name: 'sync_members' },
         { name: 'sync_outbox' },
         { name: 'sync_pending' },
+        { name: 'sync_records' },
         { name: 'sync_shares' }
       ])
       const indexes = db
@@ -1406,9 +1408,26 @@ describe('migrateOstlerDatabase', () => {
     }
   })
 
+  it('keeps one sync record per share, kind and record (S10c)', async () => {
+    await migrate()
+    expect(LATEST_SCHEMA_VERSION).toBe(61)
+    const db = new Database(dbPath)
+    try {
+      const insert = db.prepare(
+        "INSERT INTO sync_records (share_id, kind, record_id, stamp, hash) VALUES ('s1', ?, 'p1', 'x', 'h')"
+      )
+      expect(() => insert.run('contact')).toThrow(/CHECK constraint failed/)
+      expect(() => insert.run('person')).not.toThrow()
+      expect(() => insert.run('person')).toThrow(/UNIQUE constraint failed/)
+      expect(() => insert.run('project')).not.toThrow()
+    } finally {
+      db.close()
+    }
+  })
+
   it('adds key storage and a project column on field stamps (S6d)', async () => {
     await migrate()
-    expect(LATEST_SCHEMA_VERSION).toBe(60)
+    expect(LATEST_SCHEMA_VERSION).toBeGreaterThanOrEqual(60)
     const db = new Database(dbPath)
     try {
       const columns = (table: string) =>

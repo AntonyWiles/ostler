@@ -1937,6 +1937,25 @@ export async function createAppServices(dir: string): Promise<AppServices> {
         ...(project.taskPrefix ? { taskPrefix: project.taskPrefix } : {})
       }
     },
+    applyProjectSettings: (projectId, settings) => {
+      if (!configStore.getProjects().some((entry) => entry.id === projectId)) return
+      const shared = {
+        name: settings.name,
+        color: settings.color,
+        notes: settings.notes,
+        tags: settings.tags
+      }
+      try {
+        configStore.updateProject(projectId, {
+          ...shared,
+          ...(settings.taskPrefix ? { taskPrefix: settings.taskPrefix } : {})
+        })
+      } catch (error) {
+        // A task prefix another project here already uses: the rest still applies.
+        console.error('A shared project setting could not be applied:', error)
+        configStore.updateProject(projectId, shared)
+      }
+    },
     onProjectChanged: (projectId) => {
       for (const field of ['planning', 'library'] as const) {
         sendToRenderer(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, { projectId, field, data: null })

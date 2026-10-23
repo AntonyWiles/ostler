@@ -5,6 +5,7 @@ import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { attachChangeRecorder } from '../../electron/services/change-history/recorder'
 import { observeRemoteStamp, withSyncApplying } from '../../electron/services/sync/capture'
+import { recordChanges } from '../../electron/services/change-history/context'
 import { deleteProjectRows } from '../../electron/services/project-removal-service'
 import { createMigratedDatabase } from '../helpers/database'
 
@@ -167,6 +168,21 @@ describe('sync capture triggers', () => {
     ]) {
       expect(count(table), table).toBe(0)
     }
+  })
+
+  it('names Me as the actor of a change made by a person, and nobody for a system change', async () => {
+    db.prepare(
+      `INSERT INTO people (id, name, initials, color, is_me, created_at, updated_at)
+       VALUES ('me', 'Ann', 'AN', '#123456', 1, 1, 1)`
+    ).run()
+    await recordChanges('test', async () => insertItem('item-1', SHARED, 'Paint hall'))
+    insertItem('item-2', SHARED, 'Fix door')
+    expect(
+      db.prepare('SELECT row_key, actor_kind, actor_person_id FROM sync_outbox ORDER BY id').all()
+    ).toEqual([
+      { row_key: '["item-1"]', actor_kind: 'human', actor_person_id: 'me' },
+      { row_key: '["item-2"]', actor_kind: 'system', actor_person_id: null }
+    ])
   })
 
   it('records a field stamp for every column of an insert, all equal to its outbox stamp', () => {

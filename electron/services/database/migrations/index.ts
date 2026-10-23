@@ -64,6 +64,7 @@ import { ostlerNames } from './0057-ostler-names'
 import { changeHistory } from './0058-change-history'
 import { sync } from './0059-sync'
 import { syncKeys } from './0060-sync-keys'
+import { syncRecords } from './0061-sync-records'
 
 export type { Migration } from './types'
 export { backupTimestamp } from '../backup-timestamp'
@@ -129,7 +130,8 @@ export const MIGRATIONS: readonly Migration[] = [
   ostlerNames,
   changeHistory,
   sync,
-  syncKeys
+  syncKeys,
+  syncRecords
 ]
 
 /** The schema version this build writes. */

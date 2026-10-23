@@ -19,7 +19,9 @@ import type {
   ShareStatus
 } from '@shared/ostler-api/sharing-types'
 import { FolderTransport, type SyncTransport } from './folder-transport'
+import { retryWaiting } from './apply'
 import { pullLibraryFiles, pushLibraryFiles, type LibraryFileStore } from './library-files'
+import { pullRecords, pushRecords } from './records'
 import { inviteFor, joinShare, refreshMembers, shareProject, type JoinResult } from './sharing'
 import { type SnapshotProject } from './snapshot-file'
 import { latestSnapshot, writeSnapshot } from './snapshots'
@@ -40,6 +42,8 @@ export interface SyncServiceOptions {
   library: LibraryFileStore
   /** The project's own settings from the config store, for snapshots; null when it is gone. */
   projectSettings(projectId: string): SnapshotProject | null
+  /** Another PC changed the project's own settings: put them in the config store. */
+  applyProjectSettings?(projectId: string, project: SnapshotProject): void
   /** Rows of the project changed through sync: the renderer reloads them. */
   onProjectChanged(projectId: string): void
   /** The share state of a project changed. */
@@ -92,7 +96,11 @@ export class SyncService {
     for (const share of this.shares()) this.open(share)
     this.pushTimer = setInterval(() => this.pushAll(), this.options.pushCheckMs ?? PUSH_CHECK_MS)
     this.pullTimer = setInterval(() => {
-      for (const running of this.running.values()) this.schedulePull(running)
+      for (const running of this.running.values()) {
+        // People and settings change without rows changing: they go out with this.
+        void this.enqueue(running, () => this.pushStep(running))
+        this.schedulePull(running)
+      }
     }, PULL_EVERY_MS)
   }
 
@@ -211,7 +219,7 @@ export class SyncService {
       await running.queue.catch(() => undefined)
     }
     this.db.transaction(() => {
-      for (const table of ['sync_members', 'sync_applied', 'sync_pending']) {
+      for (const table of ['sync_members', 'sync_applied', 'sync_pending', 'sync_records']) {
         this.db.prepare(`DELETE FROM ${table} WHERE share_id = @shareId`).run({
           shareId: share.share_id
         })
@@ -291,6 +299,14 @@ export class SyncService {
   private async pushStep(running: Running): Promise<void> {
     const keys = this.keysFor(running.projectId)
     if (!keys) return
+    // People and settings first, so the changes that name them find them.
+    await pushRecords(
+      this.db,
+      running.transport,
+      running.projectId,
+      keys,
+      this.options.projectSettings(running.projectId)
+    )
     let pushed = 0
     for (;;) {
       const result = await pushChanges(this.db, running.transport, running.projectId, keys)
@@ -340,6 +356,9 @@ export class SyncService {
       running.shareId,
       keys.projectKey
     )
+    const records = await pullRecords(this.db, running.transport, running.projectId, keys)
+    if (records.project) this.options.applyProjectSettings?.(running.projectId, records.project)
+    if (records.people > 0) retryWaiting(this.db, running.shareId)
     const pulled = await pullChanges(this.db, running.transport, running.projectId, keys)
     const files = await pullLibraryFiles(
       this.db,
@@ -350,11 +369,14 @@ export class SyncService {
     )
     const problems: ShareProblem[] = [
       ...members.problems.map((problem) => ({ kind: 'member' as const, reason: problem.reason })),
+      ...records.problems.map((problem) => ({ kind: 'record' as const, reason: problem.reason })),
       ...pulled.problems.map((problem) => ({ kind: 'change' as const, reason: problem.reason })),
       ...files.problems.map((problem) => ({ kind: 'library' as const, reason: problem.reason }))
     ]
     this.setStatus(running, problems.length > 0 ? 'problems' : 'up-to-date', problems)
-    if (pulled.files > 0 || files.files > 0) this.options.onProjectChanged(running.projectId)
+    if (pulled.files > 0 || files.files > 0 || records.people > 0 || records.project) {
+      this.options.onProjectChanged(running.projectId)
+    }
   }
 
   private setStatus(running: Running, status: ShareStatus, problems: ShareProblem[]): void {

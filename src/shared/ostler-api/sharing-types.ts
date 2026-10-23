@@ -32,7 +32,7 @@ export interface ShareState {
 }
 
 export interface ShareProblem {
-  kind: 'member' | 'change' | 'library'
+  kind: 'member' | 'change' | 'library' | 'record'
   /** A reason code such as `bad-signature`, `unknown-member` or `hash-mismatch`. */
   reason: string
 }

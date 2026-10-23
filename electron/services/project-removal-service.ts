@@ -118,7 +118,7 @@ export function deleteProjectRows(
         .prepare('SELECT share_id FROM sync_shares WHERE project_id = ?')
         .get(projectId) as { share_id: string } | undefined
       if (share) {
-        for (const table of ['sync_members', 'sync_applied', 'sync_pending']) {
+        for (const table of ['sync_members', 'sync_applied', 'sync_pending', 'sync_records']) {
           const result = db.prepare(`DELETE FROM "${table}" WHERE share_id = ?`).run(share.share_id)
           if (result.changes > 0) deletedRows.push({ table, rows: result.changes })
         }

@@ -98,6 +98,27 @@ export function applyChanges(
   return { applied, skipped, pending: countPending(ctx) }
 }
 
+/**
+ * Retries the share's waiting changes now, outside a pull: after something they
+ * may have waited for arrived another way (a person). Returns how many are left.
+ */
+export function retryWaiting(db: Database.Database, shareId: string): ApplyResult {
+  const share = db
+    .prepare('SELECT project_id FROM sync_shares WHERE share_id = @shareId')
+    .get({ shareId }) as { project_id: string } | undefined
+  if (!share) throw new Error('Unknown share')
+  db.pragma('foreign_keys = ON')
+  const ctx: Context = { db, shareId, projectId: share.project_id, shapes: new Map() }
+  const counts = withSyncApplying(() =>
+    db.transaction(() => {
+      const retried = retryPending(ctx)
+      advanceTaskCounter(db, ctx.projectId)
+      return retried
+    })()
+  )
+  return { ...counts, pending: countPending(ctx) }
+}
+
 /** Applies one change in its own savepoint. A constraint error leaves the change to wait instead of failing the batch. */
 function attempt(ctx: Context, change: Change): Outcome {
   try {

@@ -6,7 +6,8 @@
  * triggers. Changes applied from another PC are not captured again: they run
  * inside `withSyncApplying`, which turns the capture off. Each captured change
  * also records its columns' stamps in `sync_field_stamps` (`'*'` for a delete),
- * which the merge compares against.
+ * which the merge compares against. A person's own change names them as its
+ * actor: the person who is Me on this PC.
  *
  * Like undo history (change-history/recorder.ts) the triggers are TEMP and made
  * again on each connection that attaches, so they are never part of the schema.
@@ -132,7 +133,8 @@ function triggersFor(shape: TableShape, entry: SyncedTable): string {
   const outbox = (prefix: 'OLD.' | 'NEW.', op: 'upsert' | 'delete', columnsSql: string) => {
     const insert = `INSERT INTO sync_outbox (project_id, table_name, row_key, op, columns, stamp, actor_kind, actor_person_id, created_at)
      VALUES (${scope(prefix)}, '${table}', ${rowKey(key, prefix)}, '${op}', ${columnsSql},
-       ostler_sync_stamp(${device(prefix)}), ostler_sync_actor(), NULL, ${NOW_MS});`
+       ostler_sync_stamp(${device(prefix)}), ostler_sync_actor(),
+       CASE ostler_sync_actor() WHEN 'human' THEN (SELECT id FROM people WHERE is_me = 1) END, ${NOW_MS});`
     const stamps =
       op === 'upsert'
         ? `INSERT OR REPLACE INTO sync_field_stamps (table_name, row_key, column_name, stamp, project_id)

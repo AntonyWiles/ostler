@@ -348,7 +348,8 @@
     "problem": {
       "member": "A member file ({{reason}})",
       "change": "A change file ({{reason}})",
-      "library": "A Library file ({{reason}})"
+      "library": "A Library file ({{reason}})",
+      "record": "A person or project settings file ({{reason}})"
     },
     "members_one": "{{count}} member",
     "members_other": "{{count}} members",
