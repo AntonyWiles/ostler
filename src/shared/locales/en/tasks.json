@@ -1226,6 +1226,7 @@
     "deletedView": "Deleted the view \"{{deletedName}}\""
   },
   "activitySummary": {
+    "descriptionReplaced": "Someone on another PC edited the description at the same time as you, and their edit was kept. Yours is in the description's history.",
     "renumbered": "Renumbered from #{{from}} to #{{to}}: another PC in this shared project gave #{{from}} to a different task at the same time.",
     "copiedIntoRound": "{{who}} copied this task into the new round {{quoted}}",
     "notChecked": "Not checked",

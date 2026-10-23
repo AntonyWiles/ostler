@@ -230,4 +230,40 @@ describe('sync push and pull between two PCs', () => {
         .get()
     ).toEqual({ from_value: '1', to_value: '2' })
   })
+  it('keeps a description edited here when another PC edit replaces it', async () => {
+    insertItem(dbA, 'item-1', 'Paint hall')
+    await pushChanges(dbA, transport(), SHARED, { projectKey, privateKey: keysA.privateKey })
+    await pullChanges(dbB, transport(), SHARED, { projectKey })
+
+    const describe = (db: Database.Database, text: string) =>
+      db.prepare('UPDATE planning_work_items SET description = ? WHERE id = ?').run(text, 'item-1')
+    describe(dbA, 'Two coats, white')
+    await new Promise((resolve) => setTimeout(resolve, 5))
+    describe(dbB, 'One coat, grey')
+    await pushChanges(dbA, transport(), SHARED, { projectKey, privateKey: keysA.privateKey })
+    await pushChanges(dbB, transport(), SHARED, { projectKey, privateKey: keysB.privateKey })
+    await pullChanges(dbA, transport(), SHARED, { projectKey })
+    await pullChanges(dbB, transport(), SHARED, { projectKey })
+
+    for (const db of [dbA, dbB]) {
+      expect(
+        db.prepare("SELECT description FROM planning_work_items WHERE id = 'item-1'").get()
+      ).toEqual({ description: 'One coat, grey' })
+    }
+    expect(
+      dbA
+        .prepare("SELECT text FROM planning_description_versions WHERE work_item_id = 'item-1'")
+        .all()
+    ).toEqual([{ text: 'Two coats, white' }])
+    expect(
+      dbA
+        .prepare(
+          "SELECT field FROM planning_field_changes WHERE work_item_id = 'item-1' AND field = 'descriptionReplaced'"
+        )
+        .all()
+    ).toHaveLength(1)
+    expect(dbB.prepare('SELECT COUNT(*) AS n FROM planning_description_versions').get()).toEqual({
+      n: 0
+    })
+  })
 })

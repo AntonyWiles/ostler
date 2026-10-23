@@ -75,6 +75,8 @@ export type PlanningChangeField =
   | 'aiFilled'
   /** Its task number moved because another PC gave the same number to another task (shared-folder sync). */
   | 'number'
+  /** Another PC's edit replaced a description written here; the text written here is kept in its history. */
+  | 'descriptionReplaced'
 
 /** Who wrote a comment. Nothing writes `agent` yet: agents cannot comment (P5.2). */
 export type CommentAuthorKind = 'human' | 'agent' | 'ostler-ai' | 'automation' | 'rule'

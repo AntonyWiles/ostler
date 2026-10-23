@@ -18,7 +18,7 @@
  * side effects stay on the PC that made the change.
  */
 import type Database from 'better-sqlite3'
-import { compareStamps } from '@shared/sync/clock'
+import { compareStamps, parseStamp } from '@shared/sync/clock'
 import { quote, tableShape, type TableShape } from '../change-history/recorder'
 import { localStamp, observeRemoteStamp, withSyncApplying } from './capture'
 import type { SyncChange } from './change-file'
@@ -261,6 +261,9 @@ function applyUpsert(
   const table = quote(shape.table)
   const values = JSON.stringify(change.columns)
   if (found) {
+    if (shape.table === WORK_ITEMS && winners.includes('description')) {
+      keepReplacedDescription(ctx, found, change, stamps.get('description'))
+    }
     const sets = winners.map(
       (column) => `${quote(column)} = json_extract(@values, '$.${quote(column)}')`
     )
@@ -351,6 +354,55 @@ function resolveNumberClash(ctx: Context, change: Change): Outcome {
     .run({ free, id: clash.id })
   renumbered(ctx, device, clashKey, clash.id, number, free)
   return attempt(ctx, change)
+}
+
+/**
+ * A description last written on this PC is about to be replaced by another PC's
+ * edit (S10b). The text written here is kept as a version in the description's
+ * history, and the task's activity says another PC's edit replaced it, so
+ * neither edit is lost.
+ */
+function keepReplacedDescription(
+  ctx: Context,
+  found: Found,
+  change: Change,
+  storedStamp: string | undefined
+): void {
+  if (storedStamp === undefined) return
+  try {
+    if (parseStamp(storedStamp).device !== deviceOf(ctx)) return
+  } catch {
+    return
+  }
+  const row = ctx.db
+    .prepare('SELECT id, description FROM planning_work_items WHERE rowid = @rid')
+    .get({ rid: found.rid }) as { id: string; description: string | null } | undefined
+  const incoming = change.columns.description
+  if (!row || !row.description || row.description === incoming) return
+  const now = Date.now()
+  ctx.db
+    .prepare(
+      `INSERT INTO planning_description_versions
+         (project_id, work_item_id, text, actor_kind, actor_person_id, rule_name, started_at, ended_at)
+       VALUES (@projectId, @id, @text, 'human', NULL, NULL, @at, @at)`
+    )
+    .run({
+      projectId: ctx.projectId,
+      id: row.id,
+      text: row.description,
+      at: parseStamp(storedStamp).wall
+    })
+  ctx.db
+    .prepare(
+      `INSERT INTO planning_field_changes (project_id, work_item_id, field, from_value, to_value, actor_kind, actor_person_id, metadata, at)
+       VALUES (@projectId, @id, 'descriptionReplaced', NULL, NULL, 'system', NULL, @metadata, @now)`
+    )
+    .run({
+      projectId: ctx.projectId,
+      id: row.id,
+      metadata: JSON.stringify({ reason: 'sync-conflict' }),
+      now
+    })
 }
 
 /** Records a renumbered task: its stamp, an outbox change for the others, and an activity line. */
