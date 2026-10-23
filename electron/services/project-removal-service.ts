@@ -110,6 +110,20 @@ export function deleteProjectRows(
   const deletedRows: { table: string; rows: number }[] = []
   const tables = projectScopedTables(db)
   db.transaction(() => {
+    const hasShares = db
+      .prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'sync_shares'")
+      .get()
+    if (hasShares) {
+      const share = db
+        .prepare('SELECT share_id FROM sync_shares WHERE project_id = ?')
+        .get(projectId) as { share_id: string } | undefined
+      if (share) {
+        for (const table of ['sync_members', 'sync_applied', 'sync_pending']) {
+          const result = db.prepare(`DELETE FROM "${table}" WHERE share_id = ?`).run(share.share_id)
+          if (result.changes > 0) deletedRows.push({ table, rows: result.changes })
+        }
+      }
+    }
     for (const table of tables) {
       const result = db.prepare(`DELETE FROM "${table}" WHERE project_id = ?`).run(projectId)
       if (result.changes > 0) deletedRows.push({ table, rows: result.changes })
