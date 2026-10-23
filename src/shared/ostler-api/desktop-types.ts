@@ -1,5 +1,5 @@
 import type { ShortcutId } from '../shortcuts'
-import type { ResolvedTheme, ThemeSetting } from './appearance-types'
+import type { ThemeSetting } from './appearance-types'
 import { t } from '../i18n'
 
 /**
@@ -69,19 +69,18 @@ export const EMPTY_MENU_CONTEXT: MenuContext = {
   recentProjectIds: []
 }
 
-/** The custom title bar's height: the overlay's window controls match it. */
+/** The custom title bar's height: its own window buttons fill it. */
 export const TITLE_BAR_HEIGHT = 36
 
-/**
- * The window controls' colours over the custom title bar, per resolved
- * theme: `--color-surface` behind `--color-text` in tokens.css.
- * tests/unit/design-tokens.test.ts proves they match the tokens.
- */
-export const TITLE_BAR_OVERLAY: Readonly<
-  Record<ResolvedTheme, { color: string; symbolColor: string }>
-> = {
-  light: { color: '#ffffff', symbolColor: '#1b2230' },
-  dark: { color: '#171a21', symbolColor: '#e7eaf0' }
+/** The custom title bar's window buttons: Minimise, Maximise or Restore, and Close. */
+export type WindowControl = 'minimize' | 'toggle-maximize' | 'close'
+
+export const WINDOW_CONTROLS: readonly WindowControl[] = ['minimize', 'toggle-maximize', 'close']
+
+/** What the Maximise button shows: Restore while the window fills the screen. */
+export interface WindowState {
+  maximized: boolean
+  fullScreen: boolean
 }
 
 /** The taskbar badge's label for an unread count: none at zero, then 1 to 9, then "9+". */

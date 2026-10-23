@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { BRAND } from '@shared/brand'
-import { TITLE_BAR_HEIGHT } from '@shared/ostler-api'
+import { TITLE_BAR_HEIGHT, type WindowControl, type WindowState } from '@shared/ostler-api'
 import markUrl from '../../../build/icons/mark.svg?url'
-import { IconButton } from '../ui'
-import { AppMenu } from '../ui/icons'
+import { IconButton, Tooltip } from '../ui'
+import { AppMenu, Copy, Icon, Minus, Square, X, type LucideIcon } from '../ui/icons'
 import type { WhereAmI } from './useWhereAmI'
 import './TitleBar.css'
 import { t } from '@shared/i18n'
@@ -35,8 +35,8 @@ export function useCustomTitleBar(): boolean {
 /**
  * Marks the window's top strip as chrome while a title bar is shown: every
  * overlay (backdrops, menus, tooltips, tips) starts below `--title-bar-height`,
- * because Windows draws its own buttons over the strip's right end and nothing
- * the page paints can go over them or dim them.
+ * so the strip still drags the window and its Minimise, Maximise and Close
+ * are never covered or dimmed.
  */
 export function useReserveTitleBar(): void {
   useEffect(() => {
@@ -49,10 +49,10 @@ export function useReserveTitleBar(): void {
 }
 
 /**
- * The window's top strip with Windows' own buttons drawn over its right end
- * (P8.2, `titleBarOverlay`): the app icon, a menu button that pops up the
- * application menu, Undo, Redo and the undo history, and where the person
- * is. The strip drags the window; the buttons do not.
+ * The window's top strip (P8.2): the app icon, a menu button that pops up the
+ * application menu, Undo, Redo and the undo history, where the person is, and
+ * the window's Minimise, Maximise and Close. The strip drags the window; the
+ * buttons do not.
  */
 export function TitleBar({ where, menu = true }: { where: WhereAmI; menu?: boolean }) {
   const menuButton = useRef<HTMLButtonElement>(null)
@@ -95,6 +95,79 @@ export function TitleBar({ where, menu = true }: { where: WhereAmI; menu?: boole
           BRAND.name
         )}
       </p>
+      <WindowControls />
     </header>
+  )
+}
+
+/** Whether this window is maximised or full screen, kept current as it changes. */
+function useWindowState(): WindowState {
+  const [state, setState] = useState<WindowState>({ maximized: false, fullScreen: false })
+  useEffect(() => {
+    let cancelled = false
+    void window.ostlerAPI
+      .getWindowState?.()
+      .then((result) => {
+        if (!cancelled && result?.ok) setState(result.value)
+      })
+      .catch(() => {})
+    const unsubscribe = window.ostlerAPI.onWindowState?.(setState)
+    return () => {
+      cancelled = true
+      unsubscribe?.()
+    }
+  }, [])
+  return state
+}
+
+/**
+ * Minimise, Maximise or Restore, and Close at the title bar's right end, in
+ * place of Windows' own. Close is the window's own close: the main window's
+ * hides to the tray in background mode, as Alt+F4 does. Drawn only while this
+ * window has the custom title bar, so a pop-out under Windows' title bar
+ * shows Windows' buttons alone.
+ */
+export function WindowControls() {
+  const custom = useCustomTitleBar()
+  const { maximized, fullScreen } = useWindowState()
+  if (!custom) return null
+  const restore = maximized || fullScreen
+  return (
+    <div className="ostler-window-controls">
+      <WindowControlButton
+        control="minimize"
+        icon={Minus}
+        label={t('navigation:titleBar.minimize')}
+      />
+      <WindowControlButton
+        control="toggle-maximize"
+        icon={restore ? Copy : Square}
+        label={t(restore ? 'navigation:titleBar.restore' : 'navigation:titleBar.maximize')}
+      />
+      <WindowControlButton control="close" icon={X} label={t('navigation:titleBar.close')} />
+    </div>
+  )
+}
+
+function WindowControlButton({
+  control,
+  icon,
+  label
+}: {
+  control: WindowControl
+  icon: LucideIcon
+  label: string
+}) {
+  return (
+    <Tooltip content={label} describe={false}>
+      <button
+        type="button"
+        aria-label={label}
+        className={`ostler-window-control ostler-window-control--${control}`}
+        onClick={() => void window.ostlerAPI.windowControl(control)}
+      >
+        <Icon icon={icon} className="ostler-window-control-icon" />
+      </button>
+    </Tooltip>
   )
 }

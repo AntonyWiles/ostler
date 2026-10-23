@@ -1,6 +1,14 @@
-import { IPC_CHANNELS, normalizeMenuContext, type WatchedProject } from '@shared/ostler-api'
+import { BrowserWindow } from 'electron'
+import {
+  IPC_CHANNELS,
+  normalizeMenuContext,
+  WINDOW_CONTROLS,
+  type WatchedProject,
+  type WindowControl
+} from '@shared/ostler-api'
 import type { SnipSelection } from '@shared/snip'
 import type { DesktopIntegration } from '../app/desktop/desktop'
+import { controlWindow, windowState } from '../app/desktop/window-controls'
 import type { SnipController } from '../app/desktop/snip'
 import type { EditFlusher } from '../app/desktop/edit-flush'
 import { handleIpc } from './handle-ipc'
@@ -24,6 +32,18 @@ export function registerDesktopHandlers(desktop: DesktopIntegration): void {
   handleIpc(IPC_CHANNELS.GET_WINDOW_CHROME, () => ({
     customTitleBar: desktop.usesCustomTitleBar
   }))
+  // The title bar's own buttons act on the window that pressed them.
+  handleIpc(IPC_CHANNELS.WINDOW_CONTROL, (event, control: unknown) => {
+    if (!WINDOW_CONTROLS.includes(control as WindowControl)) {
+      throw new Error('Minimise, maximise or close the window')
+    }
+    const win = BrowserWindow.fromWebContents(event.sender)
+    if (win) controlWindow(win, control as WindowControl)
+  })
+  handleIpc(IPC_CHANNELS.GET_WINDOW_STATE, (event) => {
+    const win = BrowserWindow.fromWebContents(event.sender)
+    return win ? windowState(win) : { maximized: false, fullScreen: false }
+  })
 }
 
 /** The window's answer when it has saved its edits on quit (R1.5). */

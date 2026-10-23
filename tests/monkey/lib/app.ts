@@ -154,7 +154,7 @@ export async function launchApp(
 
 /**
  * Sizes the real window, not just the page: the title bar and Windows' own
- * buttons are laid out from the window (`env(titlebar-area-width)`), so a page
+ * buttons are laid out from the window width, so a page
  * emulated smaller than its window shows things no person ever sees.
  */
 export async function setWindowSize(
