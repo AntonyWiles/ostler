@@ -24,7 +24,7 @@ import {
   tableShape,
   type TableShape
 } from '../change-history/recorder'
-import { SYNCED_TABLES, type SyncedTable } from './synced-tables'
+import { SYNCED_TABLES, type ProjectLink, type SyncedTable } from './synced-tables'
 
 /** Nesting depth of `withSyncApplying`; capture is off while it is above zero. */
 let applying = 0
@@ -76,6 +76,7 @@ export function attachSyncCapture(db: Database.Database): void {
     const shape = tableShape(db, table)
     if (!shape) continue
     db.exec(triggersFor(shape, SYNCED_TABLES[table]))
+    db.exec(guardTriggersFor(shape, SYNCED_TABLES[table]))
   }
 }
 
@@ -114,15 +115,48 @@ function clockFor(device: string): HybridClock {
   return clock
 }
 
+/** The project a row belongs to, read from the row itself (or from its parent row), as SQL. */
+function projectScope(link: ProjectLink, prefix: 'OLD.' | 'NEW.'): string {
+  return 'column' in link
+    ? `${prefix}${quote(link.column)}`
+    : `(SELECT project_id FROM ${quote(link.via.table)} WHERE id = ${prefix}${quote(link.via.column)})`
+}
+
+/**
+ * On a PC whose own person is a Viewer of a share, the database refuses any write
+ * to that project's shared rows (D9, overview.md), so no screen has to hide its
+ * controls. A Viewer may still write their own comments. Received changes run
+ * inside `withSyncApplying`, which these triggers let through.
+ */
+function guardTriggersFor(shape: TableShape, entry: SyncedTable): string {
+  const { table } = shape
+  const link = entry.project
+  const viewer = (prefix: 'OLD.' | 'NEW.') =>
+    `EXISTS (SELECT 1 FROM sync_shares WHERE project_id = ${projectScope(link, prefix)} AND my_role = 'viewer')`
+  const own = (prefix: 'OLD.' | 'NEW.') =>
+    table === 'planning_comments'
+      ? `${prefix}${quote('author_person_id')} IS (SELECT id FROM people WHERE is_me = 1)`
+      : '0'
+  const refuse = (suffix: string, when: string, timing: string, op: string) =>
+    `CREATE TEMP TRIGGER IF NOT EXISTS ${quote(`ostler_sync_guard_${table}_${suffix}`)} ${timing} ${op} ON main.${quote(table)}
+    WHEN NOT ostler_sync_applying() AND ${when} BEGIN SELECT RAISE(ABORT, 'ostler:read-only'); END;`
+  return [
+    refuse('insert', `${viewer('NEW.')} AND NOT (${own('NEW.')})`, 'BEFORE', 'INSERT'),
+    refuse(
+      'update',
+      `(${viewer('OLD.')} OR ${viewer('NEW.')}) AND NOT (${own('OLD.')} AND ${own('NEW.')})`,
+      'BEFORE',
+      'UPDATE'
+    ),
+    refuse('delete', `${viewer('OLD.')} AND NOT (${own('OLD.')})`, 'BEFORE', 'DELETE')
+  ].join('\n')
+}
+
 function triggersFor(shape: TableShape, entry: SyncedTable): string {
   const { table, columns } = shape
   const key = entry.keyColumns ?? shape.keyColumns
   const link = entry.project
-  // The project a row belongs to, read from the row itself (or from its parent row).
-  const scope = (prefix: 'OLD.' | 'NEW.'): string =>
-    'column' in link
-      ? `${prefix}${quote(link.column)}`
-      : `(SELECT project_id FROM ${quote(link.via.table)} WHERE id = ${prefix}${quote(link.via.column)})`
+  const scope = (prefix: 'OLD.' | 'NEW.'): string => projectScope(link, prefix)
   const shared = (prefix: 'OLD.' | 'NEW.') =>
     `${scope(prefix)} IN (SELECT project_id FROM sync_shares)`
   const device = (prefix: 'OLD.' | 'NEW.') =>

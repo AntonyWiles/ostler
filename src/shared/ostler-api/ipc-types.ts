@@ -106,6 +106,7 @@ import type {
   JoinShareResult,
   PersonLinkCandidate,
   SetSyncServerInput,
+  ShareRole,
   ShareState,
   SyncServerState
 } from './sharing-types'
@@ -1027,6 +1028,7 @@ export const IPC_CHANNELS = {
   SYNC_SHARE_NOW: 'ostler:sync-share-now',
   REMOVE_SHARE_MEMBER: 'ostler:remove-share-member',
   REMOVE_SHARE_PERSON: 'ostler:remove-share-person',
+  SET_SHARE_ROLE: 'ostler:set-share-role',
   GET_PERSON_LINKS: 'ostler:get-person-links',
   ANSWER_PERSON_LINK: 'ostler:answer-person-link',
   LIST_ACCOUNTS: 'ostler:list-accounts',
@@ -2855,8 +2857,11 @@ export interface OstlerAPI {
    * the clipboard; whoever joins needs no folder.
    */
   shareProjectOnServer(projectId: string): Promise<Result<ShareState>>
-  /** Puts the project's invite on the clipboard. The invite never comes back to the renderer. */
-  copyShareInvite(projectId: string): Promise<Result<void>>
+  /**
+   * Puts the project's invite on the clipboard, giving the joiner `role` (an Editor
+   * by default). Only an Owner may. The invite never comes back to the renderer.
+   */
+  copyShareInvite(projectId: string, role?: ShareRole): Promise<Result<void>>
   /**
    * Joins a shared project from a pasted invite: asks for the synced folder on
    * this PC, adds the project to the list and loads it. Null when the person cancels.
@@ -2873,6 +2878,12 @@ export interface OstlerAPI {
   removeShareMember(projectId: string, memberId: string): Promise<Result<ShareState | null>>
   /** Removes every device of one person (their `personKey`) from a shared project. */
   removeSharePerson(projectId: string, personKey: string): Promise<Result<ShareState | null>>
+  /** Changes a person's role in a shared project (Owner, Editor or Viewer). Only an Owner may. */
+  setShareRole(
+    projectId: string,
+    personKey: string,
+    role: ShareRole
+  ): Promise<Result<ShareState | null>>
   /** "Is this Bob?": the people in a shared project this PC may merge with a member (D12). */
   getPersonLinks(projectId: string): Promise<Result<PersonLinkCandidate[]>>
   /** Answers one. Yes merges the two people; No is not asked again. Returns what is left to ask. */

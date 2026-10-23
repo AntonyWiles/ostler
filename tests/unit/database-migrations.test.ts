@@ -1582,6 +1582,38 @@ describe('migrateOstlerDatabase', () => {
     }
   })
 
+  it("adds this PC's own role to each share, Owner until roles are read (people and devices, D9)", async () => {
+    await migrate(MIGRATIONS.filter((migration) => migration.version <= 73))
+    const before = new Database(dbPath)
+    try {
+      before.exec(`
+        INSERT INTO sync_shares (project_id, share_id, folder, member_id, device_id, format_version, created_at)
+        VALUES ('p1', 's1', 'C:/share', 'm1', 'dev-me', 1, 1);
+      `)
+    } finally {
+      before.close()
+    }
+
+    const result = await migrate()
+
+    expect(result.from).toBe(73)
+    const db = new Database(dbPath)
+    try {
+      expect(db.prepare('SELECT my_role FROM sync_shares WHERE project_id = ?').get('p1')).toEqual({
+        my_role: 'owner'
+      })
+      expect(() =>
+        db.prepare("UPDATE sync_shares SET my_role = 'admin' WHERE project_id = 'p1'").run()
+      ).toThrow(/CHECK constraint failed/)
+      db.prepare("UPDATE sync_shares SET my_role = 'viewer' WHERE project_id = 'p1'").run()
+      expect(db.prepare('SELECT my_role FROM sync_shares WHERE project_id = ?').get('p1')).toEqual({
+        my_role: 'viewer'
+      })
+    } finally {
+      db.close()
+    }
+  })
+
   it('adds connected accounts and app registrations (integrations phase 0)', async () => {
     await migrate()
     expect(LATEST_SCHEMA_VERSION).toBeGreaterThanOrEqual(63)

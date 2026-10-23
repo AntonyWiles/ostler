@@ -31,3 +31,11 @@ export function refusalLogLine(prefix: string, error: unknown): string {
   const message = error instanceof Error ? error.message || error.name : String(error)
   return `${prefix}: ${message.replace(/\s*\r?\n\s*/g, ' ').trim()}`
 }
+
+/** The message the database guard raises on a Viewer's PC (electron/services/sync/capture.ts, D9). */
+export const READ_ONLY_MESSAGE = 'ostler:read-only'
+
+/** Whether a failed write was refused because this PC only views the project. */
+export function isReadOnlyError(error: unknown): boolean {
+  return error instanceof Error && error.message.includes(READ_ONLY_MESSAGE)
+}

@@ -13,7 +13,10 @@ import { safeFileName } from '../app/file-names'
 import { checksumPathFor, verifyChecksumFile, writeChecksumFile } from './checksum'
 import { backupTimestamp } from './database/backup-timestamp'
 import { projectScopedTables } from './project-removal-service'
+import { myRoleOf } from './sync/roles'
 import { t } from '@shared/i18n'
+import { Refusal } from '@shared/refusal'
+import type { ShareRole } from '@shared/ostler-api/sharing-types'
 
 /** `<dataDir>/project-backups/<projectId>/`: kept apart from the full backups in `backups/`. */
 export const PROJECT_BACKUPS_FOLDER = 'project-backups'
@@ -129,6 +132,16 @@ export class ProjectCareService {
     return entry
   }
 
+  /** This PC's role in the project's share, or null when it is not shared. */
+  private roleHere(projectId: string): ShareRole | null {
+    const db = this.openDatabase()
+    try {
+      return myRoleOf(db, projectId)
+    } finally {
+      db.close()
+    }
+  }
+
   private openDatabase(): Database.Database {
     const db = new Database(this.options.databasePath)
     db.pragma('foreign_keys = ON')
@@ -152,6 +165,9 @@ export class ProjectCareService {
    * Nothing changes if the backup fails.
    */
   async repairRecords(projectId: string): Promise<ProjectRecordsRepair> {
+    // A Viewer's PC cannot change a shared project (D9), so refuse before the backup is made.
+    const role = this.roleHere(projectId)
+    if (role === 'viewer') throw new Refusal(t('errors:sharing.readOnly'))
     const backup = await this.options.createFullBackup()
     const db = this.openDatabase()
     try {

@@ -123,6 +123,26 @@ function ViewRenderedMark({ ready, viewKey }: { ready: boolean; viewKey: string 
   return null
 }
 
+/**
+ * Says so when this PC only views a shared project (D9). The database refuses
+ * the edits themselves, so no control needs to be hidden for this to hold.
+ */
+function ViewerNotice({ projectId }: { projectId: string }) {
+  const [viewer, setViewer] = useState(false)
+  useEffect(() => {
+    const load = () =>
+      void window.ostlerAPI.getShareState(projectId).then((result) => {
+        setViewer(result.ok && result.value?.myRole === 'viewer')
+      })
+    load()
+    return window.ostlerAPI.onProjectStateChange((update) => {
+      if (update.field === 'sharing' && update.projectId === projectId) load()
+    })
+  }, [projectId])
+  if (!viewer) return null
+  return <InlineAlert tone="info">{t('projects:projectSharing.viewerNotice')}</InlineAlert>
+}
+
 function ProjectNotFound() {
   const navigate = useNavigate()
   return (
@@ -776,6 +796,7 @@ function Workspace({
         />
       )}
 
+      <ViewerNotice projectId={project.id} />
       {ws.error && <InlineAlert tone="danger">{ws.error}</InlineAlert>}
       {excel.panel}
 

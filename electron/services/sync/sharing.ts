@@ -53,6 +53,7 @@ import {
   grantOf,
   isOwner,
   recordFounder,
+  recordMyRole,
   refreshRoles,
   seedFounder,
   signGrant,
@@ -180,6 +181,7 @@ export async function shareProject(
   await writeMember(db, transport, invite, memberId, options.memberName, options.me ?? null)
   // The first Owner: this PC, whose first role change later joiners read (D6).
   await recordFounder(db, transport, projectId)
+  recordMyRole(db, invite.shareId)
   await writeSnapshot(
     db,
     transport,

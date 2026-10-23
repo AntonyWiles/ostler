@@ -402,7 +402,28 @@ export async function refreshRoles(
     result.read++
     if (record.reason) result.problems.push({ path, reason: record.reason })
   }
+  recordMyRole(db, shareId)
   return result
+}
+
+/**
+ * Keeps `sync_shares.my_role` in step with this PC's own person (D9): the
+ * database guard on a Viewer's PC reads it instead of the role rows. Called
+ * whenever roles are read, so a promotion or demotion applies after the next pull.
+ */
+export function recordMyRole(db: Database.Database, shareId: string): void {
+  db.prepare('UPDATE sync_shares SET my_role = @role WHERE share_id = @shareId').run({
+    shareId,
+    role: roleOf(db, shareId, personKeys(db).publicKey)
+  })
+}
+
+/** This PC's own role in a shared project, or null when the project is not shared. */
+export function myRoleOf(db: Database.Database, projectId: string): ShareRole | null {
+  const row = db
+    .prepare('SELECT my_role FROM sync_shares WHERE project_id = @projectId')
+    .get({ projectId }) as { my_role: ShareRole } | undefined
+  return row?.my_role ?? null
 }
 
 /** Applies one read role change, or refuses it with the reason. Runs inside a transaction. */

@@ -1,4 +1,5 @@
 import type { ProjectAutoDispatchConfig, WatchedProject } from '@shared/ostler-api'
+import { isReadOnlyError } from '@shared/refusal'
 import { projectWorkItemStatus } from '@shared/work-item-status'
 import type { HarnessService } from './harness-service'
 import { archiveWorkItem } from './planning-deletion'
@@ -27,7 +28,14 @@ export function runWorkItemHousekeeping(
   config: Pick<ProjectAutoDispatchConfig, 'autoArchiveDoneAfterDays'>,
   now = Date.now()
 ): HousekeepingResult {
-  const purged = planning.purgeRecycleBin(project.id, now)
+  let purged: number
+  try {
+    purged = planning.purgeRecycleBin(project.id, now)
+  } catch (error) {
+    // A Viewer's PC refuses writes to a shared project (D9): there is nothing to tidy here.
+    if (isReadOnlyError(error)) return { archived: 0, purged: 0 }
+    throw error
+  }
   let archived = 0
   const days = config.autoArchiveDoneAfterDays
   if (days > 0) {

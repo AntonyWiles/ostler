@@ -47,6 +47,8 @@ export interface ShareState {
   problems: ShareProblem[]
   /** Another member removed this PC: nothing more is sent or received. */
   removed: boolean
+  /** This PC's own person's role: an Owner sees the role controls, an Editor or Viewer only the roles. */
+  myRole: ShareRole
 }
 
 export interface ShareProblem {

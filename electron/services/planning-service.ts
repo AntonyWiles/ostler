@@ -149,6 +149,7 @@ import { readScore, type ScoreField } from '@shared/planning/idea-scores'
 import { PLAN_FIRST_CHOICES, type PlanFirstChoice } from '@shared/plan-first'
 import { taskKey } from '@shared/task-key'
 import { attachChangeRecorder } from './change-history/recorder'
+import { myRoleOf } from './sync/roles'
 import { statusUpdateHealthLabel } from '@shared/status-updates'
 import type { TeamEvent } from './webhook-service'
 
@@ -2193,6 +2194,14 @@ export class PlanningService {
     })()
     this.changed(current.projectId)
     return this.requireWorkItem(workItemId)
+  }
+
+  /**
+   * Whether this PC only views the project: its own person is a Viewer of its
+   * share (D9). Background work skips such a project rather than trip the guard.
+   */
+  isViewerProject(projectId: string): boolean {
+    return myRoleOf(this.db, projectId) === 'viewer'
   }
 
   /** Permanently deletes binned items older than the retention period. Returns how many went. */

@@ -45,7 +45,8 @@ const shared: ShareState = {
   waitingToSend: 2,
   waitingToApply: 0,
   problems: [{ kind: 'change', reason: 'bad-signature' }],
-  removed: false
+  removed: false,
+  myRole: 'owner'
 }
 
 const renderPanel = () =>
@@ -89,7 +90,7 @@ describe('Project settings › Sharing', () => {
     expect(screen.getByText('A change file (bad-signature)')).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: 'Copy invite' }))
-    await waitFor(() => expect(copyShareInvite).toHaveBeenCalledWith('p1'))
+    await waitFor(() => expect(copyShareInvite).toHaveBeenCalledWith('p1', 'editor'))
   })
 
   it('asks before stopping sharing on this PC', async () => {
@@ -191,5 +192,40 @@ describe('Project settings › Sharing', () => {
     await waitFor(() => expect(shareProjectOnServer).toHaveBeenCalledWith('p1'))
     expect(await screen.findByText('Sync server')).toBeTruthy()
     expect(screen.getByText('sync.contoso.com')).toBeTruthy()
+  })
+
+  it('shows an Editor the roles but no controls to change them (people and devices, D1)', async () => {
+    const editor: ShareState = {
+      ...shared,
+      myRole: 'editor',
+      members: shared.members.map((member) => ({
+        ...member,
+        role: member.isMe ? 'editor' : 'viewer'
+      }))
+    }
+    installOstlerApi({ getShareState: async () => ({ ok: true, value: editor }) })
+    renderPanel()
+    const members = await screen.findByRole('list', { name: 'Members' })
+    expect(within(members).getByText('Viewer')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Copy invite' })).toBeNull()
+    expect(screen.queryByRole('combobox', { name: 'Role for Ben' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Remove Ben' })).toBeNull()
+  })
+
+  it('lets an Owner change a member’s role', async () => {
+    const setShareRole = vi.fn(async () => ({ ok: true as const, value: shared }))
+    const owner: ShareState = {
+      ...shared,
+      myRole: 'owner',
+      members: shared.members.map((member) => ({ ...member, role: 'editor' as const }))
+    }
+    installOstlerApi({
+      getShareState: async () => ({ ok: true, value: owner }),
+      setShareRole
+    })
+    renderPanel()
+    const role = await screen.findByRole('combobox', { name: 'Role for Ben' })
+    fireEvent.change(role, { target: { value: 'viewer' } })
+    await waitFor(() => expect(setShareRole).toHaveBeenCalledWith('p1', 'key-ben', 'viewer'))
   })
 })

@@ -161,32 +161,29 @@ describe('roles in a shared project (people and devices, D1, D6 to D8)', () => {
     }
   })
 
-  it("skips a Viewer task edit on every PC, applies its own new comment, and skips an edit to someone else's comment (b)", async () => {
+  it("refuses a Viewer's task edit and an edit to someone else's comment on the Viewer's PC, and syncs its own comment (b)", async () => {
     insertComment(dbB, 'b-1', 'person-ben', 'Ben says hello')
     await push(dbB)
     await pull(dbA)
     await pull(dbC)
 
-    rename(dbC, 'item-1', 'Paint hall blue')
+    // The Viewer's PC refuses the edit itself (people and devices, D9), so nothing is sent.
+    // Cat is Me on her own PC: the guard lets a Viewer write their own comments by `people.is_me`.
+    dbC.prepare("UPDATE people SET is_me = 1 WHERE id = 'person-cat'").run()
+    expect(() => rename(dbC, 'item-1', 'Paint hall blue')).toThrow(/ostler:read-only/)
     await push(dbC)
-    const atA = await pull(dbA)
-    const atB = await pull(dbB)
-    expect(atA.changes.problems).toEqual([expect.objectContaining({ reason: 'not-allowed' })])
-    expect(atB.changes.problems).toEqual([expect.objectContaining({ reason: 'not-allowed' })])
+    await pull(dbA)
     expect(titleOf(dbA, 'item-1')).toBe('Paint hall')
-    expect(titleOf(dbB, 'item-1')).toBe('Paint hall')
 
     insertComment(dbC, 'c-1', 'person-cat', 'Looks fine')
     await push(dbC)
     await pull(dbA)
     expect(bodyOf(dbA, 'c-1')).toBe('Looks fine')
 
-    dbC.prepare("UPDATE planning_comments SET body = 'hacked' WHERE id = 'b-1'").run()
-    await push(dbC)
-    const editOfOthers = await pull(dbA)
-    expect(editOfOthers.changes.problems).toContainEqual(
-      expect.objectContaining({ reason: 'not-allowed' })
-    )
+    expect(() =>
+      dbC.prepare("UPDATE planning_comments SET body = 'hacked' WHERE id = 'b-1'").run()
+    ).toThrow(/ostler:read-only/)
+    await pull(dbA)
     expect(bodyOf(dbA, 'b-1')).toBe('Ben says hello')
   })
 

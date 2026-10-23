@@ -1045,7 +1045,8 @@ const api: OstlerAPI = {
   shareProject: (projectId) => ipcRenderer.invoke(IPC_CHANNELS.SHARE_PROJECT, projectId),
   shareProjectOnServer: (projectId) =>
     ipcRenderer.invoke(IPC_CHANNELS.SHARE_PROJECT_ON_SERVER, projectId),
-  copyShareInvite: (projectId) => ipcRenderer.invoke(IPC_CHANNELS.COPY_SHARE_INVITE, projectId),
+  copyShareInvite: (projectId, role) =>
+    ipcRenderer.invoke(IPC_CHANNELS.COPY_SHARE_INVITE, projectId, role),
   joinShare: (invite) => ipcRenderer.invoke(IPC_CHANNELS.JOIN_SHARE, invite),
   leaveShare: (projectId) => ipcRenderer.invoke(IPC_CHANNELS.LEAVE_SHARE, projectId),
   syncShareNow: (projectId) => ipcRenderer.invoke(IPC_CHANNELS.SYNC_SHARE_NOW, projectId),
@@ -1053,6 +1054,8 @@ const api: OstlerAPI = {
     ipcRenderer.invoke(IPC_CHANNELS.REMOVE_SHARE_MEMBER, projectId, memberId),
   removeSharePerson: (projectId, personKey) =>
     ipcRenderer.invoke(IPC_CHANNELS.REMOVE_SHARE_PERSON, projectId, personKey),
+  setShareRole: (projectId, personKey, role) =>
+    ipcRenderer.invoke(IPC_CHANNELS.SET_SHARE_ROLE, projectId, personKey, role),
   getPersonLinks: (projectId) => ipcRenderer.invoke(IPC_CHANNELS.GET_PERSON_LINKS, projectId),
   answerPersonLink: (projectId, personKey, candidatePersonId, answer) =>
     ipcRenderer.invoke(

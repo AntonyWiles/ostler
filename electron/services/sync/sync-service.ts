@@ -42,7 +42,7 @@ import {
 } from './sharing'
 import { type SnapshotProject } from './snapshot-file'
 import { refreshKeys, removeMember, RemoveMemberError } from './rotation'
-import { assertOwner, refreshRoles, roleOf, writeRoleChange } from './roles'
+import { assertOwner, myRoleOf, refreshRoles, roleOf, writeRoleChange } from './roles'
 import { latestSnapshot, writeSnapshot } from './snapshots'
 import { identityKeys, keyGenerationOf, projectKeyFor, projectKeyring } from './sync-keys'
 import { pullChanges, pushChanges, type AssignedToMe } from './sync-runner'
@@ -179,7 +179,8 @@ export class SyncService {
         share.share_id
       ),
       problems: running?.problems ?? [],
-      removed: running?.removed ?? false
+      removed: running?.removed ?? false,
+      myRole: myRoleOf(this.db, projectId) ?? 'owner'
     }
   }
 

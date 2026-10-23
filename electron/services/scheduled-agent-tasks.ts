@@ -52,7 +52,10 @@ export function queueDueScheduledTasks(
   deps: ScheduledQueueDeps,
   today: string = todayIsoDate()
 ): ScheduledQueueResult[] {
-  const projects = deps.getProjects().filter((project) => project.enabled)
+  // A project this PC only views (D9) is not queued here: nothing it queues could be recorded.
+  const projects = deps
+    .getProjects()
+    .filter((project) => project.enabled && !deps.planning.isViewerProject(project.id))
   if (projects.length === 0) return []
   const byId = new Map(projects.map((project) => [project.id, project]))
   const now = deps.now ?? Date.now

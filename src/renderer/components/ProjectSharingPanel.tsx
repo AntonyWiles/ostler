@@ -3,12 +3,13 @@ import type {
   PersonLinkCandidate,
   RendererProject,
   ShareMember,
+  ShareRole,
   ShareState,
   SyncServerState
 } from '@shared/ostler-api'
 import { formatDateTime } from '@shared/format'
 import { t } from '@shared/i18n'
-import { Badge, Button, InlineAlert, Skeleton, useConfirm, useToast } from '../ui'
+import { Badge, Button, InlineAlert, Select, Skeleton, useConfirm, useToast } from '../ui'
 import { CareGroup, CareRow } from './project-care/CareRow'
 
 const STATUS_TONE = {
@@ -17,6 +18,13 @@ const STATUS_TONE = {
   'cannot-reach-folder': 'warning',
   problems: 'danger'
 } as const
+
+/** The name of a role, as the interface says it. */
+function roleLabel(role: ShareRole): string {
+  if (role === 'owner') return t('projects:projectSharing.roleOwner')
+  if (role === 'editor') return t('projects:projectSharing.roleEditor')
+  return t('projects:projectSharing.roleViewer')
+}
 
 /**
  * Project settings › Sharing (docs/plans/integrations/shared-folder-sync.md, S9c):
@@ -31,6 +39,8 @@ export function ProjectSharingPanel({ project }: { project: RendererProject }) {
   const [state, setState] = useState<ShareState | null | undefined>(undefined)
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  // The role the invite gives: an Editor unless the Owner picks a Viewer.
+  const [inviteRole, setInviteRole] = useState<'editor' | 'viewer'>('editor')
   // The sync server (integrations phase 7): a second way to share, once it is set up.
   const [server, setServer] = useState<SyncServerState | null>(null)
   // "Is this Bob?" (D12): people here who may be a member's person, not yet answered.
@@ -99,8 +109,15 @@ export function ProjectSharingPanel({ project }: { project: RendererProject }) {
   }
 
   const copyInvite = async () => {
-    const done = await run('invite', () => window.ostlerAPI.copyShareInvite(project.id))
+    const done = await run('invite', () => window.ostlerAPI.copyShareInvite(project.id, inviteRole))
     if (done) toast({ title: t('projects:projectSharing.inviteCopied'), tone: 'success' })
+  }
+
+  const changeRole = async (member: ShareMember, role: ShareRole) => {
+    const done = await run(`role-${member.personKey}`, () =>
+      window.ostlerAPI.setShareRole(project.id, member.personKey, role)
+    )
+    if (done) setState(done.value)
   }
 
   const syncNow = async () => {
@@ -208,6 +225,9 @@ export function ProjectSharingPanel({ project }: { project: RendererProject }) {
     )
   }
 
+  // Only an Owner sees the controls that change the project's people (D1); Editors and Viewers see the roles.
+  const isOwner = state.myRole === 'owner'
+
   return (
     <>
       {alert}
@@ -244,19 +264,34 @@ export function ProjectSharingPanel({ project }: { project: RendererProject }) {
             action={null}
           />
         )}
-        <CareRow
-          title={t('projects:projectSharing.invite')}
-          description={t('projects:projectSharing.inviteDescription')}
-          action={
-            <Button
-              loading={busy === 'invite'}
-              disabled={busy !== null}
-              onClick={() => void copyInvite()}
-            >
-              {t('projects:projectSharing.copyInvite')}
-            </Button>
-          }
-        />
+        {isOwner && (
+          <CareRow
+            title={t('projects:projectSharing.invite')}
+            description={t('projects:projectSharing.inviteDescription')}
+            action={
+              <>
+                <Select
+                  label={t('projects:projectSharing.inviteAs')}
+                  hideLabel
+                  size="sm"
+                  value={inviteRole}
+                  onChange={(event) => setInviteRole(event.target.value as 'editor' | 'viewer')}
+                  options={[
+                    { value: 'editor', label: t('projects:projectSharing.inviteCanEdit') },
+                    { value: 'viewer', label: t('projects:projectSharing.inviteCanView') }
+                  ]}
+                />
+                <Button
+                  loading={busy === 'invite'}
+                  disabled={busy !== null}
+                  onClick={() => void copyInvite()}
+                >
+                  {t('projects:projectSharing.copyInvite')}
+                </Button>
+              </>
+            }
+          />
+        )}
         {(state.waitingToSend > 0 || state.waitingToApply > 0) && (
           <div className="project-care-row">
             <p className="project-care-muted">
@@ -284,9 +319,11 @@ export function ProjectSharingPanel({ project }: { project: RendererProject }) {
               <ul aria-label={t('projects:projectSharing.problemsTitle')}>
                 {state.problems.map((problem, index) => (
                   <li key={`${problem.kind}-${problem.reason}-${index}`}>
-                    {t(`projects:projectSharing.problem.${problem.kind}`, {
-                      reason: problem.reason
-                    })}
+                    {problem.reason === 'not-allowed'
+                      ? t('projects:projectSharing.problem.notAllowed')
+                      : t(`projects:projectSharing.problem.${problem.kind}`, {
+                          reason: problem.reason
+                        })}
                   </li>
                 ))}
               </ul>
@@ -331,6 +368,9 @@ export function ProjectSharingPanel({ project }: { project: RendererProject }) {
               <div className="project-care-backup__when">
                 <span>{member.name}</span>
                 {member.isMe && <Badge>{t('projects:projectSharing.thisPc')}</Badge>}
+                {member.role && (!isOwner || member.isMe) && (
+                  <Badge>{roleLabel(member.role)}</Badge>
+                )}
                 {member.devices.length > 1 && (
                   <Badge>
                     {t('projects:projectSharing.devices', { count: member.devices.length })}
@@ -342,7 +382,21 @@ export function ProjectSharingPanel({ project }: { project: RendererProject }) {
                   })}
                 </span>
               </div>
-              {!member.isMe && !state.removed && (
+              {isOwner && !member.isMe && member.role && (
+                <Select
+                  label={t('projects:projectSharing.changeRole', { name: member.name })}
+                  hideLabel
+                  size="sm"
+                  value={member.role}
+                  disabled={busy !== null}
+                  onChange={(event) => void changeRole(member, event.target.value as ShareRole)}
+                  options={(['owner', 'editor', 'viewer'] as const).map((role) => ({
+                    value: role,
+                    label: roleLabel(role)
+                  }))}
+                />
+              )}
+              {isOwner && !member.isMe && !state.removed && (
                 <Button
                   size="sm"
                   variant="ghost"

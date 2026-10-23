@@ -805,6 +805,8 @@
     "projectNotFound": "That project is no longer in the list.",
     "notShared": "This project isn't shared.",
     "notAnOwner": "Only an owner of this project can do that.",
+    "readOnly": "You can view this project but not change it. Ask an owner if you need to edit it.",
+    "invalidRole": "Choose Owner, Editor or Viewer.",
     "sharedProjectName": "Shared project",
     "already-shared": "This project is already shared.",
     "not-an-invite": "That isn't an {{brand}} invite. Copy the whole invite and paste it again.",

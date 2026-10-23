@@ -28,7 +28,8 @@ describe('the status bar sharing item', () => {
                 waitingToSend: 0,
                 waitingToApply: 0,
                 problems: [],
-                removed: false
+                removed: false,
+                myRole: 'owner'
               }
             : null
       })

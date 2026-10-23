@@ -104,10 +104,10 @@ export function registerSharingHandlers({
     return syncService.stateOf(projectId)
   })
 
-  handleIpc(IPC_CHANNELS.COPY_SHARE_INVITE, (_event, projectId: string) => {
+  handleIpc(IPC_CHANNELS.COPY_SHARE_INVITE, (_event, projectId: string, role?: unknown) => {
     let invite: string | null
     try {
-      invite = syncService.invite(projectId)
+      invite = syncService.invite(projectId, role === 'viewer' ? 'viewer' : 'editor')
     } catch (error) {
       return refuse(error)
     }
@@ -175,6 +175,19 @@ export function registerSharingHandlers({
       if (typeof personKey !== 'string')
         throw new Error(t('errors:sharing.removeMember.not-a-member'))
       await syncService.removePerson(projectId, personKey).catch(refuse)
+      return syncService.stateOf(projectId)
+    }
+  )
+
+  handleIpc(
+    IPC_CHANNELS.SET_SHARE_ROLE,
+    async (_event, projectId: string, personKey: string, role: unknown) => {
+      if (typeof personKey !== 'string')
+        throw new Error(t('errors:sharing.removeMember.not-a-member'))
+      if (role !== 'owner' && role !== 'editor' && role !== 'viewer') {
+        throw new Error(t('errors:sharing.invalidRole'))
+      }
+      await syncService.setRole(projectId, personKey, role).catch(refuse)
       return syncService.stateOf(projectId)
     }
   )

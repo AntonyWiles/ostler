@@ -34,6 +34,12 @@ describe('handleIpc', () => {
     expect(await handlers.get('test:fail')!({})).toEqual({ ok: false, error: 'Project not found' })
   })
 
+  it('says a write refused on a Viewer PC in plain words (D9)', () => {
+    expect(ipcErrorMessage(new Error('ostler:read-only'))).toBe(
+      'You can view this project but not change it. Ask an owner if you need to edit it.'
+    )
+  })
+
   it('renders thrown values that are not errors', () => {
     expect(ipcErrorMessage('plain text')).toBe('plain text')
     expect(ipcErrorMessage(new TypeError(''))).toBe('TypeError')
