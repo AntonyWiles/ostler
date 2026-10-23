@@ -50,6 +50,17 @@ export interface ShareProblem {
   reason: string
 }
 
+/**
+ * "Is this Bob?" (D12): a person here who may be the same as a member's person.
+ * Names and ids only; the member's person key is public.
+ */
+export interface PersonLinkCandidate {
+  personKey: string
+  memberName: string
+  candidatePersonId: string
+  candidateName: string
+}
+
 /** What joining a shared project made: the project now in the list. */
 export interface JoinShareResult {
   projectId: string

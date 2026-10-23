@@ -5,6 +5,7 @@ import { IPC_CHANNELS, type JoinShareResult } from '@shared/ostler-api'
 import { t } from '@shared/i18n'
 import type { ConfigStore } from '../config-store'
 import { RemoveMemberError } from '../services/sync/rotation'
+import { PersonLinkError } from '../services/sync/person-links'
 import { parseInvite, SharingError } from '../services/sync/sharing'
 import type { SyncService } from '../services/sync/sync-service'
 import type { SyncServerSettings } from '../services/sync/sync-server-settings'
@@ -61,6 +62,9 @@ export function registerSharingHandlers({
     }
     if (error instanceof RemoveMemberError) {
       throw new Error(t(`errors:sharing.removeMember.${error.reason}`))
+    }
+    if (error instanceof PersonLinkError) {
+      throw new Error(t(`errors:sharing.personLink.${error.reason}`))
     }
     throw error
   }
@@ -163,6 +167,27 @@ export function registerSharingHandlers({
         throw new Error(t('errors:sharing.removeMember.not-a-member'))
       await syncService.removePerson(projectId, personKey).catch(refuse)
       return syncService.stateOf(projectId)
+    }
+  )
+
+  handleIpc(IPC_CHANNELS.GET_PERSON_LINKS, (_event, projectId: string) =>
+    syncService.personLinks(projectId)
+  )
+
+  handleIpc(
+    IPC_CHANNELS.ANSWER_PERSON_LINK,
+    (_event, projectId: string, personKey: string, candidatePersonId: string, answer: string) => {
+      if (typeof personKey !== 'string' || typeof candidatePersonId !== 'string') {
+        throw new Error(t('errors:sharing.personLink.not-a-candidate'))
+      }
+      if (answer !== 'yes' && answer !== 'no') {
+        throw new Error(t('errors:sharing.personLink.not-a-candidate'))
+      }
+      try {
+        return syncService.answerPersonLink(projectId, personKey, candidatePersonId, answer)
+      } catch (error) {
+        return refuse(error)
+      }
     }
   )
 }

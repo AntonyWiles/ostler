@@ -23,6 +23,13 @@ import { retryWaiting } from './apply'
 import { pullLibraryFiles, pushLibraryFiles, type LibraryFileStore } from './library-files'
 import { pullRecords, pushRecords } from './records'
 import {
+  answerPersonLink,
+  PersonLinkError,
+  unlinkedLookalikes,
+  type PersonLinkCandidate
+} from './person-links'
+import { attachSyncCapture } from './capture'
+import {
   inviteFor,
   isServerLocation,
   joinShare,
@@ -105,6 +112,9 @@ export class SyncService {
     this.db = new Database(options.databasePath)
     this.db.pragma('journal_mode = WAL')
     this.db.pragma('busy_timeout = 5000')
+    // Merging people ("Is this Bob?") writes rows a user chose, which must be captured and sent.
+    // Applied changes are written under withSyncApplying, so they stay uncaptured.
+    attachSyncCapture(this.db)
   }
 
   /** Starts every share this PC has, and the push check. */
@@ -251,6 +261,26 @@ export class SyncService {
     if (!person) throw new RemoveMemberError('not-a-member')
     if (person.isMe) throw new RemoveMemberError('this-pc')
     for (const device of person.devices) await this.removeMember(projectId, device.memberId)
+  }
+
+  /** The "Is this Bob?" candidates in a shared project (none when it is not shared). */
+  personLinks(projectId: string): PersonLinkCandidate[] {
+    if (!this.shareRow(projectId)) return []
+    return unlinkedLookalikes(this.db, projectId)
+  }
+
+  /** Records the owner's Yes or No to a candidate; Yes merges the two people. */
+  answerPersonLink(
+    projectId: string,
+    personKey: string,
+    candidatePersonId: string,
+    answer: 'yes' | 'no'
+  ): PersonLinkCandidate[] {
+    if (!this.shareRow(projectId)) throw new PersonLinkError('not-shared')
+    answerPersonLink(this.db, projectId, personKey, candidatePersonId, answer)
+    if (answer === 'yes') this.options.onProjectChanged(projectId)
+    this.options.onStateChanged(projectId)
+    return this.personLinks(projectId)
   }
 
   /**

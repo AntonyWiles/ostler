@@ -91,6 +91,7 @@ const EXPECTED_TABLES = [
   'sync_outbox',
   'sync_pending',
   'sync_person',
+  'sync_person_link_answers',
   'sync_records',
   'sync_server',
   'sync_shares',
@@ -1396,6 +1397,7 @@ describe('migrateOstlerDatabase', () => {
         { name: 'sync_outbox' },
         { name: 'sync_pending' },
         { name: 'sync_person' },
+        { name: 'sync_person_link_answers' },
         { name: 'sync_records' },
         { name: 'sync_server' },
         { name: 'sync_shares' }
@@ -1487,6 +1489,27 @@ describe('migrateOstlerDatabase', () => {
         person_public_key: 'pub-ann',
         me: null
       })
+    } finally {
+      db.close()
+    }
+  })
+
+  it('adds the answers to "Is this Bob?" and accepts only yes or no (people and devices, D12)', async () => {
+    await migrate(MIGRATIONS.filter((migration) => migration.version <= 70))
+    const before = new Database(dbPath)
+    before.close()
+
+    const result = await migrate()
+
+    expect(result.from).toBe(70)
+    const db = new Database(dbPath)
+    try {
+      const insert = db.prepare(
+        "INSERT INTO sync_person_link_answers (share_id, person_public_key, candidate_person_id, answer, answered_at) VALUES ('s1', 'pub-ann', 'p1', ?, 1)"
+      )
+      expect(() => insert.run('maybe')).toThrow(/CHECK constraint failed/)
+      expect(() => insert.run('yes')).not.toThrow()
+      expect(() => insert.run('no')).toThrow(/UNIQUE constraint failed/)
     } finally {
       db.close()
     }

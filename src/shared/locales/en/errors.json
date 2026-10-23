@@ -812,6 +812,10 @@
     "no-snapshot": "The shared project hasn't finished arriving in this folder. Wait for it to sync, then try again.",
     "old-invite": "Someone was removed from this project after this invite was made, so it no longer works. Ask a member for a new invite.",
     "no-sync-server": "This project is shared through a sync server that isn't set up on this PC. Set it up in Settings › Connections › Sync server, then try again.",
+    "personLink": {
+      "not-shared": "This project isn't shared.",
+      "not-a-candidate": "That person is no longer one to link. Refresh the list and try again."
+    },
     "removeMember": {
       "not-shared": "This project isn't shared.",
       "not-a-member": "That member is no longer in this project.",

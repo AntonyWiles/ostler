@@ -1,5 +1,11 @@
 import { useCallback, useEffect, useState } from 'react'
-import type { RendererProject, ShareMember, ShareState, SyncServerState } from '@shared/ostler-api'
+import type {
+  PersonLinkCandidate,
+  RendererProject,
+  ShareMember,
+  ShareState,
+  SyncServerState
+} from '@shared/ostler-api'
 import { formatDateTime } from '@shared/format'
 import { t } from '@shared/i18n'
 import { Badge, Button, InlineAlert, Skeleton, useConfirm, useToast } from '../ui'
@@ -27,6 +33,8 @@ export function ProjectSharingPanel({ project }: { project: RendererProject }) {
   const [error, setError] = useState<string | null>(null)
   // The sync server (integrations phase 7): a second way to share, once it is set up.
   const [server, setServer] = useState<SyncServerState | null>(null)
+  // "Is this Bob?" (D12): people here who may be a member's person, not yet answered.
+  const [links, setLinks] = useState<PersonLinkCandidate[]>([])
 
   useEffect(() => {
     void window.ostlerAPI.getSyncServer().then((result) => {
@@ -38,6 +46,8 @@ export function ProjectSharingPanel({ project }: { project: RendererProject }) {
     const result = await window.ostlerAPI.getShareState(project.id)
     if (result.ok) setState(result.value)
     else setError(result.error)
+    const candidates = await window.ostlerAPI.getPersonLinks(project.id)
+    if (candidates.ok) setLinks(candidates.value)
   }, [project.id])
 
   useEffect(() => {
@@ -127,6 +137,15 @@ export function ProjectSharingPanel({ project }: { project: RendererProject }) {
     if (!done) return
     setState(done.value)
     toast({ title: t('projects:projectSharing.removed', { name: member.name }), tone: 'success' })
+  }
+
+  const answerLink = async (link: PersonLinkCandidate, answer: 'yes' | 'no') => {
+    const done = await run(`link-${link.personKey}-${link.candidatePersonId}`, () =>
+      window.ostlerAPI.answerPersonLink(project.id, link.personKey, link.candidatePersonId, answer)
+    )
+    if (!done) return
+    setLinks(done.value)
+    if (answer === 'yes') await load()
   }
 
   const alert = error && (
@@ -275,6 +294,35 @@ export function ProjectSharingPanel({ project }: { project: RendererProject }) {
           </div>
         )}
       </CareGroup>
+
+      {links.length > 0 && (
+        <CareGroup title={t('projects:projectSharing.personLinksTitle')}>
+          {links.map((link) => (
+            <CareRow
+              key={`${link.personKey}-${link.candidatePersonId}`}
+              title={t('projects:projectSharing.personLinkQuestion', {
+                memberName: link.memberName,
+                candidateName: link.candidateName
+              })}
+              action={
+                <>
+                  <Button
+                    variant="primary"
+                    loading={busy === `link-${link.personKey}-${link.candidatePersonId}`}
+                    disabled={busy !== null}
+                    onClick={() => void answerLink(link, 'yes')}
+                  >
+                    {t('projects:projectSharing.personLinkYes')}
+                  </Button>
+                  <Button disabled={busy !== null} onClick={() => void answerLink(link, 'no')}>
+                    {t('projects:projectSharing.personLinkNo')}
+                  </Button>
+                </>
+              }
+            />
+          ))}
+        </CareGroup>
+      )}
 
       <CareGroup title={t('projects:projectSharing.members', { count: state.members.length })}>
         <ul className="project-care-backups" aria-label={t('projects:projectSharing.membersList')}>

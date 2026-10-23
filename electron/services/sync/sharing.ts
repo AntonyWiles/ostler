@@ -22,6 +22,7 @@
 import { randomUUID } from 'node:crypto'
 import type Database from 'better-sqlite3'
 import { newDeviceId } from '@shared/sync/clock'
+import { withSyncApplying } from './capture'
 import { newProjectKey } from './change-file'
 import {
   openEnvelope,
@@ -327,6 +328,7 @@ export async function refreshMembers(
       if (hasPersonFields && !verified) {
         problems.push({ path: relativePath, reason: 'bad-certificate' })
       }
+      const verifiedMe = verified ? meOf(me) : null
       upsert.run({
         shareId,
         memberId: header.memberId,
@@ -336,8 +338,9 @@ export async function refreshMembers(
         joinedAt,
         personPublicKey: verified ? (personPublicKey as string) : header.publicKey,
         certificate: verified ? JSON.stringify(verified) : null,
-        me: verified && meOf(me) ? JSON.stringify(meOf(me)) : null
+        me: verifiedMe ? JSON.stringify(verifiedMe) : null
       })
+      if (verifiedMe) linkMemberPerson(db, shareId, header.memberId, verifiedMe)
       members++
     } catch (error) {
       if (error instanceof MemberFileError) {
@@ -530,6 +533,34 @@ function certificateFor(
 }
 
 /** The Me card from a member file, when it has the four fields as text; else null. */
+/**
+ * Makes the member's Me person known on this PC (D12): a person row for it when
+ * none has its id, not Me and not archived, and `sync_members.person_id` naming
+ * it. The row is written as a change from another PC, so it is not captured.
+ */
+function linkMemberPerson(
+  db: Database.Database,
+  shareId: string,
+  memberId: string,
+  me: MePerson
+): void {
+  const known = db.prepare('SELECT 1 FROM people WHERE id = @id').get({ id: me.personId })
+  if (!known) {
+    const now = Date.now()
+    withSyncApplying(() =>
+      db
+        .prepare(
+          `INSERT INTO people (id, name, initials, color, is_me, archived_at, created_at, updated_at)
+           VALUES (@id, @name, @initials, @color, 0, NULL, @now, @now)`
+        )
+        .run({ id: me.personId, name: me.name, initials: me.initials, color: me.color, now })
+    )
+  }
+  db.prepare(
+    'UPDATE sync_members SET person_id = @personId WHERE share_id = @shareId AND member_id = @memberId'
+  ).run({ personId: me.personId, shareId, memberId })
+}
+
 function meOf(value: unknown): MePerson | null {
   if (!value || typeof value !== 'object') return null
   const me = value as Record<string, unknown>

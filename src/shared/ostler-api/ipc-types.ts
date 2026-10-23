@@ -104,6 +104,7 @@ import type { OstlerNotification, RendererConfig, RendererConfigUpdate } from '.
 import type { BackupCopyStatus, BackupEntry } from './backup-types'
 import type {
   JoinShareResult,
+  PersonLinkCandidate,
   SetSyncServerInput,
   ShareState,
   SyncServerState
@@ -1026,6 +1027,8 @@ export const IPC_CHANNELS = {
   SYNC_SHARE_NOW: 'ostler:sync-share-now',
   REMOVE_SHARE_MEMBER: 'ostler:remove-share-member',
   REMOVE_SHARE_PERSON: 'ostler:remove-share-person',
+  GET_PERSON_LINKS: 'ostler:get-person-links',
+  ANSWER_PERSON_LINK: 'ostler:answer-person-link',
   LIST_ACCOUNTS: 'ostler:list-accounts',
   LIST_ACCOUNT_PROVIDERS: 'ostler:list-account-providers',
   CONNECT_ACCOUNT: 'ostler:connect-account',
@@ -2870,6 +2873,15 @@ export interface OstlerAPI {
   removeShareMember(projectId: string, memberId: string): Promise<Result<ShareState | null>>
   /** Removes every device of one person (their `personKey`) from a shared project. */
   removeSharePerson(projectId: string, personKey: string): Promise<Result<ShareState | null>>
+  /** "Is this Bob?": the people in a shared project this PC may merge with a member (D12). */
+  getPersonLinks(projectId: string): Promise<Result<PersonLinkCandidate[]>>
+  /** Answers one. Yes merges the two people; No is not asked again. Returns what is left to ask. */
+  answerPersonLink(
+    projectId: string,
+    personKey: string,
+    candidatePersonId: string,
+    answer: 'yes' | 'no'
+  ): Promise<Result<PersonLinkCandidate[]>>
 
   // --- Connected accounts ---
   listAccounts(): Promise<Result<ConnectedAccount[]>>

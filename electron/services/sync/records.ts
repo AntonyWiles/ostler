@@ -48,7 +48,7 @@ export interface RecordsResult {
 }
 
 /** Person columns in the synced tables: every one that names a person. */
-const PERSON_COLUMN = /^(assignee_id|.*person_id)$/
+export const PERSON_COLUMN = /^(assignee_id|.*person_id)$/
 const STAMP = '\\d{15}-\\d{6}-\\S+'
 const PERSON_FILE = new RegExp(`^people/([A-Za-z0-9-]+)/(${STAMP})\\.ostlerperson$`)
 const PROJECT_FILE = new RegExp(`^project/(${STAMP})\\.ostlerproject$`)
@@ -160,8 +160,8 @@ export async function pullRecords(
   return result
 }
 
-/** The people the project's shared rows name, with what is shared of each. */
-function namedPeople(db: Database.Database, projectId: string): (SharedPerson & { id: string })[] {
+/** The ids of the people the project's shared rows name (tasks, milestones and so on). */
+export function rowPersonIds(db: Database.Database, projectId: string): Set<string> {
   const ids = new Set<string>()
   for (const [table, entry] of Object.entries(SYNCED_TABLES)) {
     if (!('column' in entry.project)) continue
@@ -177,6 +177,22 @@ function namedPeople(db: Database.Database, projectId: string): (SharedPerson & 
       for (const row of rows) if (typeof row.id === 'string') ids.add(row.id)
     }
   }
+  return ids
+}
+
+/**
+ * The people the project's shared rows name, plus each member's own person
+ * (their Me card, D12), with what is shared of each.
+ */
+function namedPeople(db: Database.Database, projectId: string): (SharedPerson & { id: string })[] {
+  const ids = rowPersonIds(db, projectId)
+  const members = db
+    .prepare(
+      `SELECT DISTINCT person_id AS id FROM sync_members
+       WHERE share_id = @shareId AND person_id IS NOT NULL`
+    )
+    .all({ shareId: shareOf(db, projectId).share_id }) as { id: string }[]
+  for (const member of members) ids.add(member.id)
   if (ids.size === 0) return []
   const read = db.prepare(
     'SELECT id, name, initials, color, archived_at FROM people WHERE id = @id'

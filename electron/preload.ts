@@ -1053,6 +1053,15 @@ const api: OstlerAPI = {
     ipcRenderer.invoke(IPC_CHANNELS.REMOVE_SHARE_MEMBER, projectId, memberId),
   removeSharePerson: (projectId, personKey) =>
     ipcRenderer.invoke(IPC_CHANNELS.REMOVE_SHARE_PERSON, projectId, personKey),
+  getPersonLinks: (projectId) => ipcRenderer.invoke(IPC_CHANNELS.GET_PERSON_LINKS, projectId),
+  answerPersonLink: (projectId, personKey, candidatePersonId, answer) =>
+    ipcRenderer.invoke(
+      IPC_CHANNELS.ANSWER_PERSON_LINK,
+      projectId,
+      personKey,
+      candidatePersonId,
+      answer
+    ),
   listAccounts: () => ipcRenderer.invoke(IPC_CHANNELS.LIST_ACCOUNTS),
   listAccountProviders: () => ipcRenderer.invoke(IPC_CHANNELS.LIST_ACCOUNT_PROVIDERS),
   connectAccount: (input) => ipcRenderer.invoke(IPC_CHANNELS.CONNECT_ACCOUNT, input),
