@@ -62,6 +62,7 @@ import { playbooks } from './0055-playbooks'
 import { scheduledAgentTasks } from './0056-scheduled-agent-tasks'
 import { ostlerNames } from './0057-ostler-names'
 import { changeHistory } from './0058-change-history'
+import { sync } from './0059-sync'
 
 export type { Migration } from './types'
 export { backupTimestamp } from '../backup-timestamp'
@@ -125,7 +126,8 @@ export const MIGRATIONS: readonly Migration[] = [
   playbooks,
   scheduledAgentTasks,
   ostlerNames,
-  changeHistory
+  changeHistory,
+  sync
 ]
 
 /** The schema version this build writes. */
