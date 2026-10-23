@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { formatFileSize } from '@shared/format'
 import type { AgentStorageUsage, DatabaseStats, LibraryTextProgress } from '@shared/ostler-api'
-import { Button, useConfirm, useToast } from '../../../ui'
+import { Button, InlineAlert, useConfirm, useToast } from '../../../ui'
 import { BackupsSection } from '../BackupsSection'
 import { CommittedNumberField, SettingsGroup, useSettings } from '../settings-form'
 import { useFeatures } from '../../../navigation/features'
@@ -80,6 +80,11 @@ export function DataSection() {
             value={stats?.conversationCount ?? '…'}
           />
         </dl>
+        {stats?.syncedBy && (
+          <InlineAlert tone="warning">
+            {t('settings:dataSection.dataFolderSynced', { service: stats.syncedBy })}
+          </InlineAlert>
+        )}
         <LibraryReadingLine />
       </SettingsGroup>
       {features.agents && <AgentStorageGroup />}

@@ -236,6 +236,7 @@
   "dataSection": {
     "storage": "Storage",
     "everythingStoresStaysComputer": "Everything {{brand}} stores stays on this computer.",
+    "dataFolderSynced": "{{brand}}'s data folder is in {{service}}. {{service}} copying the database while {{brand}} has it open can damage it, so keep the data folder outside synced folders. Backups can still go to {{service}}: choose it as the second place under Backups.",
     "deleteOldActivity": "Delete old activity…",
     "databaseSize": "Database size",
     "readingFilesForSearch": "Reading {{done}} of {{total}} files for search",

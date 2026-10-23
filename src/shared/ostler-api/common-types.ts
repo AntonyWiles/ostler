@@ -1,3 +1,5 @@
+import type { BackupCopyStatus } from './backup-types'
+
 // ─── Result Type ────────────────────────────────────────────────────────────
 
 /** Structured result — no raw exceptions cross the IPC bridge. */
@@ -12,6 +14,8 @@ export interface DatabaseStats {
   harnessEventCount: number
   conversationCount: number
   oldestEvent: number | null
+  /** The sync service the data folder is inside, when Ostler recognises one. */
+  syncedBy: BackupCopyStatus['syncedBy']
 }
 
 export interface ProjectStateUpdate {
