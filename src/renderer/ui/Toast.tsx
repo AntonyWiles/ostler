@@ -436,6 +436,33 @@ function ToastItem({
   }, [])
 
   const tone = entry.tone ?? 'info'
+  // A short toast keeps its one button beside the title; with a body or two
+  // buttons, they go on their own row so the text gets the full width.
+  const actionsBelow = !!entry.action && (!!entry.body || !!entry.secondaryAction)
+  const actions = (entry.action || entry.secondaryAction) && (
+    <div className={cx('ui-toast__actions', actionsBelow && 'ui-toast__actions--below')}>
+      {entry.secondaryAction && (
+        <Button
+          size="sm"
+          variant="ghost"
+          className="ui-toast__action"
+          onClick={() => onAction('secondary')}
+        >
+          {entry.secondaryAction.label}
+        </Button>
+      )}
+      {entry.action && (
+        <Button
+          size="sm"
+          variant="ghost"
+          className="ui-toast__action"
+          onClick={() => onAction('action')}
+        >
+          {entry.action.label}
+        </Button>
+      )}
+    </div>
+  )
   return (
     <li
       ref={itemRef}
@@ -457,27 +484,9 @@ function ToastItem({
             <ErrorText>{entry.body}</ErrorText>
           </div>
         )}
+        {actionsBelow && actions}
       </div>
-      {entry.secondaryAction && (
-        <Button
-          size="sm"
-          variant="ghost"
-          className="ui-toast__action"
-          onClick={() => onAction('secondary')}
-        >
-          {entry.secondaryAction.label}
-        </Button>
-      )}
-      {entry.action && (
-        <Button
-          size="sm"
-          variant="ghost"
-          className="ui-toast__action"
-          onClick={() => onAction('action')}
-        >
-          {entry.action.label}
-        </Button>
-      )}
+      {!actionsBelow && actions}
       <IconButton
         label={t('common:toast.dismissNotification')}
         icon={X}
