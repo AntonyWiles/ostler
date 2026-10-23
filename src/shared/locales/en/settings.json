@@ -4,7 +4,7 @@
       "pseudo": "Pseudo-locale (en-XA, for testing)",
       "title": "Language",
       "label": "Language",
-      "hint": "Match Windows uses the first of your Windows languages that {{brand}} has, or English. Dates and numbers follow your Windows region.",
+      "hint": "Match Windows uses the first of your Windows languages that {{brand}} has, or English. Dates and numbers follow your Windows region. Languages other than English were translated by machine; corrections are welcome.",
       "matchWindows": "Match Windows"
     },
     "progress": {
