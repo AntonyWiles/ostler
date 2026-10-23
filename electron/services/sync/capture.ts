@@ -130,11 +130,11 @@ function triggersFor(shape: TableShape, entry: SyncedTable): string {
        ostler_sync_stamp(${device(prefix)}), ostler_sync_actor(), NULL, ${NOW_MS});`
     const stamps =
       op === 'upsert'
-        ? `INSERT OR REPLACE INTO sync_field_stamps (table_name, row_key, column_name, stamp)
-     SELECT o.table_name, o.row_key, je.key, o.stamp FROM sync_outbox AS o, json_each(o.columns) AS je
+        ? `INSERT OR REPLACE INTO sync_field_stamps (table_name, row_key, column_name, stamp, project_id)
+     SELECT o.table_name, o.row_key, je.key, o.stamp, o.project_id FROM sync_outbox AS o, json_each(o.columns) AS je
      WHERE o.id = last_insert_rowid();`
-        : `INSERT OR REPLACE INTO sync_field_stamps (table_name, row_key, column_name, stamp)
-     SELECT o.table_name, o.row_key, '*', o.stamp FROM sync_outbox AS o WHERE o.id = last_insert_rowid();`
+        : `INSERT OR REPLACE INTO sync_field_stamps (table_name, row_key, column_name, stamp, project_id)
+     SELECT o.table_name, o.row_key, '*', o.stamp, o.project_id FROM sync_outbox AS o WHERE o.id = last_insert_rowid();`
     return `${insert} ${stamps}`
   }
   // The columns that changed, as a JSON object of their new values.

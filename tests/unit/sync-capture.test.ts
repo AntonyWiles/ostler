@@ -16,6 +16,7 @@ interface FieldStampRow {
   row_key: string
   column_name: string
   stamp: string
+  project_id: string | null
 }
 
 interface OutboxRow {
@@ -133,25 +134,39 @@ describe('sync capture triggers', () => {
     })
   })
 
-  it('removes the share and its outbox rows when the project is deleted', () => {
+  it('leaves no sync row behind when a shared project with changes is deleted', () => {
     insertItem('item-1', SHARED, 'Paint hall')
+    db.prepare('UPDATE planning_work_items SET title = ? WHERE id = ?').run(
+      'Paint the hall',
+      'item-1'
+    )
     db.prepare(
       `INSERT INTO sync_members (share_id, member_id, person_id, name, public_key, joined_at)
        VALUES ('share-1', 'm1', NULL, 'Ann', 'key', 1)`
     ).run()
+    db.prepare(
+      "INSERT INTO sync_applied (share_id, device_id, last_sequence) VALUES ('share-1', 'dev-b', 3)"
+    ).run()
+    db.prepare(
+      `INSERT INTO sync_pending (share_id, table_name, row_key, op, columns, stamp, waiting_for, received_at)
+       VALUES ('share-1', 'planning_work_items', '["x"]', 'upsert', '{}', 's', 'parent', 1)`
+    ).run()
+    expect(fieldStamps().length).toBeGreaterThan(0)
 
     deleteProjectRows(db, SHARED)
 
-    const count = (sql: string) => (db.prepare(sql).get(SHARED) as { n: number }).n
-    expect(count('SELECT COUNT(*) AS n FROM sync_shares WHERE project_id = ?')).toBe(0)
-    expect(count('SELECT COUNT(*) AS n FROM sync_outbox WHERE project_id = ?')).toBe(0)
-    expect(
-      (
-        db.prepare("SELECT COUNT(*) AS n FROM sync_members WHERE share_id = 'share-1'").get() as {
-          n: number
-        }
-      ).n
-    ).toBe(0)
+    const count = (table: string) =>
+      (db.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get() as { n: number }).n
+    for (const table of [
+      'sync_shares',
+      'sync_members',
+      'sync_outbox',
+      'sync_field_stamps',
+      'sync_applied',
+      'sync_pending'
+    ]) {
+      expect(count(table), table).toBe(0)
+    }
   })
 
   it('records a field stamp for every column of an insert, all equal to its outbox stamp', () => {
@@ -167,7 +182,8 @@ describe('sync capture triggers', () => {
       expect(field).toMatchObject({
         table_name: 'planning_work_items',
         row_key: row.row_key,
-        stamp: row.stamp
+        stamp: row.stamp,
+        project_id: SHARED
       })
     }
   })
@@ -196,7 +212,8 @@ describe('sync capture triggers', () => {
         table_name: 'planning_work_items',
         row_key: '["item-1"]',
         column_name: '*',
-        stamp: remove.stamp
+        stamp: remove.stamp,
+        project_id: SHARED
       }
     ])
   })

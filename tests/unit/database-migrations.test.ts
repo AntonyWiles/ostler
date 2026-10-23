@@ -81,6 +81,7 @@ const EXPECTED_TABLES = [
   'status_updates',
   'sync_applied',
   'sync_field_stamps',
+  'sync_identity',
   'sync_members',
   'sync_outbox',
   'sync_pending',
@@ -1368,7 +1369,6 @@ describe('migrateOstlerDatabase', () => {
 
   it('creates the sync tables and indexes, and accepts only upsert or delete as an outbox op (S2)', async () => {
     await migrate()
-    expect(LATEST_SCHEMA_VERSION).toBe(59)
     const db = new Database(dbPath)
     try {
       const tables = db
@@ -1379,6 +1379,7 @@ describe('migrateOstlerDatabase', () => {
       expect(tables).toEqual([
         { name: 'sync_applied' },
         { name: 'sync_field_stamps' },
+        { name: 'sync_identity' },
         { name: 'sync_members' },
         { name: 'sync_outbox' },
         { name: 'sync_pending' },
@@ -1390,6 +1391,7 @@ describe('migrateOstlerDatabase', () => {
         )
         .all()
       expect(indexes).toEqual([
+        { name: 'idx_sync_field_stamps_project' },
         { name: 'idx_sync_outbox_project' },
         { name: 'idx_sync_pending_waiting' }
       ])
@@ -1399,6 +1401,28 @@ describe('migrateOstlerDatabase', () => {
       )
       expect(() => insert.run('update')).toThrow(/CHECK constraint failed/)
       expect(() => insert.run('upsert')).not.toThrow()
+    } finally {
+      db.close()
+    }
+  })
+
+  it('adds key storage and a project column on field stamps (S6d)', async () => {
+    await migrate()
+    expect(LATEST_SCHEMA_VERSION).toBe(60)
+    const db = new Database(dbPath)
+    try {
+      const columns = (table: string) =>
+        (db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).map((c) => c.name)
+      expect(columns('sync_shares')).toContain('project_key')
+      expect(columns('sync_field_stamps')).toContain('project_id')
+      expect(columns('sync_identity')).toEqual(['id', 'public_key', 'private_key', 'created_at'])
+
+      const identity = db.prepare(
+        "INSERT INTO sync_identity (id, public_key, private_key, created_at) VALUES (?, 'pub', 'priv', 1)"
+      )
+      expect(() => identity.run(2)).toThrow(/CHECK constraint failed/)
+      expect(() => identity.run(1)).not.toThrow()
+      expect(() => identity.run(1)).toThrow(/UNIQUE constraint failed/)
     } finally {
       db.close()
     }

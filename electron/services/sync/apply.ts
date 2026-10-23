@@ -286,10 +286,10 @@ function applyUpsert(
 function writeStamp(ctx: Context, change: Change, column: string, stamp: string): void {
   ctx.db
     .prepare(
-      `INSERT OR REPLACE INTO sync_field_stamps (table_name, row_key, column_name, stamp)
-       VALUES (@table, @key, @column, @stamp)`
+      `INSERT OR REPLACE INTO sync_field_stamps (table_name, row_key, column_name, stamp, project_id)
+       VALUES (@table, @key, @column, @stamp, @project)`
     )
-    .run({ table: change.table, key: change.rowKey, column, stamp })
+    .run({ table: change.table, key: change.rowKey, column, stamp, project: ctx.projectId })
 }
 
 function toPending(ctx: Context, change: Change, waitingFor: 'parent' | 'conflict'): void {

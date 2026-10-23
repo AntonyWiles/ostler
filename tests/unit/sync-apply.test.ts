@@ -88,6 +88,19 @@ describe('applying sync changes', () => {
     expect(outboxCount()).toBe(0)
   })
 
+  it('records the share project on every field stamp it writes, tombstones included', () => {
+    applyChanges(db, 'share-1', [
+      itemChange('item-1', 'upsert', itemColumns('item-1', SHARED, 'Paint hall'), at(10)),
+      itemChange('item-2', 'delete', {}, at(20))
+    ])
+
+    const projects = db.prepare('SELECT DISTINCT project_id FROM sync_field_stamps').all() as {
+      project_id: string | null
+    }[]
+    expect(projects).toEqual([{ project_id: SHARED }])
+    expect(tombstones('item-2')).toBe(1)
+  })
+
   it('keeps the later stamp per field, so edits to different fields all survive', () => {
     applyChanges(db, 'share-1', [
       itemChange('item-1', 'upsert', itemColumns('item-1', SHARED, 'A'), at(10))
