@@ -357,6 +357,13 @@
     "takeTheTour": "Take the tour"
   },
   "statusBar": {
+    "sharing": {
+      "up-to-date": "Shared · up to date",
+      "catching-up": "Shared · catching up",
+      "cannot-reach-folder": "Shared · can't reach the folder",
+      "problems": "Shared · some files couldn't be read"
+    },
+    "sharingDetail": "This project is shared through a synced folder. Project settings › Sharing has the detail.",
     "aiBusy": "AI busy",
     "aiStoppedResume": "AI stopped · Resume",
     "aiStoppedNoAgent": "AI is stopped: no agent runs start automatically. Click to resume.",
