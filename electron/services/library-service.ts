@@ -423,6 +423,40 @@ export class LibraryService {
     return results
   }
 
+  /** The stored original's bytes, for sending to a shared folder; null when this PC doesn't have it. */
+  syncedOriginal(projectId: string, itemId: string): Buffer | null {
+    try {
+      return fs.readFileSync(this.originalFilePath(projectId, itemId))
+    } catch {
+      return null
+    }
+  }
+
+  /**
+   * Stores an item's original received from another PC (shared-folder sync, S8)
+   * and makes this PC's own copies of it: thumbnail and vision copy, extracted
+   * text, search entry. The item's row came through sync and is not changed.
+   * Refuses bytes whose hash is not the item's.
+   */
+  async receiveSyncedOriginal(projectId: string, itemId: string, bytes: Buffer): Promise<void> {
+    const item = this.getItem(projectId, itemId)
+    if (!item.file) throw new Error(t('errors:libraryService.libraryItemHasNo'))
+    if (createHash('sha256').update(bytes).digest('hex') !== item.file.sha256) {
+      throw new Error('The received file does not match the library item')
+    }
+    const directory = ensureDirectory(this.root, ['library', projectId, itemId], STORAGE_LABEL)
+    this.writeAtomic(directory, `original.${extensionOf(item.file.fileName) || 'bin'}`, bytes)
+
+    const fileClass = classifyFile(item.file.fileName, bytes)
+    let extractedText: string | undefined
+    if (fileClass.kind === 'image' && fileClass.raster) {
+      this.writeImageCopies(directory, bytes, fileClass.raster)
+    } else if (fileClass.kind === 'document' && fileClass.text) {
+      extractedText = await this.readText(directory, { ...item.file }, bytes, fileClass.text, false)
+    }
+    this.index(item, extractedText)
+  }
+
   /** The stored original of an item with a file, for opening in its default app. */
   originalFilePath(projectId: string, itemId: string): string {
     const item = this.getItem(projectId, itemId)
