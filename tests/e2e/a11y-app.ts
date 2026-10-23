@@ -61,6 +61,8 @@ export async function launchForAudit(options: {
   viewport?: { width: number; height: number }
   /** Settings beside the theme and density, such as Show my progress. */
   ui?: Partial<OstlerConfig['ui']>
+  /** Windows' languages and regional format, pinned so money and dates read the same everywhere. */
+  locale?: string
 }): Promise<A11yApp> {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-a11y-'))
   const harnessPort = await freePort()
@@ -90,20 +92,27 @@ export async function launchForAudit(options: {
       2
     )
   )
-  return startApp(dataDir, options.viewport)
+  return startApp(dataDir, options.viewport, options.locale)
 }
 
 /** Starts Ostler on `dataDir`: a launch, or a restart after `app.close()`. */
 export async function startApp(
   dataDir: string,
-  viewport: { width: number; height: number } = { width: 1280, height: 800 }
+  viewport: { width: number; height: number } = { width: 1280, height: 800 },
+  locale?: string
 ): Promise<A11yApp> {
   const env = { ...process.env }
   delete env.ELECTRON_RUN_AS_NODE
   const app = await electron.launch({
     executablePath: moduleRequire('electron') as string,
     args: electronArgs(root),
-    env: { ...env, NODE_ENV: 'production', OSTLER_USER_DATA: dataDir, ELECTRON_DISABLE_GPU: '1' }
+    env: {
+      ...env,
+      NODE_ENV: 'production',
+      OSTLER_USER_DATA: dataDir,
+      ELECTRON_DISABLE_GPU: '1',
+      ...(locale ? { OSTLER_SYSTEM_LOCALE: locale } : {})
+    }
   })
   const page = await app.firstWindow()
   await page.setViewportSize(viewport)

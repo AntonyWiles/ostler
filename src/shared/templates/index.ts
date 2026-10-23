@@ -1,4 +1,5 @@
 import { BRAND } from '../brand'
+import { localizeDemoMoney } from '../demo-money'
 import { ADVANCED_DEMO_TEMPLATE_ID, SAMPLE_TEMPLATE_ID } from '../ostler-api/template-types'
 import blank from './blank.json'
 import contentCalendar from './content-calendar.json'
@@ -21,7 +22,9 @@ import websiteLaunch from './website-launch.json'
  * A template with `demo` is a demo project that comes with its history, as a
  * project file does: time, billings, status updates, rules, contacts, links
  * and a baseline. Its absolute dates are written around `demo.anchor` and
- * move to today when it is used (`shiftDemoDates`).
+ * move to today when it is used (`shiftDemoDates`). Their money has no
+ * currency until it is read: each read is in the user's own currency
+ * (`localizeDemoMoney`), so a change of regional format shows in the next demo.
  */
 export const BUILT_IN_TEMPLATES: readonly {
   id: string
@@ -39,13 +42,20 @@ export const BUILT_IN_TEMPLATES: readonly {
   { id: 'study-plan', json: studyPlan },
   {
     id: SAMPLE_TEMPLATE_ID,
-    json: { ...sample, project: { ...sample.project, name: BRAND.sampleProjectName } }
+    get json() {
+      return localizeDemoMoney({
+        ...sample,
+        project: { ...sample.project, name: BRAND.sampleProjectName }
+      })
+    }
   },
   {
     id: ADVANCED_DEMO_TEMPLATE_ID,
-    json: {
-      ...demoAdvanced,
-      project: { ...demoAdvanced.project, name: BRAND.advancedDemoProjectName }
+    get json() {
+      return localizeDemoMoney({
+        ...demoAdvanced,
+        project: { ...demoAdvanced.project, name: BRAND.advancedDemoProjectName }
+      })
     },
     demo: { anchor: '2026-01-15' }
   }

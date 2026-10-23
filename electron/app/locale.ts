@@ -18,8 +18,18 @@ export function pseudoLocaleAllowed(): boolean {
   return !app.isPackaged
 }
 
+/**
+ * A locale the tests pin in place of Windows' languages and regional format,
+ * so screenshots and money read the same on every machine. Development only.
+ */
+function pinnedLocale(): string | null {
+  return pseudoLocaleAllowed() ? process.env.OSTLER_SYSTEM_LOCALE || null : null
+}
+
 /** Windows' preferred languages, most preferred first. */
 function systemLocales(): string[] {
+  const pinned = pinnedLocale()
+  if (pinned) return [pinned]
   try {
     const preferred = app.getPreferredSystemLanguages()
     if (preferred.length > 0) return preferred
@@ -34,6 +44,8 @@ function systemLocales(): string[] {
  * display language): what dates and numbers should look like.
  */
 function regionalFormat(): string | null {
+  const pinned = pinnedLocale()
+  if (pinned) return pinned
   try {
     return app.getSystemLocale() || null
   } catch {

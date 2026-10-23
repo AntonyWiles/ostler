@@ -366,13 +366,12 @@
     }
   ],
   "budget": {
-    "amount": 80000,
-    "currency": "GBP"
+    "amount": 800
   },
   "costs": [
     {
       "date": "+7d",
-      "amount": 15000,
+      "amount": 150,
       "description": "Cabin deposit",
       "category": "Stay",
       "taskRef": "x1",
@@ -381,7 +380,7 @@
     },
     {
       "date": "+24d",
-      "amount": 15000,
+      "amount": 150,
       "description": "Cabin balance",
       "category": "Stay",
       "milestoneRef": "m2",
@@ -389,7 +388,7 @@
     },
     {
       "date": "+24d",
-      "amount": 8000,
+      "amount": 80,
       "description": "Kayak hire",
       "category": "Fun",
       "taskRef": "x3",
@@ -400,21 +399,21 @@
     {
       "name": "Bread rolls",
       "quantity": 8,
-      "estimate": 300,
+      "estimate": 3,
       "taskRef": "x2"
     },
     {
       "name": "Strawberries",
       "quantity": 2,
       "unit": "punnets",
-      "estimate": 500,
+      "estimate": 5,
       "taskRef": "x2"
     },
     {
       "name": "Lemonade",
       "quantity": 3,
       "unit": "bottles",
-      "estimate": 450,
+      "estimate": 4.5,
       "taskRef": "x2"
     }
   ],
@@ -435,7 +434,7 @@
       "kind": "brief",
       "title": "Trip plan",
       "summary": "Where, when and who",
-      "body": "**Where:** a cabin at the lake, two hours away.\n\n**When:** a weekend about three weeks from now.\n\n**Who:** you, Sam, Priya and Jordan.\n\n**Budget:** £800 for the cabin, travel and food, shared four ways."
+      "body": "**Where:** a cabin at the lake, two hours away.\n\n**When:** a weekend about three weeks from now.\n\n**Who:** you, Sam, Priya and Jordan.\n\n**Budget:** {{money:800}} for the cabin, travel and food, shared four ways."
     }
   ],
   "pins": [

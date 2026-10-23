@@ -9,7 +9,8 @@ import { closeAudit, createSampleProject, launchForAudit, openPath, type A11yApp
  * who said no to the tour (finishing it puts away the tips it covered), each
  * view's tip and the task drawer's two, each closed with "Don't show this tip
  * again" so the next can show. With OSTLER_TIPS_SHOTS set to a folder, a screenshot of
- * each, per theme, lands there: the way to look the whole set over.
+ * each, per theme, lands there: the way to look the whole set over. The locale
+ * is pinned, so the demo's money and dates look the same on every machine.
  */
 
 let target: A11yApp
@@ -20,6 +21,8 @@ test.afterEach(async () => {
 
 const shots = process.env.OSTLER_TIPS_SHOTS
 if (shots) fs.mkdirSync(shots, { recursive: true })
+
+const LOCALE = 'en-GB'
 
 /** The tour's steps, as the invitation counts them. */
 const TOUR_STEPS = 14
@@ -34,7 +37,7 @@ async function shot(page: Page, name: string): Promise<void> {
 for (const theme of ['dark', 'light'] as const) {
   test(`the walkthrough runs from invitation to Done in the sample project (${theme})`, async () => {
     test.setTimeout(180_000)
-    target = await launchForAudit({ theme })
+    target = await launchForAudit({ theme, locale: LOCALE })
     const { page } = target
     const { projectId } = await createSampleProject(page)
     const tip = page.getByTestId('coachmark')
@@ -58,6 +61,7 @@ for (const theme of ['dark', 'light'] as const) {
     test.setTimeout(180_000)
     target = await launchForAudit({
       theme,
+      locale: LOCALE,
       ui: { tips: { enabled: true, dismissed: ['tour:sample'] } }
     })
     const { page } = target

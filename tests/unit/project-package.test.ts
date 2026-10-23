@@ -220,11 +220,16 @@ describe('built-in templates', () => {
     expect(files).toHaveLength(11)
   })
 
-  it.each(files)('%s is a valid package with a description and icon', (file) => {
-    const json = JSON.parse(fs.readFileSync(path.join(folder, file), 'utf8')) as unknown
-    const result = validateProjectPackage(json)
-    if (!result.ok) throw new Error(`${file}: ${result.error}`)
-    expect(result.value.template?.description).toBeTruthy()
-    expect(result.value.template?.icon).toBeTruthy()
-  })
+  // As the app reads them: the demo projects' money only has a currency then.
+  it.each(BUILT_IN_TEMPLATES.map((entry) => entry.id))(
+    '%s is a valid package with a description and icon',
+    (id) => {
+      const result = validateProjectPackage(
+        BUILT_IN_TEMPLATES.find((entry) => entry.id === id)!.json
+      )
+      if (!result.ok) throw new Error(`${id}: ${result.error}`)
+      expect(result.value.template?.description).toBeTruthy()
+      expect(result.value.template?.icon).toBeTruthy()
+    }
+  )
 })

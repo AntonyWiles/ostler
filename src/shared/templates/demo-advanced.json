@@ -98,7 +98,7 @@
     {
       "ref": "g1",
       "title": "Reopen on time and on budget",
-      "outcome": "Harbour Café reopens in three weeks with its new counter and floor, within the £12,000 budget.",
+      "outcome": "Harbour Café reopens in three weeks with its new counter and floor, within the {{money:12000}} budget.",
       "measure": {
         "unit": "% of the refit done",
         "startValue": 0,
@@ -627,8 +627,8 @@
       "title": "Keep the old hand-wash sink, moved",
       "context": "A new sink was on the list, but the old one is in good order.",
       "decision": "Move the existing sink to the end of the new counter.",
-      "alternatives": "A new sink and tap set, about £400.",
-      "consequences": "Saves £400 for the lights.",
+      "alternatives": "A new sink and tap set, about {{money:400}}.",
+      "consequences": "Saves {{money:400}} for the lights.",
       "date": "-12d",
       "taskRefs": ["t5"]
     }
@@ -738,7 +738,7 @@
     }
   ],
   "billingSettings": {
-    "hourlyRate": 4500,
+    "hourlyRate": 45,
     "newTimeBillable": true
   },
   "billings": [
@@ -749,9 +749,8 @@
       "markedAt": "2026-01-11T16:00:00.000Z",
       "entryCount": 4,
       "billableSeconds": 66600,
-      "hourlyRate": 4500,
-      "amount": 83250,
-      "currency": "GBP"
+      "hourlyRate": 45,
+      "amount": 832.5
     }
   ],
   "statusUpdates": [
@@ -771,13 +770,12 @@
     }
   ],
   "budget": {
-    "amount": 1200000,
-    "currency": "GBP"
+    "amount": 12000
   },
   "costs": [
     {
       "date": "2026-01-04",
-      "amount": 45000,
+      "amount": 450,
       "description": "Skip hire, one week",
       "category": "Waste",
       "taskRef": "t3",
@@ -786,7 +784,7 @@
     },
     {
       "date": "2026-01-12",
-      "amount": 6400,
+      "amount": 64,
       "description": "Double sockets",
       "category": "Materials",
       "taskRef": "t4",
@@ -794,7 +792,7 @@
     },
     {
       "date": "2026-01-11",
-      "amount": 83250,
+      "amount": 832.5,
       "description": "Week 1 labour, invoiced",
       "category": "Labour",
       "milestoneRef": "m1",
@@ -802,7 +800,7 @@
     },
     {
       "date": "+9d",
-      "amount": 180000,
+      "amount": 1800,
       "description": "Oak counter top",
       "category": "Materials",
       "taskRef": "t6",
@@ -811,7 +809,7 @@
     },
     {
       "date": "+7d",
-      "amount": 35000,
+      "amount": 350,
       "description": "Paint and primer",
       "category": "Materials",
       "taskRef": "t9",
@@ -819,7 +817,7 @@
     },
     {
       "date": "+11d",
-      "amount": 120000,
+      "amount": 1200,
       "description": "Pendant lights",
       "category": "Materials",
       "taskRef": "t12",
@@ -827,7 +825,7 @@
     },
     {
       "date": "+18d",
-      "amount": 95000,
+      "amount": 950,
       "description": "Shopfront sign",
       "category": "Signage",
       "taskRef": "t13",
@@ -879,7 +877,7 @@
     {
       "name": "Double sockets",
       "quantity": 8,
-      "estimate": 6400,
+      "estimate": 64,
       "supplierRef": "brightwire",
       "taskRef": "t4",
       "costIndex": 1
@@ -888,20 +886,20 @@
       "name": "Trade emulsion, warm white",
       "quantity": 4,
       "unit": "10 L tins",
-      "estimate": 26000,
+      "estimate": 260,
       "taskRef": "t9"
     },
     {
       "name": "Primer",
       "quantity": 2,
       "unit": "tins",
-      "estimate": 9000,
+      "estimate": 90,
       "taskRef": "t9"
     },
     {
       "name": "Pendant lights",
       "quantity": 5,
-      "estimate": 120000,
+      "estimate": 1200,
       "supplierRef": "brightwire",
       "taskRef": "t12"
     },
@@ -909,7 +907,7 @@
       "name": "Floor adhesive",
       "quantity": 6,
       "unit": "tubs",
-      "estimate": 15000,
+      "estimate": 150,
       "taskRef": "t10"
     }
   ],
@@ -969,7 +967,7 @@
       "kind": "brief",
       "title": "Marta's brief",
       "summary": "What the café wants, by when, for how much",
-      "body": "**The café:** Harbour Café, 12 Quay Street. Thirty covers, open seven days.\n\n**What Marta wants:** a longer counter with room for a second coffee machine, a new floor, warmer lighting and a fresh coat of paint.\n\n**When:** closed for four weeks; reopening on a Saturday.\n\n**Budget:** £12,000 including labour.",
+      "body": "**The café:** Harbour Café, 12 Quay Street. Thirty covers, open seven days.\n\n**What Marta wants:** a longer counter with room for a second coffee machine, a new floor, warmer lighting and a fresh coat of paint.\n\n**When:** closed for four weeks; reopening on a Saturday.\n\n**Budget:** {{money:12000}} including labour.",
       "tags": ["client"]
     },
     {
