@@ -90,6 +90,7 @@ const EXPECTED_TABLES = [
   'sync_members',
   'sync_outbox',
   'sync_pending',
+  'sync_person',
   'sync_records',
   'sync_server',
   'sync_shares',
@@ -1394,6 +1395,7 @@ describe('migrateOstlerDatabase', () => {
         { name: 'sync_members' },
         { name: 'sync_outbox' },
         { name: 'sync_pending' },
+        { name: 'sync_person' },
         { name: 'sync_records' },
         { name: 'sync_server' },
         { name: 'sync_shares' }
@@ -1414,6 +1416,48 @@ describe('migrateOstlerDatabase', () => {
       )
       expect(() => insert.run('update')).toThrow(/CHECK constraint failed/)
       expect(() => insert.run('upsert')).not.toThrow()
+    } finally {
+      db.close()
+    }
+  })
+
+  it('adds the person key and the member certificate columns to a version 68 database, keeping its members (people and devices, D4)', async () => {
+    await migrate(MIGRATIONS.filter((migration) => migration.version <= 68))
+    const before = new Database(dbPath)
+    before.exec(`
+      INSERT INTO sync_members (share_id, member_id, name, public_key, joined_at)
+        VALUES ('s1', 'm1', 'Ann', 'pub-ann', 1);
+    `)
+    before.close()
+
+    const result = await migrate()
+
+    expect(result.from).toBe(68)
+    const db = new Database(dbPath)
+    try {
+      const columns = (table: string) =>
+        (db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).map((c) => c.name)
+      expect(columns('sync_person')).toEqual([
+        'id',
+        'public_key',
+        'private_key',
+        'created_at',
+        'source'
+      ])
+      expect(columns('sync_members')).toEqual(
+        expect.arrayContaining(['person_public_key', 'certificate'])
+      )
+      expect(
+        db.prepare('SELECT name, person_public_key, certificate FROM sync_members').get()
+      ).toEqual({ name: 'Ann', person_public_key: null, certificate: null })
+
+      const person = db.prepare(
+        "INSERT INTO sync_person (id, public_key, private_key, created_at, source) VALUES (?, 'pub', 'priv', 1, ?)"
+      )
+      expect(() => person.run(2, 'made')).toThrow(/CHECK constraint failed/)
+      expect(() => person.run(1, 'borrowed')).toThrow(/CHECK constraint failed/)
+      expect(() => person.run(1, 'paired')).not.toThrow()
+      expect(() => person.run(1, 'made')).toThrow(/UNIQUE constraint failed/)
     } finally {
       db.close()
     }

@@ -7,6 +7,12 @@
  * other members check them with its public key. Next to it is an X25519 pair, the
  * "box" keys, that a new project key is encrypted to when someone is removed.
  *
+ * The person key (docs/plans/people-and-devices/overview.md, D4) is a second Ed25519
+ * pair, one per person and the same on all their devices, kept in `sync_person`.
+ * A device certificate is the person key's signature over one device's identity
+ * and box public keys and its name: other PCs use it to tell that two devices
+ * belong to the same person. Change files stay signed with the device key.
+ *
  * A project key is the 32-byte AES key every member of a share encrypts with.
  * Removing a member moves the share to a new generation of it; every generation
  * this PC has is kept in `sync_keys`, the current one also in
@@ -14,7 +20,7 @@
  * project keys are stored sealed with `sealSecret`; they are never logged and
  * never sent to the renderer.
  */
-import { generateKeyPairSync } from 'node:crypto'
+import { createPrivateKey, createPublicKey, generateKeyPairSync, sign, verify } from 'node:crypto'
 import type Database from 'better-sqlite3'
 import { openSecret, sealSecret } from '../../safe-storage'
 import { newIdentityKeys, type IdentityKeys } from './change-file'
@@ -62,6 +68,170 @@ export function boxKeys(db: Database.Database): IdentityKeys {
     privateKey: sealSecret(privateKey.export({ type: 'pkcs8', format: 'der' }).toString('base64'))
   })
   return boxKeys(db)
+}
+
+/** A device's certificate: the person key's signature over the device's keys and name. */
+export interface DeviceCertificate {
+  /** The device's Ed25519 identity public key (`identityKeys`), SPKI DER, base64. */
+  devicePublicKey: string
+  /** The device's X25519 box public key (`boxKeys`), SPKI DER, base64. */
+  deviceBoxPublicKey: string
+  deviceName: string
+  createdAt: number
+  /** The person key's Ed25519 public key, SPKI DER, base64. */
+  personPublicKey: string
+  /** Ed25519 signature over the canonical JSON of the fields above, base64. */
+  signature: string
+}
+
+const DEVICE_NAME_MAX_LENGTH = 100
+
+/** This PC's person key pair; made and stored sealed on the first call. */
+export function personKeys(db: Database.Database): IdentityKeys {
+  const stored = readPerson(db)
+  if (stored) return stored
+  const keys = newIdentityKeys()
+  // OR IGNORE: if another connection made one first, that pair wins and is read back.
+  db.prepare(
+    `INSERT OR IGNORE INTO sync_person (id, public_key, private_key, created_at, source)
+     VALUES (1, @publicKey, @privateKey, @createdAt, 'made')`
+  ).run({
+    publicKey: keys.publicKey,
+    privateKey: sealSecret(keys.privateKey),
+    createdAt: Date.now()
+  })
+  return readPerson(db) as IdentityKeys
+}
+
+/**
+ * Replaces this PC's person key: `'paired'` when it came from another device,
+ * `'made'` when made here. Refuses a pair whose halves do not match.
+ */
+export function storePersonKeys(
+  db: Database.Database,
+  keys: IdentityKeys,
+  source: 'made' | 'paired'
+): void {
+  if (!formPair(keys)) throw new Error('The person keys do not form a pair.')
+  db.prepare(
+    `INSERT OR REPLACE INTO sync_person (id, public_key, private_key, created_at, source)
+     VALUES (1, @publicKey, @privateKey, @createdAt, @source)`
+  ).run({
+    publicKey: keys.publicKey,
+    privateKey: sealSecret(keys.privateKey),
+    createdAt: Date.now(),
+    source
+  })
+}
+
+/** Signs a device's keys and name with the person key. Pure: nothing is stored. */
+export function certifyDevice(
+  person: IdentityKeys,
+  device: { publicKey: string; boxPublicKey: string; name: string },
+  now = Date.now()
+): DeviceCertificate {
+  const fields = {
+    devicePublicKey: device.publicKey,
+    deviceBoxPublicKey: device.boxPublicKey,
+    deviceName: device.name,
+    createdAt: now,
+    personPublicKey: person.publicKey
+  }
+  const signature = sign(
+    null,
+    Buffer.from(certificateBody(fields)),
+    ed25519PrivateKey(person.privateKey)
+  ).toString('base64')
+  return { ...fields, signature }
+}
+
+/**
+ * Checks a certificate's shape and signature. Returns it when both are good and
+ * null for anything else; never throws.
+ */
+export function verifyDeviceCertificate(cert: unknown): DeviceCertificate | null {
+  try {
+    if (!cert || typeof cert !== 'object') return null
+    const c = cert as Record<string, unknown>
+    if (
+      typeof c.devicePublicKey !== 'string' ||
+      typeof c.deviceBoxPublicKey !== 'string' ||
+      typeof c.deviceName !== 'string' ||
+      c.deviceName.length > DEVICE_NAME_MAX_LENGTH ||
+      typeof c.createdAt !== 'number' ||
+      !Number.isFinite(c.createdAt) ||
+      typeof c.personPublicKey !== 'string' ||
+      typeof c.signature !== 'string'
+    ) {
+      return null
+    }
+    const fields = {
+      devicePublicKey: c.devicePublicKey,
+      deviceBoxPublicKey: c.deviceBoxPublicKey,
+      deviceName: c.deviceName,
+      createdAt: c.createdAt,
+      personPublicKey: c.personPublicKey
+    }
+    const valid = verify(
+      null,
+      Buffer.from(certificateBody(fields)),
+      ed25519PublicKey(fields.personPublicKey),
+      Buffer.from(c.signature, 'base64')
+    )
+    return valid ? { ...fields, signature: c.signature } : null
+  } catch {
+    return null
+  }
+}
+
+/** This PC's certificate: its identity and box keys, certified with the person key. */
+export function thisDeviceCertificate(db: Database.Database, name: string): DeviceCertificate {
+  return certifyDevice(personKeys(db), {
+    publicKey: identityKeys(db).publicKey,
+    boxPublicKey: boxKeys(db).publicKey,
+    name
+  })
+}
+
+/** The bytes a certificate signs: the fields in this order, as JSON. */
+function certificateBody(fields: Omit<DeviceCertificate, 'signature'>): string {
+  return JSON.stringify({
+    v: 1,
+    devicePublicKey: fields.devicePublicKey,
+    deviceBoxPublicKey: fields.deviceBoxPublicKey,
+    deviceName: fields.deviceName,
+    createdAt: fields.createdAt,
+    personPublicKey: fields.personPublicKey
+  })
+}
+
+function readPerson(db: Database.Database): IdentityKeys | null {
+  const row = db.prepare('SELECT public_key, private_key FROM sync_person WHERE id = 1').get() as
+    { public_key: string; private_key: string } | undefined
+  return row ? { publicKey: row.public_key, privateKey: openSecret(row.private_key) } : null
+}
+
+/** True when the private key signs something the public key verifies. */
+function formPair(keys: IdentityKeys): boolean {
+  try {
+    const message = Buffer.from('ostler-person-key-check')
+    const signature = sign(null, message, ed25519PrivateKey(keys.privateKey))
+    return verify(null, message, ed25519PublicKey(keys.publicKey), signature)
+  } catch {
+    return false
+  }
+}
+
+function ed25519PrivateKey(base64: string) {
+  const key = createPrivateKey({ key: Buffer.from(base64, 'base64'), format: 'der', type: 'pkcs8' })
+  if (key.asymmetricKeyType !== 'ed25519') throw new Error('Not an Ed25519 key.')
+  return key
+}
+
+function ed25519PublicKey(base64: string) {
+  const key = createPublicKey({ key: Buffer.from(base64, 'base64'), format: 'der', type: 'spki' })
+  if (key.asymmetricKeyType !== 'ed25519') throw new Error('Not an Ed25519 key.')
+  return key
 }
 
 /** The project's current key, or null when the project isn't shared or has no key yet. */

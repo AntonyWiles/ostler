@@ -72,6 +72,7 @@ import { projectWebhooks } from './0065-project-webhooks'
 import { timeBlockEvents } from './0066-time-block-events'
 import { taskListItems } from './0067-task-list-items'
 import { syncServer } from './0068-sync-server'
+import { personKeys } from './0069-person-keys'
 
 export type { Migration } from './types'
 export { backupTimestamp } from '../backup-timestamp'
@@ -145,7 +146,8 @@ export const MIGRATIONS: readonly Migration[] = [
   projectWebhooks,
   timeBlockEvents,
   taskListItems,
-  syncServer
+  syncServer,
+  personKeys
 ]
 
 /** The schema version this build writes. */
