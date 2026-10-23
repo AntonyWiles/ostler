@@ -933,5 +933,27 @@
       "pasteAgain": "Connect this account again on this PC"
     },
     "notAllowed": "This account wasn't connected for that. Sign in again and turn it on."
+  },
+  "webhooks": {
+    "noProject": "That project isn't in {{brand}}.",
+    "tooMany": "A project can have up to {{count}} channels.",
+    "notFound": "That channel is no longer set up.",
+    "badKind": "{{brand}} can't post to that kind of channel.",
+    "needsName": "Give the channel a name.",
+    "needsEvent": "Choose at least one thing to post.",
+    "cannotEncrypt": "Windows can't encrypt the address on this PC, so it can't be saved.",
+    "badUrl": {
+      "teams": "That isn't a Teams Workflows address. In Teams, add the workflow “Post to a channel when a webhook request is received” and copy its address.",
+      "slack": "That isn't a Slack webhook address. It starts with https://hooks.slack.com/.",
+      "discord": "That isn't a Discord webhook address. It starts with https://discord.com/api/webhooks/.",
+      "generic": "Enter an address that starts with https://."
+    },
+    "failure": {
+      "unreachable": "Couldn't reach it",
+      "timeout": "It didn't answer in time",
+      "refused": "The address was refused: check it still exists",
+      "server": "It gave an error",
+      "pasteAgain": "Paste the address again: this PC can't open the saved one"
+    }
   }
 }

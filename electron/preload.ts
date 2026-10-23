@@ -1061,6 +1061,11 @@ const api: OstlerAPI = {
     ipcRenderer.invoke(IPC_CHANNELS.LIST_ACCOUNT_CALENDARS, accountId),
   addAccountCalendar: (input) => ipcRenderer.invoke(IPC_CHANNELS.ADD_ACCOUNT_CALENDAR, input),
   readCloudFile: (url) => ipcRenderer.invoke(IPC_CHANNELS.READ_CLOUD_FILE, url),
+  listWebhooks: (projectId) => ipcRenderer.invoke(IPC_CHANNELS.LIST_WEBHOOKS, projectId),
+  addWebhook: (input) => ipcRenderer.invoke(IPC_CHANNELS.ADD_WEBHOOK, input),
+  updateWebhook: (id, input) => ipcRenderer.invoke(IPC_CHANNELS.UPDATE_WEBHOOK, id, input),
+  removeWebhook: (id) => ipcRenderer.invoke(IPC_CHANNELS.REMOVE_WEBHOOK, id),
+  testWebhook: (id) => ipcRenderer.invoke(IPC_CHANNELS.TEST_WEBHOOK, id),
   readAccountContacts: (accountId) =>
     ipcRenderer.invoke(IPC_CHANNELS.READ_ACCOUNT_CONTACTS, accountId),
 

@@ -36,7 +36,9 @@ export class StatusUpdateService {
     private readonly getProjectIds: () => string[],
     private readonly nameActor: (kind: ActorKind, personId: string | null) => ActivityActor,
     private readonly changed: (projectId: string) => void = () => {},
-    private readonly now: () => number = Date.now
+    private readonly now: () => number = Date.now,
+    /** After a post, from any surface: the project tells its team (integrations phase 4). */
+    private readonly posted: (update: StatusUpdate) => void = () => {}
   ) {}
 
   /** Every live update of a project, newest first: the diary. */
@@ -104,7 +106,13 @@ export class StatusUpdateService {
       )
       .run(id, projectId, health, note, author.kind, author.personId, this.now())
     this.changed(projectId)
-    return this.get(id)
+    const update = this.get(id)
+    try {
+      this.posted(update)
+    } catch (error) {
+      console.error('Status update listener failed:', error)
+    }
+    return update
   }
 
   /** Changes an update's health and note; it keeps its author and time. */

@@ -75,6 +75,7 @@ const EXPECTED_TABLES = [
   'planning_work_items',
   'project_budgets',
   'project_task_counters',
+  'project_webhooks',
   'reminders',
   'saved_views',
   'search_index',

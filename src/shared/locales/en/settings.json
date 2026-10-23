@@ -634,5 +634,53 @@
     "browserTitle": "{{brand}}",
     "browserDone": "You're signed in. You can close this tab and go back to {{brand}}.",
     "browserFailed": "Signing in didn't finish. Close this tab and try again in {{brand}}."
+  },
+  "webhooks": {
+    "title": "Tell the team",
+    "description": "Post this project's news to a channel: a status update, a milestone done, a review waiting. Only the project's name and the news itself are sent.",
+    "add": "Add a channel…",
+    "addTitle": "Add a channel",
+    "kindLabel": "Where",
+    "kind": {
+      "teams": "Microsoft Teams",
+      "slack": "Slack",
+      "discord": "Discord",
+      "generic": "Another service (Zapier, Make, n8n, Power Automate)"
+    },
+    "help": {
+      "teams": "In the Teams channel, choose Workflows › “Post to a channel when a webhook request is received”, finish it, and copy the address it gives.",
+      "slack": "In Slack, make an app with Incoming Webhooks for the channel and copy its webhook address.",
+      "discord": "In the Discord channel's settings, choose Integrations › Webhooks › New Webhook › Copy Webhook URL.",
+      "generic": "{{brand}} posts JSON with the event, the project, a title, the text and the time."
+    },
+    "name": "Name",
+    "url": "Address",
+    "urlHint": "Anyone with the address can post to the channel. {{brand}} stores it encrypted and never shows it again in full.",
+    "events": "Post",
+    "eventLabel": {
+      "statusUpdate": "Status updates",
+      "milestoneDone": "Milestones done",
+      "reviewWaiting": "Reviews waiting"
+    },
+    "event": {
+      "statusUpdate": "Status update: {{health}}",
+      "milestoneDone": "Milestone done: {{name}}",
+      "reviewWaiting": "Review waiting: {{title}}"
+    },
+    "save": "Save",
+    "cancel": "Cancel",
+    "none": "No channels yet.",
+    "test": "Send a test",
+    "testLabel": "Send a test to {{name}}",
+    "tested": "Sent a test to {{name}}.",
+    "testTitle": "A test from {{brand}}",
+    "testText": "This channel will get this project's news.",
+    "remove": "Remove",
+    "removeLabel": "Remove {{name}}",
+    "removeTitle": "Remove {{name}}?",
+    "removeBody": "Nothing more is posted there. The channel itself is not changed.",
+    "lastSent": "Last posted {{when}}",
+    "neverSent": "Nothing posted yet",
+    "failedLine": "Failed {{when}}: {{reason}}"
   }
 }

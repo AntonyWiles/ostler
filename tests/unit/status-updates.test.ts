@@ -53,6 +53,19 @@ describe('status updates (N5.5)', () => {
   const updates = () => planning.statusUpdates
   const me = () => planning.humanActor()
 
+  it('tells the team when an update is posted or a milestone is done, from any surface', () => {
+    const events: unknown[] = []
+    planning.onTeamEvent((event) => events.push(event))
+    updates().post(P1, { health: 'at-risk', note: 'Supplier late' }, { kind: 'automation' })
+    const milestone = planning.createMilestone(P1, { name: 'Beta', outcome: 'Ten testers' })
+    planning.updateMilestone(milestone.id, { status: 'complete' })
+    planning.updateMilestone(milestone.id, { name: 'Beta 1' })
+    expect(events).toEqual([
+      { kind: 'statusUpdate', projectId: P1, title: expect.stringMatching(/At risk|atRisk/), text: 'Supplier late' },
+      { kind: 'milestoneDone', projectId: P1, title: expect.stringMatching(/Beta/), text: 'Ten testers' }
+    ])
+  })
+
   it('posts, lists newest first, and records an activity entry worded like the feed', () => {
     const first = updates().post(P1, { health: 'on-track', note: '  Going well  ' }, me())
     now += 1000

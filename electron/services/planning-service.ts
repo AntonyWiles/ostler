@@ -149,6 +149,8 @@ import { readScore, type ScoreField } from '@shared/planning/idea-scores'
 import { PLAN_FIRST_CHOICES, type PlanFirstChoice } from '@shared/plan-first'
 import { taskKey } from '@shared/task-key'
 import { attachChangeRecorder } from './change-history/recorder'
+import { statusUpdateHealthLabel } from '@shared/status-updates'
+import type { TeamEvent } from './webhook-service'
 
 const GOAL_STATUSES: PlanningGoalStatus[] = ['active', 'achieved', 'archived']
 const MILESTONE_STATUSES: PlanningMilestoneStatus[] = ['planned', 'active', 'complete', 'archived']
@@ -548,7 +550,17 @@ export class PlanningService {
       this.db,
       getProjectIds,
       (kind, personId) => this.activity.nameActor(kind, personId, null),
-      (projectId) => this.changed(projectId)
+      (projectId) => this.changed(projectId),
+      Date.now,
+      (update) =>
+        this.teamEvent({
+          kind: 'statusUpdate',
+          projectId: update.projectId,
+          title: t('settings:webhooks.event.statusUpdate', {
+            health: statusUpdateHealthLabel(update.health)
+          }),
+          text: update.note
+        })
     )
     this.goalCheckIns = new GoalCheckInService(
       this.db,
@@ -591,6 +603,27 @@ export class PlanningService {
    */
   setChangedListener(listener: ((projectId: string) => void) | null): void {
     this.changedListener = listener
+  }
+
+  private readonly teamListeners = new Set<(event: TeamEvent) => void>()
+
+  /**
+   * What a project tells its team (integrations phase 4): a status update
+   * posted, a milestone done. From every surface. Returns the unsubscribe.
+   */
+  onTeamEvent(listener: (event: TeamEvent) => void): () => void {
+    this.teamListeners.add(listener)
+    return () => this.teamListeners.delete(listener)
+  }
+
+  private teamEvent(event: TeamEvent): void {
+    for (const listener of this.teamListeners) {
+      try {
+        listener(event)
+      } catch (error) {
+        console.error('Team event listener failed:', error)
+      }
+    }
   }
 
   private blockersChangedListener: BlockersChangedListener | null = null
@@ -1098,7 +1131,8 @@ export class PlanningService {
           : this.enumValue(updates.status, MILESTONE_STATUSES, 'milestone status'),
       updatedAt: Date.now()
     }
-    return this.withIndex('milestone', () => {
+    const finished = current.status !== 'complete' && milestone.status === 'complete'
+    const saved = this.withIndex('milestone', () => {
       this.db
         .prepare(
           `UPDATE planning_milestones
@@ -1117,6 +1151,15 @@ export class PlanningService {
         )
       return milestone
     })
+    if (finished) {
+      this.teamEvent({
+        kind: 'milestoneDone',
+        projectId: saved.projectId,
+        title: t('settings:webhooks.event.milestoneDone', { name: saved.name }),
+        text: saved.outcome
+      })
+    }
+    return saved
   }
 
   deleteMilestone(milestoneId: string): void {

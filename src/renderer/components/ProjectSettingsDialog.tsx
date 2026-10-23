@@ -68,6 +68,7 @@ import { formatNumber } from '@shared/format'
 import { normalizeAgentLimits } from '@shared/agent-run-history'
 import type { ProjectBackupEntry, ProjectRemovalPurge } from '@shared/ostler-api'
 import { ProjectSharingPanel } from './ProjectSharingPanel'
+import { ProjectWebhooksPanel } from './ProjectWebhooksPanel'
 import { ProjectBackupPanel } from './project-care/ProjectBackupPanel'
 import { ProjectCheckPanel } from './project-care/ProjectCheckPanel'
 import { ProjectExportImportPanel } from './project-care/ProjectExportImportPanel'
@@ -532,7 +533,12 @@ export function ProjectSettingsDialog({
           </>
         )
       case 'sharing':
-        return <ProjectSharingPanel project={current} />
+        return (
+          <>
+            <ProjectSharingPanel project={current} />
+            <ProjectWebhooksPanel project={current} />
+          </>
+        )
       case 'backup':
         return <ProjectBackupPanel project={current} />
       case 'check':

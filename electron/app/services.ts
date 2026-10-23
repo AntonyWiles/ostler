@@ -75,6 +75,8 @@ import { registerAccountHandlers } from '../ipc/account-handlers'
 import { ConnectedAccountsService } from '../services/accounts/connected-accounts-service'
 import { accountCalendarIcs } from '../services/accounts/account-calendars'
 import { AccountCallError } from '../services/accounts/account-fetch'
+import { WebhookService } from '../services/webhook-service'
+import { registerWebhookHandlers } from '../ipc/webhook-handlers'
 import { openExternalUrl } from './security'
 import { SyncService } from '../services/sync/sync-service'
 import { registerProjectCareHandlers } from '../ipc/project-care-handlers'
@@ -235,6 +237,7 @@ let peopleService!: PeopleService
 let changeHistory!: ChangeHistoryService
 let daysOffService!: DaysOffService
 let outsideCalendarService!: OutsideCalendarService
+let webhookService: WebhookService | null = null
 let calendarLinkSchedule: CalendarLinkSchedule | null = null
 let aiPlanningService!: AIPlanningService
 let projectAiSettingsService!: ProjectAiSettingsService
@@ -490,6 +493,15 @@ function notifyNewInboxItems(): number {
     const type = INBOX_NOTIFICATION_TYPES[item.kind]
     if (!type) continue
     if (item.kind === 'question') desktopHooks?.agentQuestionArrived()
+    // A review waiting is news for the team too (integrations phase 4).
+    if (item.kind === 'review' && item.projectId) {
+      void webhookService?.send({
+        kind: 'reviewWaiting',
+        projectId: item.projectId,
+        title: t('settings:webhooks.event.reviewWaiting', { title: item.title }),
+        text: item.body
+      })
+    }
     notificationService?.notify(
       type,
       item.title,
@@ -899,6 +911,7 @@ async function stopServices(): Promise<void> {
   daysOffService.close()
   calendarLinkSchedule?.stop()
   accountsService?.close()
+  webhookService?.close()
   outsideCalendarService.close()
   libraryService.close()
   database.close()
@@ -1120,6 +1133,7 @@ function registerHandlers(): void {
   registerSearchHandlers({ planningService, getProject })
   registerPinHandlers({ planningService })
   registerChangeHistoryHandlers({ changeHistory })
+  if (webhookService) registerWebhookHandlers(webhookService, getProject)
   registerStatusUpdateHandlers({
     planningService,
     aiPlanningService,
@@ -1905,6 +1919,16 @@ export async function createAppServices(dir: string): Promise<AppServices> {
     open: decryptApiKey,
     onChanged: () => sendToRenderer(IPC_CHANNELS.ON_ACCOUNTS_CHANGE, null)
   })
+  // Telling the team (integrations phase 4): a project's news to its channels,
+  // each address sealed, every post one https request with no redirects.
+  webhookService = new WebhookService(databasePath, {
+    fetch: (url, init) => net.fetch(url, init),
+    seal: encryptApiKey,
+    open: decryptApiKey,
+    projectName: (projectId) =>
+      configStore.getProjects().find((project) => project.id === projectId)?.name ?? null
+  })
+  planningService.onTeamEvent((event) => void webhookService?.send(event))
   outsideCalendarService = new OutsideCalendarService(databasePath, {
     readFile: readCalendarFile,
     // A calendar link is a secret (N3.3b): encrypted, never kept in plain text.

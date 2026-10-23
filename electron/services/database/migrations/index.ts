@@ -68,6 +68,7 @@ import { syncRecords } from './0061-sync-records'
 import { syncKeyRotation } from './0062-sync-key-rotation'
 import { connectedAccounts } from './0063-connected-accounts'
 import { accountCalendars } from './0064-account-calendars'
+import { projectWebhooks } from './0065-project-webhooks'
 
 export type { Migration } from './types'
 export { backupTimestamp } from '../backup-timestamp'
@@ -137,7 +138,8 @@ export const MIGRATIONS: readonly Migration[] = [
   syncRecords,
   syncKeyRotation,
   connectedAccounts,
-  accountCalendars
+  accountCalendars,
+  projectWebhooks
 ]
 
 /** The schema version this build writes. */
