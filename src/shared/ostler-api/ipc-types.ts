@@ -1022,6 +1022,7 @@ export const IPC_CHANNELS = {
   ON_ACCOUNTS_CHANGE: 'ostler:on-accounts-change',
   LIST_ACCOUNT_CALENDARS: 'ostler:list-account-calendars',
   ADD_ACCOUNT_CALENDAR: 'ostler:add-account-calendar',
+  READ_ACCOUNT_CONTACTS: 'ostler:read-account-contacts',
 
   // Code workspace (embedded file browser/editor/command runner)
   CODE_LIST_DIRECTORY: 'ostler:code-list-directory',
@@ -2850,6 +2851,15 @@ export interface OstlerAPI {
   /** The calendars a connected account has, and which are already added. */
   listAccountCalendars(accountId: string): Promise<Result<AccountCalendarChoice[]>>
   addAccountCalendar(input: AddAccountCalendarInput): Promise<Result<OutsideCalendar>>
+  /** Reads a connected account's contacts for Import contacts, matched like a `.vcf` file. */
+  readAccountContacts(accountId: string): Promise<
+    Result<{
+      fileName: string
+      cards: { card: VCardContact; match: Contact | null }[]
+      skipped: number
+      tooManyCards: boolean
+    }>
+  >
 
   // --- Code workspace ---
   listCodeDirectory(

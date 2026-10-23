@@ -2,7 +2,9 @@ import { useEffect, useState } from 'react'
 import { contactSubtitle, type Contact } from '@shared/contacts'
 import type { VCardContact } from '@shared/vcard'
 import { t } from '@shared/i18n'
+import type { ConnectedAccount } from '@shared/ostler-api'
 import { Button, Checkbox, Dialog, Select, Spinner, useToast } from '../ui'
+import { accountName } from '../accounts/useAccountsWith'
 
 interface PreviewCard {
   card: VCardContact
@@ -16,14 +18,22 @@ interface PreviewCard {
  * Import contacts… (N6.5): asks for a `.vcf` file, then shows what it holds
  * before anything is saved. A card whose email matches an existing contact
  * is offered as an update to it, not a duplicate; each card can be left out.
+ *
+ * Import from an account… (integrations phase 2) passes `accounts`: the
+ * cards come from the chosen connected account instead, read in main, and
+ * the same preview and rules follow. Nothing is written to the account.
  */
 export function ImportContactsDialog({
   onClose,
-  onImported
+  onImported,
+  accounts
 }: {
   onClose: () => void
   onImported: () => void
+  /** Connected accounts with `contacts.read`; reads from the first unless one is picked. */
+  accounts?: ConnectedAccount[]
 }) {
+  const [accountId, setAccountId] = useState(accounts?.[0]?.id ?? null)
   const { toast } = useToast()
   const [preview, setPreview] = useState<{
     fileName: string
@@ -36,7 +46,11 @@ export function ImportContactsDialog({
 
   useEffect(() => {
     let cancelled = false
-    void window.ostlerAPI.readVCardFile().then((result) => {
+    setPreview(null)
+    setError(null)
+    void (
+      accountId ? window.ostlerAPI.readAccountContacts(accountId) : window.ostlerAPI.readVCardFile()
+    ).then((result) => {
       if (cancelled) return
       if (!result.ok) setError(result.error)
       else if (result.value === null) onClose()
@@ -53,8 +67,8 @@ export function ImportContactsDialog({
     return () => {
       cancelled = true
     }
-    // Asks for the file once, when the dialog opens.
-  }, [])
+    // Asks for the file once, when the dialog opens; an account is read again when another is picked.
+  }, [accountId])
 
   const change = (index: number, patch: Partial<PreviewCard>) =>
     setPreview((current) =>
@@ -89,7 +103,7 @@ export function ImportContactsDialog({
     onImported()
   }
 
-  if (!preview && !error) return null
+  if (!preview && !error && !accountId) return null
   return (
     <Dialog
       open
@@ -115,6 +129,20 @@ export function ImportContactsDialog({
         </>
       }
     >
+      {accounts && accounts.length > 1 && (
+        <Select
+          label={t('views:contacts.importAccount')}
+          options={accounts.map((account) => ({ value: account.id, label: accountName(account, t) }))}
+          value={accountId ?? ''}
+          disabled={saving}
+          onChange={(event) => setAccountId(event.target.value)}
+        />
+      )}
+      {accountId && !preview && !error && (
+        <p className="contact-import__note">
+          <Spinner size="sm" /> {t('views:contacts.importReading')}
+        </p>
+      )}
       {error && (
         <p className="contact-form__error" role="alert">
           {error}

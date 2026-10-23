@@ -1,8 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import {
   MAX_CALENDAR_NAME,
   type ChosenCalendarFile,
-  type ConnectedAccount,
   type OutsideCalendar
 } from '@shared/ostler-api'
 import { PROJECT_COLORS } from '@shared/project-colors'
@@ -13,6 +12,7 @@ import { Badge, Button, Dialog, TextField, useToast } from '../../../ui'
 import { ProjectColorPicker } from '../../../components/ProjectColorPicker'
 import { CalendarLinkDialog } from './CalendarLinkDialog'
 import { AccountCalendarDialog } from './AccountCalendarDialog'
+import { useAccountsWith } from '../../../accounts/useAccountsWith'
 import { SettingsGroup, useSettings } from '../settings-form'
 import './CalendarsGroup.css'
 
@@ -62,7 +62,7 @@ export function CalendarsGroup() {
   const [busy, setBusy] = useState<string | null>(null)
   const [linkDialog, setLinkDialog] = useState<{ replacing?: OutsideCalendar } | null>(null)
   const [fromAccount, setFromAccount] = useState(false)
-  const calendarAccounts = useCalendarAccounts()
+  const calendarAccounts = useAccountsWith('calendar.read')
 
   const changed = async <T,>(result: { ok: true; value: T } | { ok: false; error: string }) => {
     if (!result.ok) {
@@ -319,27 +319,6 @@ export function CalendarsGroup() {
       )}
     </SettingsGroup>
   )
-}
-
-/** Connected accounts that can read calendars; the button shows only when there is one. */
-function useCalendarAccounts(): ConnectedAccount[] {
-  const [accounts, setAccounts] = useState<ConnectedAccount[]>([])
-  useEffect(() => {
-    let current = true
-    const load = () =>
-      void window.ostlerAPI.listAccounts().then((result) => {
-        if (current && result.ok) {
-          setAccounts(result.value.filter((a) => a.capabilities.includes('calendar.read')))
-        }
-      })
-    load()
-    const off = window.ostlerAPI.onAccountsChange(load)
-    return () => {
-      current = false
-      off()
-    }
-  }, [])
-  return accounts
 }
 
 function RenameForm({

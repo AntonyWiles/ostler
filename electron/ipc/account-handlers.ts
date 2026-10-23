@@ -9,7 +9,24 @@ import {
 import type { ConnectedAccountsService } from '../services/accounts/connected-accounts-service'
 import { listAccountCalendars } from '../services/accounts/account-calendars'
 import type { OutsideCalendarService } from '../services/outside-calendar-service'
+import { readAccountContacts } from '../services/accounts/account-contacts'
+import { AccountCallError } from '../services/accounts/account-fetch'
+import type { ContactsService } from '../services/contacts-service'
+import { Refusal } from '@shared/refusal'
+import { t } from '@shared/i18n'
 import { handleIpc } from './handle-ipc'
+
+/** A failed call to the provider as words the person can act on. */
+async function readable<T>(work: () => Promise<T>): Promise<T> {
+  try {
+    return await work()
+  } catch (error) {
+    if (error instanceof AccountCallError) {
+      throw new Refusal(t(`errors:accounts.failure.${error.reason}`))
+    }
+    throw error
+  }
+}
 
 /**
  * Connected accounts (docs/plans/integrations/overview.md, phase 0): Settings ›
@@ -19,7 +36,14 @@ import { handleIpc } from './handle-ipc'
  */
 export function registerAccountHandlers(
   accounts: ConnectedAccountsService,
-  calendars: { service: OutsideCalendarService; changed(): void }
+  {
+    calendars,
+    contacts
+  }: {
+    calendars: { service: OutsideCalendarService; changed(): void }
+    /** Contacts (phase 2): the cards are matched by email, then imported as from a `.vcf`. */
+    contacts: () => ContactsService
+  }
 ): void {
   handleIpc(IPC_CHANNELS.LIST_ACCOUNTS, () => accounts.list())
   handleIpc(IPC_CHANNELS.LIST_ACCOUNT_PROVIDERS, () => accounts.providers())
@@ -42,10 +66,33 @@ export function registerAccountHandlers(
   // Calendars from accounts (phase 1): listed and read in main, added like a link.
   handleIpc(IPC_CHANNELS.LIST_ACCOUNT_CALENDARS, async (_event, accountId: string) => {
     const added = new Set(calendars.service.addedFromAccount(accountId))
-    return (await listAccountCalendars(accounts, accountId)).map((choice) => ({
+    return (await readable(() => listAccountCalendars(accounts, accountId))).map((choice) => ({
       ...choice,
       added: added.has(choice.remoteId)
     }))
+  })
+
+  // Contacts from accounts (phase 2): read in main, previewed and imported like a `.vcf`.
+  handleIpc(IPC_CHANNELS.READ_ACCOUNT_CONTACTS, async (_event, accountId: string) => {
+    const account = accounts.get(accountId)
+    if (!account.capabilities.includes('contacts.read')) {
+      throw new Refusal(t('errors:accounts.notAllowed'))
+    }
+    const read = await readable(() =>
+      readAccountContacts(accounts, accountId, {
+        mobile: t('views:contacts.phoneTypes.mobile'),
+        home: t('views:contacts.phoneTypes.home'),
+        work: t('views:contacts.phoneTypes.work'),
+        fax: t('views:contacts.phoneTypes.fax')
+      })
+    )
+    const matches = contacts().matchAllByEmail(read.cards.map((card) => card.emails))
+    return {
+      fileName: `${t(`settings:accounts.provider.${account.provider}`)} · ${account.label}`,
+      cards: read.cards.map((card, index) => ({ card, match: matches[index] })),
+      skipped: read.skipped,
+      tooManyCards: read.tooManyCards
+    }
   })
   handleIpc(IPC_CHANNELS.ADD_ACCOUNT_CALENDAR, async (_event, input: AddAccountCalendarInput) => {
     const calendar = await calendars.service.addAccountCalendar(input)

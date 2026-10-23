@@ -1060,6 +1060,8 @@ const api: OstlerAPI = {
   listAccountCalendars: (accountId) =>
     ipcRenderer.invoke(IPC_CHANNELS.LIST_ACCOUNT_CALENDARS, accountId),
   addAccountCalendar: (input) => ipcRenderer.invoke(IPC_CHANNELS.ADD_ACCOUNT_CALENDAR, input),
+  readAccountContacts: (accountId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.READ_ACCOUNT_CONTACTS, accountId),
 
   // --- Code workspace ---
   listCodeDirectory: (projectId, rootPath, relativePath) =>

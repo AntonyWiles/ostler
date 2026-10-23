@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import type { AccountCalendarChoice, ConnectedAccount, OutsideCalendar } from '@shared/ostler-api'
 import { t } from '@shared/i18n'
 import { Button, Dialog, Select } from '../../../ui'
+import { accountName } from '../../../accounts/useAccountsWith'
 
 /**
  * Add from an account… (integrations phase 1): pick a connected account that
@@ -74,7 +75,7 @@ export function AccountCalendarDialog({
             label={t('settings:calendars.accountLabel')}
             options={accounts.map((account) => ({
               value: account.id,
-              label: `${t(`settings:accounts.provider.${account.provider}`)} · ${account.label}`
+              label: accountName(account, t)
             }))}
             value={accountId}
             onChange={(event) => setAccountId(event.target.value)}

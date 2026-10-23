@@ -324,4 +324,53 @@ describe('the import preview (N6.5)', () => {
     )
     expect(onImported).toHaveBeenCalled()
   })
+
+  it('imports from a connected account with the same preview, reading the one picked', async () => {
+    const accounts = [
+      { id: 'g1', provider: 'google', label: 'ann@example.com' },
+      { id: 'm1', provider: 'microsoft', label: 'ann@work.example' }
+    ].map((account) => ({
+      ...account,
+      server: null,
+      capabilities: ['contacts.read'],
+      status: 'connected',
+      failure: null,
+      createdAt: 1,
+      lastUsedAt: null
+    })) as never
+    const readAccountContacts = vi.fn(async (accountId: string) => ({
+      ok: true as const,
+      value: {
+        fileName: accountId === 'g1' ? 'Google · ann@example.com' : 'Microsoft · ann@work.example',
+        cards: [
+          {
+            card: {
+              name: accountId === 'g1' ? 'Gina' : 'Mo',
+              organisation: '',
+              role: '',
+              phones: [],
+              emails: [],
+              website: '',
+              address: '',
+              notes: ''
+            },
+            match: null
+          }
+        ],
+        skipped: 0,
+        tooManyCards: false
+      }
+    }))
+    const readVCardFile = vi.fn()
+    installOstlerApi({ readAccountContacts, readVCardFile })
+    wrap(<ImportContactsDialog accounts={accounts} onClose={() => {}} onImported={() => {}} />)
+    expect(await screen.findByText(/From Google · ann@example\.com/)).toBeTruthy()
+    expect(screen.getByRole('checkbox', { name: /Gina/ })).toBeTruthy()
+    fireEvent.change(screen.getByRole('combobox', { name: 'Account' }), {
+      target: { value: 'm1' }
+    })
+    expect(await screen.findByRole('checkbox', { name: /Mo/ })).toBeTruthy()
+    expect(readAccountContacts).toHaveBeenLastCalledWith('m1')
+    expect(readVCardFile).not.toHaveBeenCalled()
+  })
 })

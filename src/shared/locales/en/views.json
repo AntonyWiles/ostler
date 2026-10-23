@@ -1525,7 +1525,10 @@
       "home": "Home",
       "work": "Work",
       "fax": "Fax"
-    }
+    },
+    "importFromAccount": "Import from an account…",
+    "importAccount": "Account",
+    "importReading": "Reading the account's contacts…"
   },
   "demoOffer": {
     "title": "Done with the demos?",

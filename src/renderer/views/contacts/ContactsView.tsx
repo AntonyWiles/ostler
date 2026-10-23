@@ -26,6 +26,7 @@ import {
 import { BookUser, Globe, Mail, Pencil, Phone, Plus, Trash2, Upload } from '../../ui/icons'
 import { ContactForm, inputOf, type ContactDraft } from '../../contacts/ContactForm'
 import { ImportContactsDialog } from '../../contacts/ImportContactsDialog'
+import { useAccountsWith } from '../../accounts/useAccountsWith'
 import { openContact, useContacts } from '../../contacts/useContacts'
 import '../../contacts/contacts.css'
 
@@ -42,7 +43,8 @@ export function ContactsView() {
   const [params, setParams] = useSearchParams()
   const [query, setQuery] = useState('')
   const [editing, setEditing] = useState<'new' | string | null>(null)
-  const [importing, setImporting] = useState(false)
+  const [importing, setImporting] = useState<'file' | 'account' | null>(null)
+  const contactAccounts = useAccountsWith('contacts.read')
   const selectedId = params.get('contact')
   const selected = contacts?.find((contact) => contact.id === selectedId) ?? null
   const shown = useMemo(
@@ -62,9 +64,14 @@ export function ContactsView() {
         subtitle={t('views:contacts.subtitle')}
         actions={
           <>
-            <Button variant="secondary" icon={Upload} onClick={() => setImporting(true)}>
+            <Button variant="secondary" icon={Upload} onClick={() => setImporting('file')}>
               {t('views:contacts.import')}
             </Button>
+            {contactAccounts.length > 0 && (
+              <Button variant="secondary" icon={Upload} onClick={() => setImporting('account')}>
+                {t('views:contacts.importFromAccount')}
+              </Button>
+            )}
             <Button variant="primary" icon={Plus} onClick={() => setEditing('new')}>
               {t('views:contacts.new')}
             </Button>
@@ -135,9 +142,10 @@ export function ContactsView() {
       </div>
       {importing && (
         <ImportContactsDialog
-          onClose={() => setImporting(false)}
+          accounts={importing === 'account' ? contactAccounts : undefined}
+          onClose={() => setImporting(null)}
           onImported={() => {
-            setImporting(false)
+            setImporting(null)
             void reload()
           }}
         />

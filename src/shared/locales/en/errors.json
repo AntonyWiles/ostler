@@ -931,6 +931,7 @@
       "tooBig": "The answer was too large",
       "cannotEncrypt": "Windows can't encrypt the account's sign-in here, so it wasn't saved.",
       "pasteAgain": "Connect this account again on this PC"
-    }
+    },
+    "notAllowed": "This account wasn't connected for that. Sign in again and turn it on."
   }
 }

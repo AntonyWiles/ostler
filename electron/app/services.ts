@@ -1229,8 +1229,8 @@ function registerHandlers(): void {
   }
   if (accountsService) {
     registerAccountHandlers(accountsService, {
-      service: outsideCalendarService,
-      changed: notifyCalendarsChanged
+      calendars: { service: outsideCalendarService, changed: notifyCalendarsChanged },
+      contacts: () => planningService.contacts
     })
   }
   registerUpdateHandlers(updateService)
