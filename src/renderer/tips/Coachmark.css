@@ -233,6 +233,15 @@
   animation: none;
 }
 
+/* A side panel's resize edge: the mark is its grip in the accent, not a box the panel's height. */
+:root .ui-drawer__resize[data-tip-mark][data-tip-mark]:not(:focus-visible) {
+  outline: none;
+}
+
+.ui-drawer__resize[data-tip-mark] .ui-drawer__grip {
+  background: var(--color-accent);
+}
+
 /* Where a drag can go: the same edge, dashed. */
 :root [data-tip-mark='drop'][data-tip-mark]:not(:focus-visible) {
   outline-style: dashed;
@@ -384,6 +393,9 @@
   }
   :root [data-tip-mark][data-tip-mark]:not(:focus-visible) {
     outline-color: Highlight;
+  }
+  .ui-drawer__resize[data-tip-mark] .ui-drawer__grip {
+    background: Highlight;
   }
   .ostler-tip-ghost {
     border-color: Highlight;

@@ -218,10 +218,12 @@ function DrawerLayer({
               aria-valuemax={maxWidth()}
               tabIndex={0}
               className="ui-drawer__resize"
+              // On the control, not the grip: a tip can't point at what is aria-hidden.
+              data-tour="drawer-resize"
               onKeyDown={onResizeKey}
               onPointerDown={onResizeStart}
             >
-              <span className="ui-drawer__grip" data-tour="drawer-resize" aria-hidden="true" />
+              <span className="ui-drawer__grip" aria-hidden="true" />
             </div>
           </div>
         </div>
