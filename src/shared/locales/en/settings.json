@@ -147,7 +147,7 @@
     "builtOpenSourcePackages": "{{brand}} is built with open source packages. Each is listed with its licence.",
     "licenceTexts": "Licence texts",
     "version": "Version",
-    "projectManagerKeepsData": "A project manager that keeps your data on this computer: no account, no cloud and no tracking. {{brand}} only reads your project folders. It changes one only when you accept an agent's changes or ask it to create a new project folder.",
+    "projectManagerKeepsData": "A project manager that keeps your data on this computer unless you choose to share it: no account needed and no tracking. {{brand}} only reads your project folders. It changes one only when you accept an agent's changes or ask it to create a new project folder.",
     "diagnostics": "Diagnostics",
     "copiesVersionsCountsEnd": "Copies versions, counts and the end of the log for a bug report. Your name, keys and tokens are removed, and project names are never included. Nothing is sent anywhere.",
     "looking": "Looking…",
