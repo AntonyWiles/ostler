@@ -20,6 +20,8 @@ export interface TipContent {
   body: () => string
   /** Lines from the tip to exactly what to click or drag, each with a word or two. */
   pointers?: readonly TipPointer[]
+  /** False: nothing is outlined, the card's arrow alone points (pointers keep their labels). */
+  outline?: false
 }
 
 export type TipTarget = string | (() => Element | null)
@@ -113,6 +115,8 @@ export const SAMPLE_TOUR: readonly TourStep[] = [
   {
     target: '[data-tour="project-header"]',
     side: 'bottom',
+    // The whole header row: an outline round it would only run through its buttons.
+    outline: false,
     title: () => t('onboarding:tips.tour.welcome.title'),
     body: () => t('onboarding:tips.tour.welcome.body')
   },
@@ -193,6 +197,8 @@ export const SAMPLE_TOUR: readonly TourStep[] = [
     target: widestTimelineBar,
     view: 'timeline',
     side: 'bottom',
+    // Bars are small and close together: the labels say which, an outline only crowds them.
+    outline: false,
     title: () => t('onboarding:tips.tour.timeline.title'),
     body: () => t('onboarding:tips.tour.timeline.body'),
     pointers: [
@@ -208,14 +214,10 @@ export const SAMPLE_TOUR: readonly TourStep[] = [
     target: '.ostler-workspace-view--milestones .milestone-card .ui-progress',
     view: 'milestones',
     side: 'right',
+    // The text says what the bar does: the arrow is enough.
+    outline: false,
     title: () => t('onboarding:tips.tour.milestones.title'),
-    body: () => t('onboarding:tips.tour.milestones.body'),
-    pointers: [
-      {
-        find: nth('.ostler-workspace-view--milestones .milestone-card .ui-progress'),
-        label: () => t('onboarding:tips.pointers.progress')
-      }
-    ]
+    body: () => t('onboarding:tips.tour.milestones.body')
   },
   {
     target: LIBRARY_ITEM,
@@ -282,6 +284,7 @@ export const SAMPLE_TOUR: readonly TourStep[] = [
 export const TOUR_INVITE: TipContent = {
   target: '[data-tour="project-header"]',
   side: 'bottom',
+  outline: false,
   title: () => t('onboarding:tips.invite.title'),
   body: () => t('onboarding:tips.invite.body', { count: SAMPLE_TOUR.length })
 }

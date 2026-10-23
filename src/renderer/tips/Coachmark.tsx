@@ -51,6 +51,8 @@ export interface CoachmarkProps {
   takeFocus?: boolean
   /** Highlights on exactly what to click or drag (`TipPointer`). */
   pointers?: readonly TipPointer[]
+  /** False: no outlines, on the target or on what the pointers name; their labels stay. */
+  outline?: false
 }
 
 function rectOf(element: Element) {
@@ -142,7 +144,8 @@ export function Coachmark({
   actions,
   footer,
   takeFocus = false,
-  pointers
+  pointers,
+  outline
 }: CoachmarkProps) {
   const titleId = useId()
   const bodyId = useId()
@@ -171,7 +174,7 @@ export function Coachmark({
           setMarks(nextMarks)
         }
       }
-      marked = applyMarks(marked, wanted)
+      marked = applyMarks(marked, outline === false ? new Map() : wanted)
       if (!target.isConnected) return
       setTargetLayer(layerFor(target))
       const next = rectOf(target)
@@ -189,7 +192,7 @@ export function Coachmark({
       window.removeEventListener('scroll', measure, true)
       clearMarks(marked)
     }
-  }, [target, pointers])
+  }, [target, pointers, outline])
 
   useLayoutEffect(() => {
     const panel = panelRef.current

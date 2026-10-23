@@ -306,6 +306,7 @@ export function TipsProvider({ children }: { children: ReactNode }) {
       <Coachmark
         target={showing.target}
         side={TOUR_INVITE.side}
+        outline={TOUR_INVITE.outline}
         eyebrow={t('onboarding:tips.tourEyebrow')}
         title={TOUR_INVITE.title()}
         body={TOUR_INVITE.body()}
@@ -356,6 +357,7 @@ export function TipsProvider({ children }: { children: ReactNode }) {
         target={showing.target}
         side={tip.side}
         pointers={tip.pointers}
+        outline={tip.outline}
         eyebrow={t('onboarding:tips.tipEyebrow')}
         title={tip.title()}
         body={tip.body()}
@@ -403,6 +405,7 @@ export function TipsProvider({ children }: { children: ReactNode }) {
         target={showing.target}
         side={step.side}
         pointers={step.pointers}
+        outline={step.outline}
         eyebrow={t('onboarding:tips.tourEyebrow')}
         title={step.title()}
         body={step.body()}
