@@ -78,6 +78,7 @@ describe('ProjectSettingsDialog › sections', () => {
       'Board',
       'Budget',
       'Folder and GitHub',
+      'Sharing',
       'Backup',
       'Check and repair',
       'Export and import',

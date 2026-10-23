@@ -139,6 +139,12 @@
     "couldNotSave": "Could not save the billing settings"
   },
   "newProjectWizard": {
+    "joinSharedProject": "Join a shared project",
+    "joinSharedProjectHint": "Someone shared a project with you: paste their invite, then choose the shared folder on this PC.",
+    "invite": "Invite",
+    "inviteHint": "Starts with ostler-invite. Paste all of it.",
+    "joinProject": "Join…",
+    "joinedProjectMissing": "The project was joined but isn't in the list yet. Look for it in Settings › Projects.",
     "close": "Close",
     "openProject": "Open project",
     "cancel": "Cancel",
@@ -305,11 +311,55 @@
       "board": "Board",
       "budget": "Budget",
       "folder": "Folder and GitHub",
+      "sharing": "Sharing",
       "backup": "Backup",
       "check": "Check and repair",
       "exportImport": "Export and import",
       "remove": "Remove"
     }
+  },
+  "projectSharing": {
+    "title": "Sharing",
+    "notSharedDescription": "Work on this project with other people, or on your other PCs, through a folder you already keep in sync with OneDrive, Dropbox, Google Drive or a network share. Everything {{brand}} writes there is encrypted.",
+    "shareThisProject": "Share this project",
+    "shareThisProjectDescription": "Choose an empty folder in your synced storage. {{brand}} copies an invite to the clipboard for you to send to the people you share with.",
+    "shareButton": "Share this project…",
+    "sharedTitle": "{{projectName}} is shared",
+    "sharedBody": "The invite is on the clipboard. Send it with the folder: anyone with both can open and change this project.",
+    "status": {
+      "up-to-date": "Up to date",
+      "catching-up": "Catching up",
+      "cannot-reach-folder": "Can't reach the folder",
+      "problems": "Some files couldn't be read"
+    },
+    "lastSynced": "Last synced {{when}}",
+    "neverSynced": "Not synced yet",
+    "syncNow": "Sync now",
+    "folder": "Shared folder",
+    "invite": "Invite",
+    "inviteDescription": "Anyone with the invite and the folder can open and change this project. Send it privately.",
+    "copyInvite": "Copy invite",
+    "inviteCopied": "Invite copied",
+    "waitingToSend_one": "{{count}} change waiting to be sent.",
+    "waitingToSend_other": "{{count}} changes waiting to be sent.",
+    "waitingToApply_one": "{{count}} change from someone else is waiting for something it needs.",
+    "waitingToApply_other": "{{count}} changes from others are waiting for something they need.",
+    "problemsTitle": "Some files in the shared folder couldn't be read",
+    "problem": {
+      "member": "A member file ({{reason}})",
+      "change": "A change file ({{reason}})",
+      "library": "A Library file ({{reason}})"
+    },
+    "members_one": "{{count}} member",
+    "members_other": "{{count}} members",
+    "membersList": "Members",
+    "thisPc": "This PC",
+    "joined": "Joined {{when}}",
+    "stopSharing": "Stop sharing",
+    "stopSharingOnThisPc": "Stop sharing on this PC",
+    "stopSharingDescription": "The project stays here with everything it has, and stops sending or receiving changes. The others keep their copy.",
+    "stopTitle": "Stop sharing {{projectName}} on this PC?",
+    "stopBody": "Nothing is deleted. Changes made here will no longer reach the others, and theirs will no longer arrive here."
   },
   "projectActions": {
     "rename": "Rename {{projectName}}",

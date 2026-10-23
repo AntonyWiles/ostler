@@ -252,4 +252,34 @@ describe('NewProjectWizard', () => {
       ostler.projects = []
     }
   })
+  it('joins a shared project from a pasted invite', async () => {
+    const joinShare = vi.fn(async () => ({
+      ok: true as const,
+      value: { projectId: 'shared-1', name: 'Garden' }
+    }))
+    installOstlerApi({
+      getNewProjectDefaults: async () => ({ ok: true, value: { colors: [] } as never }),
+      listProjectTemplates: async () => ({ ok: true, value: TEMPLATES }),
+      joinShare,
+      getProjects: async () => ({
+        ok: true,
+        value: [{ ...project(null), id: 'shared-1', name: 'Garden' }]
+      })
+    })
+    const onCreated = vi.fn()
+    render(<NewProjectWizard onClose={vi.fn()} onCreated={onCreated} onOpen={vi.fn()} />)
+
+    expect(screen.queryByRole('textbox', { name: 'Invite' })).toBeNull()
+    fireEvent.click(screen.getByRole('radio', { name: 'Join a shared project' }))
+    const join = screen.getByRole('button', { name: 'Join…' })
+    expect(join).toHaveProperty('disabled', true)
+    fireEvent.change(screen.getByRole('textbox', { name: 'Invite' }), {
+      target: { value: '  ostler-invite:1:abc  ' }
+    })
+    fireEvent.click(join)
+
+    await waitFor(() => expect(onCreated).toHaveBeenCalled())
+    expect(joinShare).toHaveBeenCalledWith('ostler-invite:1:abc')
+    expect(onCreated.mock.calls[0][0]).toMatchObject({ id: 'shared-1', name: 'Garden' })
+  })
 })

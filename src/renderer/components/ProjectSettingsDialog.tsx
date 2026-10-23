@@ -67,6 +67,7 @@ import { t } from '@shared/i18n'
 import { formatNumber } from '@shared/format'
 import { normalizeAgentLimits } from '@shared/agent-run-history'
 import type { ProjectBackupEntry, ProjectRemovalPurge } from '@shared/ostler-api'
+import { ProjectSharingPanel } from './ProjectSharingPanel'
 import { ProjectBackupPanel } from './project-care/ProjectBackupPanel'
 import { ProjectCheckPanel } from './project-care/ProjectCheckPanel'
 import { ProjectExportImportPanel } from './project-care/ProjectExportImportPanel'
@@ -96,6 +97,7 @@ export type ProjectSettingsSection =
   | 'board'
   | 'budget'
   | 'folder'
+  | 'sharing'
   | 'agents'
   | 'backup'
   | 'check'
@@ -277,6 +279,7 @@ export function ProjectSettingsDialog({
     'board',
     'budget',
     'folder',
+    'sharing',
     ...(features.agents ? (['agents'] as const) : []),
     ...CARE_SECTIONS
   ]
@@ -528,6 +531,8 @@ export function ProjectSettingsDialog({
             </Group>
           </>
         )
+      case 'sharing':
+        return <ProjectSharingPanel project={current} />
       case 'backup':
         return <ProjectBackupPanel project={current} />
       case 'check':

@@ -1,0 +1,245 @@
+import { useCallback, useEffect, useState } from 'react'
+import type { RendererProject, ShareState } from '@shared/ostler-api'
+import { formatDateTime } from '@shared/format'
+import { t } from '@shared/i18n'
+import { Badge, Button, InlineAlert, Skeleton, useConfirm, useToast } from '../ui'
+import { CareGroup, CareRow } from './project-care/CareRow'
+
+const STATUS_TONE = {
+  'up-to-date': 'success',
+  'catching-up': 'info',
+  'cannot-reach-folder': 'warning',
+  problems: 'danger'
+} as const
+
+/**
+ * Project settings › Sharing (docs/plans/integrations/shared-folder-sync.md, S9c):
+ * share the project through a folder people already sync, then see who is in
+ * it and how it stands. Before it is shared there is one button; the member
+ * list, invite and the rest appear only once it is. The invite never reaches
+ * this window: main copies it to the clipboard.
+ */
+export function ProjectSharingPanel({ project }: { project: RendererProject }) {
+  const { toast } = useToast()
+  const confirm = useConfirm()
+  const [state, setState] = useState<ShareState | null | undefined>(undefined)
+  const [busy, setBusy] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
+
+  const load = useCallback(async () => {
+    const result = await window.ostlerAPI.getShareState(project.id)
+    if (result.ok) setState(result.value)
+    else setError(result.error)
+  }, [project.id])
+
+  useEffect(() => {
+    void load()
+    return window.ostlerAPI.onProjectStateChange((update) => {
+      if (update.field === 'sharing' && update.projectId === project.id) void load()
+    })
+  }, [load, project.id])
+
+  /** Runs one action at a time, naming it so only its button spins. */
+  const run = async <T,>(
+    name: string,
+    action: () => Promise<{ ok: true; value: T } | { ok: false; error: string }>
+  ): Promise<{ value: T } | undefined> => {
+    setBusy(name)
+    setError(null)
+    try {
+      const result = await action()
+      if (!result.ok) {
+        setError(result.error)
+        return undefined
+      }
+      return { value: result.value }
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  const share = async () => {
+    const done = await run('share', () => window.ostlerAPI.shareProject(project.id))
+    if (!done?.value) return
+    setState(done.value)
+    toast({
+      title: t('projects:projectSharing.sharedTitle', { projectName: project.name }),
+      body: t('projects:projectSharing.sharedBody'),
+      tone: 'success'
+    })
+  }
+
+  const copyInvite = async () => {
+    const done = await run('invite', () => window.ostlerAPI.copyShareInvite(project.id))
+    if (done) toast({ title: t('projects:projectSharing.inviteCopied'), tone: 'success' })
+  }
+
+  const syncNow = async () => {
+    const done = await run('sync', () => window.ostlerAPI.syncShareNow(project.id))
+    if (done) setState(done.value)
+  }
+
+  const leave = async () => {
+    const ok = await confirm({
+      title: t('projects:projectSharing.stopTitle', { projectName: project.name }),
+      body: t('projects:projectSharing.stopBody'),
+      confirmLabel: t('projects:projectSharing.stopSharing'),
+      tone: 'danger'
+    })
+    if (!ok) return
+    const done = await run('leave', () => window.ostlerAPI.leaveShare(project.id))
+    if (done) await load()
+  }
+
+  const alert = error && (
+    <InlineAlert tone="danger" onDismiss={() => setError(null)}>
+      {error}
+    </InlineAlert>
+  )
+
+  if (state === undefined) {
+    return (
+      <CareGroup title={t('projects:projectSharing.title')}>
+        <div className="project-care-row">
+          <Skeleton lines={2} />
+        </div>
+      </CareGroup>
+    )
+  }
+
+  if (state === null) {
+    return (
+      <>
+        {alert}
+        <CareGroup
+          title={t('projects:projectSharing.title')}
+          description={t('projects:projectSharing.notSharedDescription')}
+        >
+          <CareRow
+            title={t('projects:projectSharing.shareThisProject')}
+            description={t('projects:projectSharing.shareThisProjectDescription')}
+            action={
+              <Button
+                variant="primary"
+                loading={busy === 'share'}
+                disabled={busy !== null}
+                onClick={() => void share()}
+              >
+                {t('projects:projectSharing.shareButton')}
+              </Button>
+            }
+          />
+        </CareGroup>
+      </>
+    )
+  }
+
+  return (
+    <>
+      {alert}
+      <CareGroup
+        title={t('projects:projectSharing.title')}
+        description={
+          <>
+            <Badge tone={STATUS_TONE[state.status]}>
+              {t(`projects:projectSharing.status.${state.status}`)}
+            </Badge>{' '}
+            {state.lastSyncedAt
+              ? t('projects:projectSharing.lastSynced', {
+                  when: formatDateTime(new Date(state.lastSyncedAt))
+                })
+              : t('projects:projectSharing.neverSynced')}
+          </>
+        }
+        actions={
+          <Button loading={busy === 'sync'} disabled={busy !== null} onClick={() => void syncNow()}>
+            {t('projects:projectSharing.syncNow')}
+          </Button>
+        }
+      >
+        <CareRow
+          title={t('projects:projectSharing.folder')}
+          description={<span title={state.folder}>{state.folder}</span>}
+          action={null}
+        />
+        <CareRow
+          title={t('projects:projectSharing.invite')}
+          description={t('projects:projectSharing.inviteDescription')}
+          action={
+            <Button
+              loading={busy === 'invite'}
+              disabled={busy !== null}
+              onClick={() => void copyInvite()}
+            >
+              {t('projects:projectSharing.copyInvite')}
+            </Button>
+          }
+        />
+        {(state.waitingToSend > 0 || state.waitingToApply > 0) && (
+          <div className="project-care-row">
+            <p className="project-care-muted">
+              {[
+                state.waitingToSend > 0 &&
+                  t('projects:projectSharing.waitingToSend', { count: state.waitingToSend }),
+                state.waitingToApply > 0 &&
+                  t('projects:projectSharing.waitingToApply', { count: state.waitingToApply })
+              ]
+                .filter(Boolean)
+                .join(' ')}
+            </p>
+          </div>
+        )}
+        {state.problems.length > 0 && (
+          <div className="project-care-row">
+            <InlineAlert tone="warning" title={t('projects:projectSharing.problemsTitle')}>
+              <ul aria-label={t('projects:projectSharing.problemsTitle')}>
+                {state.problems.map((problem, index) => (
+                  <li key={`${problem.kind}-${problem.reason}-${index}`}>
+                    {t(`projects:projectSharing.problem.${problem.kind}`, {
+                      reason: problem.reason
+                    })}
+                  </li>
+                ))}
+              </ul>
+            </InlineAlert>
+          </div>
+        )}
+      </CareGroup>
+
+      <CareGroup title={t('projects:projectSharing.members', { count: state.members.length })}>
+        <ul className="project-care-backups" aria-label={t('projects:projectSharing.membersList')}>
+          {state.members.map((member) => (
+            <li key={member.memberId} className="project-care-backup">
+              <div className="project-care-backup__when">
+                <span>{member.name}</span>
+                {member.isThisPc && <Badge>{t('projects:projectSharing.thisPc')}</Badge>}
+                <span className="project-care-backup__size">
+                  {t('projects:projectSharing.joined', {
+                    when: formatDateTime(new Date(member.joinedAt))
+                  })}
+                </span>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </CareGroup>
+
+      <CareGroup title={t('projects:projectSharing.stopSharing')}>
+        <CareRow
+          title={t('projects:projectSharing.stopSharingOnThisPc')}
+          description={t('projects:projectSharing.stopSharingDescription')}
+          action={
+            <Button
+              variant="danger"
+              loading={busy === 'leave'}
+              disabled={busy !== null}
+              onClick={() => void leave()}
+            >
+              {t('projects:projectSharing.stopSharing')}
+            </Button>
+          }
+        />
+      </CareGroup>
+    </>
+  )
+}

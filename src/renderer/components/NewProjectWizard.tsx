@@ -45,7 +45,7 @@ import { Trans } from '../i18n/Trans'
  * (README, .gitignore, `git init`) and a review of exactly what will be
  * written before anything touches the disk.
  */
-type Start = 'blank' | 'template' | 'sample' | 'import'
+type Start = 'blank' | 'template' | 'sample' | 'import' | 'join'
 type Place = 'ostler' | 'existing' | 'new'
 type Step = 'start' | 'template' | 'place' | 'details' | 'setup' | 'review' | 'done'
 
@@ -84,7 +84,7 @@ const GITIGNORE_OPTIONS: { value: NewProjectGitignoreTemplate; label: string }[]
 
 function stepsFor(start: Start, place: Place): Exclude<Step, 'done'>[] {
   // Import hands over to its own steps; the demo projects need no more answers.
-  if (start === 'import' || start === 'sample') return ['start']
+  if (start === 'import' || start === 'sample' || start === 'join') return ['start']
   const first: Exclude<Step, 'done'>[] = start === 'template' ? ['start', 'template'] : ['start']
   return [
     ...first,
@@ -154,6 +154,7 @@ export function NewProjectWizard({
   const [result, setResult] = useState<NewProjectResult | null>(null)
   const checkSeq = useRef(0)
   const [importing, setImporting] = useState(false)
+  const [invite, setInvite] = useState('')
 
   useEffect(() => {
     void (async () => {
@@ -238,13 +239,15 @@ export function NewProjectWizard({
     (place === 'existing' && existingPath.trim().length > 0) ||
     (place === 'new' && folderName.trim().length > 0 && check !== null && check.problem === null)
   const stepReady =
-    step === 'place'
-      ? placeReady
-      : step === 'details'
-        ? trimmedName.length > 0
-        : step === 'template'
-          ? chosenTemplate !== null
-          : true
+    step === 'start' && start === 'join'
+      ? invite.trim().length > 0
+      : step === 'place'
+        ? placeReady
+        : step === 'details'
+          ? trimmedName.length > 0
+          : step === 'template'
+            ? chosenTemplate !== null
+            : true
   const gitAvailable = defaults?.gitAvailable ?? true
   const identityMissing = gitAvailable && defaults?.gitIdentityConfigured === false
 
@@ -267,6 +270,34 @@ export function NewProjectWizard({
   const create = async () => {
     setBusy(true)
     setError(null)
+    // A shared project: main asks for the synced folder, adds the project and loads it.
+    if (start === 'join') {
+      const joined = await window.ostlerAPI.joinShare(invite.trim())
+      if (!joined.ok || joined.value === null) {
+        setBusy(false)
+        if (!joined.ok) setError(joined.error)
+        return
+      }
+      const list = await window.ostlerAPI.getProjects()
+      const project = list.ok
+        ? list.value.find((entry) => entry.id === joined.value?.projectId)
+        : undefined
+      setBusy(false)
+      if (!project) {
+        setError(t('projects:newProjectWizard.joinedProjectMissing'))
+        return
+      }
+      setResult({
+        project,
+        createdFiles: [],
+        gitInitialized: false,
+        committed: false,
+        warnings: []
+      })
+      setStep('done')
+      await onCreated(project)
+      return
+    }
     // Both demo projects come together, in Ostler only; the simple one opens.
     if (start === 'sample') {
       const demos = await addDemoProjects(projects)
@@ -349,9 +380,11 @@ export function NewProjectWizard({
         </Button>
       )}
       <Button variant="primary" loading={busy} disabled={busy || !stepReady} onClick={next}>
-        {isLastStep && start !== 'import'
-          ? t('projects:newProjectWizard.createProject')
-          : t('projects:newProjectWizard.next')}
+        {start === 'join'
+          ? t('projects:newProjectWizard.joinProject')
+          : isLastStep && start !== 'import'
+            ? t('projects:newProjectWizard.createProject')
+            : t('projects:newProjectWizard.next')}
       </Button>
     </>
   )
@@ -417,7 +450,25 @@ export function NewProjectWizard({
               checked={start === 'import'}
               onChange={() => setStart('import')}
             />
+            <Radio
+              name="new-project-start"
+              label={t('projects:newProjectWizard.joinSharedProject')}
+              hint={t('projects:newProjectWizard.joinSharedProjectHint')}
+              checked={start === 'join'}
+              onChange={() => setStart('join')}
+            />
           </RadioGroup>
+        )}
+
+        {step === 'start' && start === 'join' && (
+          <TextArea
+            label={t('projects:newProjectWizard.invite')}
+            hint={t('projects:newProjectWizard.inviteHint')}
+            value={invite}
+            rows={2}
+            spellCheck={false}
+            onChange={(event) => setInvite(event.target.value)}
+          />
         )}
 
         {step === 'template' && (

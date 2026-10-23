@@ -1,4 +1,5 @@
-import { clipboard, dialog, type BrowserWindow } from 'electron'
+import { dialog, type BrowserWindow } from 'electron'
+import { copyText } from '../app/clipboard'
 import * as path from 'path'
 import { IPC_CHANNELS, type JoinShareResult } from '@shared/ostler-api'
 import { t } from '@shared/i18n'
@@ -67,14 +68,14 @@ export function registerSharingHandlers({
     if (!folder) return null
     await syncService.share(projectId, folder).catch(refuse)
     const invite = syncService.invite(projectId)
-    if (invite) clipboard.writeText(invite)
+    if (invite) copyText(invite)
     return syncService.stateOf(projectId)
   })
 
   handleIpc(IPC_CHANNELS.COPY_SHARE_INVITE, (_event, projectId: string) => {
     const invite = syncService.invite(projectId)
     if (!invite) throw new Error(t('errors:sharing.notShared'))
-    clipboard.writeText(invite)
+    copyText(invite)
   })
 
   handleIpc(

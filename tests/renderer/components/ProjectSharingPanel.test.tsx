@@ -1,0 +1,97 @@
+// @vitest-environment jsdom
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { describe, expect, it, vi } from 'vitest'
+import type { RendererProject, ShareState } from '@shared/ostler-api'
+import { ProjectSharingPanel } from '@renderer/components/ProjectSharingPanel'
+import { ConfirmProvider, ToastProvider } from '@renderer/ui'
+import { installOstlerApi } from '../fixtures/ostler-api'
+
+const project: RendererProject = {
+  id: 'p1',
+  name: 'Garden',
+  path: null,
+  color: '#3b82f6',
+  enabled: true,
+  customIgnorePatterns: [],
+  notes: '',
+  tags: [],
+  addedAt: 0,
+  lastActivity: null,
+  hasAutomationToken: false,
+  aiProfile: 'auto'
+}
+
+const shared: ShareState = {
+  projectId: 'p1',
+  status: 'up-to-date',
+  folder: 'C:\\Users\\ann\\OneDrive\\Garden',
+  members: [
+    { memberId: 'm1', name: 'Ann', isThisPc: true, joinedAt: 1 },
+    { memberId: 'm2', name: 'Ben', isThisPc: false, joinedAt: 2 }
+  ],
+  lastSyncedAt: 1_700_000_000_000,
+  waitingToSend: 2,
+  waitingToApply: 0,
+  problems: [{ kind: 'change', reason: 'bad-signature' }]
+}
+
+const renderPanel = () =>
+  render(
+    <ToastProvider>
+      <ConfirmProvider>
+        <ProjectSharingPanel project={project} />
+      </ConfirmProvider>
+    </ToastProvider>
+  )
+
+describe('Project settings › Sharing', () => {
+  it('offers only the share button while the project is not shared', async () => {
+    const shareProject = vi.fn(async () => ({ ok: true as const, value: shared }))
+    installOstlerApi({
+      getShareState: async () => ({ ok: true, value: null }),
+      shareProject
+    })
+    renderPanel()
+    const button = await screen.findByRole('button', { name: 'Share this project…' })
+    expect(screen.queryByRole('button', { name: 'Copy invite' })).toBeNull()
+
+    fireEvent.click(button)
+    await waitFor(() => expect(shareProject).toHaveBeenCalledWith('p1'))
+    expect(await screen.findByRole('button', { name: 'Copy invite' })).toBeInTheDocument()
+  })
+
+  it('shows members, waiting changes and problems once shared, and copies the invite in main', async () => {
+    const copyShareInvite = vi.fn(async () => ({ ok: true as const, value: undefined }))
+    installOstlerApi({
+      getShareState: async () => ({ ok: true, value: shared }),
+      copyShareInvite
+    })
+    renderPanel()
+    expect(await screen.findByText('Up to date')).toBeInTheDocument()
+    const members = screen.getByRole('list', { name: 'Members' })
+    expect(members).toHaveTextContent('Ann')
+    expect(members).toHaveTextContent('This PC')
+    expect(members).toHaveTextContent('Ben')
+    expect(screen.getByText('2 changes waiting to be sent.')).toBeInTheDocument()
+    expect(screen.getByText('A change file (bad-signature)')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Copy invite' }))
+    await waitFor(() => expect(copyShareInvite).toHaveBeenCalledWith('p1'))
+  })
+
+  it('asks before stopping sharing on this PC', async () => {
+    const leaveShare = vi.fn(async () => ({ ok: true as const, value: undefined }))
+    installOstlerApi({
+      getShareState: async () => ({ ok: true, value: shared }),
+      leaveShare
+    })
+    renderPanel()
+    fireEvent.click(await screen.findByRole('button', { name: 'Stop sharing' }))
+    const dialog = await screen.findByRole('alertdialog', {
+      name: 'Stop sharing Garden on this PC?'
+    })
+    expect(leaveShare).not.toHaveBeenCalled()
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Stop sharing' }))
+    await waitFor(() => expect(leaveShare).toHaveBeenCalledWith('p1'))
+  })
+})
