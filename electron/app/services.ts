@@ -47,7 +47,7 @@ import { DaysOffService } from '../services/days-off-service'
 import { registerDaysOffHandlers } from '../ipc/days-off-handlers'
 import { OutsideCalendarService } from '../services/outside-calendar-service'
 import { readCalendarFile, registerOutsideCalendarHandlers } from '../ipc/outside-calendar-handlers'
-import { fetchCalendarLink } from '../services/calendar-link-fetch'
+import { CalendarLinkError, fetchCalendarLink } from '../services/calendar-link-fetch'
 import { CalendarLinkSchedule } from '../services/calendar-link-schedule'
 import { decryptApiKey, encryptApiKey } from '../safe-storage'
 import { AIPlanningService } from '../services/ai-planning-service'
@@ -73,6 +73,8 @@ import { registerBackupHandlers } from '../ipc/backup-handlers'
 import { registerSharingHandlers } from '../ipc/sharing-handlers'
 import { registerAccountHandlers } from '../ipc/account-handlers'
 import { ConnectedAccountsService } from '../services/accounts/connected-accounts-service'
+import { accountCalendarIcs } from '../services/accounts/account-calendars'
+import { AccountCallError } from '../services/accounts/account-fetch'
 import { openExternalUrl } from './security'
 import { SyncService } from '../services/sync/sync-service'
 import { registerProjectCareHandlers } from '../ipc/project-care-handlers'
@@ -1225,7 +1227,12 @@ function registerHandlers(): void {
       getMainWindow: dialogParent
     })
   }
-  if (accountsService) registerAccountHandlers(accountsService)
+  if (accountsService) {
+    registerAccountHandlers(accountsService, {
+      service: outsideCalendarService,
+      changed: notifyCalendarsChanged
+    })
+  }
   registerUpdateHandlers(updateService)
   registerCodeWorkspaceHandlers({
     assertWorkspaceRoot: assertCodeWorkspaceRoot,
@@ -1906,7 +1913,29 @@ export async function createAppServices(dir: string): Promise<AppServices> {
     fetchLink: (link, conditions) =>
       fetchCalendarLink(link, conditions, { userAgent: BRAND.fullName }),
     // Showing a hidden link fetches it at once; the Calendar reads again when it is in.
-    onShownFetched: notifyCalendarsChanged
+    onShownFetched: notifyCalendarsChanged,
+    // Calendars from connected accounts (integrations phase 1), read through the account.
+    accountCalendarText: async (accountId, remoteId, from, to) => {
+      if (!accountsService) throw new CalendarLinkError('signInAgain')
+      try {
+        return await accountCalendarIcs(accountsService, accountId, remoteId, from, to)
+      } catch (error) {
+        if (!(error instanceof AccountCallError)) throw new CalendarLinkError('unreachable')
+        throw new CalendarLinkError(
+          error.reason === 'expired'
+            ? 'signInAgain'
+            : error.reason === 'cannotEncrypt'
+              ? 'server'
+              : error.reason
+        )
+      }
+    },
+    accountLabel: (accountId) => {
+      const account = accountsService?.list().find((entry) => entry.id === accountId)
+      return account
+        ? `${t(`settings:accounts.provider.${account.provider}`)} · ${account.label}`
+        : null
+    }
   })
   calendarLinkSchedule = new CalendarLinkSchedule({
     hasLinks: () => outsideCalendarService.hasLinks(),

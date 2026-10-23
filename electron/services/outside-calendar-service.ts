@@ -3,6 +3,7 @@ import { v4 as uuidv4 } from 'uuid'
 import {
   MAX_CALENDAR_NAME,
   MAX_EVENTS_RANGE_DAYS,
+  type AddAccountCalendarInput,
   type AddCalendarLinkInput,
   type AddCalendarTextInput,
   type CalendarLinkFailure,
@@ -53,11 +54,23 @@ export interface OutsideCalendarServiceDependencies {
    * and Settings read again (`update` itself answers before it finishes).
    */
   onShownFetched?(): void
+  /**
+   * Account calendars (integrations phase 1): one calendar's events from
+   * `from` to `to` as iCalendar text. A failure is a `CalendarLinkError`
+   * with its reason (`signInAgain` when the account must sign in again).
+   */
+  accountCalendarText?(accountId: string, remoteId: string, from: Date, to: Date): Promise<string>
+  /** What Settings shows for the account: "Google · ann@example.com". */
+  accountLabel?(accountId: string): string | null
 }
+
+/** Days an account calendar keeps before and after today. */
+const ACCOUNT_PAST_DAYS = 60
+const ACCOUNT_FUTURE_DAYS = 365
 
 /** A calendar as callers see it: its stored time zones and link stay inside. */
 function shown(calendar: StoredCalendar): OutsideCalendar {
-  const { timeZones, linkSecret, etag, lastModified, ...rest } = calendar
+  const { timeZones, linkSecret, etag, lastModified, accountCalendar, ...rest } = calendar
   return rest
 }
 
@@ -135,7 +148,7 @@ export class OutsideCalendarService {
   /** Reads the calendar's file again and replaces its events. */
   reload(id: string): OutsideCalendar {
     const calendar = this.require(id)
-    if (calendar.kind === 'link') throw new Refusal(t('errors:calendarLinks.useRefresh'))
+    if (calendar.kind !== 'file') throw new Refusal(t('errors:calendarLinks.useRefresh'))
     if (!calendar.path) throw new Error(t('errors:outsideCalendars.noFile'))
     return this.replace(calendar, this.deps.readFile(calendar.path))
   }
@@ -143,7 +156,7 @@ export class OutsideCalendarService {
   /** Replaces a calendar's events from new `.ics` text. */
   replaceText(id: string, text: string): OutsideCalendar {
     const calendar = this.require(id)
-    if (calendar.kind === 'link') throw new Refusal(t('errors:calendarLinks.useRefresh'))
+    if (calendar.kind !== 'file') throw new Refusal(t('errors:calendarLinks.useRefresh'))
     return this.replace(calendar, text)
   }
 
@@ -190,6 +203,72 @@ export class OutsideCalendarService {
   }
 
   /**
+   * Adds a calendar from a connected account (integrations phase 1): reads
+   * its events once and adds it only if that worked. The same account
+   * calendar can be added once.
+   */
+  async addAccountCalendar(input: AddAccountCalendarInput): Promise<OutsideCalendar> {
+    const name = this.name(input?.name)
+    const color = input?.color === undefined ? this.nextColor() : this.color(input.color)
+    if (typeof input?.accountId !== 'string' || typeof input?.remoteId !== 'string') {
+      throw new Refusal(t('errors:outsideCalendars.notFound'))
+    }
+    if (this.addedFromAccount(input.accountId).includes(input.remoteId)) {
+      throw new Refusal(t('errors:outsideCalendars.alreadyAdded'))
+    }
+    const text = await this.enqueue(async () => {
+      try {
+        return await this.accountText(input.accountId, input.remoteId)
+      } catch (error) {
+        throw new Refusal(
+          calendarLinkFailureText(
+            error instanceof CalendarLinkError ? error.reason : 'unreachable'
+          )
+        )
+      }
+    })
+    const read = this.readFetched(text)
+    const now = this.now()
+    const calendar: StoredCalendar = {
+      id: uuidv4(),
+      name,
+      color,
+      kind: 'account',
+      path: null,
+      hidden: false,
+      loadedAt: now,
+      readCount: read.readCount,
+      skippedCount: read.skippedCount,
+      shownOnceCount: read.shownOnceCount,
+      createdAt: now,
+      updatedAt: now,
+      timeZones: read.timeZones,
+      linkSecret: null,
+      linkShown: this.deps.accountLabel?.(input.accountId) ?? null,
+      etag: null,
+      lastModified: null,
+      fetchedAt: now,
+      failedAt: null,
+      failure: null,
+      accountId: input.accountId,
+      accountCalendar: input.remoteId
+    }
+    this.db.transaction(() => {
+      this.repository.insert(calendar)
+      this.repository.replaceEvents(calendar.id, this.withBounds(read))
+    })()
+    return shown(calendar)
+  }
+
+  /** The provider ids of an account's calendars already added here. */
+  addedFromAccount(accountId: string): string[] {
+    return this.repository
+      .list()
+      .filter((calendar) => calendar.kind === 'account' && calendar.accountId === accountId)
+      .map((calendar) => calendar.accountCalendar ?? '')
+  }
+
+  /**
    * Replaces a link calendar's address. The new one is fetched first and
    * kept only if it works; the old link and events stay otherwise.
    */
@@ -223,7 +302,7 @@ export class OutsideCalendarService {
    * calendar is shared.
    */
   refresh(id: string): Promise<OutsideCalendar> {
-    const calendar = this.requireLink(id)
+    const calendar = this.requireFetched(id)
     const waiting = this.pending.get(calendar.id)
     if (waiting) return waiting
     const run = this.enqueue(() => this.refreshNow(calendar.id)).finally(() =>
@@ -238,7 +317,7 @@ export class OutsideCalendarService {
    * nothing. A hidden link is paused until it is shown again.
    */
   hasLinks(): boolean {
-    return this.repository.list().some((calendar) => calendar.kind === 'link' && !calendar.hidden)
+    return this.repository.list().some((calendar) => calendar.kind !== 'file' && !calendar.hidden)
   }
 
   /**
@@ -249,7 +328,7 @@ export class OutsideCalendarService {
   async refreshLinks(): Promise<number> {
     let count = 0
     for (const calendar of this.repository.list()) {
-      if (calendar.kind !== 'link') continue
+      if (calendar.kind === 'file') continue
       const latest = this.repository.get(calendar.id)
       if (!latest || latest.removed || latest.hidden) continue
       try {
@@ -273,7 +352,7 @@ export class OutsideCalendarService {
     }
     this.repository.update(next)
     // A hidden link was not fetched; showing it fetches it at once, then hourly as before.
-    if (current.kind === 'link' && current.hidden && !next.hidden) this.fetchShown(id)
+    if (current.kind !== 'file' && current.hidden && !next.hidden) this.fetchShown(id)
     return shown(next)
   }
 
@@ -374,7 +453,8 @@ export class OutsideCalendarService {
 
   private async refreshNow(id: string): Promise<OutsideCalendar> {
     // Read again: it may have changed or gone while it waited its turn.
-    const calendar = this.requireLink(id)
+    const calendar = this.requireFetched(id)
+    if (calendar.kind === 'account') return this.refreshAccount(calendar)
     let link: string
     try {
       if (!calendar.linkSecret) throw new Error('No link stored')
@@ -415,6 +495,52 @@ export class OutsideCalendarService {
         failure: null
       },
       read
+    )
+  }
+
+  /** Reads an account calendar's events again; a failure keeps the last ones. */
+  private async refreshAccount(calendar: StoredCalendar): Promise<OutsideCalendar> {
+    let text: string
+    try {
+      if (!calendar.accountId || !calendar.accountCalendar) {
+        throw new CalendarLinkError('signInAgain')
+      }
+      text = await this.accountText(calendar.accountId, calendar.accountCalendar)
+    } catch (error) {
+      return this.failed(
+        this.requireFetched(calendar.id),
+        error instanceof CalendarLinkError ? error.reason : 'unreachable'
+      )
+    }
+    const latest = this.requireFetched(calendar.id)
+    let read: IcsCalendarRead
+    try {
+      read = this.read(text)
+    } catch {
+      return this.failed(latest, 'notCalendar')
+    }
+    return this.store(
+      {
+        ...latest,
+        linkShown: this.deps.accountLabel?.(calendar.accountId ?? '') ?? latest.linkShown,
+        fetchedAt: this.now(),
+        failedAt: null,
+        failure: null
+      },
+      read
+    )
+  }
+
+  private accountText(accountId: string, remoteId: string): Promise<string> {
+    if (!this.deps.accountCalendarText) {
+      return Promise.reject(new CalendarLinkError('signInAgain'))
+    }
+    const now = this.now()
+    return this.deps.accountCalendarText(
+      accountId,
+      remoteId,
+      new Date(now - ACCOUNT_PAST_DAYS * DAY_MS),
+      new Date(now + ACCOUNT_FUTURE_DAYS * DAY_MS)
     )
   }
 
@@ -497,6 +623,13 @@ export class OutsideCalendarService {
   private requireLink(id: string): StoredCalendar {
     const calendar = this.require(id)
     if (calendar.kind !== 'link') throw new Refusal(t('errors:calendarLinks.notLink'))
+    return calendar
+  }
+
+  /** A calendar Ostler fetches on its schedule: a link or an account calendar. */
+  private requireFetched(id: string): StoredCalendar {
+    const calendar = this.require(id)
+    if (calendar.kind === 'file') throw new Refusal(t('errors:calendarLinks.notLink'))
     return calendar
   }
 

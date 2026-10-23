@@ -1057,6 +1057,9 @@ const api: OstlerAPI = {
   disconnectAccount: (id) => ipcRenderer.invoke(IPC_CHANNELS.DISCONNECT_ACCOUNT, id),
   setAccountApp: (input) => ipcRenderer.invoke(IPC_CHANNELS.SET_ACCOUNT_APP, input),
   removeAccountApp: (provider) => ipcRenderer.invoke(IPC_CHANNELS.REMOVE_ACCOUNT_APP, provider),
+  listAccountCalendars: (accountId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.LIST_ACCOUNT_CALENDARS, accountId),
+  addAccountCalendar: (input) => ipcRenderer.invoke(IPC_CHANNELS.ADD_ACCOUNT_CALENDAR, input),
 
   // --- Code workspace ---
   listCodeDirectory: (projectId, rootPath, relativePath) =>

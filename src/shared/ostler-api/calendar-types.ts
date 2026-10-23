@@ -37,9 +37,11 @@ export interface OutsideCalendar {
   /** Why the last try failed, or null when it worked. */
   failure?: CalendarLinkFailure | null
   failedAt?: number | null
+  /** `account` (integrations phase 1): the connected account it is read from. */
+  accountId?: string | null
 }
 
-export type OutsideCalendarKind = 'file' | 'link'
+export type OutsideCalendarKind = 'file' | 'link' | 'account'
 
 /**
  * Why fetching a calendar link failed, shown in plain words. Never carries
@@ -64,6 +66,7 @@ export type CalendarLinkFailure =
   | 'notHttps'
   | 'redirects'
   | 'pasteAgain'
+  | 'signInAgain'
 
 export interface AddCalendarLinkInput {
   /** An `https://` or `webcal://` address. A secret: never returned. */
@@ -172,6 +175,26 @@ export interface StoredCalendar extends OutsideCalendar {
   linkSecret?: string | null
   etag?: string | null
   lastModified?: string | null
+  /** An account calendar's id at its provider (a CalDAV calendar's address). Main only. */
+  accountCalendar?: string | null
+}
+
+/** A calendar a connected account has, as Add from an account lists it. */
+export interface AccountCalendarChoice {
+  /** The provider's id for it; passed back to add it. */
+  remoteId: string
+  name: string
+  /** `#rrggbb` when the provider says, else null. */
+  color: string | null
+  /** Already added here. */
+  added: boolean
+}
+
+export interface AddAccountCalendarInput {
+  accountId: string
+  remoteId: string
+  name: string
+  color?: string
 }
 
 /** The longest name a calendar may have. */

@@ -203,6 +203,28 @@ describe('outside calendar events in the Calendar (N3.3a)', () => {
     })
     expect(takePendingEventTask()).toBeNull()
   })
+
+  it('offers Join for an online meeting, and opens only its link', async () => {
+    setup([
+      occurrence('m1', '2026-10-09', {
+        title: 'Weekly sync',
+        description: 'Agenda first.\nhttps://teams.microsoft.com/l/meetup-join/abc123'
+      }),
+      occurrence('n1', '2026-10-10', { title: 'Lunch', description: 'https://example.com/menu' })
+    ])
+    const openExternalLink = vi.fn(async () => ({ ok: true as const, value: undefined }))
+    window.ostlerAPI.openExternalLink = openExternalLink
+    await screen.findByRole('button', { name: /^Weekly sync, event,/ })
+    act(() => eventButton('Weekly sync').click())
+    const card = await screen.findByRole('dialog', { name: 'Weekly sync' })
+    act(() => within(card).getByRole('button', { name: 'Join Weekly sync online' }).click())
+    expect(openExternalLink).toHaveBeenCalledWith(
+      'https://teams.microsoft.com/l/meetup-join/abc123'
+    )
+    act(() => eventButton('Lunch').click())
+    const lunch = await screen.findByRole('dialog', { name: 'Lunch' })
+    expect(within(lunch).queryByRole('button', { name: /^Join/ })).toBeNull()
+  })
 })
 
 describe('Home’s strip of today’s events (N3.3a)', () => {

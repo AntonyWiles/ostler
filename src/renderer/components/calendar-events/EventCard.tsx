@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import type { CalendarOccurrence } from '@shared/ostler-api'
 import { formatIsoDate } from '@shared/dates'
+import { meetingLink } from '@shared/calendar/meeting-link'
 import { t } from '@shared/i18n'
 import { useCalendars } from '../../context/CalendarsContext'
 import { useProjectList } from '../../context/OstlerContext'
@@ -71,6 +72,7 @@ export function EventCard({
   const { byId } = useCalendars()
   const projects = useProjectList().filter((project) => project.enabled)
   const calendar = byId.get(occurrence.calendarId)
+  const join = meetingLink(occurrence.location ?? '', occurrence.description ?? '')
   const [picking, setPicking] = useState(false)
   const [target, setTarget] = useState(
     projectId && projects.some((project) => project.id === projectId)
@@ -133,6 +135,16 @@ export function EventCard({
         </div>
       ) : (
         <div className="calendar-event-card__actions">
+          {join && (
+            <Button
+              size="sm"
+              variant="primary"
+              aria-label={t('views:calendarEvents.joinLabel', { title: occurrence.title })}
+              onClick={() => void window.ostlerAPI.openExternalLink(join)}
+            >
+              {t('views:calendarEvents.join')}
+            </Button>
+          )}
           <Button
             size="sm"
             icon={Plus}

@@ -383,7 +383,19 @@
     "linkReplaced": "Replaced the link for {{name}}",
     "summaryNone": "None yet",
     "summary_one": "{{count}} calendar",
-    "summary_other": "{{count}} calendars"
+    "summary_other": "{{count}} calendars",
+    "fromAccount": "Add from an account…",
+    "accountTitle": "Add a calendar from an account",
+    "accountDescription": "Its events show read-only beside your tasks and update on the same schedule as calendar links.",
+    "accountLabel": "Account",
+    "accountLoading": "Reading the account's calendars…",
+    "accountNone": "This account has no calendars.",
+    "accountList": "The account's calendars",
+    "accountAdd": "Add",
+    "accountAddLabel": "Add {{name}}",
+    "accountAdded": "Added",
+    "accountPrivacy": "{{brand}} reads events from 60 days ago to a year ahead, straight from the provider, and keeps them on this computer only.",
+    "addedFromAccount": "Added {{name}}: {{counts}}"
   },
   "daysOff": {
     "title": "Days off",

@@ -220,7 +220,9 @@ import type {
   CalendarOccurrence,
   ChosenCalendarFile,
   OutsideCalendar,
-  UpdateCalendarInput
+  UpdateCalendarInput,
+  AccountCalendarChoice,
+  AddAccountCalendarInput
 } from './calendar-types'
 import type {
   CreatePlanningFieldInput,
@@ -1018,6 +1020,8 @@ export const IPC_CHANNELS = {
   SET_ACCOUNT_APP: 'ostler:set-account-app',
   REMOVE_ACCOUNT_APP: 'ostler:remove-account-app',
   ON_ACCOUNTS_CHANGE: 'ostler:on-accounts-change',
+  LIST_ACCOUNT_CALENDARS: 'ostler:list-account-calendars',
+  ADD_ACCOUNT_CALENDAR: 'ostler:add-account-calendar',
 
   // Code workspace (embedded file browser/editor/command runner)
   CODE_LIST_DIRECTORY: 'ostler:code-list-directory',
@@ -2843,6 +2847,9 @@ export interface OstlerAPI {
   setAccountApp(input: AccountAppInput): Promise<Result<AccountProviderInfo[]>>
   removeAccountApp(provider: AccountProvider): Promise<Result<AccountProviderInfo[]>>
   onAccountsChange(callback: () => void): () => void
+  /** The calendars a connected account has, and which are already added. */
+  listAccountCalendars(accountId: string): Promise<Result<AccountCalendarChoice[]>>
+  addAccountCalendar(input: AddAccountCalendarInput): Promise<Result<OutsideCalendar>>
 
   // --- Code workspace ---
   listCodeDirectory(

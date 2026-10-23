@@ -285,7 +285,9 @@
     "next": "next: {{line}}",
     "allDone": "all over for today",
     "stripLabel": "Today's events",
-    "printEvents": "Events"
+    "printEvents": "Events",
+    "join": "Join meeting",
+    "joinLabel": "Join {{title}} online"
   },
   "calendarView": {
     "today": "Today",

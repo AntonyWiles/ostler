@@ -1,7 +1,8 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
   MAX_CALENDAR_NAME,
   type ChosenCalendarFile,
+  type ConnectedAccount,
   type OutsideCalendar
 } from '@shared/ostler-api'
 import { PROJECT_COLORS } from '@shared/project-colors'
@@ -11,6 +12,7 @@ import { useCalendars } from '../../../context/CalendarsContext'
 import { Badge, Button, Dialog, TextField, useToast } from '../../../ui'
 import { ProjectColorPicker } from '../../../components/ProjectColorPicker'
 import { CalendarLinkDialog } from './CalendarLinkDialog'
+import { AccountCalendarDialog } from './AccountCalendarDialog'
 import { SettingsGroup, useSettings } from '../settings-form'
 import './CalendarsGroup.css'
 
@@ -59,6 +61,8 @@ export function CalendarsGroup() {
   const [renaming, setRenaming] = useState<string | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
   const [linkDialog, setLinkDialog] = useState<{ replacing?: OutsideCalendar } | null>(null)
+  const [fromAccount, setFromAccount] = useState(false)
+  const calendarAccounts = useCalendarAccounts()
 
   const changed = async <T,>(result: { ok: true; value: T } | { ok: false; error: string }) => {
     if (!result.ok) {
@@ -84,7 +88,7 @@ export function CalendarsGroup() {
   const reload = async (calendar: OutsideCalendar) => {
     setBusy(calendar.id)
     await changed(
-      await (calendar.kind === 'link'
+      await (calendar.kind !== 'file'
         ? window.ostlerAPI.refreshCalendarLink(calendar.id)
         : window.ostlerAPI.reloadOutsideCalendar(calendar.id))
     )
@@ -118,6 +122,11 @@ export function CalendarsGroup() {
           <Button size="sm" onClick={() => setLinkDialog({})}>
             {t('settings:calendars.subscribeLink')}
           </Button>
+          {calendarAccounts.length > 0 && (
+            <Button size="sm" onClick={() => setFromAccount(true)}>
+              {t('settings:calendars.fromAccount')}
+            </Button>
+          )}
         </>
       }
     >
@@ -154,16 +163,16 @@ export function CalendarsGroup() {
                   <span className="ostler-settings-person-capacity">
                     {calendarCounts(calendar)}
                     {' · '}
-                    {calendar.kind === 'link'
+                    {calendar.kind !== 'file'
                       ? linkUpdatedText(calendar)
                       : t('settings:calendars.loaded', {
                           when: formatDateTime(calendar.loadedAt)
                         })}
                   </span>
-                  {calendar.kind === 'link' && calendar.linkShown && (
+                  {calendar.kind !== 'file' && calendar.linkShown && (
                     <span className="ostler-calendars__path">{calendar.linkShown}</span>
                   )}
-                  {calendar.kind === 'link' && calendar.failure && (
+                  {calendar.kind !== 'file' && calendar.failure && (
                     <span className="ostler-calendars__failure">
                       {t('settings:calendars.failedLine', {
                         when: formatRelativeTime(calendar.failedAt ?? Date.now()),
@@ -178,16 +187,18 @@ export function CalendarsGroup() {
                   )}
                 </span>
                 <div className="ostler-settings-person-actions">
+                  {calendar.kind !== 'file' && (
+                    <Button
+                      size="sm"
+                      loading={busy === calendar.id}
+                      aria-label={t('settings:calendars.refreshLabel', { name: calendar.name })}
+                      onClick={() => void reload(calendar)}
+                    >
+                      {t('settings:calendars.refresh')}
+                    </Button>
+                  )}
                   {calendar.kind === 'link' && (
                     <>
-                      <Button
-                        size="sm"
-                        loading={busy === calendar.id}
-                        aria-label={t('settings:calendars.refreshLabel', { name: calendar.name })}
-                        onClick={() => void reload(calendar)}
-                      >
-                        {t('settings:calendars.refresh')}
-                      </Button>
                       <Button
                         size="sm"
                         aria-label={t('settings:calendars.replaceLabel', { name: calendar.name })}
@@ -197,7 +208,7 @@ export function CalendarsGroup() {
                       </Button>
                     </>
                   )}
-                  {calendar.kind !== 'link' && calendar.path && (
+                  {calendar.kind === 'file' && calendar.path && (
                     <Button
                       size="sm"
                       loading={busy === calendar.id}
@@ -271,6 +282,26 @@ export function CalendarsGroup() {
           }}
         />
       )}
+      {fromAccount && (
+        <AccountCalendarDialog
+          accounts={calendarAccounts}
+          onClose={() => setFromAccount(false)}
+          onAdded={async (calendar) => {
+            setFromAccount(false)
+            await refresh()
+            markSaved()
+            toastUndo(
+              t('settings:calendars.addedFromAccount', {
+                name: calendar.name,
+                counts: calendarCounts(calendar)
+              }),
+              async () => {
+                await changed(await window.ostlerAPI.removeOutsideCalendar(calendar.id))
+              }
+            )
+          }}
+        />
+      )}
       {file && (
         <AddDialog
           file={file}
@@ -288,6 +319,27 @@ export function CalendarsGroup() {
       )}
     </SettingsGroup>
   )
+}
+
+/** Connected accounts that can read calendars; the button shows only when there is one. */
+function useCalendarAccounts(): ConnectedAccount[] {
+  const [accounts, setAccounts] = useState<ConnectedAccount[]>([])
+  useEffect(() => {
+    let current = true
+    const load = () =>
+      void window.ostlerAPI.listAccounts().then((result) => {
+        if (current && result.ok) {
+          setAccounts(result.value.filter((a) => a.capabilities.includes('calendar.read')))
+        }
+      })
+    load()
+    const off = window.ostlerAPI.onAccountsChange(load)
+    return () => {
+      current = false
+      off()
+    }
+  }, [])
+  return accounts
 }
 
 function RenameForm({

@@ -28,6 +28,8 @@ interface CalendarRow {
   fetched_at: number | null
   failed_at: number | null
   failure: string | null
+  account_id: string | null
+  account_calendar: string | null
 }
 
 const FAILURES: ReadonlySet<string> = new Set<CalendarLinkFailure>([
@@ -39,7 +41,8 @@ const FAILURES: ReadonlySet<string> = new Set<CalendarLinkFailure>([
   'notCalendar',
   'notHttps',
   'redirects',
-  'pasteAgain'
+  'pasteAgain',
+  'signInAgain'
 ])
 
 interface EventRow {
@@ -73,7 +76,7 @@ function toCalendar(row: CalendarRow): StoredCalendar {
     id: row.id,
     name: row.name,
     color: row.color,
-    kind: row.kind === 'link' ? 'link' : 'file',
+    kind: row.kind === 'link' || row.kind === 'account' ? row.kind : 'file',
     path: row.path,
     hidden: row.hidden === 1,
     loadedAt: row.loaded_at,
@@ -89,7 +92,9 @@ function toCalendar(row: CalendarRow): StoredCalendar {
     lastModified: row.last_modified,
     fetchedAt: row.fetched_at,
     failedAt: row.failed_at,
-    failure: row.failure && FAILURES.has(row.failure) ? (row.failure as CalendarLinkFailure) : null
+    failure: row.failure && FAILURES.has(row.failure) ? (row.failure as CalendarLinkFailure) : null,
+    accountId: row.account_id,
+    accountCalendar: row.account_calendar
   }
 }
 
@@ -112,7 +117,7 @@ function toEvent(row: EventRow): CalendarEventRecord {
   }
 }
 
-/** A link calendar's columns, in table order (all null for a file). */
+/** A link or account calendar's columns, in table order (all null for a file). */
 function linkValues(calendar: StoredCalendar): (string | number | null)[] {
   return [
     calendar.linkSecret ?? null,
@@ -121,7 +126,9 @@ function linkValues(calendar: StoredCalendar): (string | number | null)[] {
     calendar.lastModified ?? null,
     calendar.fetchedAt ?? null,
     calendar.failedAt ?? null,
-    calendar.failure ?? null
+    calendar.failure ?? null,
+    calendar.accountId ?? null,
+    calendar.accountCalendar ?? null
   ]
 }
 
@@ -160,8 +167,9 @@ export class OutsideCalendarRepository {
       .prepare(
         `INSERT INTO outside_calendars (id, name, color, kind, path, hidden, loaded_at, read_count,
            skipped_count, shown_once_count, time_zones, removed_at, created_at, updated_at,
-           link_secret, link_shown, etag, last_modified, fetched_at, failed_at, failure)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+           link_secret, link_shown, etag, last_modified, fetched_at, failed_at, failure,
+           account_id, account_calendar)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .run(
         calendar.id,
@@ -187,7 +195,7 @@ export class OutsideCalendarRepository {
         `UPDATE outside_calendars SET name = ?, color = ?, path = ?, hidden = ?, loaded_at = ?,
            read_count = ?, skipped_count = ?, shown_once_count = ?, time_zones = ?, updated_at = ?,
            link_secret = ?, link_shown = ?, etag = ?, last_modified = ?, fetched_at = ?,
-           failed_at = ?, failure = ?
+           failed_at = ?, failure = ?, account_id = ?, account_calendar = ?
          WHERE id = ?`
       )
       .run(

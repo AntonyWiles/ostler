@@ -312,7 +312,8 @@
     "badRange": "Dates must look like 2026-10-16, with the last not before the first",
     "rangeTooWide": "Ask for at most {{max}} days of events at a time",
     "chooseFile": "Add a calendar file",
-    "calendarFile": "Calendar file"
+    "calendarFile": "Calendar file",
+    "alreadyAdded": "That calendar is already in your list."
   },
   "calendarLinks": {
     "needsLink": "Paste the calendar's private address first",
@@ -331,7 +332,8 @@
       "notCalendar": "What came back is not a calendar",
       "notHttps": "The address moved somewhere that isn't secure",
       "redirects": "The address moved too many times",
-      "pasteAgain": "Paste the link again: this computer can't open the saved one"
+      "pasteAgain": "Paste the link again: this computer can't open the saved one",
+      "signInAgain": "The account needs you to sign in again in Settings › Connections"
     }
   },
   "peopleService": {

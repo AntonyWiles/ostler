@@ -1414,7 +1414,7 @@ describe('migrateOstlerDatabase', () => {
 
   it('adds connected accounts and app registrations (integrations phase 0)', async () => {
     await migrate()
-    expect(LATEST_SCHEMA_VERSION).toBe(63)
+    expect(LATEST_SCHEMA_VERSION).toBeGreaterThanOrEqual(63)
     const db = new Database(dbPath)
     try {
       const insert = db.prepare(

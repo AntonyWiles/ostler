@@ -157,6 +157,7 @@ describe('events are kept apart (N3.3a)', () => {
     expect(readers.map((file) => file.replace(/\\/g, '/')).sort()).toEqual([
       'electron/services/database/migrations/0031-outside-calendars.ts',
       'electron/services/database/migrations/0047-calendar-links.ts',
+      'electron/services/database/migrations/0064-account-calendars.ts',
       'electron/services/database/outside-calendar-repository.ts'
     ])
   })
