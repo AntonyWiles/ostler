@@ -360,6 +360,8 @@
     "members_one": "{{count}} member",
     "members_other": "{{count}} members",
     "membersList": "Members",
+    "devices_one": "{{count}} device",
+    "devices_other": "{{count}} devices",
     "thisPc": "This PC",
     "joined": "Joined {{when}}",
     "stopSharing": "Stop sharing",

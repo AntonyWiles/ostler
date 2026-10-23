@@ -1447,9 +1447,10 @@ describe('migrateOstlerDatabase', () => {
       expect(columns('sync_members')).toEqual(
         expect.arrayContaining(['person_public_key', 'certificate'])
       )
+      // Migration 70 (run here too) gives the member its device key as its person.
       expect(
         db.prepare('SELECT name, person_public_key, certificate FROM sync_members').get()
-      ).toEqual({ name: 'Ann', person_public_key: null, certificate: null })
+      ).toEqual({ name: 'Ann', person_public_key: 'pub-ann', certificate: null })
 
       const person = db.prepare(
         "INSERT INTO sync_person (id, public_key, private_key, created_at, source) VALUES (?, 'pub', 'priv', 1, ?)"
@@ -1458,6 +1459,34 @@ describe('migrateOstlerDatabase', () => {
       expect(() => person.run(1, 'borrowed')).toThrow(/CHECK constraint failed/)
       expect(() => person.run(1, 'paired')).not.toThrow()
       expect(() => person.run(1, 'made')).toThrow(/UNIQUE constraint failed/)
+    } finally {
+      db.close()
+    }
+  })
+
+  it('adds the Me card to members and gives older members their device key as their person (people and devices, D5)', async () => {
+    await migrate(MIGRATIONS.filter((migration) => migration.version <= 69))
+    const before = new Database(dbPath)
+    before.exec(`
+      INSERT INTO sync_members (share_id, member_id, name, public_key, joined_at)
+        VALUES ('s1', 'm1', 'Ann', 'pub-ann', 1);
+    `)
+    before.close()
+
+    const result = await migrate()
+
+    expect(result.from).toBe(69)
+    const db = new Database(dbPath)
+    try {
+      const columns = (
+        db.prepare('PRAGMA table_info(sync_members)').all() as { name: string }[]
+      ).map((c) => c.name)
+      expect(columns).toContain('me')
+      expect(db.prepare('SELECT name, person_public_key, me FROM sync_members').get()).toEqual({
+        name: 'Ann',
+        person_public_key: 'pub-ann',
+        me: null
+      })
     } finally {
       db.close()
     }

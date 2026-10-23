@@ -155,4 +155,14 @@ export function registerSharingHandlers({
       return syncService.stateOf(projectId)
     }
   )
+
+  handleIpc(
+    IPC_CHANNELS.REMOVE_SHARE_PERSON,
+    async (_event, projectId: string, personKey: string) => {
+      if (typeof personKey !== 'string')
+        throw new Error(t('errors:sharing.removeMember.not-a-member'))
+      await syncService.removePerson(projectId, personKey).catch(refuse)
+      return syncService.stateOf(projectId)
+    }
+  )
 }

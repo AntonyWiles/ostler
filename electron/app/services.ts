@@ -2109,6 +2109,10 @@ export async function createAppServices(dir: string): Promise<AppServices> {
         data: null
       }),
     memberName: () => peopleService.getMe()?.name ?? '',
+    me: () => {
+      const me = peopleService.getMe()
+      return me ? { personId: me.id, name: me.name, initials: me.initials, color: me.color } : null
+    },
     logError: (message, error) => console.error(message, error)
   })
   syncService.start()

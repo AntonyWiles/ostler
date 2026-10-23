@@ -5,6 +5,7 @@ import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { attachChangeRecorder } from '../../electron/services/change-history/recorder'
 import type { LibraryFileStore } from '../../electron/services/sync/library-files'
+import type { MePerson } from '../../electron/services/sync/sharing'
 import { SyncService } from '../../electron/services/sync/sync-service'
 import { createMigratedDatabase } from '../helpers/database'
 
@@ -21,7 +22,7 @@ describe('the sync service', () => {
   let folder: string
   let pcs: { service: SyncService; db: Database.Database; changed: string[]; states: string[] }[]
 
-  const openPc = async (name: string, memberName: string) => {
+  const openPc = async (name: string, memberName: string, me: MePerson | null = null) => {
     const databasePath = await createMigratedDatabase(fs.mkdtempSync(path.join(tempDir, name)))
     const changed: string[] = []
     const states: string[] = []
@@ -32,6 +33,7 @@ describe('the sync service', () => {
       onProjectChanged: (projectId) => changed.push(projectId),
       onStateChanged: (projectId) => states.push(projectId),
       memberName: () => memberName,
+      me: () => me,
       logError: (message, error) => {
         throw new Error(`${message} ${String(error)}`)
       },
@@ -103,7 +105,7 @@ describe('the sync service', () => {
 
     const state = a.service.stateOf(PROJECT)
     expect(state).toMatchObject({ status: 'up-to-date', folder, problems: [] })
-    expect(state?.members.map((member) => [member.name, member.isThisPc])).toEqual([
+    expect(state?.members.map((member) => [member.name, member.isMe])).toEqual([
       ['Ann', true],
       ['Ben', false]
     ])
@@ -119,8 +121,8 @@ describe('the sync service', () => {
     await b.service.join(a.service.invite(PROJECT)!, folder)
     await a.service.syncNow(PROJECT)
 
-    const ben = a.service.stateOf(PROJECT)!.members.find((member) => !member.isThisPc)!
-    await a.service.removeMember(PROJECT, ben.memberId)
+    const ben = a.service.stateOf(PROJECT)!.members.find((member) => !member.isMe)!
+    await a.service.removeMember(PROJECT, ben.devices[0].memberId)
     expect(a.service.stateOf(PROJECT)?.members.map((member) => member.name)).toEqual(['Ann'])
     expect(fs.readdirSync(path.join(folder, 'keys'))).toEqual(['1.ostlerrotation'])
 
@@ -138,6 +140,71 @@ describe('the sync service', () => {
       .run('Paint the hall', 'item-1')
     await a.service.syncNow(PROJECT)
     expect(a.service.stateOf(PROJECT)).toMatchObject({ status: 'up-to-date', removed: false })
+  })
+
+  /** Simulates pairing: the second PC gets the first one's person key before it joins. */
+  const copyPersonKey = (from: Database.Database, to: Database.Database) => {
+    const row = from
+      .prepare('SELECT public_key, private_key, created_at, source FROM sync_person WHERE id = 1')
+      .get()
+    to.prepare(
+      `INSERT OR REPLACE INTO sync_person (id, public_key, private_key, created_at, source)
+       VALUES (1, @public_key, @private_key, @created_at, @source)`
+    ).run(row)
+  }
+
+  it('lists two devices of one person once, named from their Me card', async () => {
+    const me: MePerson = { personId: 'me-ann', name: 'Ann Reyes', initials: 'AW', color: '#336699' }
+    const a = await openPc('pc-a-', 'Ann', me)
+    const b = await openPc('pc-b-', 'Ann', me)
+    const c = await openPc('pc-c-', 'Ben')
+    for (const pc of [a, b, c]) pc.service.start()
+
+    await a.service.share(PROJECT, folder)
+    copyPersonKey(a.db, b.db)
+    await b.service.join(a.service.invite(PROJECT)!, folder)
+    await c.service.join(a.service.invite(PROJECT)!, folder)
+
+    const people = c.service.stateOf(PROJECT)!.members
+    expect(people.map((person) => [person.name, person.devices.length, person.isMe])).toEqual([
+      ['Ann Reyes', 2, false],
+      ['Ben', 1, true]
+    ])
+    expect(people[0].devices.map((device) => device.isThisPc)).toEqual([false, false])
+  })
+
+  it('removes every device of another person, refuses this PC, and the others keep syncing', async () => {
+    const a = await openPc('pc-a-', 'Ann')
+    const b = await openPc('pc-b-', 'Ben')
+    const c = await openPc('pc-c-', 'Ben')
+    for (const pc of [a, b, c]) pc.service.start()
+    insertItem(a.db, 'item-1', 'Paint hall')
+
+    await a.service.share(PROJECT, folder)
+    await b.service.join(a.service.invite(PROJECT)!, folder)
+    copyPersonKey(b.db, c.db)
+    await c.service.join(a.service.invite(PROJECT)!, folder)
+    await a.service.syncNow(PROJECT)
+
+    const people = a.service.stateOf(PROJECT)!.members
+    const ann = people.find((person) => person.isMe)!
+    const ben = people.find((person) => !person.isMe)!
+    expect(ben.devices).toHaveLength(2)
+    await expect(a.service.removePerson(PROJECT, ann.personKey)).rejects.toThrow('this-pc')
+
+    await a.service.removePerson(PROJECT, ben.personKey)
+    expect(a.service.stateOf(PROJECT)?.members.map((person) => person.name)).toEqual(['Ann'])
+
+    // The removed devices say so when they next sync; the remaining PC keeps going.
+    await b.service.syncNow(PROJECT)
+    await c.service.syncNow(PROJECT)
+    expect(b.service.stateOf(PROJECT)).toMatchObject({ removed: true })
+    expect(c.service.stateOf(PROJECT)).toMatchObject({ removed: true })
+    a.db
+      .prepare('UPDATE planning_work_items SET title = ? WHERE id = ?')
+      .run('Paint the hall', 'item-1')
+    await a.service.syncNow(PROJECT)
+    expect(a.service.stateOf(PROJECT)).toMatchObject({ status: 'up-to-date', waitingToSend: 0 })
   })
 
   it('stops sharing on this PC and keeps the project rows', async () => {

@@ -4,17 +4,21 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { attachChangeRecorder } from '../../electron/services/change-history/recorder'
+import { randomUUID } from 'node:crypto'
+import { newIdentityKeys, type IdentityKeys } from '../../electron/services/sync/change-file'
+import { sealEnvelope } from '../../electron/services/sync/envelope'
 import { FolderTransport } from '../../electron/services/sync/folder-transport'
 import {
   inviteFor,
   joinShare,
+  MEMBER_FILE,
   parseInvite,
   refreshMembers,
   shareProject,
   SharingError
 } from '../../electron/services/sync/sharing'
 import { pullChanges, pushChanges } from '../../electron/services/sync/sync-runner'
-import { identityKeys, projectKeyFor } from '../../electron/services/sync/sync-keys'
+import { certifyDevice, identityKeys, projectKeyFor } from '../../electron/services/sync/sync-keys'
 import { createMigratedDatabase } from '../helpers/database'
 
 const PROJECT = 'house-project'
@@ -159,5 +163,77 @@ describe('sharing a project and joining it', () => {
     expect(refreshed.problems).toEqual([
       { path: 'members/intruder.ostlermember', reason: 'mismatch' }
     ])
+  })
+
+  /** Writes a member file for `device` into the share folder, as an older or a newer build would. */
+  const writeMemberFile = async (
+    invite: string,
+    device: IdentityKeys,
+    payload: Record<string, unknown>
+  ): Promise<string> => {
+    const { shareId, projectKey } = parseInvite(invite)
+    const memberId = randomUUID()
+    const bytes = sealEnvelope(
+      MEMBER_FILE,
+      { formatVersion: 1, shareId, memberId, publicKey: device.publicKey },
+      { joinedAt: 5, ...payload },
+      { projectKey, keyGeneration: 0, privateKey: device.privateKey }
+    )
+    await transport().writeOnce(`members/${memberId}.ostlermember`, bytes)
+    return memberId
+  }
+
+  it('keeps a device whose certificate is from another device key as its own person, and reports it', async () => {
+    const invite = await shareProject(dbA, transport(), PROJECT, {
+      folder,
+      memberName: 'Ann',
+      project: SETTINGS
+    })
+    const device = newIdentityKeys()
+    const person = newIdentityKeys()
+    const otherDevice = newIdentityKeys()
+    const certificate = certifyDevice(person, {
+      publicKey: otherDevice.publicKey,
+      boxPublicKey: 'box',
+      name: 'Ben'
+    })
+    const memberId = await writeMemberFile(invite, device, {
+      name: 'Ben',
+      boxPublicKey: 'box',
+      personPublicKey: person.publicKey,
+      certificate
+    })
+
+    const { shareId, projectKey } = parseInvite(invite)
+    const refreshed = await refreshMembers(dbA, transport(), shareId, projectKey)
+    expect(refreshed.problems).toEqual([
+      { path: `members/${memberId}.ostlermember`, reason: 'bad-certificate' }
+    ])
+    expect(
+      dbA
+        .prepare('SELECT person_public_key, certificate, me FROM sync_members WHERE member_id = ?')
+        .get(memberId)
+    ).toEqual({ person_public_key: device.publicKey, certificate: null, me: null })
+  })
+
+  it('lets a member file from before person keys join as its own person, with no problem', async () => {
+    const invite = await shareProject(dbA, transport(), PROJECT, {
+      folder,
+      memberName: 'Ann',
+      project: SETTINGS
+    })
+    const device = newIdentityKeys()
+    const memberId = await writeMemberFile(invite, device, { name: 'Ben', boxPublicKey: 'box' })
+
+    const { shareId, projectKey } = parseInvite(invite)
+    expect(await refreshMembers(dbA, transport(), shareId, projectKey)).toEqual({
+      members: 2,
+      problems: []
+    })
+    expect(
+      dbA
+        .prepare('SELECT person_public_key, certificate, me FROM sync_members WHERE member_id = ?')
+        .get(memberId)
+    ).toEqual({ person_public_key: device.publicKey, certificate: null, me: null })
   })
 })

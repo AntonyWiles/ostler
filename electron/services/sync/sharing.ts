@@ -38,9 +38,13 @@ import {
   boxKeys,
   identityKeys,
   keyGenerationOf,
+  personKeys,
   projectKeyFor,
   projectKeyring,
-  storeProjectKey
+  storeProjectKey,
+  thisDeviceCertificate,
+  verifyDeviceCertificate,
+  type DeviceCertificate
 } from './sync-keys'
 import { pullChanges, type PullResult } from './sync-runner'
 
@@ -68,6 +72,14 @@ export function isServerLocation(folder: string): boolean {
 export interface MemberProblem {
   path: string
   reason: string
+}
+
+/** This PC's Me person, sent with its member file so the others can show who it is. */
+export interface MePerson {
+  personId: string
+  name: string
+  initials: string
+  color: string
 }
 
 export interface JoinResult {
@@ -99,7 +111,7 @@ class MemberFileError extends Error {
   }
 }
 
-const MEMBER_FILE: EnvelopeKind = {
+export const MEMBER_FILE: EnvelopeKind = {
   magic: Buffer.from('OSTLERMB', 'ascii'),
   version: 1,
   maxBytes: 64 * 1024,
@@ -122,7 +134,7 @@ export async function shareProject(
   db: Database.Database,
   transport: SyncTransport,
   projectId: string,
-  options: { folder: string; memberName: string; project: SnapshotProject }
+  options: { folder: string; memberName: string; project: SnapshotProject; me?: MePerson | null }
 ): Promise<string> {
   if (db.prepare('SELECT 1 FROM sync_shares WHERE project_id = @projectId').get({ projectId })) {
     throw new SharingError('already-shared')
@@ -150,7 +162,7 @@ export async function shareProject(
       'utf8'
     )
   )
-  await writeMember(db, transport, invite, memberId, options.memberName)
+  await writeMember(db, transport, invite, memberId, options.memberName, options.me ?? null)
   await writeSnapshot(
     db,
     transport,
@@ -194,7 +206,7 @@ export async function joinShare(
   db: Database.Database,
   transport: SyncTransport,
   inviteText: string,
-  options: { folder: string; memberName: string }
+  options: { folder: string; memberName: string; me?: MePerson | null }
 ): Promise<JoinResult> {
   const invite = parseInvite(inviteText)
   const share = await readShareFile(transport)
@@ -214,7 +226,7 @@ export async function joinShare(
 
   const memberId = randomUUID()
   insertShare(db, invite, options.folder, memberId)
-  await writeMember(db, transport, invite, memberId, options.memberName)
+  await writeMember(db, transport, invite, memberId, options.memberName, options.me ?? null)
   // Key changes first: they name the members from before them, whose own files use an older key.
   await refreshKeys(db, transport, invite.projectId)
   const keyring = projectKeyring(db, invite.projectId)
@@ -252,10 +264,11 @@ export async function refreshMembers(
   projectKey: KeySource
 ): Promise<{ members: number; problems: MemberProblem[] }> {
   const upsert = db.prepare(
-    `INSERT INTO sync_members (share_id, member_id, person_id, name, public_key, box_public_key, joined_at)
-     VALUES (@shareId, @memberId, NULL, @name, @publicKey, @boxPublicKey, @joinedAt)
+    `INSERT INTO sync_members (share_id, member_id, person_id, name, public_key, box_public_key, joined_at, person_public_key, certificate, me)
+     VALUES (@shareId, @memberId, NULL, @name, @publicKey, @boxPublicKey, @joinedAt, @personPublicKey, @certificate, @me)
      ON CONFLICT(share_id, member_id) DO UPDATE SET name = excluded.name, joined_at = excluded.joined_at,
-       box_public_key = COALESCE(excluded.box_public_key, sync_members.box_public_key)
+       box_public_key = COALESCE(excluded.box_public_key, sync_members.box_public_key),
+       person_public_key = excluded.person_public_key, certificate = excluded.certificate, me = excluded.me
      WHERE sync_members.public_key = excluded.public_key`
   )
   const known = db.prepare(
@@ -285,10 +298,13 @@ export async function refreshMembers(
         problems.push({ path: relativePath, reason: 'mismatch' })
         continue
       }
-      const { name, joinedAt, boxPublicKey } = payload as {
+      const { name, joinedAt, boxPublicKey, personPublicKey, certificate, me } = payload as {
         name?: unknown
         joinedAt?: unknown
         boxPublicKey?: unknown
+        personPublicKey?: unknown
+        certificate?: unknown
+        me?: unknown
       }
       if (
         typeof name !== 'string' ||
@@ -302,13 +318,25 @@ export async function refreshMembers(
         problems.push({ path: relativePath, reason: 'old-invite' })
         continue
       }
+      // A device counts as one person's only with a certificate from that person's key
+      // that names this device's key. Otherwise it is a person of its own (D5).
+      const hasPersonFields = personPublicKey !== undefined || certificate !== undefined
+      const verified = hasPersonFields
+        ? certificateFor(header.publicKey, personPublicKey, certificate)
+        : null
+      if (hasPersonFields && !verified) {
+        problems.push({ path: relativePath, reason: 'bad-certificate' })
+      }
       upsert.run({
         shareId,
         memberId: header.memberId,
         name,
         publicKey: header.publicKey,
         boxPublicKey: boxPublicKey ?? null,
-        joinedAt
+        joinedAt,
+        personPublicKey: verified ? (personPublicKey as string) : header.publicKey,
+        certificate: verified ? JSON.stringify(verified) : null,
+        me: verified && meOf(me) ? JSON.stringify(meOf(me)) : null
       })
       members++
     } catch (error) {
@@ -449,15 +477,18 @@ async function writeMember(
   transport: SyncTransport,
   invite: Invite,
   memberId: string,
-  name: string
+  name: string,
+  me: MePerson | null
 ): Promise<void> {
   const identity = identityKeys(db)
   const boxPublicKey = boxKeys(db).publicKey
   const joinedAt = Date.now()
+  const certificate = thisDeviceCertificate(db, name)
+  const personPublicKey = personKeys(db).publicKey
   const bytes = sealEnvelope(
     MEMBER_FILE,
     { formatVersion: 1, shareId: invite.shareId, memberId, publicKey: identity.publicKey },
-    { name, joinedAt, boxPublicKey },
+    { name, joinedAt, boxPublicKey, personPublicKey, certificate, me },
     {
       projectKey: invite.projectKey,
       keyGeneration: invite.generation,
@@ -470,16 +501,47 @@ async function writeMember(
     if (!(error instanceof SyncTransportError && error.reason === 'exists')) throw error
   }
   db.prepare(
-    `INSERT OR REPLACE INTO sync_members (share_id, member_id, person_id, name, public_key, box_public_key, joined_at)
-     VALUES (@shareId, @memberId, NULL, @name, @publicKey, @boxPublicKey, @joinedAt)`
+    `INSERT OR REPLACE INTO sync_members (share_id, member_id, person_id, name, public_key, box_public_key, joined_at, person_public_key, certificate, me)
+     VALUES (@shareId, @memberId, NULL, @name, @publicKey, @boxPublicKey, @joinedAt, @personPublicKey, @certificate, @me)`
   ).run({
     shareId: invite.shareId,
     memberId,
     name,
     publicKey: identity.publicKey,
     boxPublicKey,
-    joinedAt
+    joinedAt,
+    personPublicKey,
+    certificate: JSON.stringify(certificate),
+    me: me ? JSON.stringify(me) : null
   })
+}
+
+/** The certificate, when it is from `personPublicKey` and names this device's key; else null. Never throws. */
+function certificateFor(
+  devicePublicKey: string,
+  personPublicKey: unknown,
+  certificate: unknown
+): DeviceCertificate | null {
+  const verified = verifyDeviceCertificate(certificate)
+  if (!verified || typeof personPublicKey !== 'string') return null
+  if (verified.devicePublicKey !== devicePublicKey) return null
+  if (verified.personPublicKey !== personPublicKey) return null
+  return verified
+}
+
+/** The Me card from a member file, when it has the four fields as text; else null. */
+function meOf(value: unknown): MePerson | null {
+  if (!value || typeof value !== 'object') return null
+  const me = value as Record<string, unknown>
+  if (
+    typeof me.personId !== 'string' ||
+    typeof me.name !== 'string' ||
+    typeof me.initials !== 'string' ||
+    typeof me.color !== 'string'
+  ) {
+    return null
+  }
+  return { personId: me.personId, name: me.name, initials: me.initials, color: me.color }
 }
 
 function parseMemberHeader(header: Record<string, unknown>): MemberHeader {

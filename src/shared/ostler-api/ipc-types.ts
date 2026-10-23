@@ -1025,6 +1025,7 @@ export const IPC_CHANNELS = {
   LEAVE_SHARE: 'ostler:leave-share',
   SYNC_SHARE_NOW: 'ostler:sync-share-now',
   REMOVE_SHARE_MEMBER: 'ostler:remove-share-member',
+  REMOVE_SHARE_PERSON: 'ostler:remove-share-person',
   LIST_ACCOUNTS: 'ostler:list-accounts',
   LIST_ACCOUNT_PROVIDERS: 'ostler:list-account-providers',
   CONNECT_ACCOUNT: 'ostler:connect-account',
@@ -2867,6 +2868,8 @@ export interface OstlerAPI {
    * They keep what they already had.
    */
   removeShareMember(projectId: string, memberId: string): Promise<Result<ShareState | null>>
+  /** Removes every device of one person (their `personKey`) from a shared project. */
+  removeSharePerson(projectId: string, personKey: string): Promise<Result<ShareState | null>>
 
   // --- Connected accounts ---
   listAccounts(): Promise<Result<ConnectedAccount[]>>

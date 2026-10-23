@@ -121,8 +121,8 @@ export function ProjectSharingPanel({ project }: { project: RendererProject }) {
       tone: 'danger'
     })
     if (!ok) return
-    const done = await run(`remove-${member.memberId}`, () =>
-      window.ostlerAPI.removeShareMember(project.id, member.memberId)
+    const done = await run(`remove-${member.personKey}`, () =>
+      window.ostlerAPI.removeSharePerson(project.id, member.personKey)
     )
     if (!done) return
     setState(done.value)
@@ -279,22 +279,27 @@ export function ProjectSharingPanel({ project }: { project: RendererProject }) {
       <CareGroup title={t('projects:projectSharing.members', { count: state.members.length })}>
         <ul className="project-care-backups" aria-label={t('projects:projectSharing.membersList')}>
           {state.members.map((member) => (
-            <li key={member.memberId} className="project-care-backup">
+            <li key={member.personKey} className="project-care-backup">
               <div className="project-care-backup__when">
                 <span>{member.name}</span>
-                {member.isThisPc && <Badge>{t('projects:projectSharing.thisPc')}</Badge>}
+                {member.isMe && <Badge>{t('projects:projectSharing.thisPc')}</Badge>}
+                {member.devices.length > 1 && (
+                  <Badge>
+                    {t('projects:projectSharing.devices', { count: member.devices.length })}
+                  </Badge>
+                )}
                 <span className="project-care-backup__size">
                   {t('projects:projectSharing.joined', {
                     when: formatDateTime(new Date(member.joinedAt))
                   })}
                 </span>
               </div>
-              {!member.isThisPc && !state.removed && (
+              {!member.isMe && !state.removed && (
                 <Button
                   size="sm"
                   variant="ghost"
                   aria-label={t('projects:projectSharing.removeLabel', { name: member.name })}
-                  loading={busy === `remove-${member.memberId}`}
+                  loading={busy === `remove-${member.personKey}`}
                   disabled={busy !== null}
                   onClick={() => void removeMember(member)}
                 >

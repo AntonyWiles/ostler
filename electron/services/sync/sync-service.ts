@@ -29,10 +29,11 @@ import {
   refreshMembers,
   shareProject,
   SharingError,
-  type JoinResult
+  type JoinResult,
+  type MePerson
 } from './sharing'
 import { type SnapshotProject } from './snapshot-file'
-import { refreshKeys, removeMember } from './rotation'
+import { refreshKeys, removeMember, RemoveMemberError } from './rotation'
 import { latestSnapshot, writeSnapshot } from './snapshots'
 import { identityKeys, keyGenerationOf, projectKeyFor, projectKeyring } from './sync-keys'
 import { pullChanges, pushChanges } from './sync-runner'
@@ -59,6 +60,8 @@ export interface SyncServiceOptions {
   onStateChanged(projectId: string): void
   /** The name this PC's member shows to the others. */
   memberName?(): string
+  /** This PC's Me person, sent with its member file; null when there is none. */
+  me?(): MePerson | null
   logError(message: string, error: unknown): void
   /** A share kept on a sync server (phase 7): its space, signed in. */
   openServer?(location: string): SyncTransport
@@ -140,22 +143,7 @@ export class SyncService {
     const share = this.shareRow(projectId)
     if (!share) return null
     const running = this.running.get(projectId)
-    const members = (
-      this.db
-        .prepare(
-          'SELECT member_id, name, joined_at FROM sync_members WHERE share_id = @shareId AND removed_at IS NULL ORDER BY joined_at, name'
-        )
-        .all({ shareId: share.share_id }) as {
-        member_id: string
-        name: string
-        joined_at: number
-      }[]
-    ).map((member): ShareMember => ({
-      memberId: member.member_id,
-      name: member.name,
-      isThisPc: member.member_id === share.member_id,
-      joinedAt: member.joined_at
-    }))
+    const members = this.peopleOf(share)
     const count = (sql: string, id: string) => (this.db.prepare(sql).get({ id }) as { n: number }).n
     const lastSyncedAt = (
       this.db
@@ -189,7 +177,8 @@ export class SyncService {
     await shareProject(this.db, transport, projectId, {
       folder,
       memberName: this.memberName(),
-      project
+      project,
+      me: this.options.me?.() ?? null
     })
     const share = this.shareRow(projectId)
     if (share) this.open(share, transport)
@@ -210,7 +199,8 @@ export class SyncService {
     const transport = this.transportFor(folder)
     const result = await joinShare(this.db, transport, invite, {
       folder,
-      memberName: this.memberName()
+      memberName: this.memberName(),
+      me: this.options.me?.() ?? null
     })
     const share = this.shareRow(result.projectId)
     if (share) this.open(share, transport)
@@ -248,6 +238,19 @@ export class SyncService {
     })
     if (failure) throw failure
     this.options.onStateChanged(projectId)
+  }
+
+  /**
+   * Removes a person from a shared project: each of their devices is removed in
+   * turn (one key rotation per device). Refuses this person (this PC's own).
+   */
+  async removePerson(projectId: string, personKey: string): Promise<void> {
+    const share = this.shareRow(projectId)
+    if (!share) throw new RemoveMemberError('not-shared')
+    const person = this.peopleOf(share).find((candidate) => candidate.personKey === personKey)
+    if (!person) throw new RemoveMemberError('not-a-member')
+    if (person.isMe) throw new RemoveMemberError('this-pc')
+    for (const device of person.devices) await this.removeMember(projectId, device.memberId)
   }
 
   /**
@@ -495,6 +498,50 @@ export class SyncService {
     return new FolderTransport(folder, { scanIntervalMs: this.options.scanIntervalMs })
   }
 
+  /**
+   * The people in a share: members grouped by person key (their device key when
+   * they have no certificate). Each person's name is the newest Me name among
+   * their devices, else their newest device's name.
+   */
+  private peopleOf(share: ShareRow): ShareMember[] {
+    const rows = this.db
+      .prepare(
+        `SELECT member_id, name, joined_at, me, COALESCE(person_public_key, public_key) AS person_key
+         FROM sync_members WHERE share_id = @shareId AND removed_at IS NULL ORDER BY joined_at, name`
+      )
+      .all({ shareId: share.share_id }) as {
+      member_id: string
+      name: string
+      joined_at: number
+      me: string | null
+      person_key: string
+    }[]
+    const byPerson = new Map<string, typeof rows>()
+    for (const row of rows) {
+      byPerson.set(row.person_key, [...(byPerson.get(row.person_key) ?? []), row])
+    }
+    const people = [...byPerson].map(([personKey, devices]): ShareMember => {
+      // Rows are oldest first, so the newest device is last.
+      const named = [...devices]
+        .reverse()
+        .map((device) => meName(device.me))
+        .find(Boolean)
+      return {
+        personKey,
+        name: named ?? devices[devices.length - 1].name,
+        devices: devices.map((device) => ({
+          memberId: device.member_id,
+          name: device.name,
+          isThisPc: device.member_id === share.member_id,
+          joinedAt: device.joined_at
+        })),
+        isMe: devices.some((device) => device.member_id === share.member_id),
+        joinedAt: Math.min(...devices.map((device) => device.joined_at))
+      }
+    })
+    return people.sort((a, b) => a.joinedAt - b.joinedAt || a.name.localeCompare(b.name))
+  }
+
   private memberName(): string {
     const named = this.options.memberName?.().trim()
     if (named) return named
@@ -503,5 +550,16 @@ export class SyncService {
     } catch {
       return 'Ostler user'
     }
+  }
+}
+
+/** The name on a stored Me card (JSON), or null. */
+function meName(me: string | null): string | null {
+  if (!me) return null
+  try {
+    const { name } = JSON.parse(me) as { name?: unknown }
+    return typeof name === 'string' && name ? name : null
+  } catch {
+    return null
   }
 }

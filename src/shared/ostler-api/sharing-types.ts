@@ -7,10 +7,21 @@
 /** How a shared project's sync stands on this PC. */
 export type ShareStatus = 'up-to-date' | 'catching-up' | 'cannot-reach-folder' | 'problems'
 
+/** A person in a shared project: one or more devices (people and devices, D5). */
 export interface ShareMember {
+  /** The person's public key (not secret). Identifies the person in removal calls. */
+  personKey: string
+  name: string
+  devices: ShareDevice[]
+  /** This person includes this PC. */
+  isMe: boolean
+  joinedAt: number
+}
+
+export interface ShareDevice {
   memberId: string
   name: string
-  /** This PC's own member. */
+  /** This PC itself. */
   isThisPc: boolean
   joinedAt: number
 }

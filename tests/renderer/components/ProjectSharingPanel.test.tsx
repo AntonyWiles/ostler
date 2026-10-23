@@ -26,8 +26,20 @@ const shared: ShareState = {
   status: 'up-to-date',
   folder: 'C:\\Users\\ann\\OneDrive\\Garden',
   members: [
-    { memberId: 'm1', name: 'Ann', isThisPc: true, joinedAt: 1 },
-    { memberId: 'm2', name: 'Ben', isThisPc: false, joinedAt: 2 }
+    {
+      personKey: 'key-ann',
+      name: 'Ann',
+      devices: [{ memberId: 'm1', name: 'Ann', isThisPc: true, joinedAt: 1 }],
+      isMe: true,
+      joinedAt: 1
+    },
+    {
+      personKey: 'key-ben',
+      name: 'Ben',
+      devices: [{ memberId: 'm2', name: 'Ben', isThisPc: false, joinedAt: 2 }],
+      isMe: false,
+      joinedAt: 2
+    }
   ],
   lastSyncedAt: 1_700_000_000_000,
   waitingToSend: 2,
@@ -97,13 +109,13 @@ describe('Project settings › Sharing', () => {
   })
 
   it('removes another member after asking, and offers no remove for this PC', async () => {
-    const removeShareMember = vi.fn(async () => ({
+    const removeSharePerson = vi.fn(async () => ({
       ok: true as const,
       value: { ...shared, members: [shared.members[0]] }
     }))
     installOstlerApi({
       getShareState: async () => ({ ok: true, value: shared }),
-      removeShareMember
+      removeSharePerson
     })
     renderPanel()
     expect(await screen.findByRole('button', { name: 'Remove Ben' })).toBeInTheDocument()
@@ -111,12 +123,36 @@ describe('Project settings › Sharing', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Remove Ben' }))
     const dialog = await screen.findByRole('alertdialog', { name: 'Remove Ben from Garden?' })
-    expect(removeShareMember).not.toHaveBeenCalled()
+    expect(removeSharePerson).not.toHaveBeenCalled()
     fireEvent.click(within(dialog).getByRole('button', { name: 'Remove' }))
-    await waitFor(() => expect(removeShareMember).toHaveBeenCalledWith('p1', 'm2'))
+    await waitFor(() => expect(removeSharePerson).toHaveBeenCalledWith('p1', 'key-ben'))
     await waitFor(() =>
       expect(screen.getByRole('list', { name: 'Members' })).not.toHaveTextContent('Ben')
     )
+  })
+
+  it('lists a person with two devices once, with the device count', async () => {
+    const twoDevices: ShareState = {
+      ...shared,
+      members: [
+        {
+          personKey: 'key-ben',
+          name: 'Ben',
+          devices: [
+            { memberId: 'm2', name: 'Ben', isThisPc: false, joinedAt: 2 },
+            { memberId: 'm3', name: 'Ben', isThisPc: false, joinedAt: 3 }
+          ],
+          isMe: false,
+          joinedAt: 2
+        }
+      ]
+    }
+    installOstlerApi({ getShareState: async () => ({ ok: true, value: twoDevices }) })
+    renderPanel()
+    const list = await screen.findByRole('list', { name: 'Members' })
+    expect(list).toHaveTextContent('Ben')
+    expect(list).toHaveTextContent('2 devices')
+    expect(within(list).getAllByRole('listitem')).toHaveLength(1)
   })
 
   it('says when this PC was removed, and offers no removing then', async () => {
