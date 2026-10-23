@@ -6,6 +6,7 @@ import {
   type AddAccountCalendarInput,
   type CloudFileRead,
   type SetCalendarWriteTargetInput,
+  type SetTaskListTargetInput,
   type ConnectAccountInput
 } from '@shared/ostler-api'
 import type { ConnectedAccountsService } from '../services/accounts/connected-accounts-service'
@@ -14,6 +15,7 @@ import type { OutsideCalendarService } from '../services/outside-calendar-servic
 import { readAccountContacts } from '../services/accounts/account-contacts'
 import { cloudFileName } from '../services/accounts/account-files'
 import type { TimeBlockMirror } from '../services/accounts/time-block-mirror'
+import { listTaskLists, type TaskListMirror } from '../services/accounts/task-list-mirror'
 import { cloudFileOf } from '@shared/cloud-file-link'
 import { AccountCallError } from '../services/accounts/account-fetch'
 import type { ContactsService } from '../services/contacts-service'
@@ -44,11 +46,14 @@ export function registerAccountHandlers(
   {
     calendars,
     contacts,
-    blockMirror
+    blockMirror,
+    taskMirror
   }: {
     calendars: { service: OutsideCalendarService; changed(): void }
     /** Writing back (phase 6): where time blocks are copied. */
     blockMirror: TimeBlockMirror | null
+    /** Writing back (phase 6): where my open tasks are copied. */
+    taskMirror: TaskListMirror | null
     /** Contacts (phase 2): the cards are matched by email, then imported as from a `.vcf`. */
     contacts: () => ContactsService
   }
@@ -114,6 +119,21 @@ export function registerAccountHandlers(
       if (input === null) await blockMirror.clearTarget()
       else await readable(() => blockMirror.setTarget(input))
       return blockMirror.target()
+    }
+  )
+
+  // My tasks into To Do or Google Tasks (phase 6).
+  handleIpc(IPC_CHANNELS.LIST_TASK_LISTS, (_event, accountId: string) =>
+    readable(() => listTaskLists(accounts, accountId))
+  )
+  handleIpc(IPC_CHANNELS.GET_TASK_LIST_TARGET, () => taskMirror?.target() ?? null)
+  handleIpc(
+    IPC_CHANNELS.SET_TASK_LIST_TARGET,
+    async (_event, input: SetTaskListTargetInput | null) => {
+      if (!taskMirror) return null
+      if (input === null) await taskMirror.clearTarget()
+      else await readable(() => taskMirror.setTarget(input))
+      return taskMirror.target()
     }
   )
 

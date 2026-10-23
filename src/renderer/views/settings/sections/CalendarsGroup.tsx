@@ -12,7 +12,7 @@ import { Badge, Button, Dialog, TextField, useToast } from '../../../ui'
 import { ProjectColorPicker } from '../../../components/ProjectColorPicker'
 import { CalendarLinkDialog } from './CalendarLinkDialog'
 import { AccountCalendarDialog } from './AccountCalendarDialog'
-import { CalendarWriteRow } from './CalendarWriteRow'
+import { CopyTargetRow, TIME_BLOCKS_INTO_CALENDAR } from './CopyTargetRow'
 import { useAccountsWith } from '../../../accounts/useAccountsWith'
 import { SettingsGroup, useSettings } from '../settings-form'
 import './CalendarsGroup.css'
@@ -258,7 +258,9 @@ export function CalendarsGroup() {
           )}
         </ul>
       )}
-      {writeAccounts.length > 0 && <CalendarWriteRow accounts={writeAccounts} />}
+      {writeAccounts.length > 0 && (
+        <CopyTargetRow kind={TIME_BLOCKS_INTO_CALENDAR} accounts={writeAccounts} />
+      )}
       {linkDialog && (
         <CalendarLinkDialog
           replacing={linkDialog.replacing}

@@ -70,6 +70,7 @@ import { connectedAccounts } from './0063-connected-accounts'
 import { accountCalendars } from './0064-account-calendars'
 import { projectWebhooks } from './0065-project-webhooks'
 import { timeBlockEvents } from './0066-time-block-events'
+import { taskListItems } from './0067-task-list-items'
 
 export type { Migration } from './types'
 export { backupTimestamp } from '../backup-timestamp'
@@ -141,7 +142,8 @@ export const MIGRATIONS: readonly Migration[] = [
   connectedAccounts,
   accountCalendars,
   projectWebhooks,
-  timeBlockEvents
+  timeBlockEvents,
+  taskListItems
 ]
 
 /** The schema version this build writes. */

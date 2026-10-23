@@ -697,8 +697,30 @@
     "stopBody": "The events {{brand}} wrote for your time blocks are deleted from that calendar. Your blocks stay here.",
     "chooseTitle": "Copy time blocks into a calendar",
     "chooseDescription": "Blocks from a week ago to 90 days ahead are copied as busy events. Moving or removing a block here changes its event there.",
-    "calendar": "Calendar",
     "privacy": "Each event holds the task's title and the project's name, nothing else. Change an event there and {{brand}} puts it back as the block says.",
-    "eventText": "Time put aside in {{brand}} for “{{title}}” ({{project}})."
+    "eventText": "Time put aside in {{brand}} for “{{title}}” ({{project}}).",
+    "picker": "Calendar",
+    "loading": "Reading the account's calendars…",
+    "none": "This account has no calendars."
+  },
+  "taskList": {
+    "title": "My tasks in To Do or Google Tasks",
+    "description": "Copy the open tasks assigned to you into a Microsoft To Do or Google Tasks list. Tick one off there and it is marked done here.",
+    "into": "Copied into {{name}} ({{account}})",
+    "synced": "updated {{when}}",
+    "notYet": "not copied yet",
+    "failedLine": "failed {{when}}: {{reason}}",
+    "choose": "Choose a list…",
+    "change": "Change…",
+    "stop": "Stop",
+    "stopTitle": "Stop copying your tasks?",
+    "stopBody": "The open items {{brand}} made in that list are deleted. Your tasks stay here.",
+    "chooseTitle": "Copy my tasks into a list",
+    "chooseDescription": "Your open tasks in enabled projects are copied with their title, project and due date. {{brand}}'s version wins, except that ticking an item off marks its task done.",
+    "loading": "Reading the account's lists…",
+    "none": "This account has no lists.",
+    "itemNotes": "From {{brand}}, project {{project}}.",
+    "picker": "List",
+    "privacy": "Each item holds the task's title, its project's name and its due date, nothing else."
   }
 }

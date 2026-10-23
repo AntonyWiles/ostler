@@ -112,7 +112,10 @@ import type {
   ConnectedAccount,
   CloudFileRead,
   CalendarWriteTarget,
-  SetCalendarWriteTargetInput
+  SetCalendarWriteTargetInput,
+  AccountTaskList,
+  TaskListTarget,
+  SetTaskListTargetInput
 } from './account-types'
 import type {
   AddWebhookInput,
@@ -1039,6 +1042,9 @@ export const IPC_CHANNELS = {
   TEST_WEBHOOK: 'ostler:test-webhook',
   GET_CALENDAR_WRITE_TARGET: 'ostler:get-calendar-write-target',
   SET_CALENDAR_WRITE_TARGET: 'ostler:set-calendar-write-target',
+  LIST_TASK_LISTS: 'ostler:list-task-lists',
+  GET_TASK_LIST_TARGET: 'ostler:get-task-list-target',
+  SET_TASK_LIST_TARGET: 'ostler:set-task-list-target',
 
   // Code workspace (embedded file browser/editor/command runner)
   CODE_LIST_DIRECTORY: 'ostler:code-list-directory',
@@ -2867,6 +2873,12 @@ export interface OstlerAPI {
   /** The calendars a connected account has, and which are already added. */
   listAccountCalendars(accountId: string): Promise<Result<AccountCalendarChoice[]>>
   addAccountCalendar(input: AddAccountCalendarInput): Promise<Result<OutsideCalendar>>
+  /** A To Do or Google Tasks account's lists (phase 6). */
+  listTaskLists(accountId: string): Promise<Result<AccountTaskList[]>>
+  /** The list my open tasks are copied into, or null. */
+  getTaskListTarget(): Promise<Result<TaskListTarget | null>>
+  /** Copies my open tasks into this list from now on; null stops and deletes the open copies. */
+  setTaskListTarget(input: SetTaskListTargetInput | null): Promise<Result<TaskListTarget | null>>
   /** The calendar time blocks are copied into (phase 6), or null. */
   getCalendarWriteTarget(): Promise<Result<CalendarWriteTarget | null>>
   /** Copies time blocks into this calendar from now on; null stops and deletes the copies. */

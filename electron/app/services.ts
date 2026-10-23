@@ -77,6 +77,7 @@ import { accountCalendarIcs } from '../services/accounts/account-calendars'
 import { AccountCallError } from '../services/accounts/account-fetch'
 import { WebhookService } from '../services/webhook-service'
 import { TimeBlockMirror } from '../services/accounts/time-block-mirror'
+import { TaskListMirror } from '../services/accounts/task-list-mirror'
 import { registerWebhookHandlers } from '../ipc/webhook-handlers'
 import { openExternalUrl } from './security'
 import { SyncService } from '../services/sync/sync-service'
@@ -240,6 +241,7 @@ let daysOffService!: DaysOffService
 let outsideCalendarService!: OutsideCalendarService
 let webhookService: WebhookService | null = null
 let blockMirror: TimeBlockMirror | null = null
+let taskMirror: TaskListMirror | null = null
 let calendarLinkSchedule: CalendarLinkSchedule | null = null
 let aiPlanningService!: AIPlanningService
 let projectAiSettingsService!: ProjectAiSettingsService
@@ -915,6 +917,7 @@ async function stopServices(): Promise<void> {
   accountsService?.close()
   webhookService?.close()
   blockMirror?.close()
+  taskMirror?.close()
   outsideCalendarService.close()
   libraryService.close()
   database.close()
@@ -1248,7 +1251,8 @@ function registerHandlers(): void {
     registerAccountHandlers(accountsService, {
       calendars: { service: outsideCalendarService, changed: notifyCalendarsChanged },
       contacts: () => planningService.contacts,
-      blockMirror
+      blockMirror,
+      taskMirror
     })
   }
   registerUpdateHandlers(updateService)
@@ -1621,8 +1625,9 @@ export async function createAppServices(dir: string): Promise<AppServices> {
   planningService.setChangedListener((projectId) => {
     notifyHomeChanged()
     tellOtherWindows(projectId)
-    // A block may have moved: its copy in the chosen calendar follows (integrations phase 6).
+    // A block may have moved, a task changed: their copies follow (integrations phase 6).
     blockMirror?.schedule()
+    taskMirror?.schedule()
   })
   // A time entry or the timer changed anywhere: the window, the tray and the jump list (R2.3).
   // Focus (N3.5): a countdown on the one timer, in memory only.
@@ -1948,6 +1953,21 @@ export async function createAppServices(dir: string): Promise<AppServices> {
     })
     // A minute after start, as calendar links are fetched.
     blockMirror.schedule(60_000)
+    // My open tasks in To Do or Google Tasks; ticked off there, done here (as Me).
+    taskMirror = new TaskListMirror(databasePath, {
+      accounts,
+      projects: () =>
+        configStore
+          .getProjects()
+          .filter((project) => project.enabled)
+          .map((project) => ({ id: project.id, name: project.name })),
+      meId: () => peopleService.getMe()?.id ?? null,
+      markDone: (workItemId) => {
+        planningService.updateWorkItem(workItemId, { status: 'done' }, planningService.humanActor())
+      },
+      changed: () => sendToRenderer(IPC_CHANNELS.ON_ACCOUNTS_CHANGE, null)
+    })
+    taskMirror.start()
   }
   outsideCalendarService = new OutsideCalendarService(databasePath, {
     readFile: readCalendarFile,

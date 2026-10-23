@@ -94,6 +94,8 @@ const EXPECTED_TABLES = [
   'sync_shares',
   'task_commit_links',
   'task_contacts',
+  'task_list_items',
+  'task_list_target',
   'task_plans',
   'time_block_events',
   'watch_events',

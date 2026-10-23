@@ -8,6 +8,7 @@ import type {
 import { t } from '@shared/i18n'
 import { Badge, Button, InlineAlert, TextField, useConfirm, useToast } from '../ui'
 import { SettingsGroup } from '../views/settings/settings-form'
+import { CopyTargetRow, MY_TASKS_INTO_LIST } from '../views/settings/sections/CopyTargetRow'
 
 /** The choices Connect an account offers; iCloud is a CalDAV account with Apple's server. */
 type Choice = 'google' | 'microsoft' | 'icloud' | 'caldav' | 'dropbox'
@@ -48,6 +49,10 @@ export function AccountsGroup() {
   const [choice, setChoice] = useState<Choice | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  // Writing back (integrations phase 6): only Google and Microsoft have task lists.
+  const taskAccounts = (accounts ?? []).filter(
+    (account) => account.capabilities.includes('tasks.sync') && account.status !== 'failed'
+  )
 
   const load = useCallback(async () => {
     const [list, offered] = await Promise.all([
@@ -264,6 +269,9 @@ export function AccountsGroup() {
             />
           )}
         </div>
+      )}
+      {taskAccounts.length > 0 && (
+        <CopyTargetRow kind={MY_TASKS_INTO_LIST} accounts={taskAccounts} />
       )}
     </SettingsGroup>
   )

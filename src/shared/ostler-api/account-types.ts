@@ -109,3 +109,24 @@ export interface SetCalendarWriteTargetInput {
   remoteId: string
   name: string
 }
+
+/** A Microsoft To Do or Google Tasks list (integrations phase 6). */
+export interface AccountTaskList {
+  remoteId: string
+  name: string
+}
+
+/** The list the open tasks assigned to Me are copied into, or null. */
+export interface TaskListTarget {
+  accountId: string
+  name: string
+  syncedAt: number | null
+  failedAt: number | null
+  failure: AccountFailure | null
+}
+
+export interface SetTaskListTargetInput {
+  accountId: string
+  remoteId: string
+  name: string
+}

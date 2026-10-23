@@ -1061,6 +1061,9 @@ const api: OstlerAPI = {
     ipcRenderer.invoke(IPC_CHANNELS.LIST_ACCOUNT_CALENDARS, accountId),
   addAccountCalendar: (input) => ipcRenderer.invoke(IPC_CHANNELS.ADD_ACCOUNT_CALENDAR, input),
   readCloudFile: (url) => ipcRenderer.invoke(IPC_CHANNELS.READ_CLOUD_FILE, url),
+  listTaskLists: (accountId) => ipcRenderer.invoke(IPC_CHANNELS.LIST_TASK_LISTS, accountId),
+  getTaskListTarget: () => ipcRenderer.invoke(IPC_CHANNELS.GET_TASK_LIST_TARGET),
+  setTaskListTarget: (input) => ipcRenderer.invoke(IPC_CHANNELS.SET_TASK_LIST_TARGET, input),
   getCalendarWriteTarget: () => ipcRenderer.invoke(IPC_CHANNELS.GET_CALENDAR_WRITE_TARGET),
   setCalendarWriteTarget: (input) =>
     ipcRenderer.invoke(IPC_CHANNELS.SET_CALENDAR_WRITE_TARGET, input),
