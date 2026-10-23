@@ -14,6 +14,7 @@ import { projectFolder } from '@shared/project-folder'
 import type { HarnessService } from './harness-service'
 import type { PlanningService } from './planning-service'
 import { AI_STORAGE_DIRECTORIES } from './ai-storage-service'
+import { PERSONAL_PROJECT_ID } from './sync/synced-tables'
 
 /**
  * Removing a project used to mean forgetting it: the config entry went, the
@@ -107,6 +108,8 @@ export function deleteProjectRows(
   db: Database.Database,
   projectId: string
 ): { table: string; rows: number }[] {
+  // The personal share's rows sit under this sentinel id; no project removal may touch them.
+  if (projectId === PERSONAL_PROJECT_ID) throw new Error('The personal share is not a project')
   const deletedRows: { table: string; rows: number }[] = []
   const tables = projectScopedTables(db)
   db.transaction(() => {

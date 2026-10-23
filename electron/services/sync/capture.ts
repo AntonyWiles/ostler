@@ -11,20 +11,23 @@
  *
  * Like undo history (change-history/recorder.ts) the triggers are TEMP and made
  * again on each connection that attaches, so they are never part of the schema.
- * A project with no `sync_shares` row records nothing.
+ * A project with no `sync_shares` row records nothing. The personal tables
+ * (`PERSONAL_TABLES`, people-and-devices D13) are captured only while a
+ * `sync_shares` row of kind `'personal'` exists, under the project id `'~personal'`.
  */
 import type Database from 'better-sqlite3'
 import { HybridClock, type ClockStamp } from '@shared/sync/clock'
+import { openSecret } from '../../safe-storage'
 import { openChangeContext } from '../change-history/context'
+import { NOW_MS, quote, rowKey, tableShape, type TableShape } from '../change-history/recorder'
 import {
-  NOW_MS,
-  quote,
-  rowImage,
-  rowKey,
-  tableShape,
-  type TableShape
-} from '../change-history/recorder'
-import { SYNCED_TABLES, type ProjectLink, type SyncedTable } from './synced-tables'
+  PERSONAL_PROJECT_ID,
+  PERSONAL_TABLES,
+  SYNCED_TABLES,
+  type PersonalTable,
+  type ProjectLink,
+  type SyncedTable
+} from './synced-tables'
 
 /** Nesting depth of `withSyncApplying`; capture is off while it is above zero. */
 let applying = 0
@@ -71,12 +74,26 @@ export function attachSyncCapture(db: Database.Database): void {
     if (typeof device !== 'string') return null
     return clockFor(device).tick()
   })
+  // A sealed secret as plain text for the change file. Never logged; an unreadable one is null.
+  db.function('ostler_sync_open', { deterministic: false }, (stored: unknown) => {
+    if (typeof stored !== 'string' || stored === '') return stored ?? null
+    try {
+      return openSecret(stored)
+    } catch {
+      return null
+    }
+  })
 
   for (const table of Object.keys(SYNCED_TABLES)) {
     const shape = tableShape(db, table)
     if (!shape) continue
-    db.exec(triggersFor(shape, SYNCED_TABLES[table]))
+    db.exec(triggersFor(shape, projectCapture(SYNCED_TABLES[table])))
     db.exec(guardTriggersFor(shape, SYNCED_TABLES[table]))
+  }
+  for (const table of Object.keys(PERSONAL_TABLES)) {
+    const shape = tableShape(db, table)
+    if (!shape) continue
+    db.exec(triggersFor(shape, personalCapture(shape, PERSONAL_TABLES[table])))
   }
 }
 
@@ -123,6 +140,55 @@ function projectScope(link: ProjectLink, prefix: 'OLD.' | 'NEW.'): string {
 }
 
 /**
+ * What one table's triggers capture: the outbox project a row is written under, the test
+ * that its change is shared, the device it is stamped with, and the columns and values sent.
+ */
+interface Capture {
+  key?: readonly string[]
+  skipRow?: string
+  scope(prefix: 'OLD.' | 'NEW.'): string
+  shared(prefix: 'OLD.' | 'NEW.'): string
+  device(prefix: 'OLD.' | 'NEW.'): string
+  /** The columns sent; empty means every column of the table. */
+  columns: readonly string[]
+  /** The SQL value of one sent column of a row (a sealed column is opened first). */
+  value(column: string, prefix: 'OLD.' | 'NEW.'): string
+}
+
+function projectCapture(entry: SyncedTable): Capture {
+  const scope = (prefix: 'OLD.' | 'NEW.') => projectScope(entry.project, prefix)
+  return {
+    key: entry.keyColumns,
+    skipRow: entry.skipRow,
+    scope,
+    shared: (prefix) =>
+      `${scope(prefix)} IN (SELECT project_id FROM sync_shares WHERE kind = 'project')`,
+    device: (prefix) =>
+      `(SELECT device_id FROM sync_shares WHERE kind = 'project' AND project_id = ${scope(prefix)})`,
+    columns: [],
+    value: (column, prefix) => `${prefix}${quote(column)}`
+  }
+}
+
+function personalCapture(shape: TableShape, entry: PersonalTable): Capture {
+  const omitted = new Set(entry.omitColumns ?? [])
+  const sealed = new Set(entry.sealed ?? [])
+  const shared = "EXISTS (SELECT 1 FROM sync_shares WHERE kind = 'personal')"
+  return {
+    key: entry.keyColumns,
+    skipRow: entry.skipRow,
+    scope: () => `'${PERSONAL_PROJECT_ID}'`,
+    shared: () => shared,
+    device: () => "(SELECT device_id FROM sync_shares WHERE kind = 'personal')",
+    columns: shape.columns.filter((column) => !omitted.has(column)),
+    value: (column, prefix) =>
+      sealed.has(column)
+        ? `ostler_sync_open(${prefix}${quote(column)})`
+        : `${prefix}${quote(column)}`
+  }
+}
+
+/**
  * On a PC whose own person is a Viewer of a share, the database refuses any write
  * to that project's shared rows (D9, overview.md), so no screen has to hide its
  * controls. A Viewer may still write their own comments. Received changes run
@@ -152,17 +218,13 @@ function guardTriggersFor(shape: TableShape, entry: SyncedTable): string {
   ].join('\n')
 }
 
-function triggersFor(shape: TableShape, entry: SyncedTable): string {
-  const { table, columns } = shape
-  const key = entry.keyColumns ?? shape.keyColumns
-  const link = entry.project
-  const scope = (prefix: 'OLD.' | 'NEW.'): string => projectScope(link, prefix)
-  const shared = (prefix: 'OLD.' | 'NEW.') =>
-    `${scope(prefix)} IN (SELECT project_id FROM sync_shares)`
-  const device = (prefix: 'OLD.' | 'NEW.') =>
-    `(SELECT device_id FROM sync_shares WHERE project_id = ${scope(prefix)})`
+function triggersFor(shape: TableShape, capture: Capture): string {
+  const { table } = shape
+  const columns = capture.columns.length > 0 ? capture.columns : shape.columns
+  const key = capture.key ?? shape.keyColumns
+  const { scope, shared, device } = capture
   const keep = (prefix: 'OLD.' | 'NEW.') =>
-    entry.skipRow ? ` AND NOT (${entry.skipRow.replace(/\bROW\./g, prefix)})` : ''
+    capture.skipRow ? ` AND NOT (${capture.skipRow.replace(/\bROW\./g, prefix)})` : ''
   // The outbox row, then its field stamps (read back by id, so the stamp is not made twice).
   const outbox = (prefix: 'OLD.' | 'NEW.', op: 'upsert' | 'delete', columnsSql: string) => {
     const insert = `INSERT INTO sync_outbox (project_id, table_name, row_key, op, columns, stamp, actor_kind, actor_person_id, created_at)
@@ -178,24 +240,27 @@ function triggersFor(shape: TableShape, entry: SyncedTable): string {
      SELECT o.table_name, o.row_key, '*', o.stamp, o.project_id FROM sync_outbox AS o WHERE o.id = last_insert_rowid();`
     return `${insert} ${stamps}`
   }
+  // A row's image: every sent column with its value (sealed columns opened).
+  const image = (prefix: 'OLD.' | 'NEW.') =>
+    `json_object(${columns.map((column) => `'${column}', ${capture.value(column, prefix)}`).join(', ')})`
   // The columns that changed, as a JSON object of their new values.
   const changed = `(SELECT json_group_object(k, v) FROM (${columns
     .map(
       (column) =>
-        `SELECT '${column}' AS k, NEW.${quote(column)} AS v WHERE OLD.${quote(column)} IS NOT NEW.${quote(column)}`
+        `SELECT '${column}' AS k, ${capture.value(column, 'NEW.')} AS v WHERE OLD.${quote(column)} IS NOT NEW.${quote(column)}`
     )
     .join(' UNION ALL ')}))`
   const anyChange = `(${columns.map((column) => `OLD.${quote(column)} IS NOT NEW.${quote(column)}`).join(' OR ')})`
   const name = (suffix: string) => quote(`ostler_sync_${table}_${suffix}`)
   return `
     CREATE TEMP TRIGGER IF NOT EXISTS ${name('insert')} AFTER INSERT ON main.${quote(table)}
-    WHEN NOT ostler_sync_applying() AND ${shared('NEW.')}${keep('NEW.')} BEGIN ${outbox('NEW.', 'upsert', rowImage(columns, 'NEW.'))} END;
+    WHEN NOT ostler_sync_applying() AND ${shared('NEW.')}${keep('NEW.')} BEGIN ${outbox('NEW.', 'upsert', image('NEW.'))} END;
     CREATE TEMP TRIGGER IF NOT EXISTS ${name('update')} AFTER UPDATE ON main.${quote(table)}
     WHEN NOT ostler_sync_applying() AND ${shared('NEW.')} AND ${rowKey(key, 'OLD.')} IS ${rowKey(key, 'NEW.')}
       AND ${anyChange}${keep('NEW.')} BEGIN ${outbox('NEW.', 'upsert', changed)} END;
     CREATE TEMP TRIGGER IF NOT EXISTS ${name('rekey')} AFTER UPDATE ON main.${quote(table)}
     WHEN NOT ostler_sync_applying() AND ${shared('NEW.')} AND ${rowKey(key, 'OLD.')} IS NOT ${rowKey(key, 'NEW.')}${keep('NEW.')}
-      BEGIN ${outbox('OLD.', 'delete', "'{}'")} ${outbox('NEW.', 'upsert', rowImage(columns, 'NEW.'))} END;
+      BEGIN ${outbox('OLD.', 'delete', "'{}'")} ${outbox('NEW.', 'upsert', image('NEW.'))} END;
     CREATE TEMP TRIGGER IF NOT EXISTS ${name('delete')} AFTER DELETE ON main.${quote(table)}
     WHEN NOT ostler_sync_applying() AND ${shared('OLD.')}${keep('OLD.')} BEGIN ${outbox('OLD.', 'delete', "'{}'")} END;
   `

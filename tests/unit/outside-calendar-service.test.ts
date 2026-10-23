@@ -158,7 +158,9 @@ describe('events are kept apart (N3.3a)', () => {
       'electron/services/database/migrations/0031-outside-calendars.ts',
       'electron/services/database/migrations/0047-calendar-links.ts',
       'electron/services/database/migrations/0064-account-calendars.ts',
-      'electron/services/database/outside-calendar-repository.ts'
+      'electron/services/database/outside-calendar-repository.ts',
+      // Names the calendar sources table so the personal share can carry it (D14); it never reads events.
+      'electron/services/sync/synced-tables.ts'
     ])
   })
 

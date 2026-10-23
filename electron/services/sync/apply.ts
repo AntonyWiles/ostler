@@ -23,9 +23,15 @@
 import type Database from 'better-sqlite3'
 import { compareStamps, parseStamp } from '@shared/sync/clock'
 import { quote, tableShape, type TableShape } from '../change-history/recorder'
+import { sealSecret } from '../../safe-storage'
 import { localStamp, observeRemoteStamp, withSyncApplying } from './capture'
 import type { SyncChange } from './change-file'
-import { SYNCED_TABLES, type SyncedTable } from './synced-tables'
+import {
+  PERSONAL_TABLES,
+  SYNCED_TABLES,
+  type PersonalTable,
+  type SyncedTable
+} from './synced-tables'
 
 /** A task whose assignee a received change set: `from` and `to` are people ids, null for nobody. */
 export interface AssignedTask {
@@ -61,6 +67,8 @@ interface Context {
   db: Database.Database
   shareId: string
   projectId: string
+  /** Whether the share is the personal share: its tables are the personal ones, with no project. */
+  personal: boolean
   shapes: Map<string, TableShape | null>
   assigned: AssignedTask[]
   /** The assignee change of the savepoint being applied; kept only if that savepoint commits. */
@@ -88,15 +96,15 @@ export function applyChanges(
   shareId: string,
   changes: readonly SyncChange[]
 ): ApplyResult {
-  const share = db
-    .prepare('SELECT project_id FROM sync_shares WHERE share_id = @shareId')
-    .get({ shareId }) as { project_id: string } | undefined
+  const share = shareRow(db, shareId)
   if (!share) throw new Error('Unknown share')
   // Cannot change inside a transaction, so it is set before the one below opens.
   db.pragma('foreign_keys = ON')
 
-  const ctx: Context = newContext(db, shareId, share.project_id)
-  const sorted = [...changes].sort((a, b) => compareStamps(a.stamp, b.stamp))
+  const ctx = newContext(db, shareId, share.project_id, share.kind === 'personal')
+  const sorted = [...changes]
+    .sort((a, b) => compareStamps(a.stamp, b.stamp))
+    .map((change) => (ctx.personal ? arriving(change) : change))
   let applied = 0
   let skipped = 0
 
@@ -113,15 +121,60 @@ export function applyChanges(
       const retried = retryPending(ctx)
       applied += retried.applied
       skipped += retried.skipped
-      advanceTaskCounter(ctx.db, ctx.projectId)
+      if (!ctx.personal) advanceTaskCounter(ctx.db, ctx.projectId)
     })()
   )
 
   return { applied, skipped, pending: countPending(ctx), assigned: ctx.assigned }
 }
 
-function newContext(db: Database.Database, shareId: string, projectId: string): Context {
-  return { db, shareId, projectId, shapes: new Map(), assigned: [], inFlight: null }
+function shareRow(
+  db: Database.Database,
+  shareId: string
+): { project_id: string; kind: 'project' | 'personal' } | undefined {
+  return db
+    .prepare('SELECT project_id, kind FROM sync_shares WHERE share_id = @shareId')
+    .get({ shareId }) as { project_id: string; kind: 'project' | 'personal' } | undefined
+}
+
+function newContext(
+  db: Database.Database,
+  shareId: string,
+  projectId: string,
+  personal: boolean
+): Context {
+  return { db, shareId, projectId, personal, shapes: new Map(), assigned: [], inFlight: null }
+}
+
+/**
+ * A personal change as it arrives here: the columns this PC keeps for itself are dropped, and
+ * a sealed secret (sent opened) is sealed again with this PC's own key (personal-tables, D14).
+ * Done once, before the change is stored, so a waiting change is not sealed twice.
+ */
+function arriving(change: Change): Change {
+  if (change.op === 'delete' || !hasOwn(PERSONAL_TABLES, change.table)) return change
+  const entry = PERSONAL_TABLES[change.table]
+  const omitted = new Set(entry.omitColumns ?? [])
+  const sealed = new Set(entry.sealed ?? [])
+  const columns: Record<string, unknown> = {}
+  for (const [column, value] of Object.entries(change.columns)) {
+    if (omitted.has(column)) continue
+    columns[column] =
+      sealed.has(column) && typeof value === 'string' && value !== '' ? sealSecret(value) : value
+  }
+  return { ...change, columns }
+}
+
+/** The registry a share's changes are checked against: a personal share carries only the personal tables. */
+function entryOf(ctx: Context, table: string): SyncedTable | PersonalTable | null {
+  const registry: Record<string, SyncedTable | PersonalTable> = ctx.personal
+    ? PERSONAL_TABLES
+    : SYNCED_TABLES
+  return hasOwn(registry, table) ? registry[table] : null
+}
+
+function hasOwn(object: object, key: string): boolean {
+  return Object.prototype.hasOwnProperty.call(object, key)
 }
 
 /**
@@ -129,16 +182,14 @@ function newContext(db: Database.Database, shareId: string, projectId: string): 
  * may have waited for arrived another way (a person). Returns how many are left.
  */
 export function retryWaiting(db: Database.Database, shareId: string): ApplyResult {
-  const share = db
-    .prepare('SELECT project_id FROM sync_shares WHERE share_id = @shareId')
-    .get({ shareId }) as { project_id: string } | undefined
+  const share = shareRow(db, shareId)
   if (!share) throw new Error('Unknown share')
   db.pragma('foreign_keys = ON')
-  const ctx = newContext(db, shareId, share.project_id)
+  const ctx = newContext(db, shareId, share.project_id, share.kind === 'personal')
   const counts = withSyncApplying(() =>
     db.transaction(() => {
       const retried = retryPending(ctx)
-      advanceTaskCounter(db, ctx.projectId)
+      if (!ctx.personal) advanceTaskCounter(db, ctx.projectId)
       return retried
     })()
   )
@@ -170,15 +221,16 @@ function errorCode(error: unknown): string | null {
 }
 
 function applyOne(ctx: Context, change: Change): Outcome {
-  if (!Object.prototype.hasOwnProperty.call(SYNCED_TABLES, change.table)) return 'skipped'
-  const entry = SYNCED_TABLES[change.table]
+  const entry = entryOf(ctx, change.table)
+  if (!entry) return 'skipped'
   const shape = shapeOf(ctx, change.table)
   if (!shape) return 'skipped'
   const keyColumns = entry.keyColumns ?? shape.keyColumns
   if (!isKeyOf(change.rowKey, keyColumns.length)) return 'skipped'
 
-  const link = 'column' in entry.project ? entry.project.column : entry.project.via.column
-  if (!shape.columns.includes(link)) return 'skipped'
+  // A personal row names no project, so it has no project link to check.
+  const link = ctx.personal ? null : linkOf(entry as SyncedTable)
+  if (link !== null && !shape.columns.includes(link)) return 'skipped'
   const found = findRow(ctx, shape.table, keyColumns, change.rowKey, link)
 
   // Nothing local to delete, so no project to check; the tombstone only blocks older upserts for this key.
@@ -186,7 +238,7 @@ function applyOne(ctx: Context, change: Change): Outcome {
     return applyDelete(ctx, change, shape.table, null, storedStamps(ctx, change))
   }
 
-  const owner = belongs(ctx, entry, link, change, found)
+  const owner = link === null ? 'ok' : belongs(ctx, entry as SyncedTable, link, change, found)
   if (owner === 'parent') return 'parent'
   if (owner === 'other') return 'skipped'
 
@@ -210,20 +262,24 @@ function isKeyOf(rowKey: string, count: number): boolean {
   }
 }
 
+/** The column that links a project row to its project (or to its parent row, for a `via` table). */
+function linkOf(entry: SyncedTable): string {
+  return 'column' in entry.project ? entry.project.column : entry.project.via.column
+}
+
 function findRow(
   ctx: Context,
   table: string,
   keyColumns: readonly string[],
   rowKey: string,
-  link: string
+  link: string | null
 ): Found | null {
   const where = keyColumns
     .map((column, index) => `${quote(column)} IS json_extract(@key, '$[${index}]')`)
     .join(' AND ')
+  const linked = link === null ? 'NULL' : quote(link)
   const row = ctx.db
-    .prepare(
-      `SELECT rowid AS rid, ${quote(link)} AS link FROM ${quote(table)} WHERE ${where} LIMIT 1`
-    )
+    .prepare(`SELECT rowid AS rid, ${linked} AS link FROM ${quote(table)} WHERE ${where} LIMIT 1`)
     .get({ key: rowKey }) as Found | undefined
   return row ?? null
 }

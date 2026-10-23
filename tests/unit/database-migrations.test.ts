@@ -1414,7 +1414,8 @@ describe('migrateOstlerDatabase', () => {
       expect(indexes).toEqual([
         { name: 'idx_sync_field_stamps_project' },
         { name: 'idx_sync_outbox_project' },
-        { name: 'idx_sync_pending_waiting' }
+        { name: 'idx_sync_pending_waiting' },
+        { name: 'idx_sync_shares_one_personal' }
       ])
 
       const insert = db.prepare(
@@ -1609,6 +1610,40 @@ describe('migrateOstlerDatabase', () => {
       expect(db.prepare('SELECT my_role FROM sync_shares WHERE project_id = ?').get('p1')).toEqual({
         my_role: 'viewer'
       })
+    } finally {
+      db.close()
+    }
+  })
+
+  it('adds the kind of each share, and allows one personal share at most (people and devices, D13)', async () => {
+    await migrate(MIGRATIONS.filter((migration) => migration.version <= 74))
+    const before = new Database(dbPath)
+    try {
+      before.exec(`
+        INSERT INTO sync_shares (project_id, share_id, folder, member_id, device_id, format_version, created_at)
+        VALUES ('p1', 's1', 'C:/share', 'm1', 'dev-me', 1, 1);
+      `)
+    } finally {
+      before.close()
+    }
+
+    const result = await migrate()
+
+    expect(result.from).toBe(74)
+    const db = new Database(dbPath)
+    try {
+      expect(db.prepare('SELECT kind FROM sync_shares WHERE project_id = ?').get('p1')).toEqual({
+        kind: 'project'
+      })
+      const share = db.prepare(
+        `INSERT INTO sync_shares (project_id, share_id, folder, member_id, device_id, format_version, created_at, kind)
+         VALUES (?, ?, 'C:/personal', 'm1', 'dev-me', 1, 1, 'personal')`
+      )
+      expect(() =>
+        db.prepare("UPDATE sync_shares SET kind = 'group' WHERE project_id = 'p1'").run()
+      ).toThrow(/CHECK constraint failed/)
+      share.run('~personal', 's-personal')
+      expect(() => share.run('~personal-2', 's-personal-2')).toThrow(/UNIQUE constraint failed/)
     } finally {
       db.close()
     }

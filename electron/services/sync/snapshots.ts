@@ -16,6 +16,7 @@
  */
 import type Database from 'better-sqlite3'
 import { formatStamp } from '@shared/sync/clock'
+import { openSecret, sealSecret } from '../../safe-storage'
 import { quote, tableShape, type TableShape } from '../change-history/recorder'
 import { advanceTaskCounter } from './apply'
 import { observeRemoteStamp, withSyncApplying } from './capture'
@@ -27,7 +28,12 @@ import {
   type SnapshotProject,
   type SnapshotStamp
 } from './snapshot-file'
-import { SYNCED_TABLES, type SyncedTable } from './synced-tables'
+import {
+  PERSONAL_TABLES,
+  SYNCED_TABLES,
+  type PersonalTable,
+  type SyncedTable
+} from './synced-tables'
 import { type KeySource, type SealKeys } from './envelope'
 
 const SNAPSHOT_PATTERN = /^(\d{15}-\d{6}-\S+)\.ostlersnap$/
@@ -37,6 +43,7 @@ interface ShareRow {
   share_id: string
   member_id: string
   device_id: string
+  kind: 'project' | 'personal'
 }
 
 export interface LoadResult {
@@ -53,10 +60,11 @@ export async function writeSnapshot(
   transport: SyncTransport,
   projectId: string,
   keys: SealKeys,
-  project?: SnapshotProject
+  project?: SnapshotProject | null
 ): Promise<string> {
   const share = shareOf(db, projectId)
   const snapshot = readSnapshot(db, projectId, share)
+  // The personal share has no project settings: its snapshot carries none.
   if (project) snapshot.project = project
   snapshot.applied[share.device_id] = await highestPushed(transport, share.device_id)
   const path = `snapshots/${share.device_id}/${snapshot.stamp}.ostlersnap`
@@ -71,12 +79,20 @@ export function readSnapshot(
   share: ShareRow = shareOf(db, projectId)
 ): Snapshot {
   const rows: Snapshot['rows'] = {}
-  for (const [table, entry] of Object.entries(SYNCED_TABLES)) {
-    const shape = tableShape(db, table)
-    if (!shape) continue
-    rows[table] = db
-      .prepare(`SELECT * FROM ${quote(table)} AS ROW WHERE ${projectTest(entry)}`)
-      .all({ projectId }) as Record<string, unknown>[]
+  if (share.kind === 'personal') {
+    for (const [table, entry] of Object.entries(PERSONAL_TABLES)) {
+      const shape = tableShape(db, table)
+      if (!shape) continue
+      rows[table] = personalRows(db, table, entry, shape)
+    }
+  } else {
+    for (const [table, entry] of Object.entries(SYNCED_TABLES)) {
+      const shape = tableShape(db, table)
+      if (!shape) continue
+      rows[table] = db
+        .prepare(`SELECT * FROM ${quote(table)} AS ROW WHERE ${projectTest(entry)}`)
+        .all({ projectId }) as Record<string, unknown>[]
+    }
   }
 
   const stamps = (
@@ -166,6 +182,10 @@ export function loadSnapshot(
 ): LoadResult {
   const share = shareOf(db, projectId)
   if (snapshot.shareId !== share.share_id) throw new Error('The snapshot belongs to another share')
+  const personal = share.kind === 'personal'
+  const registry: Record<string, SyncedTable | PersonalTable> = personal
+    ? PERSONAL_TABLES
+    : SYNCED_TABLES
 
   const incoming = new Map<string, Map<string, string>>()
   for (const [table, key, column, stamp] of snapshot.stamps) {
@@ -182,7 +202,7 @@ export function loadSnapshot(
   withSyncApplying(() =>
     db.transaction(() => {
       db.pragma('defer_foreign_keys = ON')
-      for (const [table, entry] of Object.entries(SYNCED_TABLES)) {
+      for (const [table, entry] of Object.entries(registry)) {
         const shape = tableShape(db, table)
         const tableRows = snapshot.rows[table]
         if (!shape || !Array.isArray(tableRows)) continue
@@ -200,7 +220,7 @@ export function loadSnapshot(
          WHERE excluded.stamp > sync_field_stamps.stamp`
       )
       for (const [table, key, column, stamp] of snapshot.stamps) {
-        if (!Object.prototype.hasOwnProperty.call(SYNCED_TABLES, table)) continue
+        if (!Object.prototype.hasOwnProperty.call(registry, table)) continue
         stamps += writeStamp.run({ table, key, column, stamp, projectId }).changes
       }
 
@@ -213,7 +233,7 @@ export function loadSnapshot(
         if (deviceId === share.device_id) continue
         recordApplied.run({ shareId: share.share_id, deviceId, sequence })
       }
-      advanceTaskCounter(db, projectId)
+      if (!personal) advanceTaskCounter(db, projectId)
     })()
   )
   observeRemoteStamp(snapshot.stamp)
@@ -224,13 +244,15 @@ export function loadSnapshot(
 function loadRow(
   db: Database.Database,
   projectId: string,
-  entry: SyncedTable,
+  entry: SyncedTable | PersonalTable,
   shape: TableShape,
   keyColumns: readonly string[],
-  row: Record<string, unknown>,
+  incomingRow: Record<string, unknown>,
   incoming: Map<string, Map<string, string>>
 ): boolean {
-  if (typeof row !== 'object' || row === null) return false
+  if (typeof incomingRow !== 'object' || incomingRow === null) return false
+  // A personal row arrives with this PC's own columns left out and its secrets sealed again.
+  const row = 'project' in entry ? incomingRow : arrivingRow(entry, incomingRow)
   if (!keyColumns.every((column) => Object.prototype.hasOwnProperty.call(row, column))) {
     return false
   }
@@ -290,9 +312,11 @@ function loadRow(
 function rowBelongs(
   db: Database.Database,
   projectId: string,
-  entry: SyncedTable,
+  entry: SyncedTable | PersonalTable,
   row: Record<string, unknown>
 ): boolean {
+  // A personal table's rows name no project: every row of the personal share is its own.
+  if (!('project' in entry)) return true
   if ('column' in entry.project) return row[entry.project.column] === projectId
   const { column, table } = entry.project.via
   const parent = db
@@ -331,8 +355,52 @@ async function highestPushed(transport: SyncTransport, deviceId: string): Promis
 
 function shareOf(db: Database.Database, projectId: string): ShareRow {
   const share = db
-    .prepare('SELECT share_id, member_id, device_id FROM sync_shares WHERE project_id = @projectId')
+    .prepare(
+      'SELECT share_id, member_id, device_id, kind FROM sync_shares WHERE project_id = @projectId'
+    )
     .get({ projectId }) as ShareRow | undefined
   if (!share) throw new Error('Project is not shared')
   return share
+}
+
+/**
+ * The rows of a personal table for a snapshot: the columns this PC keeps for itself are left
+ * out, rows that do not travel are skipped, and sealed secrets are opened (the snapshot file
+ * is sealed as a whole).
+ */
+function personalRows(
+  db: Database.Database,
+  table: string,
+  entry: PersonalTable,
+  shape: TableShape
+): Record<string, unknown>[] {
+  const omitted = new Set(entry.omitColumns ?? [])
+  const sealed = new Set(entry.sealed ?? [])
+  const sent = shape.columns.filter((column) => !omitted.has(column))
+  const where = entry.skipRow ? `WHERE NOT (${entry.skipRow})` : ''
+  const found = db
+    .prepare(`SELECT ${sent.map(quote).join(', ')} FROM ${quote(table)} AS ROW ${where}`)
+    .all() as Record<string, unknown>[]
+  return found.map((row) =>
+    Object.fromEntries(
+      Object.entries(row).map(([column, value]) => [
+        column,
+        sealed.has(column) && typeof value === 'string' && value !== '' ? openSecret(value) : value
+      ])
+    )
+  )
+}
+
+/** A personal snapshot row as this PC keeps it: own columns dropped, secrets sealed again. */
+function arrivingRow(entry: PersonalTable, row: Record<string, unknown>): Record<string, unknown> {
+  const omitted = new Set(entry.omitColumns ?? [])
+  const sealed = new Set(entry.sealed ?? [])
+  return Object.fromEntries(
+    Object.entries(row)
+      .filter(([column]) => !omitted.has(column))
+      .map(([column, value]) => [
+        column,
+        sealed.has(column) && typeof value === 'string' && value !== '' ? sealSecret(value) : value
+      ])
+  )
 }

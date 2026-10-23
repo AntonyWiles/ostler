@@ -1,7 +1,8 @@
 /**
  * The tables a shared project sends to the others (docs/plans/integrations/shared-folder-sync.md,
  * "What is shared"). Left out for now: the `projects` row (it holds this PC's
- * folder path), people, contacts and task contacts, and everything personal.
+ * folder path). The personal tables (D13, D14) travel in the personal share
+ * instead, listed in `PERSONAL_TABLES` below.
  */
 
 /** How a shared table's row finds its project. */
@@ -54,4 +55,74 @@ export const SYNCED_TABLES: Readonly<Record<string, SyncedTable>> = {
   saved_views: { project: P, skipRow: 'ROW.is_default = 1' },
   planning_baselines: { project: P },
   planning_baseline_entries: { project: P }
+}
+
+/**
+ * The project id the personal share uses in the sync tables (`sync_outbox`,
+ * `sync_field_stamps`). No project can have it: project ids are generated.
+ */
+export const PERSONAL_PROJECT_ID = '~personal'
+
+/**
+ * A personal table (docs/plans/people-and-devices/overview.md, D14) and how its rows travel
+ * in the personal share.
+ */
+export interface PersonalTable {
+  /** The columns that identify a row, for a table with no primary key. */
+  keyColumns?: readonly string[]
+  /** Rows that do not travel, as an SQL test on `ROW.` (as in `SyncedTable.skipRow`). */
+  skipRow?: string
+  /**
+   * Columns that do not travel, because each PC keeps its own value: a per-PC flag or a
+   * mirror's bookkeeping. Each must be nullable or have a default, since the other PC's row
+   * is inserted without it.
+   */
+  omitColumns?: readonly string[]
+  /**
+   * Columns sealed per PC with `sealSecret`. They travel opened (as plain text inside the
+   * encrypted change file) and are sealed again on arrival, so a token works on every PC.
+   */
+  sealed?: readonly string[]
+}
+
+/** Why each table has the entry it has (the decisions are in the people-and-devices report). */
+export const PERSONAL_TABLES: Readonly<Record<string, PersonalTable>> = {
+  my_day_entries: {},
+  pins: {},
+  reminders: {},
+  inbox_state: {},
+  personal_goals: {},
+  personal_goal_check_ins: {},
+  personal_goal_links: {},
+  weekly_reviews: {},
+  weekly_review_reminders: {},
+  // The source file is a path on the PC that imported it.
+  days_off: { omitColumns: ['source_file'] },
+  // A file calendar's path is on one PC; account and link calendars travel. The read
+  // counters and fetch bookkeeping belong to the PC that fetches.
+  outside_calendars: {
+    skipRow: "ROW.kind = 'file'",
+    omitColumns: [
+      'path',
+      'read_count',
+      'skipped_count',
+      'shown_once_count',
+      'etag',
+      'last_modified',
+      'fetched_at',
+      'failed_at',
+      'failure'
+    ],
+    sealed: ['link_secret']
+  },
+  contacts: {},
+  task_contacts: {},
+  // Each PC keeps exactly one Me: a Me row never travels, and `is_me` is never sent.
+  people: { skipRow: 'ROW.is_me = 1', omitColumns: ['is_me'] },
+  shopping_items: {},
+  item_links: {},
+  connected_accounts: { sealed: ['secret'] },
+  account_apps: { sealed: ['client_secret'] },
+  calendar_write_target: { omitColumns: ['synced_at', 'failed_at', 'failure'] },
+  task_list_target: { omitColumns: ['synced_at', 'failed_at', 'failure'] }
 }

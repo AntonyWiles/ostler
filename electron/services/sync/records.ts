@@ -15,8 +15,9 @@
  */
 import { createHash } from 'node:crypto'
 import type Database from 'better-sqlite3'
+import { compareStamps } from '@shared/sync/clock'
 import { quote, tableShape } from '../change-history/recorder'
-import { localStamp, observeRemoteStamp } from './capture'
+import { localStamp, observeRemoteStamp, withSyncApplying } from './capture'
 import {
   openEnvelope,
   sealEnvelope,
@@ -131,9 +132,9 @@ export async function pullRecords(
     if (!isNewer(db, share, 'person', personId, file.stamp)) continue
     const content = await readRecord(db, transport, share, keys, file.path, result.problems)
     if (!content || content.recordId !== personId || !isPerson(content.payload)) continue
-    writePerson(db, personId, content.payload)
+    // Remembered either way: a file the person's row already beats is not read again.
+    if (writePerson(db, projectId, personId, content.payload, file.stamp)) result.people++
     remember(db, share, 'person', personId, file.stamp, hashOf(content.payload))
-    result.people++
   }
 
   let newestProject: { stamp: string; path: string } | null = null
@@ -293,15 +294,50 @@ async function readRecord(
   }
 }
 
-/** Adds or updates a person from another PC. Never makes them Me. */
-function writePerson(db: Database.Database, id: string, person: SharedPerson): void {
+/** The columns a person file carries; each keeps its own field stamp, as in the merge. */
+const PERSON_FIELDS = ['name', 'initials', 'color', 'archived_at'] as const
+
+/**
+ * Adds or updates a person from another PC. Never makes them Me. The same newest-stamp rule as
+ * the personal share's merge (apply.ts) applies: a person file updates a row that exists only when
+ * its stamp is newer than every field stamp of that row, and a row deleted later stays deleted.
+ * Its writes are not captured again, and they stamp the fields so a later change from either
+ * path compares correctly. Returns whether the row was written.
+ */
+function writePerson(
+  db: Database.Database,
+  projectId: string,
+  id: string,
+  person: SharedPerson,
+  stamp: string
+): boolean {
+  const key = JSON.stringify([id])
+  const stored = db
+    .prepare(
+      `SELECT column_name, stamp FROM sync_field_stamps WHERE table_name = 'people' AND row_key = @key`
+    )
+    .all({ key }) as { column_name: string; stamp: string }[]
+  const tombstone = stored.find((row) => row.column_name === '*')?.stamp
+  if (tombstone !== undefined && compareStamps(stamp, tombstone) <= 0) return false
+  const fields = stored.filter((row) => row.column_name !== '*').map((row) => row.stamp)
+  const exists = db.prepare('SELECT 1 FROM people WHERE id = @id').get({ id }) !== undefined
+  if (exists && fields.some((fieldStamp) => compareStamps(stamp, fieldStamp) <= 0)) return false
+
   const now = Date.now()
-  db.prepare(
-    `INSERT INTO people (id, name, initials, color, is_me, archived_at, created_at, updated_at)
-     VALUES (@id, @name, @initials, @color, 0, @archivedAt, @now, @now)
-     ON CONFLICT(id) DO UPDATE SET name = excluded.name, initials = excluded.initials,
-       color = excluded.color, archived_at = excluded.archived_at, updated_at = excluded.updated_at`
-  ).run({ id, ...person, now })
+  withSyncApplying(() => {
+    db.prepare(
+      `INSERT INTO people (id, name, initials, color, is_me, archived_at, created_at, updated_at)
+       VALUES (@id, @name, @initials, @color, 0, @archivedAt, @now, @now)
+       ON CONFLICT(id) DO UPDATE SET name = excluded.name, initials = excluded.initials,
+         color = excluded.color, archived_at = excluded.archived_at, updated_at = excluded.updated_at`
+    ).run({ id, ...person, now })
+    const stampField = db.prepare(
+      `INSERT OR REPLACE INTO sync_field_stamps (table_name, row_key, column_name, stamp, project_id)
+       VALUES ('people', @key, @column, @stamp, @projectId)`
+    )
+    for (const column of PERSON_FIELDS) stampField.run({ key, column, stamp, projectId })
+  })
+  return true
 }
 
 function isNewer(

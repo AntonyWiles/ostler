@@ -78,6 +78,7 @@ import { personLinkAnswers } from './0071-person-link-answers'
 import { pendingActor } from './0072-pending-actor'
 import { roles } from './0073-roles'
 import { myRole } from './0074-my-role'
+import { personalShare } from './0075-personal-share'
 
 export type { Migration } from './types'
 export { backupTimestamp } from '../backup-timestamp'
@@ -157,7 +158,8 @@ export const MIGRATIONS: readonly Migration[] = [
   personLinkAnswers,
   pendingActor,
   roles,
-  myRole
+  myRole,
+  personalShare
 ]
 
 /** The schema version this build writes. */
