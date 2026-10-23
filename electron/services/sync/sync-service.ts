@@ -43,7 +43,7 @@ import { type SnapshotProject } from './snapshot-file'
 import { refreshKeys, removeMember, RemoveMemberError } from './rotation'
 import { latestSnapshot, writeSnapshot } from './snapshots'
 import { identityKeys, keyGenerationOf, projectKeyFor, projectKeyring } from './sync-keys'
-import { pullChanges, pushChanges } from './sync-runner'
+import { pullChanges, pushChanges, type AssignedToMe } from './sync-runner'
 
 /** How often each share checks its outbox. */
 const PUSH_CHECK_MS = 3_000
@@ -65,6 +65,8 @@ export interface SyncServiceOptions {
   onProjectChanged(projectId: string): void
   /** The share state of a project changed. */
   onStateChanged(projectId: string): void
+  /** Another PC assigned a task to this PC's Me: the person is told once per assignment (D11). */
+  onAssigned?(event: AssignedToMe): void
   /** The name this PC's member shows to the others. */
   memberName?(): string
   /** This PC's Me person, sent with its member file; null when there is none. */
@@ -453,6 +455,7 @@ export class SyncService {
     if (records.project) this.options.applyProjectSettings?.(running.projectId, records.project)
     if (records.people > 0) retryWaiting(this.db, running.shareId)
     const pulled = await pullChanges(this.db, running.transport, running.projectId, keys)
+    for (const event of pulled.assignedToMe) this.options.onAssigned?.(event)
     const files = await pullLibraryFiles(
       this.db,
       running.transport,

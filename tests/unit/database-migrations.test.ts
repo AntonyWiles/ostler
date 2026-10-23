@@ -1515,6 +1515,23 @@ describe('migrateOstlerDatabase', () => {
     }
   })
 
+  it('keeps who made a waiting change (people and devices, D10)', async () => {
+    await migrate(MIGRATIONS.filter((migration) => migration.version <= 71))
+    const before = new Database(dbPath)
+    before.close()
+
+    const result = await migrate()
+
+    expect(result.from).toBe(71)
+    const db = new Database(dbPath)
+    try {
+      const columns = db.prepare('PRAGMA table_info(sync_pending)').all() as { name: string }[]
+      expect(columns.map((column) => column.name)).toContain('actor')
+    } finally {
+      db.close()
+    }
+  })
+
   it('adds connected accounts and app registrations (integrations phase 0)', async () => {
     await migrate()
     expect(LATEST_SCHEMA_VERSION).toBeGreaterThanOrEqual(63)

@@ -83,7 +83,7 @@ describe('applying sync changes', () => {
       itemChange('item-1', 'upsert', itemColumns('item-1', SHARED, 'Paint hall'), at(10))
     ])
 
-    expect(result).toEqual({ applied: 1, skipped: 0, pending: 0 })
+    expect(result).toEqual({ applied: 1, skipped: 0, pending: 0, assigned: [] })
     expect(titleOf('item-1')).toBe('Paint hall')
     expect(outboxCount()).toBe(0)
   })
@@ -127,7 +127,7 @@ describe('applying sync changes', () => {
     const older = applyChanges(db, 'share-1', [
       itemChange('item-1', 'upsert', { title: 'X' }, at(15))
     ])
-    expect(older).toEqual({ applied: 0, skipped: 1, pending: 0 })
+    expect(older).toEqual({ applied: 0, skipped: 1, pending: 0, assigned: [] })
     expect(exists('item-1')).toBe(false)
 
     applyChanges(db, 'share-1', [
@@ -144,7 +144,7 @@ describe('applying sync changes', () => {
     const late = applyChanges(db, 'share-1', [
       itemChange('item-1', 'upsert', itemColumns('item-1', SHARED, 'Late'), at(5))
     ])
-    expect(late).toEqual({ applied: 0, skipped: 1, pending: 0 })
+    expect(late).toEqual({ applied: 0, skipped: 1, pending: 0, assigned: [] })
     expect(exists('item-1')).toBe(false)
   })
 
@@ -161,7 +161,7 @@ describe('applying sync changes', () => {
       }
     ])
 
-    expect(result).toEqual({ applied: 0, skipped: 2, pending: 0 })
+    expect(result).toEqual({ applied: 0, skipped: 2, pending: 0, assigned: [] })
     expect(exists('item-1')).toBe(false)
   })
 
@@ -184,7 +184,7 @@ describe('applying sync changes', () => {
     }
 
     const first = applyChanges(db, 'share-1', [comment])
-    expect(first).toEqual({ applied: 0, skipped: 0, pending: 1 })
+    expect(first).toEqual({ applied: 0, skipped: 0, pending: 1, assigned: [] })
     const commentCount = () =>
       (db.prepare('SELECT COUNT(*) AS n FROM planning_comments').get() as { n: number }).n
     expect(commentCount()).toBe(0)
@@ -192,7 +192,7 @@ describe('applying sync changes', () => {
     const second = applyChanges(db, 'share-1', [
       itemChange('item-1', 'upsert', itemColumns('item-1', SHARED, 'Parent'), at(10))
     ])
-    expect(second).toEqual({ applied: 2, skipped: 0, pending: 0 })
+    expect(second).toEqual({ applied: 2, skipped: 0, pending: 0, assigned: [] })
     expect(commentCount()).toBe(1)
   })
 
@@ -206,7 +206,7 @@ describe('applying sync changes', () => {
       itemChange('item-1', 'upsert', { title: 'Old' }, at(1))
     ])
 
-    expect(result).toEqual({ applied: 0, skipped: 1, pending: 0 })
+    expect(result).toEqual({ applied: 0, skipped: 1, pending: 0, assigned: [] })
     expect(titleOf('item-1')).toBe('Local')
   })
 })

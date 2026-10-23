@@ -2102,6 +2102,27 @@ export async function createAppServices(dir: string): Promise<AppServices> {
       }
       notifyHomeChanged()
     },
+    // Another PC assigned a task to this PC's Me (D11): a notice that opens the task.
+    onAssigned: ({ projectId, taskId, byPersonId }) => {
+      let title: string
+      try {
+        title = planningService.getWorkItem(taskId).title
+      } catch {
+        return // Deleted again before the notice: nothing to say.
+      }
+      const sender = byPersonId
+        ? peopleService.list({ includeArchived: true }).find((person) => person.id === byPersonId)
+        : undefined
+      notificationService?.notify(
+        'assigned_by_someone',
+        sender
+          ? t('desktop:services.assignedByPerson', { name: sender.name })
+          : t('desktop:services.assignedToYou'),
+        title,
+        projectId,
+        { kind: 'task', projectId, taskId }
+      )
+    },
     onStateChanged: (projectId) =>
       sendToRenderer(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
         projectId,

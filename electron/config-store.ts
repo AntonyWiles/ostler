@@ -804,6 +804,18 @@ export const CONFIG_MIGRATIONS: readonly ConfigMigration[] = [
       if (typeof history.keepChangesDays !== 'number') history.keepChangesDays = 30
       config.history = history
     }
+  },
+  {
+    // A task another person assigns to you raises a notice: on (people and devices, D11).
+    version: 46,
+    name: 'assigned-to-me-notice',
+    up: (config) => {
+      const notifications: Record<string, unknown> = isRecord(config.notifications)
+        ? config.notifications
+        : {}
+      if (typeof notifications.onAssignedToMe !== 'boolean') notifications.onAssignedToMe = true
+      config.notifications = notifications
+    }
   }
 ]
 

@@ -150,6 +150,8 @@ export interface OstlerConfig {
     onAgentQuestion: boolean
     onReviewWaiting: boolean
     onBlocker: boolean
+    /** Someone else on a shared project assigns you a task (people and devices, D11). */
+    onAssignedToMe: boolean
     /**
      * Weekly review reminder (N1.5, N13): the weekday (0 Sunday to 6 Saturday)
      * and local time `HH:MM` it says it is time, or null for off.
@@ -311,6 +313,8 @@ export type NotificationType =
   | 'weekly_review'
   /** A focus finished (N3.5): shown whenever notifications are on. */
   | 'focus'
+  /** Another person assigned you a task on a shared project (people and devices, D11). */
+  | 'assigned_by_someone'
 
 export interface OstlerNotification {
   id: string
@@ -410,6 +414,8 @@ export const DEFAULT_CONFIG: OstlerConfig = {
     onAgentQuestion: true,
     onReviewWaiting: true,
     onBlocker: true,
+    // Config migration 46 writes this into every config (people and devices, D11): on.
+    onAssignedToMe: true,
     // Config migration 24 writes these into every config (N1.5): off.
     weeklyReviewDay: null,
     weeklyReviewTime: '16:00',

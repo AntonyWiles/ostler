@@ -75,6 +75,7 @@ import { syncServer } from './0068-sync-server'
 import { personKeys } from './0069-person-keys'
 import { memberMe } from './0070-member-me'
 import { personLinkAnswers } from './0071-person-link-answers'
+import { pendingActor } from './0072-pending-actor'
 
 export type { Migration } from './types'
 export { backupTimestamp } from '../backup-timestamp'
@@ -151,7 +152,8 @@ export const MIGRATIONS: readonly Migration[] = [
   syncServer,
   personKeys,
   memberMe,
-  personLinkAnswers
+  personLinkAnswers,
+  pendingActor
 ]
 
 /** The schema version this build writes. */

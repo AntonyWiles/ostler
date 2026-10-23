@@ -15,7 +15,10 @@
  *
  * Only raw SQL runs here. Nothing applied is captured again (`withSyncApplying`),
  * recorded as undo (no change context), or runs rules or notifications: those
- * side effects stay on the PC that made the change.
+ * side effects stay on the PC that made the change. What a received change does
+ * write here is its activity: a task's field edits, status and creation are
+ * recorded the way PlanningService records them, naming the sender (D10), and a
+ * change of assignee is reported so the assignee can be told (D11).
  */
 import type Database from 'better-sqlite3'
 import { compareStamps, parseStamp } from '@shared/sync/clock'
@@ -24,6 +27,16 @@ import { localStamp, observeRemoteStamp, withSyncApplying } from './capture'
 import type { SyncChange } from './change-file'
 import { SYNCED_TABLES, type SyncedTable } from './synced-tables'
 
+/** A task whose assignee a received change set: `from` and `to` are people ids, null for nobody. */
+export interface AssignedTask {
+  projectId: string
+  taskId: string
+  from: string | null
+  to: string | null
+  /** The person who made the change; null when the change carried none. */
+  byPersonId: string | null
+}
+
 export interface ApplyResult {
   /** Changes that wrote at least one field (or deleted a row). */
   applied: number
@@ -31,10 +44,15 @@ export interface ApplyResult {
   skipped: number
   /** Changes left waiting in sync_pending after this call. */
   pending: number
+  /** Tasks whose assignee this call changed, in the order they were applied. */
+  assigned: AssignedTask[]
 }
 
-/** A change as it is applied: a pending row keeps no actor, and none is needed to apply. */
-type Change = Omit<SyncChange, 'actor'>
+/**
+ * A change as it is applied. The actor is kept for the activity it writes; a
+ * change read back from sync_pending from before its actor was kept has none.
+ */
+type Change = Omit<SyncChange, 'actor'> & { actor?: SyncChange['actor'] }
 
 /** `applied` or `skipped`, or the `waiting_for` a change that could not be applied yet waits on. */
 type Outcome = 'applied' | 'skipped' | 'parent' | 'conflict'
@@ -44,6 +62,9 @@ interface Context {
   shareId: string
   projectId: string
   shapes: Map<string, TableShape | null>
+  assigned: AssignedTask[]
+  /** The assignee change of the savepoint being applied; kept only if that savepoint commits. */
+  inFlight: AssignedTask | null
 }
 
 /** The existing row for a change's key: its rowid, and the value of the column that links it to its project. */
@@ -59,6 +80,7 @@ interface PendingRow {
   op: 'upsert' | 'delete'
   columns: string
   stamp: string
+  actor: string | null
 }
 
 export function applyChanges(
@@ -73,7 +95,7 @@ export function applyChanges(
   // Cannot change inside a transaction, so it is set before the one below opens.
   db.pragma('foreign_keys = ON')
 
-  const ctx: Context = { db, shareId, projectId: share.project_id, shapes: new Map() }
+  const ctx: Context = newContext(db, shareId, share.project_id)
   const sorted = [...changes].sort((a, b) => compareStamps(a.stamp, b.stamp))
   let applied = 0
   let skipped = 0
@@ -95,7 +117,11 @@ export function applyChanges(
     })()
   )
 
-  return { applied, skipped, pending: countPending(ctx) }
+  return { applied, skipped, pending: countPending(ctx), assigned: ctx.assigned }
+}
+
+function newContext(db: Database.Database, shareId: string, projectId: string): Context {
+  return { db, shareId, projectId, shapes: new Map(), assigned: [], inFlight: null }
 }
 
 /**
@@ -108,7 +134,7 @@ export function retryWaiting(db: Database.Database, shareId: string): ApplyResul
     .get({ shareId }) as { project_id: string } | undefined
   if (!share) throw new Error('Unknown share')
   db.pragma('foreign_keys = ON')
-  const ctx: Context = { db, shareId, projectId: share.project_id, shapes: new Map() }
+  const ctx = newContext(db, shareId, share.project_id)
   const counts = withSyncApplying(() =>
     db.transaction(() => {
       const retried = retryPending(ctx)
@@ -116,13 +142,16 @@ export function retryWaiting(db: Database.Database, shareId: string): ApplyResul
       return retried
     })()
   )
-  return { ...counts, pending: countPending(ctx) }
+  return { ...counts, pending: countPending(ctx), assigned: ctx.assigned }
 }
 
 /** Applies one change in its own savepoint. A constraint error leaves the change to wait instead of failing the batch. */
 function attempt(ctx: Context, change: Change): Outcome {
+  ctx.inFlight = null
   try {
-    return ctx.db.transaction(() => applyOne(ctx, change))()
+    const outcome = ctx.db.transaction(() => applyOne(ctx, change))()
+    if (outcome === 'applied' && ctx.inFlight) ctx.assigned.push(ctx.inFlight)
+    return outcome
   } catch (error) {
     const code = errorCode(error)
     if (code === 'SQLITE_CONSTRAINT_FOREIGNKEY' || code === 'SQLITE_CONSTRAINT_NOTNULL') {
@@ -281,8 +310,11 @@ function applyUpsert(
 
   const table = quote(shape.table)
   const values = JSON.stringify(change.columns)
+  const isTask = shape.table === WORK_ITEMS
+  // The task's values before this change, for the activity it writes; a new row had none.
+  const before = found && isTask ? currentValues(ctx, shape.table, found.rid, winners) : {}
   if (found) {
-    if (shape.table === WORK_ITEMS && winners.includes('description')) {
+    if (isTask && winners.includes('description')) {
       keepReplacedDescription(ctx, found, change, stamps.get('description'))
     }
     const sets = winners.map(
@@ -310,8 +342,161 @@ function applyUpsert(
       .run({ key: change.rowKey, values })
   }
 
+  if (isTask) recordTaskChange(ctx, change, before, winners, !found)
   for (const column of winners) writeStamp(ctx, change, column, change.stamp)
   return 'applied'
+}
+
+/** Field names PlanningService records for each task column (planning-activity.ts, `recordUpdate`). Status has its own history. */
+const ACTIVITY_FIELDS: Record<string, string> = {
+  title: 'title',
+  description: 'description',
+  priority: 'priority',
+  assignee_id: 'assignee',
+  start_date: 'startDate',
+  target_date: 'dueDate',
+  show_from: 'showFrom',
+  someday: 'someday',
+  estimate: 'estimate',
+  impact: 'impact',
+  effort: 'effort',
+  milestone_id: 'milestone',
+  iteration_id: 'iteration',
+  type_id: 'type',
+  labels: 'labels'
+}
+
+/** The stored values of some columns of one row, before a change is applied. */
+function currentValues(
+  ctx: Context,
+  table: string,
+  rid: number,
+  columns: readonly string[]
+): Record<string, unknown> {
+  if (columns.length === 0) return {}
+  const row = ctx.db
+    .prepare(
+      `SELECT ${columns.map((column) => quote(column)).join(', ')} FROM ${quote(table)} WHERE rowid = @rid`
+    )
+    .get({ rid }) as Record<string, unknown> | undefined
+  return row ?? {}
+}
+
+/**
+ * Writes the activity a received task change makes on this PC (D10): a
+ * "created" line for a new task, otherwise one row per field that differs,
+ * the status history for a status change, all naming the change's sender. It
+ * also notes a change of assignee for `applyChanges` to report (D11).
+ */
+function recordTaskChange(
+  ctx: Context,
+  change: Change,
+  before: Record<string, unknown>,
+  winners: readonly string[],
+  created: boolean
+): void {
+  const id = workItemId(change)
+  const actor = change.actor ?? { kind: 'system' }
+  const at = parseStamp(change.stamp).wall
+
+  if (created) insertActivity(ctx, id, 'created', undefined, undefined, actor, at)
+  for (const column of winners) {
+    if (column === 'status') {
+      if (!created && before.status !== change.columns.status) {
+        ctx.db
+          .prepare(
+            `INSERT INTO planning_status_history
+               (work_item_id, from_status, to_status, at, actor_kind, actor_person_id, rule_name)
+             VALUES (@id, @from, @to, @at, @kind, @person, NULL)`
+          )
+          .run({
+            id,
+            from: before.status ?? null,
+            to: change.columns.status,
+            at,
+            kind: actor.kind,
+            person: actor.personId ?? null
+          })
+      }
+      continue
+    }
+    if (created || !ACTIVITY_FIELDS[column]) continue
+    const from = activityValue(column, before[column])
+    const to = activityValue(column, change.columns[column])
+    if (sameActivity(column, from, to)) continue
+    // Like PlanningService, a description's text is not kept in the row, only that it changed.
+    if (column === 'description')
+      insertActivity(ctx, id, 'description', undefined, undefined, actor, at)
+    else insertActivity(ctx, id, ACTIVITY_FIELDS[column], from, to, actor, at)
+  }
+
+  if (winners.includes('assignee_id')) {
+    const from = (before.assignee_id ?? null) as string | null
+    const to = (change.columns.assignee_id ?? null) as string | null
+    if (from !== to) {
+      ctx.inFlight = {
+        projectId: ctx.projectId,
+        taskId: id,
+        from,
+        to,
+        byPersonId: actor.personId ?? null
+      }
+    }
+  }
+}
+
+function insertActivity(
+  ctx: Context,
+  id: string,
+  field: string,
+  from: unknown,
+  to: unknown,
+  actor: NonNullable<Change['actor']>,
+  at: number
+): void {
+  ctx.db
+    .prepare(
+      `INSERT INTO planning_field_changes (project_id, work_item_id, field, from_value, to_value, actor_kind, actor_person_id, metadata, at)
+       VALUES (@projectId, @id, @field, @from, @to, @kind, @person, NULL, @at)`
+    )
+    .run({
+      projectId: ctx.projectId,
+      id,
+      field,
+      from: from === undefined ? null : JSON.stringify(from),
+      to: to === undefined ? null : JSON.stringify(to),
+      kind: actor.kind,
+      person: actor.personId ?? null,
+      at
+    })
+}
+
+/** A stored column value as PlanningService holds it: labels as a list, someday as a flag. */
+function activityValue(column: string, raw: unknown): unknown {
+  if (column === 'labels') {
+    if (Array.isArray(raw)) return raw
+    try {
+      const parsed: unknown = typeof raw === 'string' ? JSON.parse(raw) : null
+      return Array.isArray(parsed) ? parsed : []
+    } catch {
+      return []
+    }
+  }
+  if (column === 'someday') return Boolean(raw)
+  return raw ?? null
+}
+
+/** Whether two activity values are the same; labels are a set, as in PlanningService. */
+function sameActivity(column: string, a: unknown, b: unknown): boolean {
+  if (column === 'labels') {
+    const sorted = (list: unknown) => JSON.stringify([...(list as string[])].sort())
+    return sorted(a) === sorted(b)
+  }
+  return JSON.stringify(a) === JSON.stringify(b)
+}
+
+function workItemId(change: Change): string {
+  return (JSON.parse(change.rowKey) as unknown[])[0] as string
 }
 
 function writeStamp(ctx: Context, change: Change, column: string, stamp: string): void {
@@ -500,8 +685,8 @@ function deviceOf(ctx: Context): string {
 function toPending(ctx: Context, change: Change, waitingFor: 'parent' | 'conflict'): void {
   ctx.db
     .prepare(
-      `INSERT INTO sync_pending (share_id, table_name, row_key, op, columns, stamp, waiting_for, received_at)
-       VALUES (@shareId, @table, @key, @op, @columns, @stamp, @waitingFor, @now)`
+      `INSERT INTO sync_pending (share_id, table_name, row_key, op, columns, stamp, waiting_for, received_at, actor)
+       VALUES (@shareId, @table, @key, @op, @columns, @stamp, @waitingFor, @now, @actor)`
     )
     .run({
       shareId: ctx.shareId,
@@ -511,7 +696,8 @@ function toPending(ctx: Context, change: Change, waitingFor: 'parent' | 'conflic
       columns: JSON.stringify(change.columns),
       stamp: change.stamp,
       waitingFor,
-      now: Date.now()
+      now: Date.now(),
+      actor: change.actor ? JSON.stringify(change.actor) : null
     })
 }
 
@@ -526,7 +712,7 @@ function retryPending(ctx: Context): { applied: number; skipped: number } {
     removed = false
     const rows = ctx.db
       .prepare(
-        `SELECT id, table_name, row_key, op, columns, stamp FROM sync_pending
+        `SELECT id, table_name, row_key, op, columns, stamp, actor FROM sync_pending
          WHERE share_id = @shareId AND (waiting_for = 'parent' OR table_name = '${WORK_ITEMS}')
          ORDER BY stamp, id`
       )
@@ -537,7 +723,8 @@ function retryPending(ctx: Context): { applied: number; skipped: number } {
         rowKey: row.row_key,
         op: row.op,
         columns: JSON.parse(row.columns) as Record<string, unknown>,
-        stamp: row.stamp
+        stamp: row.stamp,
+        actor: row.actor ? (JSON.parse(row.actor) as SyncChange['actor']) : undefined
       }
       let outcome = attempt(ctx, change)
       if (outcome === 'conflict') outcome = resolveNumberClash(ctx, change)

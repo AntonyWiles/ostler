@@ -111,6 +111,8 @@
     "pathOutsideProjectFolder": "That path is outside the project folder.",
     "manyFilesChangedOne": "Many files changed in one commit",
     "agentStarted": "Agent started",
+    "assignedByPerson": "{{name}} assigned you a task",
+    "assignedToYou": "A task was assigned to you",
     "agentFinished": "Agent finished",
     "agentFinishedState": "{{title}} · {{state}} — {{projectName}}",
     "filesChanged_one": "{{count}} file changed in \"{{message}}\" — {{projectName}}",

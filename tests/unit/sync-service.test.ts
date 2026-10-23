@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { attachChangeRecorder } from '../../electron/services/change-history/recorder'
 import type { LibraryFileStore } from '../../electron/services/sync/library-files'
 import type { MePerson } from '../../electron/services/sync/sharing'
+import type { AssignedToMe } from '../../electron/services/sync/sync-runner'
 import { SyncService } from '../../electron/services/sync/sync-service'
 import { createMigratedDatabase } from '../helpers/database'
 
@@ -20,18 +21,26 @@ const noLibrary: LibraryFileStore = {
 describe('the sync service', () => {
   let tempDir: string
   let folder: string
-  let pcs: { service: SyncService; db: Database.Database; changed: string[]; states: string[] }[]
+  let pcs: {
+    service: SyncService
+    db: Database.Database
+    changed: string[]
+    states: string[]
+    assigned: AssignedToMe[]
+  }[]
 
   const openPc = async (name: string, memberName: string, me: MePerson | null = null) => {
     const databasePath = await createMigratedDatabase(fs.mkdtempSync(path.join(tempDir, name)))
     const changed: string[] = []
     const states: string[] = []
+    const assigned: AssignedToMe[] = []
     const service = new SyncService({
       databasePath,
       library: noLibrary,
       projectSettings: () => SETTINGS,
       onProjectChanged: (projectId) => changed.push(projectId),
       onStateChanged: (projectId) => states.push(projectId),
+      onAssigned: (event) => assigned.push(event),
       memberName: () => memberName,
       me: () => me,
       logError: (message, error) => {
@@ -43,7 +52,7 @@ describe('the sync service', () => {
     // Another connection, as the planning service has: its writes are captured.
     const db = new Database(databasePath)
     attachChangeRecorder(db)
-    const pc = { service, db, changed, states }
+    const pc = { service, db, changed, states, assigned }
     pcs.push(pc)
     return pc
   }
@@ -109,6 +118,38 @@ describe('the sync service', () => {
       ['Ann', true],
       ['Ben', false]
     ])
+  })
+
+  it('tells the person once when another PC assigns a task to their Me', async () => {
+    const a = await openPc('pc-a-', 'Ann', {
+      personId: 'person-ann',
+      name: 'Ann',
+      initials: 'A',
+      color: '#336699'
+    })
+    const b = await openPc('pc-b-', 'Ben')
+    a.service.start()
+    b.service.start()
+    a.db
+      .prepare(
+        "INSERT INTO people (id, name, initials, color, is_me, archived_at, created_at, updated_at) VALUES ('person-ann', 'Ann', 'A', '#336699', 1, NULL, 1, 1)"
+      )
+      .run()
+    insertItem(a.db, 'item-1', 'Paint hall')
+    await a.service.share(PROJECT, folder)
+    await b.service.join(a.service.invite(PROJECT)!, folder)
+    await a.service.syncNow(PROJECT)
+
+    b.db
+      .prepare("UPDATE planning_work_items SET assignee_id = 'person-ann' WHERE id = 'item-1'")
+      .run()
+    await b.service.syncNow(PROJECT)
+    await a.service.syncNow(PROJECT)
+    expect(a.assigned).toEqual([{ projectId: PROJECT, taskId: 'item-1', byPersonId: null }])
+
+    // A later pull with nothing new says nothing again.
+    await a.service.syncNow(PROJECT)
+    expect(a.assigned).toHaveLength(1)
   })
 
   it('removes a member: the others carry on, and the removed PC says so', async () => {

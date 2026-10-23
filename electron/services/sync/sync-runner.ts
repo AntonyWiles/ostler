@@ -34,11 +34,20 @@ export interface PullProblem {
   reason: string
 }
 
+/** A task another PC assigned to this PC's Me (D11): the notice's facts. */
+export interface AssignedToMe {
+  projectId: string
+  taskId: string
+  byPersonId: string | null
+}
+
 export interface PullResult {
   files: number
   applied: number
   skipped: number
   pending: number
+  /** Tasks another PC assigned to this PC's Me in this pull. */
+  assignedToMe: AssignedToMe[]
   /** Files that could not be read yet; that device is retried from this file next time. */
   problems: PullProblem[]
 }
@@ -135,7 +144,16 @@ export async function pullChanges(
   keys: { projectKey: KeySource }
 ): Promise<PullResult> {
   const share = shareOf(db, projectId)
-  const result: PullResult = { files: 0, applied: 0, skipped: 0, pending: 0, problems: [] }
+  const result: PullResult = {
+    files: 0,
+    applied: 0,
+    skipped: 0,
+    pending: 0,
+    assignedToMe: [],
+    problems: []
+  }
+  // This PC's Me, read once per pull: the assignments that concern it are the ones it reports.
+  const me = db.prepare('SELECT id FROM people WHERE is_me = 1').get() as { id: string } | undefined
   const lastApplied = db.prepare(
     'SELECT last_sequence FROM sync_applied WHERE share_id = @shareId AND device_id = @deviceId'
   )
@@ -208,6 +226,15 @@ export async function pullChanges(
       result.applied += counts.applied
       result.skipped += counts.skipped
       result.pending = counts.pending
+      for (const task of counts.assigned) {
+        if (me && task.to === me.id && task.from !== me.id) {
+          result.assignedToMe.push({
+            projectId: task.projectId,
+            taskId: task.taskId,
+            byPersonId: task.byPersonId
+          })
+        }
+      }
       // Applying twice after a crash is harmless (the merge is by stamp), so no shared transaction.
       recordApplied.run({ shareId: share.share_id, deviceId, sequence: file.sequence })
       last = file.sequence
