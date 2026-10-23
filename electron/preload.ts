@@ -1040,6 +1040,14 @@ const api: OstlerAPI = {
   restoreFromSecondPlace: (backupId) =>
     ipcRenderer.invoke(IPC_CHANNELS.RESTORE_FROM_SECOND_PLACE, backupId),
 
+  // --- Sharing a project through a synced folder ---
+  getShareState: (projectId) => ipcRenderer.invoke(IPC_CHANNELS.GET_SHARE_STATE, projectId),
+  shareProject: (projectId) => ipcRenderer.invoke(IPC_CHANNELS.SHARE_PROJECT, projectId),
+  copyShareInvite: (projectId) => ipcRenderer.invoke(IPC_CHANNELS.COPY_SHARE_INVITE, projectId),
+  joinShare: (invite) => ipcRenderer.invoke(IPC_CHANNELS.JOIN_SHARE, invite),
+  leaveShare: (projectId) => ipcRenderer.invoke(IPC_CHANNELS.LEAVE_SHARE, projectId),
+  syncShareNow: (projectId) => ipcRenderer.invoke(IPC_CHANNELS.SYNC_SHARE_NOW, projectId),
+
   // --- Code workspace ---
   listCodeDirectory: (projectId, rootPath, relativePath) =>
     ipcRenderer.invoke(IPC_CHANNELS.CODE_LIST_DIRECTORY, projectId, rootPath, relativePath),

@@ -1,0 +1,413 @@
+/**
+ * Runs sync for every shared project on this PC (docs/plans/integrations/shared-folder-sync.md,
+ * "Watching the folder", S9a).
+ *
+ * For each `sync_shares` row it opens the folder, watches it, and pulls (after
+ * reading the member files) whenever it may have changed. Changes made here are
+ * pushed a few seconds after they reach the outbox, Library files with them, and
+ * a snapshot is written every 500 pushed changes or once a day. Work on one share
+ * runs one step at a time. Its state (`up-to-date`, `catching-up`,
+ * `cannot-reach-folder` or `problems`) is kept for the renderer, which never
+ * sees keys, invites or file contents.
+ */
+import Database from 'better-sqlite3'
+import { userInfo } from 'node:os'
+import type {
+  ShareMember,
+  ShareProblem,
+  ShareState,
+  ShareStatus
+} from '@shared/ostler-api/sharing-types'
+import { FolderTransport, type SyncTransport } from './folder-transport'
+import { pullLibraryFiles, pushLibraryFiles, type LibraryFileStore } from './library-files'
+import { inviteFor, joinShare, refreshMembers, shareProject, type JoinResult } from './sharing'
+import { type SnapshotProject } from './snapshot-file'
+import { latestSnapshot, writeSnapshot } from './snapshots'
+import { identityKeys, projectKeyFor } from './sync-keys'
+import { pullChanges, pushChanges } from './sync-runner'
+
+/** How often each share checks its outbox. */
+const PUSH_CHECK_MS = 3_000
+/** A snapshot after this many pushed changes… */
+const SNAPSHOT_EVERY_CHANGES = 500
+/** …or this long after the last one. */
+const SNAPSHOT_EVERY_MS = 24 * 60 * 60 * 1000
+/** A pull at least this often, even when the folder sends no events. */
+const PULL_EVERY_MS = 60_000
+
+export interface SyncServiceOptions {
+  databasePath: string
+  library: LibraryFileStore
+  /** The project's own settings from the config store, for snapshots; null when it is gone. */
+  projectSettings(projectId: string): SnapshotProject | null
+  /** Rows of the project changed through sync: the renderer reloads them. */
+  onProjectChanged(projectId: string): void
+  /** The share state of a project changed. */
+  onStateChanged(projectId: string): void
+  /** The name this PC's member shows to the others. */
+  memberName?(): string
+  logError(message: string, error: unknown): void
+  /** Tests: the folder transport, and timer lengths. */
+  openTransport?(folder: string): SyncTransport
+  pushCheckMs?: number
+  scanIntervalMs?: number
+}
+
+interface ShareRow {
+  project_id: string
+  share_id: string
+  folder: string
+  member_id: string
+}
+
+interface Running {
+  projectId: string
+  shareId: string
+  folder: string
+  transport: SyncTransport
+  status: ShareStatus
+  problems: ShareProblem[]
+  /** One step at a time. */
+  queue: Promise<void>
+  stopWatch: () => void
+  pushedSinceSnapshot: number
+  lastSnapshotAt: number
+}
+
+export class SyncService {
+  private readonly db: Database.Database
+  private readonly running = new Map<string, Running>()
+  private pushTimer: ReturnType<typeof setInterval> | null = null
+  private pullTimer: ReturnType<typeof setInterval> | null = null
+  private stopped = false
+
+  constructor(private readonly options: SyncServiceOptions) {
+    this.db = new Database(options.databasePath)
+    this.db.pragma('journal_mode = WAL')
+    this.db.pragma('busy_timeout = 5000')
+  }
+
+  /** Starts every share this PC has, and the push check. */
+  start(): void {
+    for (const share of this.shares()) this.open(share)
+    this.pushTimer = setInterval(() => this.pushAll(), this.options.pushCheckMs ?? PUSH_CHECK_MS)
+    this.pullTimer = setInterval(() => {
+      for (const running of this.running.values()) this.schedulePull(running)
+    }, PULL_EVERY_MS)
+  }
+
+  /** Stops watching and waits for the work in hand; then closes the database. */
+  async stop(): Promise<void> {
+    this.stopped = true
+    if (this.pushTimer) clearInterval(this.pushTimer)
+    if (this.pullTimer) clearInterval(this.pullTimer)
+    const pending = [...this.running.values()].map((running) => {
+      running.stopWatch()
+      return running.queue
+    })
+    this.running.clear()
+    await Promise.allSettled(pending)
+    this.db.close()
+  }
+
+  isShared(projectId: string): boolean {
+    return this.shareRow(projectId) !== null
+  }
+
+  /** The state the renderer shows; null for a project that isn't shared. */
+  stateOf(projectId: string): ShareState | null {
+    const share = this.shareRow(projectId)
+    if (!share) return null
+    const running = this.running.get(projectId)
+    const members = (
+      this.db
+        .prepare(
+          'SELECT member_id, name, joined_at FROM sync_members WHERE share_id = @shareId ORDER BY joined_at, name'
+        )
+        .all({ shareId: share.share_id }) as {
+        member_id: string
+        name: string
+        joined_at: number
+      }[]
+    ).map((member): ShareMember => ({
+      memberId: member.member_id,
+      name: member.name,
+      isThisPc: member.member_id === share.member_id,
+      joinedAt: member.joined_at
+    }))
+    const count = (sql: string, id: string) => (this.db.prepare(sql).get({ id }) as { n: number }).n
+    const lastSyncedAt = (
+      this.db
+        .prepare('SELECT last_synced_at FROM sync_shares WHERE project_id = @projectId')
+        .get({ projectId }) as { last_synced_at: number | null }
+    ).last_synced_at
+    return {
+      projectId,
+      status: running?.status ?? 'cannot-reach-folder',
+      folder: share.folder,
+      members,
+      lastSyncedAt,
+      waitingToSend: count(
+        'SELECT COUNT(*) AS n FROM sync_outbox WHERE project_id = @id',
+        projectId
+      ),
+      waitingToApply: count(
+        'SELECT COUNT(*) AS n FROM sync_pending WHERE share_id = @id',
+        share.share_id
+      ),
+      problems: running?.problems ?? []
+    }
+  }
+
+  /** Starts sharing a project through `folder`. The invite is read with `invite`. */
+  async share(projectId: string, folder: string): Promise<void> {
+    const project = this.options.projectSettings(projectId)
+    if (!project) throw new Error('Project not found')
+    const transport = this.transportFor(folder)
+    await shareProject(this.db, transport, projectId, {
+      folder,
+      memberName: this.memberName(),
+      project
+    })
+    const share = this.shareRow(projectId)
+    if (share) this.open(share, transport)
+    this.options.onStateChanged(projectId)
+  }
+
+  /** The invite for a shared project. A secret: main puts it on the clipboard; never log it. */
+  invite(projectId: string): string | null {
+    return inviteFor(this.db, projectId)
+  }
+
+  /**
+   * Joins a shared project from an invite through `folder`. The caller makes the
+   * project's entry in the config store from what this returns, before the
+   * project shows anywhere.
+   */
+  async join(invite: string, folder: string): Promise<JoinResult> {
+    const transport = this.transportFor(folder)
+    const result = await joinShare(this.db, transport, invite, {
+      folder,
+      memberName: this.memberName()
+    })
+    const share = this.shareRow(result.projectId)
+    if (share) this.open(share, transport)
+    this.options.onProjectChanged(result.projectId)
+    return result
+  }
+
+  /**
+   * Stops sharing the project on this PC: it stays here as an ordinary project
+   * with everything it has, and nothing more is sent or received. The others
+   * keep the share (S7d rotates the key when someone leaves).
+   */
+  async leave(projectId: string): Promise<void> {
+    const share = this.shareRow(projectId)
+    if (!share) return
+    const running = this.running.get(projectId)
+    if (running) {
+      running.stopWatch()
+      this.running.delete(projectId)
+      await running.queue.catch(() => undefined)
+    }
+    this.db.transaction(() => {
+      for (const table of ['sync_members', 'sync_applied', 'sync_pending']) {
+        this.db.prepare(`DELETE FROM ${table} WHERE share_id = @shareId`).run({
+          shareId: share.share_id
+        })
+      }
+      for (const table of ['sync_outbox', 'sync_field_stamps', 'sync_shares']) {
+        this.db.prepare(`DELETE FROM ${table} WHERE project_id = @projectId`).run({ projectId })
+      }
+    })()
+    this.options.onStateChanged(projectId)
+  }
+
+  /** Pushes and pulls a project now (the Sync now action). */
+  async syncNow(projectId: string): Promise<void> {
+    const running = this.running.get(projectId)
+    if (!running) return
+    this.enqueue(running, () => this.pushStep(running))
+    await this.enqueue(running, () => this.pullStep(running))
+  }
+
+  // ─── Running shares ─────────────────────────────────────────────────────
+
+  private open(share: ShareRow, transport = this.transportFor(share.folder)): void {
+    if (this.stopped || this.running.has(share.project_id)) return
+    const running: Running = {
+      projectId: share.project_id,
+      shareId: share.share_id,
+      folder: share.folder,
+      transport,
+      status: 'catching-up',
+      problems: [],
+      queue: Promise.resolve(),
+      stopWatch: () => undefined,
+      pushedSinceSnapshot: 0,
+      lastSnapshotAt: 0
+    }
+    this.running.set(share.project_id, running)
+    try {
+      running.stopWatch = transport.watch(() => this.schedulePull(running))
+    } catch (error) {
+      this.setStatus(running, 'cannot-reach-folder', [])
+      this.options.logError('Could not watch a shared folder:', error)
+    }
+    this.enqueue(running, async () => {
+      running.lastSnapshotAt = await this.lastOwnSnapshotAt(running)
+    })
+    this.schedulePull(running)
+  }
+
+  private schedulePull(running: Running): void {
+    void this.enqueue(running, () => this.pullStep(running))
+  }
+
+  private pushAll(): void {
+    for (const running of this.running.values()) {
+      const waiting = (
+        this.db
+          .prepare('SELECT COUNT(*) AS n FROM sync_outbox WHERE project_id = @projectId')
+          .get({ projectId: running.projectId }) as { n: number }
+      ).n
+      if (waiting > 0) void this.enqueue(running, () => this.pushStep(running))
+    }
+  }
+
+  private enqueue(running: Running, step: () => Promise<void>): Promise<void> {
+    running.queue = running.queue.then(async () => {
+      if (this.stopped || this.running.get(running.projectId) !== running) return
+      try {
+        await step()
+      } catch (error) {
+        this.setStatus(running, 'cannot-reach-folder', [])
+        this.options.logError('Shared folder sync failed:', error)
+      }
+    })
+    return running.queue
+  }
+
+  private async pushStep(running: Running): Promise<void> {
+    const keys = this.keysFor(running.projectId)
+    if (!keys) return
+    let pushed = 0
+    for (;;) {
+      const result = await pushChanges(this.db, running.transport, running.projectId, keys)
+      pushed += result.written
+      if (result.written === 0) break
+    }
+    const files = await pushLibraryFiles(
+      this.db,
+      running.transport,
+      running.projectId,
+      keys,
+      this.options.library
+    )
+    running.pushedSinceSnapshot += pushed
+    const now = Date.now()
+    if (
+      running.pushedSinceSnapshot >= SNAPSHOT_EVERY_CHANGES ||
+      now - running.lastSnapshotAt >= SNAPSHOT_EVERY_MS
+    ) {
+      await writeSnapshot(
+        this.db,
+        running.transport,
+        running.projectId,
+        keys,
+        this.options.projectSettings(running.projectId) ?? undefined
+      )
+      running.pushedSinceSnapshot = 0
+      running.lastSnapshotAt = now
+    }
+    if (files.problems.length > 0) {
+      const problems = files.problems.map((problem): ShareProblem => ({
+        kind: 'library',
+        reason: problem.reason
+      }))
+      this.setStatus(running, 'problems', [...running.problems, ...problems])
+    }
+    if (pushed > 0) this.options.onStateChanged(running.projectId)
+  }
+
+  private async pullStep(running: Running): Promise<void> {
+    const keys = this.keysFor(running.projectId)
+    if (!keys) return
+    this.setStatus(running, 'catching-up', running.problems)
+    const members = await refreshMembers(
+      this.db,
+      running.transport,
+      running.shareId,
+      keys.projectKey
+    )
+    const pulled = await pullChanges(this.db, running.transport, running.projectId, keys)
+    const files = await pullLibraryFiles(
+      this.db,
+      running.transport,
+      running.projectId,
+      keys,
+      this.options.library
+    )
+    const problems: ShareProblem[] = [
+      ...members.problems.map((problem) => ({ kind: 'member' as const, reason: problem.reason })),
+      ...pulled.problems.map((problem) => ({ kind: 'change' as const, reason: problem.reason })),
+      ...files.problems.map((problem) => ({ kind: 'library' as const, reason: problem.reason }))
+    ]
+    this.setStatus(running, problems.length > 0 ? 'problems' : 'up-to-date', problems)
+    if (pulled.files > 0 || files.files > 0) this.options.onProjectChanged(running.projectId)
+  }
+
+  private setStatus(running: Running, status: ShareStatus, problems: ShareProblem[]): void {
+    const changed =
+      running.status !== status || JSON.stringify(problems) !== JSON.stringify(running.problems)
+    running.status = status
+    running.problems = problems
+    if (changed) this.options.onStateChanged(running.projectId)
+  }
+
+  private async lastOwnSnapshotAt(running: Running): Promise<number> {
+    const latest = await latestSnapshot(running.transport)
+    if (!latest) return 0
+    const wall = Number(latest.split('/').pop()?.slice(0, 15))
+    return Number.isFinite(wall) ? wall : 0
+  }
+
+  private keysFor(projectId: string): { projectKey: Buffer; privateKey: string } | null {
+    const projectKey = projectKeyFor(this.db, projectId)
+    if (!projectKey) return null
+    return { projectKey, privateKey: identityKeys(this.db).privateKey }
+  }
+
+  private shares(): ShareRow[] {
+    return this.db
+      .prepare('SELECT project_id, share_id, folder, member_id FROM sync_shares')
+      .all() as ShareRow[]
+  }
+
+  private shareRow(projectId: string): ShareRow | null {
+    return (
+      (this.db
+        .prepare(
+          'SELECT project_id, share_id, folder, member_id FROM sync_shares WHERE project_id = @projectId'
+        )
+        .get({ projectId }) as ShareRow | undefined) ?? null
+    )
+  }
+
+  private transportFor(folder: string): SyncTransport {
+    return (
+      this.options.openTransport?.(folder) ??
+      new FolderTransport(folder, { scanIntervalMs: this.options.scanIntervalMs })
+    )
+  }
+
+  private memberName(): string {
+    const named = this.options.memberName?.().trim()
+    if (named) return named
+    try {
+      return userInfo().username || 'Ostler user'
+    } catch {
+      return 'Ostler user'
+    }
+  }
+}

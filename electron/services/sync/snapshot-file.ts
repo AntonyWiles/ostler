@@ -34,6 +34,8 @@ export interface SnapshotProject {
   color: string
   notes: string
   tags: string[]
+  /** The prefix of the project's task numbers, so they read the same on every PC. */
+  taskPrefix?: string
 }
 
 export interface Snapshot {
@@ -123,8 +125,9 @@ export function decodeSnapshot(
 
 function validProject(project: unknown): project is SnapshotProject {
   if (typeof project !== 'object' || project === null) return false
-  const { name, color, notes, tags } = project as Record<string, unknown>
+  const { name, color, notes, tags, taskPrefix } = project as Record<string, unknown>
   return (
+    (taskPrefix === undefined || typeof taskPrefix === 'string') &&
     typeof name === 'string' &&
     typeof color === 'string' &&
     typeof notes === 'string' &&

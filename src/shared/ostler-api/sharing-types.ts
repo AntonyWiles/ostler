@@ -1,0 +1,44 @@
+/**
+ * Sharing a project through a synced folder (docs/plans/integrations/shared-folder-sync.md).
+ * The invite and every key stay in the main process; the renderer only ever
+ * sees the state below.
+ */
+
+/** How a shared project's sync stands on this PC. */
+export type ShareStatus = 'up-to-date' | 'catching-up' | 'cannot-reach-folder' | 'problems'
+
+export interface ShareMember {
+  memberId: string
+  name: string
+  /** This PC's own member. */
+  isThisPc: boolean
+  joinedAt: number
+}
+
+export interface ShareState {
+  projectId: string
+  status: ShareStatus
+  /** The shared folder on this PC. */
+  folder: string
+  members: ShareMember[]
+  /** When this PC last wrote to or read from the folder. */
+  lastSyncedAt: number | null
+  /** Changes made here not yet written to the folder. */
+  waitingToSend: number
+  /** Received changes still waiting for a row they need, or for a clash to be settled. */
+  waitingToApply: number
+  /** What could not be read or written, by kind and reason code. Never file contents. */
+  problems: ShareProblem[]
+}
+
+export interface ShareProblem {
+  kind: 'member' | 'change' | 'library'
+  /** A reason code such as `bad-signature`, `unknown-member` or `hash-mismatch`. */
+  reason: string
+}
+
+/** What joining a shared project made: the project now in the list. */
+export interface JoinShareResult {
+  projectId: string
+  name: string
+}

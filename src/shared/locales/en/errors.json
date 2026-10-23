@@ -781,6 +781,19 @@
     "tooLong": "These release notes are too long to send at once: {{aiName}} polishes up to {{max}} characters. Group them differently or leave out first sentences, then try again.",
     "emptyAnswer": "{{aiName}} sent back no release notes. Try again."
   },
+  "sharing": {
+    "chooseShareFolder": "Share this project through",
+    "chooseJoinFolder": "The shared folder on this PC",
+    "insideDataFolder": "Choose a folder outside {{brand}}'s data folder, such as one in OneDrive, Dropbox or Google Drive.",
+    "projectNotFound": "That project is no longer in the list.",
+    "notShared": "This project isn't shared.",
+    "sharedProjectName": "Shared project",
+    "already-shared": "This project is already shared.",
+    "not-an-invite": "That isn't an {{brand}} invite. Copy the whole invite and paste it again.",
+    "wrong-folder": "This folder is for a different shared project. Choose the folder the invite belongs to.",
+    "not-a-share-folder": "This folder has no shared project in it yet. Choose the folder that was shared with you, and wait until it has finished syncing.",
+    "no-snapshot": "The shared project hasn't finished arriving in this folder. Wait for it to sync, then try again."
+  },
   "backupSecondPlace": {
     "chooseFolder": "Also copy backups to",
     "notAFolder": "Choose a folder that exists.",

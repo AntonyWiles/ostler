@@ -102,6 +102,7 @@ import type {
 } from './common-types'
 import type { OstlerNotification, RendererConfig, RendererConfigUpdate } from './config-types'
 import type { BackupCopyStatus, BackupEntry } from './backup-types'
+import type { JoinShareResult, ShareState } from './sharing-types'
 import type { RestartToUpdateMode, UpdateState } from './update-types'
 import type { GettingStarted, GettingStartedActivity } from '../getting-started'
 import type { ProjectReport, ReportRange, RoundComparison } from './report-types'
@@ -992,6 +993,14 @@ export const IPC_CHANNELS = {
   STOP_BACKUP_COPY: 'ostler:stop-backup-copy',
   LIST_SECOND_PLACE_BACKUPS: 'ostler:list-second-place-backups',
   RESTORE_FROM_SECOND_PLACE: 'ostler:restore-from-second-place',
+
+  // Sharing a project through a synced folder
+  GET_SHARE_STATE: 'ostler:get-share-state',
+  SHARE_PROJECT: 'ostler:share-project',
+  COPY_SHARE_INVITE: 'ostler:copy-share-invite',
+  JOIN_SHARE: 'ostler:join-share',
+  LEAVE_SHARE: 'ostler:leave-share',
+  SYNC_SHARE_NOW: 'ostler:sync-share-now',
 
   // Code workspace (embedded file browser/editor/command runner)
   CODE_LIST_DIRECTORY: 'ostler:code-list-directory',
@@ -2776,6 +2785,27 @@ export interface OstlerAPI {
   listSecondPlaceBackups(): Promise<Result<BackupEntry[]>>
   /** Copies a backup from the second place into the backups folder, then restores it as restoreBackup does. */
   restoreFromSecondPlace(backupId: string): Promise<Result<void>>
+
+  // --- Sharing a project through a synced folder ---
+  /** How the project's sharing stands on this PC; null when it isn't shared. */
+  getShareState(projectId: string): Promise<Result<ShareState | null>>
+  /**
+   * Asks for the synced folder to share the project through (main's own folder
+   * picker), starts sharing and puts the invite on the clipboard. Null when the
+   * person cancels.
+   */
+  shareProject(projectId: string): Promise<Result<ShareState | null>>
+  /** Puts the project's invite on the clipboard. The invite never comes back to the renderer. */
+  copyShareInvite(projectId: string): Promise<Result<void>>
+  /**
+   * Joins a shared project from a pasted invite: asks for the synced folder on
+   * this PC, adds the project to the list and loads it. Null when the person cancels.
+   */
+  joinShare(invite: string): Promise<Result<JoinShareResult | null>>
+  /** Stops sharing the project on this PC; it stays here with everything it has. */
+  leaveShare(projectId: string): Promise<Result<void>>
+  /** Sends and reads the project's changes now. */
+  syncShareNow(projectId: string): Promise<Result<ShareState | null>>
 
   // --- Code workspace ---
   listCodeDirectory(

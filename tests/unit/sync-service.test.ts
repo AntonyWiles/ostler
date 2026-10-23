@@ -1,0 +1,150 @@
+import Database from 'better-sqlite3'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { attachChangeRecorder } from '../../electron/services/change-history/recorder'
+import type { LibraryFileStore } from '../../electron/services/sync/library-files'
+import { SyncService } from '../../electron/services/sync/sync-service'
+import { createMigratedDatabase } from '../helpers/database'
+
+const PROJECT = 'house-project'
+const SETTINGS = { name: 'House', color: '#336699', notes: '', tags: [] }
+
+const noLibrary: LibraryFileStore = {
+  syncedOriginal: () => null,
+  receiveSyncedOriginal: async () => undefined
+}
+
+describe('the sync service', () => {
+  let tempDir: string
+  let folder: string
+  let pcs: { service: SyncService; db: Database.Database; changed: string[]; states: string[] }[]
+
+  const openPc = async (name: string, memberName: string) => {
+    const databasePath = await createMigratedDatabase(fs.mkdtempSync(path.join(tempDir, name)))
+    const changed: string[] = []
+    const states: string[] = []
+    const service = new SyncService({
+      databasePath,
+      library: noLibrary,
+      projectSettings: () => SETTINGS,
+      onProjectChanged: (projectId) => changed.push(projectId),
+      onStateChanged: (projectId) => states.push(projectId),
+      memberName: () => memberName,
+      logError: (message, error) => {
+        throw new Error(`${message} ${String(error)}`)
+      },
+      pushCheckMs: 60_000,
+      scanIntervalMs: 60_000
+    })
+    // Another connection, as the planning service has: its writes are captured.
+    const db = new Database(databasePath)
+    attachChangeRecorder(db)
+    const pc = { service, db, changed, states }
+    pcs.push(pc)
+    return pc
+  }
+
+  const insertItem = (db: Database.Database, id: string, title: string) =>
+    db
+      .prepare(
+        `INSERT INTO planning_work_items (id, project_id, title, status, priority, origin, created_at, updated_at)
+         VALUES (?, ?, ?, 'ready', 'medium', 'human', 1, 1)`
+      )
+      .run(id, PROJECT, title)
+
+  const titleOf = (db: Database.Database, id: string): string | undefined =>
+    (
+      db.prepare('SELECT title FROM planning_work_items WHERE id = ?').get(id) as
+        { title: string } | undefined
+    )?.title
+
+  beforeEach(() => {
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-sync-service-'))
+    folder = path.join(tempDir, 'shared')
+    fs.mkdirSync(folder)
+    pcs = []
+  })
+
+  afterEach(async () => {
+    for (const pc of pcs) {
+      await pc.service.stop()
+      pc.db.close()
+    }
+    fs.rmSync(tempDir, { recursive: true, force: true })
+  })
+
+  it('shares, joins, and keeps both PCs in step', async () => {
+    const a = await openPc('pc-a-', 'Ann')
+    const b = await openPc('pc-b-', 'Ben')
+    a.service.start()
+    b.service.start()
+
+    insertItem(a.db, 'item-1', 'Paint hall')
+    await a.service.share(PROJECT, folder)
+    const invite = a.service.invite(PROJECT)
+    expect(invite).toMatch(/^ostler-invite:1:/)
+
+    const joined = await b.service.join(invite!, folder)
+    expect(joined.project).toEqual(SETTINGS)
+    expect(titleOf(b.db, 'item-1')).toBe('Paint hall')
+
+    b.db
+      .prepare('UPDATE planning_work_items SET title = ? WHERE id = ?')
+      .run('Paint the hall', 'item-1')
+    expect(b.service.stateOf(PROJECT)?.waitingToSend).toBe(1)
+    await b.service.syncNow(PROJECT)
+    expect(b.service.stateOf(PROJECT)?.waitingToSend).toBe(0)
+
+    await a.service.syncNow(PROJECT)
+    expect(titleOf(a.db, 'item-1')).toBe('Paint the hall')
+    expect(a.changed).toContain(PROJECT)
+
+    const state = a.service.stateOf(PROJECT)
+    expect(state).toMatchObject({ status: 'up-to-date', folder, problems: [] })
+    expect(state?.members.map((member) => [member.name, member.isThisPc])).toEqual([
+      ['Ann', true],
+      ['Ben', false]
+    ])
+  })
+
+  it('stops sharing on this PC and keeps the project rows', async () => {
+    const a = await openPc('pc-a-', 'Ann')
+    a.service.start()
+    insertItem(a.db, 'item-1', 'Paint hall')
+    await a.service.share(PROJECT, folder)
+    expect(a.service.isShared(PROJECT)).toBe(true)
+
+    await a.service.leave(PROJECT)
+    expect(a.service.isShared(PROJECT)).toBe(false)
+    expect(a.service.stateOf(PROJECT)).toBeNull()
+    expect(titleOf(a.db, 'item-1')).toBe('Paint hall')
+    insertItem(a.db, 'item-2', 'Fix door')
+    expect(a.db.prepare('SELECT COUNT(*) AS n FROM sync_outbox').get()).toEqual({ n: 0 })
+  })
+
+  it('picks up shares already in the database when it starts', async () => {
+    const a = await openPc('pc-a-', 'Ann')
+    await a.service.share(PROJECT, folder)
+    await a.service.stop()
+    pcs.splice(pcs.indexOf(a), 1)
+    a.db.close()
+
+    const databasePath = (a.db as unknown as { name: string }).name
+    const again = new SyncService({
+      databasePath,
+      library: noLibrary,
+      projectSettings: () => SETTINGS,
+      onProjectChanged: () => undefined,
+      onStateChanged: () => undefined,
+      logError: () => undefined,
+      pushCheckMs: 60_000,
+      scanIntervalMs: 60_000
+    })
+    again.start()
+    await again.syncNow(PROJECT)
+    expect(again.stateOf(PROJECT)?.status).toBe('up-to-date')
+    await again.stop()
+  })
+})

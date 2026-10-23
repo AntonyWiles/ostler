@@ -55,6 +55,8 @@ export interface ProjectStateUpdate {
     | 'columns'
     /** Undo history gained, lost or undid a step (projectId is empty). */
     | 'history'
+    /** A project's sharing state changed (shared-folder sync). */
+    | 'sharing'
   data: unknown
 }
 

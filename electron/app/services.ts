@@ -70,6 +70,8 @@ import { registerAgentPromptHandlers } from '../ipc/agent-prompt-handlers'
 import { mcpStdioLaunch } from './mcp-stdio'
 import { registerDiagnosticsHandlers } from '../ipc/diagnostics-handlers'
 import { registerBackupHandlers } from '../ipc/backup-handlers'
+import { registerSharingHandlers } from '../ipc/sharing-handlers'
+import { SyncService } from '../services/sync/sync-service'
 import { registerProjectCareHandlers } from '../ipc/project-care-handlers'
 import { registerUpdateHandlers } from '../ipc/update-handlers'
 import { autoUpdater } from 'electron-updater'
@@ -232,6 +234,7 @@ let calendarLinkSchedule: CalendarLinkSchedule | null = null
 let aiPlanningService!: AIPlanningService
 let projectAiSettingsService!: ProjectAiSettingsService
 let libraryService!: LibraryService
+let syncService: SyncService | null = null
 let libraryTextPass: LibraryTextPass | null = null
 let libraryTextPassTimer: ReturnType<typeof setTimeout> | null = null
 /** Start-up is over this long after the first screen: then the Library's files are read (N4.5). */
@@ -877,6 +880,8 @@ async function stopServices(): Promise<void> {
   if (libraryTextPassTimer) clearTimeout(libraryTextPassTimer)
   libraryTextPassTimer = null
   await libraryTextPass?.stop()
+  // Before the database closes: a push or pull in hand finishes first.
+  await syncService?.stop()
   fileWatcher.stopAll()
   gitReader.stopAll()
   harnessService.stopAll()
@@ -1207,6 +1212,14 @@ function registerHandlers(): void {
     getMainWindow: dialogParent,
     notifyHomeChanged
   })
+  if (syncService) {
+    registerSharingHandlers({
+      syncService,
+      configStore,
+      dataDir,
+      getMainWindow: dialogParent
+    })
+  }
   registerUpdateHandlers(updateService)
   registerCodeWorkspaceHandlers({
     assertWorkspaceRoot: assertCodeWorkspaceRoot,
@@ -1908,6 +1921,38 @@ export async function createAppServices(dir: string): Promise<AppServices> {
   )
   // After PlanningService: the library's link tables reference planning_work_items.
   libraryService = new LibraryService(databasePath, dataDir)
+  // Shared-folder sync (docs/plans/integrations/shared-folder-sync.md): after the
+  // Library, whose files it carries.
+  syncService = new SyncService({
+    databasePath,
+    library: libraryService,
+    projectSettings: (projectId) => {
+      const project = configStore.getProjects().find((entry) => entry.id === projectId)
+      if (!project) return null
+      return {
+        name: project.name,
+        color: project.color,
+        notes: project.notes,
+        tags: project.tags,
+        ...(project.taskPrefix ? { taskPrefix: project.taskPrefix } : {})
+      }
+    },
+    onProjectChanged: (projectId) => {
+      for (const field of ['planning', 'library'] as const) {
+        sendToRenderer(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, { projectId, field, data: null })
+      }
+      notifyHomeChanged()
+    },
+    onStateChanged: (projectId) =>
+      sendToRenderer(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
+        projectId,
+        field: 'sharing',
+        data: null
+      }),
+    memberName: () => peopleService.getMe()?.name ?? '',
+    logError: (message, error) => console.error(message, error)
+  })
+  syncService.start()
   libraryTextPass = new LibraryTextPass({
     library: libraryService,
     isBusy: () => powerMonitor.getSystemIdleTime() < LIBRARY_TEXT_PASS_IDLE_SECONDS,
