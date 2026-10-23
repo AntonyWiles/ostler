@@ -1,6 +1,7 @@
 import de from './de'
 import en from './en'
 import ja from './ja'
+import zhHans from './zh-Hans'
 
 /**
  * The bundled languages (P11.1): one folder per language under
@@ -15,7 +16,8 @@ export type LocaleResources = Record<string, object>
 export const BUNDLED_LOCALES: Readonly<Record<string, LocaleResources>> = {
   en,
   de,
-  ja
+  ja,
+  'zh-Hans': zhHans
 }
 
 /** The namespaces, from English, which has every one. */
