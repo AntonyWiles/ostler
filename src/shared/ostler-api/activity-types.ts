@@ -73,6 +73,8 @@ export type PlanningChangeField =
   | 'round'
   /** Ostler AI filled an AI field (N8.4), when the person asked; the value is `{ fieldId, name }`. */
   | 'aiFilled'
+  /** Its task number moved because another PC gave the same number to another task (shared-folder sync). */
+  | 'number'
 
 /** Who wrote a comment. Nothing writes `agent` yet: agents cannot comment (P5.2). */
 export type CommentAuthorKind = 'human' | 'agent' | 'ostler-ai' | 'automation' | 'rule'

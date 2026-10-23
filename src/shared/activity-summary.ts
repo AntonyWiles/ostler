@@ -172,6 +172,8 @@ function changeSummary(
       })
     case 'description':
       return t('tasks:activitySummary.editedDescription', { who })
+    case 'number':
+      return t('tasks:activitySummary.renumbered', { from, to })
     case 'priority':
       return t('tasks:activitySummary.changedPriority', {
         who,

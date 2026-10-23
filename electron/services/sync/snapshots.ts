@@ -17,6 +17,7 @@
 import type Database from 'better-sqlite3'
 import { formatStamp } from '@shared/sync/clock'
 import { quote, tableShape, type TableShape } from '../change-history/recorder'
+import { advanceTaskCounter } from './apply'
 import { observeRemoteStamp, withSyncApplying } from './capture'
 import { type IdentityKeys } from './change-file'
 import { type SyncTransport } from './folder-transport'
@@ -205,6 +206,7 @@ export function loadSnapshot(
         if (deviceId === share.device_id) continue
         recordApplied.run({ shareId: share.share_id, deviceId, sequence })
       }
+      advanceTaskCounter(db, projectId)
     })()
   )
   observeRemoteStamp(snapshot.stamp)

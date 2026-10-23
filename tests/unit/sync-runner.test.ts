@@ -185,4 +185,49 @@ describe('sync push and pull between two PCs', () => {
     expect(pushed).toEqual({ written: 0, sequence: null })
     expect(fs.existsSync(path.join(folder, 'changes', 'dev-a'))).toBe(false)
   })
+  it('renumbers the later of two tasks given the same number, the same way on both PCs', async () => {
+    const numbered = (db: Database.Database, id: string, number: number) =>
+      db
+        .prepare(
+          `INSERT INTO planning_work_items (id, project_id, title, status, priority, origin, created_at, updated_at, number)
+           VALUES (?, ?, ?, 'ready', 'medium', 'human', 1, 1, ?)`
+        )
+        .run(id, SHARED, id, number)
+    const numbers = (db: Database.Database) =>
+      db
+        .prepare('SELECT id, number FROM planning_work_items WHERE project_id = ? ORDER BY id')
+        .all(SHARED)
+    const sync = async () => {
+      await pushChanges(dbA, transport(), SHARED, { projectKey, privateKey: keysA.privateKey })
+      await pushChanges(dbB, transport(), SHARED, { projectKey, privateKey: keysB.privateKey })
+      await pullChanges(dbA, transport(), SHARED, { projectKey })
+      await pullChanges(dbB, transport(), SHARED, { projectKey })
+    }
+
+    numbered(dbA, 'a-task', 1)
+    await new Promise((resolve) => setTimeout(resolve, 5))
+    numbered(dbB, 'b-task', 1)
+    await sync()
+    await sync()
+
+    expect(numbers(dbA)).toEqual([
+      { id: 'a-task', number: 1 },
+      { id: 'b-task', number: 2 }
+    ])
+    expect(numbers(dbB)).toEqual(numbers(dbA))
+    expect(dbA.prepare('SELECT COUNT(*) AS n FROM sync_pending').get()).toEqual({ n: 0 })
+    expect(dbB.prepare('SELECT COUNT(*) AS n FROM sync_pending').get()).toEqual({ n: 0 })
+    for (const db of [dbA, dbB]) {
+      expect(
+        db.prepare('SELECT next_number FROM project_task_counters WHERE project_id = ?').get(SHARED)
+      ).toEqual({ next_number: 3 })
+    }
+    expect(
+      dbB
+        .prepare(
+          "SELECT from_value, to_value FROM planning_field_changes WHERE work_item_id = 'b-task'"
+        )
+        .get()
+    ).toEqual({ from_value: '1', to_value: '2' })
+  })
 })

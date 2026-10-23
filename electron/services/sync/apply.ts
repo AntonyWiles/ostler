@@ -8,6 +8,11 @@
  * newer change re-creates the row. A change whose parent row has not arrived yet
  * waits in sync_pending and is retried after each batch.
  *
+ * Two PCs can give two new tasks the same number. The task whose number was set
+ * later takes the project's next free number, as a change of this PC's own that
+ * goes out to the others (decision 1), and the task's activity says so. After
+ * each batch the project's task counter moves past every number received.
+ *
  * Only raw SQL runs here. Nothing applied is captured again (`withSyncApplying`),
  * recorded as undo (no change context), or runs rules or notifications: those
  * side effects stay on the PC that made the change.
@@ -15,7 +20,7 @@
 import type Database from 'better-sqlite3'
 import { compareStamps } from '@shared/sync/clock'
 import { quote, tableShape, type TableShape } from '../change-history/recorder'
-import { observeRemoteStamp, withSyncApplying } from './capture'
+import { localStamp, observeRemoteStamp, withSyncApplying } from './capture'
 import type { SyncChange } from './change-file'
 import { SYNCED_TABLES, type SyncedTable } from './synced-tables'
 
@@ -77,7 +82,8 @@ export function applyChanges(
     db.transaction(() => {
       for (const change of sorted) {
         observeRemoteStamp(change.stamp)
-        const outcome = attempt(ctx, change)
+        let outcome = attempt(ctx, change)
+        if (outcome === 'conflict') outcome = resolveNumberClash(ctx, change)
         if (outcome === 'applied') applied++
         else if (outcome === 'skipped') skipped++
         else toPending(ctx, change, outcome)
@@ -85,6 +91,7 @@ export function applyChanges(
       const retried = retryPending(ctx)
       applied += retried.applied
       skipped += retried.skipped
+      advanceTaskCounter(ctx.db, ctx.projectId)
     })()
   )
 
@@ -292,6 +299,131 @@ function writeStamp(ctx: Context, change: Change, column: string, stamp: string)
     .run({ table: change.table, key: change.rowKey, column, stamp, project: ctx.projectId })
 }
 
+const WORK_ITEMS = 'planning_work_items'
+
+/**
+ * Settles a task-number clash (decision 1): the task whose number was set later
+ * takes the next free number, recorded as this PC's own change so every PC ends
+ * with the same numbers. Anything else that clashes keeps waiting as `'conflict'`.
+ */
+function resolveNumberClash(ctx: Context, change: Change): Outcome {
+  if (change.table !== WORK_ITEMS || change.op !== 'upsert') return 'conflict'
+  const number = change.columns.number
+  if (typeof number !== 'number' || !Number.isSafeInteger(number)) return 'conflict'
+  let incomingId: unknown
+  try {
+    incomingId = (JSON.parse(change.rowKey) as unknown[])[0]
+  } catch {
+    return 'conflict'
+  }
+  const clash = ctx.db
+    .prepare(
+      `SELECT id, number FROM planning_work_items
+       WHERE project_id = @projectId AND number = @number AND id IS NOT @incomingId`
+    )
+    .get({ projectId: ctx.projectId, number, incomingId }) as
+    { id: string; number: number } | undefined
+  if (!clash) return 'conflict'
+
+  const clashKey = JSON.stringify([clash.id])
+  const clashStamp =
+    (
+      ctx.db
+        .prepare(
+          `SELECT stamp FROM sync_field_stamps
+           WHERE table_name = @table AND row_key = @key AND column_name = 'number'`
+        )
+        .get({ table: WORK_ITEMS, key: clashKey }) as { stamp: string } | undefined
+    )?.stamp ?? ''
+  const free = nextTaskNumber(ctx.db, ctx.projectId)
+  const device = deviceOf(ctx)
+
+  if (compareStamps(change.stamp, clashStamp) > 0) {
+    // The incoming task is the later one: it arrives with the next free number.
+    const outcome = attempt(ctx, { ...change, columns: { ...change.columns, number: free } })
+    if (outcome !== 'applied') return outcome
+    renumbered(ctx, device, change.rowKey, String(incomingId), number, free)
+    return outcome
+  }
+  // The task here is the later one: it moves, and the incoming one keeps its number.
+  ctx.db
+    .prepare('UPDATE planning_work_items SET number = @free WHERE id = @id')
+    .run({ free, id: clash.id })
+  renumbered(ctx, device, clashKey, clash.id, number, free)
+  return attempt(ctx, change)
+}
+
+/** Records a renumbered task: its stamp, an outbox change for the others, and an activity line. */
+function renumbered(
+  ctx: Context,
+  device: string,
+  rowKey: string,
+  id: string,
+  from: number,
+  to: number
+): void {
+  const stamp = localStamp(device)
+  writeStamp(ctx, { table: WORK_ITEMS, rowKey, op: 'upsert', columns: {}, stamp }, 'number', stamp)
+  ctx.db
+    .prepare(
+      `INSERT INTO sync_outbox (project_id, table_name, row_key, op, columns, stamp, actor_kind, actor_person_id, created_at)
+       VALUES (@projectId, @table, @key, 'upsert', @columns, @stamp, 'system', NULL, @now)`
+    )
+    .run({
+      projectId: ctx.projectId,
+      table: WORK_ITEMS,
+      key: rowKey,
+      columns: JSON.stringify({ number: to }),
+      stamp,
+      now: Date.now()
+    })
+  ctx.db
+    .prepare(
+      `INSERT INTO planning_field_changes (project_id, work_item_id, field, from_value, to_value, actor_kind, actor_person_id, metadata, at)
+       VALUES (@projectId, @id, 'number', @from, @to, 'system', NULL, @metadata, @now)`
+    )
+    .run({
+      projectId: ctx.projectId,
+      id,
+      from: JSON.stringify(from),
+      to: JSON.stringify(to),
+      metadata: JSON.stringify({ reason: 'sync-renumber' }),
+      now: Date.now()
+    })
+}
+
+/** Takes the project's next free task number, as PlanningService does; the counter moves past it. */
+function nextTaskNumber(db: Database.Database, projectId: string): number {
+  advanceTaskCounter(db, projectId)
+  const { next_number: next } = db
+    .prepare('SELECT next_number FROM project_task_counters WHERE project_id = @projectId')
+    .get({ projectId }) as { next_number: number }
+  db.prepare(
+    'UPDATE project_task_counters SET next_number = @after WHERE project_id = @projectId'
+  ).run({ after: next + 1, projectId })
+  return next
+}
+
+/** Moves the project's task counter past every number its tasks have, so a new task here never clashes. */
+export function advanceTaskCounter(db: Database.Database, projectId: string): void {
+  db.prepare(
+    `INSERT INTO project_task_counters (project_id, next_number)
+     VALUES (@projectId, COALESCE((SELECT MAX(number) FROM planning_work_items WHERE project_id = @projectId), 0) + 1)
+     ON CONFLICT (project_id) DO UPDATE SET next_number = MAX(
+       next_number,
+       COALESCE((SELECT MAX(number) FROM planning_work_items WHERE project_id = @projectId), 0) + 1
+     )`
+  ).run({ projectId })
+}
+
+function deviceOf(ctx: Context): string {
+  return (
+    ctx.db
+      .prepare('SELECT device_id FROM sync_shares WHERE share_id = @shareId')
+      .get({ shareId: ctx.shareId }) as { device_id: string }
+  ).device_id
+}
+
 function toPending(ctx: Context, change: Change, waitingFor: 'parent' | 'conflict'): void {
   ctx.db
     .prepare(
@@ -322,7 +454,7 @@ function retryPending(ctx: Context): { applied: number; skipped: number } {
     const rows = ctx.db
       .prepare(
         `SELECT id, table_name, row_key, op, columns, stamp FROM sync_pending
-         WHERE share_id = @shareId AND waiting_for = 'parent'
+         WHERE share_id = @shareId AND (waiting_for = 'parent' OR table_name = '${WORK_ITEMS}')
          ORDER BY stamp, id`
       )
       .all({ shareId: ctx.shareId }) as PendingRow[]
@@ -334,7 +466,8 @@ function retryPending(ctx: Context): { applied: number; skipped: number } {
         columns: JSON.parse(row.columns) as Record<string, unknown>,
         stamp: row.stamp
       }
-      const outcome = attempt(ctx, change)
+      let outcome = attempt(ctx, change)
+      if (outcome === 'conflict') outcome = resolveNumberClash(ctx, change)
       if (outcome === 'applied' || outcome === 'skipped') {
         ctx.db.prepare('DELETE FROM sync_pending WHERE id = @id').run({ id: row.id })
         counts[outcome]++

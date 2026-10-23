@@ -98,6 +98,11 @@ function seedClock(db: Database.Database, device: string): void {
   clocks.set(device, new HybridClock(device, Date.now, last))
 }
 
+/** A new stamp from this device's clock, for a change sync itself makes here (a renumbered task). */
+export function localStamp(device: string): ClockStamp {
+  return clockFor(device).tick()
+}
+
 /** The stored clock for this device; creates a fresh one (no query) when none was seeded. */
 function clockFor(device: string): HybridClock {
   let clock = clocks.get(device)
