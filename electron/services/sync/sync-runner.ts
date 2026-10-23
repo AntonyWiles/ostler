@@ -1,0 +1,272 @@
+/**
+ * Moves one shared project's changes through its folder (docs/plans/integrations/shared-folder-sync.md,
+ * "Push" and "Pull"). Push writes this PC's waiting outbox rows as one signed,
+ * encrypted change file under `changes/<this device>/`, then empties the rows it
+ * wrote. Pull reads every other device's change files in sequence order, applies
+ * them with `applyChanges`, and records how far each device has been applied.
+ *
+ * Every file has one writer and is never edited, so a file that is missing or
+ * still half-synced just waits for the next pull. Push only writes into this
+ * PC's own device folder, and pull never reads it.
+ */
+import type Database from 'better-sqlite3'
+import { applyChanges } from './apply'
+import {
+  ChangeFileError,
+  decodeChangeFile,
+  encodeChangeFile,
+  type ChangeBatch,
+  type SyncChange
+} from './change-file'
+import { SyncTransportError, type SyncTransport } from './folder-transport'
+
+export interface PushResult {
+  /** Changes written; 0 when the outbox was empty. */
+  written: number
+  /** The sequence of the file written, or null when nothing was written. */
+  sequence: number | null
+}
+
+export interface PullProblem {
+  deviceId: string
+  sequence: number
+  reason: string
+}
+
+export interface PullResult {
+  files: number
+  applied: number
+  skipped: number
+  pending: number
+  /** Files that could not be read yet; that device is retried from this file next time. */
+  problems: PullProblem[]
+}
+
+/** Most outbox rows written in one change file. */
+const PUSH_LIMIT = 5000
+/** Tries at a new sequence number when another file already holds it. */
+const MAX_WRITE_TRIES = 5
+const FILE_PATTERN = /^(\d{6,})\.ostlerchanges$/
+
+interface ShareRow {
+  share_id: string
+  member_id: string
+  device_id: string
+}
+
+interface OutboxRow {
+  id: number
+  table_name: string
+  row_key: string
+  op: 'upsert' | 'delete'
+  columns: string
+  stamp: string
+  actor_kind: string
+  actor_person_id: string | null
+}
+
+interface ChangeFile {
+  deviceId: string
+  sequence: number
+  path: string
+}
+
+export async function pushChanges(
+  db: Database.Database,
+  transport: SyncTransport,
+  projectId: string,
+  keys: { projectKey: Buffer; privateKey: string }
+): Promise<PushResult> {
+  const share = shareOf(db, projectId)
+  const rows = db
+    .prepare(
+      `SELECT id, table_name, row_key, op, columns, stamp, actor_kind, actor_person_id
+       FROM sync_outbox WHERE project_id = @projectId ORDER BY id LIMIT @limit`
+    )
+    .all({ projectId, limit: PUSH_LIMIT }) as OutboxRow[]
+  if (rows.length === 0) return { written: 0, sequence: null }
+
+  const changes = rows.map(toChange)
+  const folder = `changes/${share.device_id}`
+  let sequence = (await highestSequence(transport, folder)) + 1
+  for (let tries = 1; ; tries++) {
+    const batch: ChangeBatch = {
+      formatVersion: 1,
+      shareId: share.share_id,
+      deviceId: share.device_id,
+      memberId: share.member_id,
+      sequence,
+      changes
+    }
+    const bytes = encodeChangeFile(batch, keys)
+    try {
+      await transport.writeOnce(`${folder}/${fileName(sequence)}`, bytes)
+      break
+    } catch (error) {
+      if (
+        !(error instanceof SyncTransportError) ||
+        error.reason !== 'exists' ||
+        tries >= MAX_WRITE_TRIES
+      ) {
+        throw error
+      }
+      sequence += 1
+    }
+  }
+
+  // Only now that the file is written: the rows it holds leave the outbox.
+  const highestId = rows[rows.length - 1].id
+  db.prepare('DELETE FROM sync_outbox WHERE project_id = @projectId AND id <= @highestId').run({
+    projectId,
+    highestId
+  })
+  db.prepare('UPDATE sync_shares SET last_synced_at = @now WHERE project_id = @projectId').run({
+    now: Date.now(),
+    projectId
+  })
+  return { written: rows.length, sequence }
+}
+
+export async function pullChanges(
+  db: Database.Database,
+  transport: SyncTransport,
+  projectId: string,
+  keys: { projectKey: Buffer }
+): Promise<PullResult> {
+  const share = shareOf(db, projectId)
+  const result: PullResult = { files: 0, applied: 0, skipped: 0, pending: 0, problems: [] }
+  const lastApplied = db.prepare(
+    'SELECT last_sequence FROM sync_applied WHERE share_id = @shareId AND device_id = @deviceId'
+  )
+  const memberKey = db.prepare(
+    'SELECT public_key FROM sync_members WHERE share_id = @shareId AND member_id = @memberId'
+  )
+  const recordApplied = db.prepare(
+    `INSERT INTO sync_applied (share_id, device_id, last_sequence) VALUES (@shareId, @deviceId, @sequence)
+     ON CONFLICT(share_id, device_id) DO UPDATE SET last_sequence = excluded.last_sequence`
+  )
+
+  const devices = changeFilesByDevice(await transport.list('changes'))
+  for (const deviceId of [...devices.keys()].sort()) {
+    if (deviceId === share.device_id) continue
+    const stored = lastApplied.get({ shareId: share.share_id, deviceId }) as
+      { last_sequence: number } | undefined
+    let last = stored?.last_sequence ?? 0
+    const files = (devices.get(deviceId) ?? [])
+      .filter((file) => file.sequence > last)
+      .sort((a, b) => a.sequence - b.sequence)
+
+    for (const file of files) {
+      // A file before this one has not arrived yet: wait for the next pull.
+      if (file.sequence !== last + 1) break
+
+      let bytes: Buffer
+      try {
+        bytes = await transport.read(file.path)
+      } catch {
+        result.problems.push({ deviceId, sequence: file.sequence, reason: 'unreadable' })
+        break
+      }
+
+      let batch: ChangeBatch
+      try {
+        batch = decodeChangeFile(bytes, {
+          projectKey: keys.projectKey,
+          publicKeyFor: (memberId) =>
+            (
+              memberKey.get({ shareId: share.share_id, memberId }) as
+                { public_key: string } | undefined
+            )?.public_key ?? null
+        })
+      } catch (error) {
+        if (error instanceof ChangeFileError) {
+          result.problems.push({ deviceId, sequence: file.sequence, reason: error.reason })
+          break
+        }
+        throw error
+      }
+      if (
+        batch.shareId !== share.share_id ||
+        batch.deviceId !== deviceId ||
+        batch.sequence !== file.sequence
+      ) {
+        result.problems.push({ deviceId, sequence: file.sequence, reason: 'mismatch' })
+        break
+      }
+
+      const counts = applyChanges(db, share.share_id, batch.changes)
+      result.applied += counts.applied
+      result.skipped += counts.skipped
+      result.pending = counts.pending
+      // Applying twice after a crash is harmless (the merge is by stamp), so no shared transaction.
+      recordApplied.run({ shareId: share.share_id, deviceId, sequence: file.sequence })
+      last = file.sequence
+      result.files += 1
+    }
+  }
+
+  if (result.files > 0) {
+    db.prepare('UPDATE sync_shares SET last_synced_at = @now WHERE project_id = @projectId').run({
+      now: Date.now(),
+      projectId
+    })
+  }
+  return result
+}
+
+function shareOf(db: Database.Database, projectId: string): ShareRow {
+  const share = db
+    .prepare('SELECT share_id, member_id, device_id FROM sync_shares WHERE project_id = @projectId')
+    .get({ projectId }) as ShareRow | undefined
+  if (!share) throw new Error('Project is not shared')
+  return share
+}
+
+function toChange(row: OutboxRow): SyncChange {
+  const actor: SyncChange['actor'] = { kind: row.actor_kind }
+  if (row.actor_person_id !== null) actor.personId = row.actor_person_id
+  return {
+    table: row.table_name,
+    rowKey: row.row_key,
+    op: row.op,
+    columns: JSON.parse(row.columns) as Record<string, unknown>,
+    stamp: row.stamp,
+    actor
+  }
+}
+
+/** The sequence in a file name such as `000001.ostlerchanges`, or null when the name is not a change file. */
+function sequenceOf(name: string): number | null {
+  const match = FILE_PATTERN.exec(name)
+  return match ? Number(match[1]) : null
+}
+
+function fileName(sequence: number): string {
+  return `${String(sequence).padStart(6, '0')}.ostlerchanges`
+}
+
+/** The highest sequence already in a device's folder; 0 when there are none. */
+async function highestSequence(transport: SyncTransport, folder: string): Promise<number> {
+  let highest = 0
+  for (const relativePath of await transport.list(folder)) {
+    const sequence = sequenceOf(relativePath.slice(relativePath.lastIndexOf('/') + 1))
+    if (sequence !== null && sequence > highest) highest = sequence
+  }
+  return highest
+}
+
+/** The change files in `changes/<device>/<name>` paths, grouped by device. Other paths are ignored. */
+function changeFilesByDevice(relativePaths: string[]): Map<string, ChangeFile[]> {
+  const devices = new Map<string, ChangeFile[]>()
+  for (const relativePath of relativePaths) {
+    const segments = relativePath.split('/')
+    if (segments.length !== 3 || segments[0] !== 'changes') continue
+    const sequence = sequenceOf(segments[2])
+    if (sequence === null) continue
+    const deviceId = segments[1]
+    const files = devices.get(deviceId) ?? []
+    files.push({ deviceId, sequence, path: relativePath })
+    devices.set(deviceId, files)
+  }
+  return devices
+}
