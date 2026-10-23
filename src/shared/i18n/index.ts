@@ -83,11 +83,36 @@ function languageOf(tag: string): string {
   return tag.split('-')[0].toLowerCase()
 }
 
-/** The bundled language that best matches `tag`: exact, then by language alone. */
-function matchBundled(tag: string, languages: readonly string[]): string | null {
+/** A tag's language and script, filled in from its likely subtags (`zh-CN` → `zh`, `Hans`). */
+function languageAndScript(tag: string): { language: string; script: string } | null {
+  try {
+    const { language, script } = new Intl.Locale(tag).maximize()
+    return script ? { language, script } : null
+  } catch {
+    return null
+  }
+}
+
+/**
+ * The bundled language that best matches `tag`, tried in three rules: exact
+ * (case-insensitive), then by language alone (`de-DE` → `de`), then by
+ * language and script (`zh-CN` and `zh-Hans-CN` → `zh-Hans`, `pt-PT` → `pt-BR`).
+ * Returns null when none matches.
+ */
+export function matchBundled(tag: string, languages: readonly string[]): string | null {
   const exact = languages.find((language) => language.toLowerCase() === tag.toLowerCase())
   if (exact && exact !== PSEUDO_LANGUAGE) return exact
-  return languages.find((language) => language === languageOf(tag)) ?? null
+  const byLanguage = languages.find((language) => language === languageOf(tag))
+  if (byLanguage) return byLanguage
+  const wanted = languageAndScript(tag)
+  if (!wanted) return null
+  return (
+    languages.find((language) => {
+      if (language === PSEUDO_LANGUAGE) return false
+      const bundled = languageAndScript(language)
+      return bundled?.language === wanted.language && bundled.script === wanted.script
+    }) ?? null
+  )
 }
 
 function canonical(tag: string): string | null {

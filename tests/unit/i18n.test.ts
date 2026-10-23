@@ -6,6 +6,7 @@ import {
   formatLocale,
   i18n,
   languageName,
+  matchBundled,
   PSEUDO_LANGUAGE,
   resolveLocale,
   t
@@ -100,6 +101,29 @@ describe('formatting', () => {
     expect(formatPercent(0.42).replace(/\s/g, ' ')).toBe('42 %')
     expect(formatFileSize(3.5 * 1024 * 1024)).toBe('3,5 MB')
     expect(formatList(['a', 'b', 'c'])).toBe('a, b und c')
+  })
+})
+
+describe('matchBundled', () => {
+  it('matches a Chinese tag by language and script, whatever region it names', () => {
+    expect(matchBundled('zh-Hans-CN', ['en', 'zh-Hans'])).toBe('zh-Hans')
+    expect(matchBundled('zh-CN', ['en', 'zh-Hans'])).toBe('zh-Hans')
+    expect(matchBundled('zh-TW', ['en', 'zh-Hans'])).toBeNull()
+  })
+
+  it('matches a Portuguese tag to the bundled variant with the same script', () => {
+    expect(matchBundled('pt-PT', ['en', 'pt-BR'])).toBe('pt-BR')
+    expect(matchBundled('pt-BR', ['pt-BR'])).toBe('pt-BR')
+    expect(matchBundled('pt-BR', ['pt-PT', 'pt-BR'])).toBe('pt-BR')
+  })
+
+  it('matches a regional tag by its language', () => {
+    expect(matchBundled('de-DE', ['en', 'de'])).toBe('de')
+  })
+
+  it('returns null for an invalid tag instead of throwing', () => {
+    expect(matchBundled('not a tag!!', ['en', 'de'])).toBeNull()
+    expect(matchBundled('', ['en', 'de'])).toBeNull()
   })
 })
 
