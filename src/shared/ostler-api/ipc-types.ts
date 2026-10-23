@@ -1001,6 +1001,7 @@ export const IPC_CHANNELS = {
   JOIN_SHARE: 'ostler:join-share',
   LEAVE_SHARE: 'ostler:leave-share',
   SYNC_SHARE_NOW: 'ostler:sync-share-now',
+  REMOVE_SHARE_MEMBER: 'ostler:remove-share-member',
 
   // Code workspace (embedded file browser/editor/command runner)
   CODE_LIST_DIRECTORY: 'ostler:code-list-directory',
@@ -2806,6 +2807,11 @@ export interface OstlerAPI {
   leaveShare(projectId: string): Promise<Result<void>>
   /** Sends and reads the project's changes now. */
   syncShareNow(projectId: string): Promise<Result<ShareState | null>>
+  /**
+   * Removes another member: the project moves to a new key they never get.
+   * They keep what they already had.
+   */
+  removeShareMember(projectId: string, memberId: string): Promise<Result<ShareState | null>>
 
   // --- Code workspace ---
   listCodeDirectory(

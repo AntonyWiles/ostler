@@ -792,7 +792,14 @@
     "not-an-invite": "That isn't an {{brand}} invite. Copy the whole invite and paste it again.",
     "wrong-folder": "This folder is for a different shared project. Choose the folder the invite belongs to.",
     "not-a-share-folder": "This folder has no shared project in it yet. Choose the folder that was shared with you, and wait until it has finished syncing.",
-    "no-snapshot": "The shared project hasn't finished arriving in this folder. Wait for it to sync, then try again."
+    "no-snapshot": "The shared project hasn't finished arriving in this folder. Wait for it to sync, then try again.",
+    "old-invite": "Someone was removed from this project after this invite was made, so it no longer works. Ask a member for a new invite.",
+    "removeMember": {
+      "not-shared": "This project isn't shared.",
+      "not-a-member": "That member is no longer in this project.",
+      "this-pc": "To leave the project yourself, use Stop sharing on this PC.",
+      "busy": "Someone else changed the project's members at the same time. Try again."
+    }
   },
   "backupSecondPlace": {
     "chooseFolder": "Also copy backups to",

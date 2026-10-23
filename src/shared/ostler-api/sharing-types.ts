@@ -29,10 +29,12 @@ export interface ShareState {
   waitingToApply: number
   /** What could not be read or written, by kind and reason code. Never file contents. */
   problems: ShareProblem[]
+  /** Another member removed this PC: nothing more is sent or received. */
+  removed: boolean
 }
 
 export interface ShareProblem {
-  kind: 'member' | 'change' | 'library' | 'record'
+  kind: 'member' | 'key' | 'change' | 'library' | 'record'
   /** A reason code such as `bad-signature`, `unknown-member` or `hash-mismatch`. */
   reason: string
 }

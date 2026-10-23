@@ -19,6 +19,7 @@ import {
   type SyncChange
 } from './change-file'
 import { SyncTransportError, type SyncTransport } from './folder-transport'
+import { type SealKeys, type KeySource } from './envelope'
 
 export interface PushResult {
   /** Changes written; 0 when the outbox was empty. */
@@ -75,7 +76,7 @@ export async function pushChanges(
   db: Database.Database,
   transport: SyncTransport,
   projectId: string,
-  keys: { projectKey: Buffer; privateKey: string }
+  keys: SealKeys
 ): Promise<PushResult> {
   const share = shareOf(db, projectId)
   const rows = db
@@ -131,7 +132,7 @@ export async function pullChanges(
   db: Database.Database,
   transport: SyncTransport,
   projectId: string,
-  keys: { projectKey: Buffer }
+  keys: { projectKey: KeySource }
 ): Promise<PullResult> {
   const share = shareOf(db, projectId)
   const result: PullResult = { files: 0, applied: 0, skipped: 0, pending: 0, problems: [] }
@@ -141,6 +142,7 @@ export async function pullChanges(
   const memberKey = db.prepare(
     'SELECT public_key FROM sync_members WHERE share_id = @shareId AND member_id = @memberId'
   )
+  const cutoffs = removedCutoffs(db, share.share_id)
   const recordApplied = db.prepare(
     `INSERT INTO sync_applied (share_id, device_id, last_sequence) VALUES (@shareId, @deviceId, @sequence)
      ON CONFLICT(share_id, device_id) DO UPDATE SET last_sequence = excluded.last_sequence`
@@ -194,6 +196,14 @@ export async function pullChanges(
         break
       }
 
+      // A removed member's files count only as far as the PC that removed them had applied them.
+      const cutoff = cutoffs.get(batch.memberId)
+      if (cutoff && file.sequence > (cutoff[deviceId] ?? 0)) {
+        recordApplied.run({ shareId: share.share_id, deviceId, sequence: file.sequence })
+        last = file.sequence
+        continue
+      }
+
       const counts = applyChanges(db, share.share_id, batch.changes)
       result.applied += counts.applied
       result.skipped += counts.skipped
@@ -212,6 +222,28 @@ export async function pullChanges(
     })
   }
   return result
+}
+
+/** Removed members of the share, each with how far its devices' files still count. */
+function removedCutoffs(
+  db: Database.Database,
+  shareId: string
+): Map<string, Record<string, number>> {
+  const removed = new Map<string, Record<string, number>>()
+  for (const row of db
+    .prepare(
+      'SELECT member_id, removed_cutoffs FROM sync_members WHERE share_id = @shareId AND removed_at IS NOT NULL'
+    )
+    .all({ shareId }) as { member_id: string; removed_cutoffs: string | null }[]) {
+    let cutoffs: Record<string, number> = {}
+    try {
+      cutoffs = (JSON.parse(row.removed_cutoffs ?? '{}') as Record<string, number>) ?? {}
+    } catch {
+      cutoffs = {}
+    }
+    removed.set(row.member_id, cutoffs)
+  }
+  return removed
 }
 
 function shareOf(db: Database.Database, projectId: string): ShareRow {

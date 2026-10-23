@@ -24,8 +24,9 @@ import { pullLibraryFiles, pushLibraryFiles, type LibraryFileStore } from './lib
 import { pullRecords, pushRecords } from './records'
 import { inviteFor, joinShare, refreshMembers, shareProject, type JoinResult } from './sharing'
 import { type SnapshotProject } from './snapshot-file'
+import { refreshKeys, removeMember } from './rotation'
 import { latestSnapshot, writeSnapshot } from './snapshots'
-import { identityKeys, projectKeyFor } from './sync-keys'
+import { identityKeys, keyGenerationOf, projectKeyFor, projectKeyring } from './sync-keys'
 import { pullChanges, pushChanges } from './sync-runner'
 
 /** How often each share checks its outbox. */
@@ -76,6 +77,8 @@ interface Running {
   stopWatch: () => void
   pushedSinceSnapshot: number
   lastSnapshotAt: number
+  /** Another member removed this PC: it stops sending. */
+  removed: boolean
 }
 
 export class SyncService {
@@ -130,7 +133,7 @@ export class SyncService {
     const members = (
       this.db
         .prepare(
-          'SELECT member_id, name, joined_at FROM sync_members WHERE share_id = @shareId ORDER BY joined_at, name'
+          'SELECT member_id, name, joined_at FROM sync_members WHERE share_id = @shareId AND removed_at IS NULL ORDER BY joined_at, name'
         )
         .all({ shareId: share.share_id }) as {
         member_id: string
@@ -163,7 +166,8 @@ export class SyncService {
         'SELECT COUNT(*) AS n FROM sync_pending WHERE share_id = @id',
         share.share_id
       ),
-      problems: running?.problems ?? []
+      problems: running?.problems ?? [],
+      removed: running?.removed ?? false
     }
   }
 
@@ -205,6 +209,38 @@ export class SyncService {
   }
 
   /**
+   * Removes another member from a shared project: the share moves to a new key
+   * they never get, and a snapshot with it is written so a PC joining later
+   * needs nothing from them. They keep what they already had.
+   */
+  async removeMember(projectId: string, memberId: string): Promise<void> {
+    const running = this.running.get(projectId)
+    if (!running) throw new Error('Project is not shared')
+    let failure: unknown = null
+    await this.enqueue(running, async () => {
+      try {
+        await removeMember(this.db, running.transport, projectId, memberId)
+        const keys = this.keysFor(projectId)
+        if (keys) {
+          await writeSnapshot(
+            this.db,
+            running.transport,
+            projectId,
+            keys,
+            this.options.projectSettings(projectId) ?? undefined
+          )
+          running.pushedSinceSnapshot = 0
+          running.lastSnapshotAt = Date.now()
+        }
+      } catch (error) {
+        failure = error
+      }
+    })
+    if (failure) throw failure
+    this.options.onStateChanged(projectId)
+  }
+
+  /**
    * Stops sharing the project on this PC: it stays here as an ordinary project
    * with everything it has, and nothing more is sent or received. The others
    * keep the share (S7d rotates the key when someone leaves).
@@ -219,7 +255,13 @@ export class SyncService {
       await running.queue.catch(() => undefined)
     }
     this.db.transaction(() => {
-      for (const table of ['sync_members', 'sync_applied', 'sync_pending', 'sync_records']) {
+      for (const table of [
+        'sync_members',
+        'sync_applied',
+        'sync_pending',
+        'sync_records',
+        'sync_keys'
+      ]) {
         this.db.prepare(`DELETE FROM ${table} WHERE share_id = @shareId`).run({
           shareId: share.share_id
         })
@@ -253,7 +295,8 @@ export class SyncService {
       queue: Promise.resolve(),
       stopWatch: () => undefined,
       pushedSinceSnapshot: 0,
-      lastSnapshotAt: 0
+      lastSnapshotAt: 0,
+      removed: false
     }
     this.running.set(share.project_id, running)
     try {
@@ -298,7 +341,7 @@ export class SyncService {
 
   private async pushStep(running: Running): Promise<void> {
     const keys = this.keysFor(running.projectId)
-    if (!keys) return
+    if (!keys || running.removed) return
     // People and settings first, so the changes that name them find them.
     await pushRecords(
       this.db,
@@ -347,9 +390,16 @@ export class SyncService {
   }
 
   private async pullStep(running: Running): Promise<void> {
-    const keys = this.keysFor(running.projectId)
-    if (!keys) return
+    if (!this.keysFor(running.projectId)) return
     this.setStatus(running, 'catching-up', running.problems)
+    // Key changes first: they can bring a new key and members from before them.
+    const keyChanges = await refreshKeys(this.db, running.transport, running.projectId)
+    if (keyChanges.removed) {
+      running.removed = true
+      this.setStatus(running, 'problems', [])
+      return
+    }
+    const keys = { projectKey: projectKeyring(this.db, running.projectId) }
     const members = await refreshMembers(
       this.db,
       running.transport,
@@ -368,12 +418,14 @@ export class SyncService {
       this.options.library
     )
     const problems: ShareProblem[] = [
+      ...keyChanges.problems.map((problem) => ({ kind: 'key' as const, reason: problem.reason })),
       ...members.problems.map((problem) => ({ kind: 'member' as const, reason: problem.reason })),
       ...records.problems.map((problem) => ({ kind: 'record' as const, reason: problem.reason })),
       ...pulled.problems.map((problem) => ({ kind: 'change' as const, reason: problem.reason })),
       ...files.problems.map((problem) => ({ kind: 'library' as const, reason: problem.reason }))
     ]
     this.setStatus(running, problems.length > 0 ? 'problems' : 'up-to-date', problems)
+    if (keyChanges.read > 0) this.options.onStateChanged(running.projectId)
     if (pulled.files > 0 || files.files > 0 || records.people > 0 || records.project) {
       this.options.onProjectChanged(running.projectId)
     }
@@ -394,10 +446,17 @@ export class SyncService {
     return Number.isFinite(wall) ? wall : 0
   }
 
-  private keysFor(projectId: string): { projectKey: Buffer; privateKey: string } | null {
+  /** The current key and its generation, for sealing; null when the project has none. */
+  private keysFor(
+    projectId: string
+  ): { projectKey: Buffer; keyGeneration: number; privateKey: string } | null {
     const projectKey = projectKeyFor(this.db, projectId)
     if (!projectKey) return null
-    return { projectKey, privateKey: identityKeys(this.db).privateKey }
+    return {
+      projectKey,
+      keyGeneration: keyGenerationOf(this.db, projectId),
+      privateKey: identityKeys(this.db).privateKey
+    }
   }
 
   private shares(): ShareRow[] {

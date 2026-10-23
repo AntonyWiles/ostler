@@ -17,7 +17,14 @@ import { createHash } from 'node:crypto'
 import type Database from 'better-sqlite3'
 import { quote, tableShape } from '../change-history/recorder'
 import { localStamp, observeRemoteStamp } from './capture'
-import { openEnvelope, sealEnvelope, type EnvelopeKind, type SyncFileRefusal } from './envelope'
+import {
+  openEnvelope,
+  sealEnvelope,
+  type EnvelopeKind,
+  type SyncFileRefusal,
+  type SealKeys,
+  type KeySource
+} from './envelope'
 import { SyncTransportError, type SyncTransport } from './folder-transport'
 import { type SnapshotProject } from './snapshot-file'
 import { SYNCED_TABLES } from './synced-tables'
@@ -72,7 +79,7 @@ export async function pushRecords(
   db: Database.Database,
   transport: SyncTransport,
   projectId: string,
-  keys: { projectKey: Buffer; privateKey: string },
+  keys: SealKeys,
   project: SnapshotProject | null
 ): Promise<number> {
   const share = shareOf(db, projectId)
@@ -107,7 +114,7 @@ export async function pullRecords(
   db: Database.Database,
   transport: SyncTransport,
   projectId: string,
-  keys: { projectKey: Buffer }
+  keys: { projectKey: KeySource }
 ): Promise<RecordsResult> {
   const share = shareOf(db, projectId)
   const result: RecordsResult = { people: 0, project: null, problems: [] }
@@ -196,7 +203,7 @@ async function writeRecord(
   db: Database.Database,
   transport: SyncTransport,
   share: ShareRow,
-  keys: { projectKey: Buffer; privateKey: string },
+  keys: SealKeys,
   kind: 'person' | 'project',
   recordId: string,
   payload: unknown,
@@ -229,24 +236,27 @@ async function readRecord(
   db: Database.Database,
   transport: SyncTransport,
   share: ShareRow,
-  keys: { projectKey: Buffer },
+  keys: { projectKey: KeySource },
   path: string,
   problems: RecordProblem[]
 ): Promise<{ recordId: string; payload: unknown } | null> {
   const memberKey = db.prepare(
-    'SELECT public_key FROM sync_members WHERE share_id = @shareId AND member_id = @memberId'
+    'SELECT public_key, removed_at FROM sync_members WHERE share_id = @shareId AND member_id = @memberId'
   )
+  let removedWriter = false
   try {
     const { header, payload } = openEnvelope(
       RECORD_FILE,
       await transport.read(path),
       {
         projectKey: keys.projectKey,
-        publicKeyFor: (memberId) =>
-          (
-            memberKey.get({ shareId: share.share_id, memberId }) as
-              { public_key: string } | undefined
-          )?.public_key ?? null
+        publicKeyFor: (memberId) => {
+          const member = memberKey.get({ shareId: share.share_id, memberId }) as
+            { public_key: string; removed_at: number | null } | undefined
+          // A removed member's people and settings are no longer taken.
+          removedWriter = member?.removed_at != null
+          return member && !removedWriter ? member.public_key : null
+        }
       },
       parseHeader
     )
@@ -257,10 +267,12 @@ async function readRecord(
     observeRemoteStamp(header.stamp)
     return { recordId: header.recordId, payload }
   } catch (error) {
-    problems.push({
-      path,
-      reason: error instanceof RecordFileError ? error.reason : 'unreadable'
-    })
+    if (!removedWriter) {
+      problems.push({
+        path,
+        reason: error instanceof RecordFileError ? error.reason : 'unreadable'
+      })
+    }
     return null
   }
 }

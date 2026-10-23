@@ -82,6 +82,7 @@ const EXPECTED_TABLES = [
   'sync_applied',
   'sync_field_stamps',
   'sync_identity',
+  'sync_keys',
   'sync_members',
   'sync_outbox',
   'sync_pending',
@@ -1381,6 +1382,7 @@ describe('migrateOstlerDatabase', () => {
         { name: 'sync_applied' },
         { name: 'sync_field_stamps' },
         { name: 'sync_identity' },
+        { name: 'sync_keys' },
         { name: 'sync_members' },
         { name: 'sync_outbox' },
         { name: 'sync_pending' },
@@ -1408,9 +1410,36 @@ describe('migrateOstlerDatabase', () => {
     }
   })
 
+  it('adds encryption keys, key generations and removed members (S7d)', async () => {
+    await migrate()
+    expect(LATEST_SCHEMA_VERSION).toBe(62)
+    const db = new Database(dbPath)
+    try {
+      const columns = (table: string) =>
+        (db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).map((c) => c.name)
+      expect(columns('sync_identity')).toEqual(
+        expect.arrayContaining(['box_public_key', 'box_private_key'])
+      )
+      expect(columns('sync_members')).toEqual(
+        expect.arrayContaining(['box_public_key', 'removed_at', 'removed_cutoffs'])
+      )
+      expect(columns('sync_shares')).toEqual(
+        expect.arrayContaining(['key_generation', 'rotations_read'])
+      )
+      const insert = db.prepare(
+        "INSERT INTO sync_keys (share_id, generation, project_key) VALUES ('s1', ?, 'k')"
+      )
+      expect(() => insert.run(-1)).toThrow(/CHECK constraint failed/)
+      expect(() => insert.run(0)).not.toThrow()
+      expect(() => insert.run(0)).toThrow(/UNIQUE constraint failed/)
+    } finally {
+      db.close()
+    }
+  })
+
   it('keeps one sync record per share, kind and record (S10c)', async () => {
     await migrate()
-    expect(LATEST_SCHEMA_VERSION).toBe(61)
+    expect(LATEST_SCHEMA_VERSION).toBeGreaterThanOrEqual(61)
     const db = new Database(dbPath)
     try {
       const insert = db.prepare(
@@ -1434,7 +1463,12 @@ describe('migrateOstlerDatabase', () => {
         (db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).map((c) => c.name)
       expect(columns('sync_shares')).toContain('project_key')
       expect(columns('sync_field_stamps')).toContain('project_id')
-      expect(columns('sync_identity')).toEqual(['id', 'public_key', 'private_key', 'created_at'])
+      expect(columns('sync_identity').slice(0, 4)).toEqual([
+        'id',
+        'public_key',
+        'private_key',
+        'created_at'
+      ])
 
       const identity = db.prepare(
         "INSERT INTO sync_identity (id, public_key, private_key, created_at) VALUES (?, 'pub', 'priv', 1)"

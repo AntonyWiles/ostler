@@ -4,6 +4,7 @@ import * as path from 'path'
 import { IPC_CHANNELS, type JoinShareResult } from '@shared/ostler-api'
 import { t } from '@shared/i18n'
 import type { ConfigStore } from '../config-store'
+import { RemoveMemberError } from '../services/sync/rotation'
 import { SharingError } from '../services/sync/sharing'
 import type { SyncService } from '../services/sync/sync-service'
 import { handleIpc } from './handle-ipc'
@@ -49,6 +50,9 @@ export function registerSharingHandlers({
 
   const refuse = (error: unknown): never => {
     if (error instanceof SharingError) throw new Error(t(`errors:sharing.${error.reason}`))
+    if (error instanceof RemoveMemberError) {
+      throw new Error(t(`errors:sharing.removeMember.${error.reason}`))
+    }
     throw error
   }
 
@@ -111,4 +115,14 @@ export function registerSharingHandlers({
     await syncService.syncNow(projectId)
     return syncService.stateOf(projectId)
   })
+
+  handleIpc(
+    IPC_CHANNELS.REMOVE_SHARE_MEMBER,
+    async (_event, projectId: string, memberId: string) => {
+      if (typeof memberId !== 'string')
+        throw new Error(t('errors:sharing.removeMember.not-a-member'))
+      await syncService.removeMember(projectId, memberId).catch(refuse)
+      return syncService.stateOf(projectId)
+    }
+  )
 }

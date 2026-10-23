@@ -32,7 +32,8 @@ const shared: ShareState = {
   lastSyncedAt: 1_700_000_000_000,
   waitingToSend: 2,
   waitingToApply: 0,
-  problems: [{ kind: 'change', reason: 'bad-signature' }]
+  problems: [{ kind: 'change', reason: 'bad-signature' }],
+  removed: false
 }
 
 const renderPanel = () =>
@@ -93,5 +94,37 @@ describe('Project settings › Sharing', () => {
     expect(leaveShare).not.toHaveBeenCalled()
     fireEvent.click(within(dialog).getByRole('button', { name: 'Stop sharing' }))
     await waitFor(() => expect(leaveShare).toHaveBeenCalledWith('p1'))
+  })
+
+  it('removes another member after asking, and offers no remove for this PC', async () => {
+    const removeShareMember = vi.fn(async () => ({
+      ok: true as const,
+      value: { ...shared, members: [shared.members[0]] }
+    }))
+    installOstlerApi({
+      getShareState: async () => ({ ok: true, value: shared }),
+      removeShareMember
+    })
+    renderPanel()
+    expect(await screen.findByRole('button', { name: 'Remove Ben' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Remove Ann' })).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Ben' }))
+    const dialog = await screen.findByRole('alertdialog', { name: 'Remove Ben from Garden?' })
+    expect(removeShareMember).not.toHaveBeenCalled()
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Remove' }))
+    await waitFor(() => expect(removeShareMember).toHaveBeenCalledWith('p1', 'm2'))
+    await waitFor(() =>
+      expect(screen.getByRole('list', { name: 'Members' })).not.toHaveTextContent('Ben')
+    )
+  })
+
+  it('says when this PC was removed, and offers no removing then', async () => {
+    installOstlerApi({
+      getShareState: async () => ({ ok: true, value: { ...shared, removed: true } })
+    })
+    renderPanel()
+    expect(await screen.findByText('You were removed from this project')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Remove Ben' })).toBeNull()
   })
 })

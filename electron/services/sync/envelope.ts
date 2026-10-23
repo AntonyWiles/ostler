@@ -8,6 +8,10 @@
  * AES-256-GCM ciphertext of the gzipped JSON payload with everything before the
  * IV as additional data, and finally an Ed25519 signature over everything
  * before it. Each file kind keeps its own magic, header fields and error class.
+ *
+ * The header's `keyGeneration` (absent means 0) says which generation of the
+ * project key sealed the file: removing a member moves the share to a new one
+ * (S7d), and older files keep naming the one they used.
  */
 import {
   createCipheriv,
@@ -37,6 +41,16 @@ const TAG_BYTES = 16
 const SIGNATURE_BYTES = 64
 export const PROJECT_KEY_BYTES = 32
 
+/** The project key, or every generation of it by number (null for one this PC lacks). */
+export type KeySource = Buffer | ((generation: number) => Buffer | null)
+
+export interface SealKeys {
+  projectKey: Buffer
+  /** The generation `projectKey` is; 0 when the share's key never changed. */
+  keyGeneration?: number
+  privateKey: string
+}
+
 export interface EnvelopeKind {
   /** 8 ASCII bytes. */
   magic: Buffer
@@ -50,12 +64,14 @@ export function sealEnvelope(
   kind: EnvelopeKind,
   header: Record<string, unknown>,
   payload: unknown,
-  keys: { projectKey: Buffer; privateKey: string }
+  keys: SealKeys
 ): Buffer {
   if (keys.projectKey.length !== PROJECT_KEY_BYTES) {
     throw new RangeError('Project key must be 32 bytes')
   }
-  const headerBytes = Buffer.from(JSON.stringify(header), 'utf8')
+  const generation = keys.keyGeneration ?? 0
+  const sealedHeader = generation > 0 ? { ...header, keyGeneration: generation } : header
+  const headerBytes = Buffer.from(JSON.stringify(sealedHeader), 'utf8')
   const headerLength = Buffer.alloc(4)
   headerLength.writeUInt32BE(headerBytes.length)
   const prefix = Buffer.concat([kind.magic, Buffer.from([kind.version]), headerLength, headerBytes])
@@ -89,9 +105,9 @@ export function sealEnvelope(
 export function openEnvelope<H extends { memberId: string }>(
   kind: EnvelopeKind,
   bytes: Buffer,
-  keys: { projectKey: Buffer; publicKeyFor(memberId: string): string | null },
+  keys: { projectKey: KeySource; publicKeyFor(memberId: string): string | null },
   parseHeader: (raw: Record<string, unknown>) => H
-): { header: H; payload: unknown } {
+): { header: H; payload: unknown; keyGeneration: number } {
   if (bytes.length > kind.maxBytes) kind.refuse('too-large')
   if (bytes.length < PREFIX_BYTES || !bytes.subarray(0, kind.magic.length).equals(kind.magic)) {
     kind.refuse('not-a-change-file')
@@ -114,6 +130,14 @@ export function openEnvelope<H extends { memberId: string }>(
     kind.refuse('not-a-change-file')
   }
   const header = parseHeader(parsed as Record<string, unknown>)
+  const rawGeneration = (parsed as Record<string, unknown>).keyGeneration
+  if (
+    rawGeneration !== undefined &&
+    (typeof rawGeneration !== 'number' || !Number.isSafeInteger(rawGeneration) || rawGeneration < 1)
+  ) {
+    kind.refuse('not-a-change-file')
+  }
+  const keyGeneration = (rawGeneration as number | undefined) ?? 0
 
   let publicKey: string | null
   try {
@@ -137,13 +161,12 @@ export function openEnvelope<H extends { memberId: string }>(
   }
   if (!signatureValid) kind.refuse('bad-signature')
 
+  const projectKey =
+    typeof keys.projectKey === 'function' ? keys.projectKey(keyGeneration) : keys.projectKey
+  if (!projectKey) kind.refuse('cannot-decrypt')
   let plain: Buffer
   try {
-    const decipher = createDecipheriv(
-      'aes-256-gcm',
-      keys.projectKey,
-      bytes.subarray(headerEnd, ivEnd)
-    )
+    const decipher = createDecipheriv('aes-256-gcm', projectKey, bytes.subarray(headerEnd, ivEnd))
     decipher.setAAD(bytes.subarray(0, headerEnd))
     decipher.setAuthTag(bytes.subarray(ivEnd, ciphertextStart))
     plain = Buffer.concat([
@@ -164,5 +187,5 @@ export function openEnvelope<H extends { memberId: string }>(
   } catch {
     kind.refuse('not-a-change-file')
   }
-  return { header, payload }
+  return { header, payload, keyGeneration }
 }

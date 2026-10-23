@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import type { RendererProject, ShareState } from '@shared/ostler-api'
+import type { RendererProject, ShareMember, ShareState } from '@shared/ostler-api'
 import { formatDateTime } from '@shared/format'
 import { t } from '@shared/i18n'
 import { Badge, Button, InlineAlert, Skeleton, useConfirm, useToast } from '../ui'
@@ -89,6 +89,25 @@ export function ProjectSharingPanel({ project }: { project: RendererProject }) {
     if (!ok) return
     const done = await run('leave', () => window.ostlerAPI.leaveShare(project.id))
     if (done) await load()
+  }
+
+  const removeMember = async (member: ShareMember) => {
+    const ok = await confirm({
+      title: t('projects:projectSharing.removeTitle', {
+        name: member.name,
+        projectName: project.name
+      }),
+      body: t('projects:projectSharing.removeBody'),
+      confirmLabel: t('projects:projectSharing.removeConfirm'),
+      tone: 'danger'
+    })
+    if (!ok) return
+    const done = await run(`remove-${member.memberId}`, () =>
+      window.ostlerAPI.removeShareMember(project.id, member.memberId)
+    )
+    if (!done) return
+    setState(done.value)
+    toast({ title: t('projects:projectSharing.removed', { name: member.name }), tone: 'success' })
   }
 
   const alert = error && (
@@ -189,6 +208,13 @@ export function ProjectSharingPanel({ project }: { project: RendererProject }) {
             </p>
           </div>
         )}
+        {state.removed && (
+          <div className="project-care-row">
+            <InlineAlert tone="warning" title={t('projects:projectSharing.removedHereTitle')}>
+              {t('projects:projectSharing.removedHereBody')}
+            </InlineAlert>
+          </div>
+        )}
         {state.problems.length > 0 && (
           <div className="project-care-row">
             <InlineAlert tone="warning" title={t('projects:projectSharing.problemsTitle')}>
@@ -219,6 +245,18 @@ export function ProjectSharingPanel({ project }: { project: RendererProject }) {
                   })}
                 </span>
               </div>
+              {!member.isThisPc && !state.removed && (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  aria-label={t('projects:projectSharing.removeLabel', { name: member.name })}
+                  loading={busy === `remove-${member.memberId}`}
+                  disabled={busy !== null}
+                  onClick={() => void removeMember(member)}
+                >
+                  {t('projects:projectSharing.remove')}
+                </Button>
+              )}
             </li>
           ))}
         </ul>

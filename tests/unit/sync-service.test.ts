@@ -109,6 +109,37 @@ describe('the sync service', () => {
     ])
   })
 
+  it('removes a member: the others carry on, and the removed PC says so', async () => {
+    const a = await openPc('pc-a-', 'Ann')
+    const b = await openPc('pc-b-', 'Ben')
+    a.service.start()
+    b.service.start()
+    insertItem(a.db, 'item-1', 'Paint hall')
+    await a.service.share(PROJECT, folder)
+    await b.service.join(a.service.invite(PROJECT)!, folder)
+    await a.service.syncNow(PROJECT)
+
+    const ben = a.service.stateOf(PROJECT)!.members.find((member) => !member.isThisPc)!
+    await a.service.removeMember(PROJECT, ben.memberId)
+    expect(a.service.stateOf(PROJECT)?.members.map((member) => member.name)).toEqual(['Ann'])
+    expect(fs.readdirSync(path.join(folder, 'keys'))).toEqual(['1.ostlerrotation'])
+
+    await b.service.syncNow(PROJECT)
+    expect(b.service.stateOf(PROJECT)).toMatchObject({ removed: true, status: 'problems' })
+    b.db
+      .prepare('UPDATE planning_work_items SET title = ? WHERE id = ?')
+      .run('Knock it down', 'item-1')
+    await b.service.syncNow(PROJECT)
+    // Nothing more is sent from a removed PC.
+    expect(b.service.stateOf(PROJECT)?.waitingToSend).toBe(1)
+
+    a.db
+      .prepare('UPDATE planning_work_items SET title = ? WHERE id = ?')
+      .run('Paint the hall', 'item-1')
+    await a.service.syncNow(PROJECT)
+    expect(a.service.stateOf(PROJECT)).toMatchObject({ status: 'up-to-date', removed: false })
+  })
+
   it('stops sharing on this PC and keeps the project rows', async () => {
     const a = await openPc('pc-a-', 'Ann')
     a.service.start()

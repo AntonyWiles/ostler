@@ -10,7 +10,9 @@
  * (decision 2: anyone with the invite is an editor).
  *
  * The invite is `ostler-invite:1:` plus base64url JSON `{ shareId, projectId,
- * projectKey }`. It is a secret: it goes to the clipboard, never to a log or the
+ * projectKey, generation, previousKeys }`: the current key, its generation and
+ * every older one, so a new member can read files from before a removal (S7d;
+ * the last two are absent while no one has been removed). It is a secret: it goes to the clipboard, never to a log or the
  * renderer. This module only touches the database and the folder; the project's
  * entry in the config store (name, colour, no folder) is made by the caller from
  * what `joinShare` returns.
@@ -19,11 +21,25 @@ import { randomUUID } from 'node:crypto'
 import type Database from 'better-sqlite3'
 import { newDeviceId } from '@shared/sync/clock'
 import { newProjectKey } from './change-file'
-import { openEnvelope, PROJECT_KEY_BYTES, sealEnvelope, type EnvelopeKind } from './envelope'
+import {
+  openEnvelope,
+  PROJECT_KEY_BYTES,
+  sealEnvelope,
+  type EnvelopeKind,
+  type KeySource
+} from './envelope'
 import { SyncTransportError, type SyncTransport } from './folder-transport'
 import { type SnapshotProject } from './snapshot-file'
-import { latestSnapshot, loadSnapshot, readSnapshotFile, writeSnapshot } from './snapshots'
-import { identityKeys, projectKeyFor, storeProjectKey } from './sync-keys'
+import { loadSnapshot, readSnapshotFile, snapshotsNewestFirst, writeSnapshot } from './snapshots'
+import { newerGeneration, refreshKeys } from './rotation'
+import {
+  boxKeys,
+  identityKeys,
+  keyGenerationOf,
+  projectKeyFor,
+  projectKeyring,
+  storeProjectKey
+} from './sync-keys'
 import { pullChanges, type PullResult } from './sync-runner'
 
 export const SHARE_FORMAT_VERSION = 1
@@ -33,7 +49,11 @@ const MEMBER_PATTERN = /^members\/([A-Za-z0-9-]+)\.ostlermember$/
 export interface Invite {
   shareId: string
   projectId: string
+  /** The current key and its generation (0 until someone is removed). */
   projectKey: Buffer
+  generation: number
+  /** Generations 0 to `generation - 1`, in order. */
+  previousKeys: Buffer[]
 }
 
 export interface MemberProblem {
@@ -51,7 +71,12 @@ export interface JoinResult {
 export class SharingError extends Error {
   constructor(
     readonly reason:
-      'already-shared' | 'not-an-invite' | 'wrong-folder' | 'not-a-share-folder' | 'no-snapshot'
+      | 'already-shared'
+      | 'not-an-invite'
+      | 'wrong-folder'
+      | 'not-a-share-folder'
+      | 'no-snapshot'
+      | 'old-invite'
   ) {
     super(`Sharing refused: ${reason}`)
     this.name = 'SharingError'
@@ -94,7 +119,13 @@ export async function shareProject(
   }
   if ((await transport.list('')).includes('share.json')) throw new SharingError('wrong-folder')
 
-  const invite: Invite = { shareId: randomUUID(), projectId, projectKey: newProjectKey() }
+  const invite: Invite = {
+    shareId: randomUUID(),
+    projectId,
+    projectKey: newProjectKey(),
+    generation: 0,
+    previousKeys: []
+  }
   const memberId = randomUUID()
   insertShare(db, invite, options.folder, memberId)
 
@@ -127,7 +158,15 @@ export function inviteFor(db: Database.Database, projectId: string): string | nu
     .get({ projectId }) as { share_id: string } | undefined
   const projectKey = projectKeyFor(db, projectId)
   if (!share || !projectKey) return null
-  return formatInvite({ shareId: share.share_id, projectId, projectKey })
+  const generation = keyGenerationOf(db, projectId)
+  const keyring = projectKeyring(db, projectId)
+  const previousKeys: Buffer[] = []
+  for (let older = 0; older < generation; older++) {
+    const key = keyring(older)
+    if (!key) return null
+    previousKeys.push(key)
+  }
+  return formatInvite({ shareId: share.share_id, projectId, projectKey, generation, previousKeys })
 }
 
 /**
@@ -153,37 +192,64 @@ export async function joinShare(
     throw new SharingError('already-shared')
   }
 
+  // Someone was removed after this invite was copied: it no longer lets anyone in.
+  if (await newerGeneration(transport, invite.generation)) throw new SharingError('old-invite')
+
   const memberId = randomUUID()
   insertShare(db, invite, options.folder, memberId)
   await writeMember(db, transport, invite, memberId, options.memberName)
-  await refreshMembers(db, transport, invite.shareId, invite.projectKey)
+  // Key changes first: they name the members from before them, whose own files use an older key.
+  await refreshKeys(db, transport, invite.projectId)
+  const keyring = projectKeyring(db, invite.projectId)
+  await refreshMembers(db, transport, invite.shareId, keyring)
 
-  const latest = await latestSnapshot(transport)
-  if (!latest) throw new SharingError('no-snapshot')
-  const snapshot = await readSnapshotFile(db, transport, invite.shareId, latest, invite.projectKey)
+  // The newest one this PC can trust: one from a removed member, or half-synced, is passed over.
+  let snapshot: Awaited<ReturnType<typeof readSnapshotFile>> | null = null
+  for (const path of await snapshotsNewestFirst(transport)) {
+    try {
+      snapshot = await readSnapshotFile(db, transport, invite.shareId, path, keyring)
+      break
+    } catch {
+      continue
+    }
+  }
+  if (!snapshot) throw new SharingError('no-snapshot')
   loadSnapshot(db, invite.projectId, snapshot)
-  const pulled = await pullChanges(db, transport, invite.projectId, {
-    projectKey: invite.projectKey
-  })
+  const pulled = await pullChanges(db, transport, invite.projectId, { projectKey: keyring })
   return { projectId: invite.projectId, project: snapshot.project ?? null, pulled }
 }
 
 /**
  * Reads every member file and records the members in `sync_members`, so their
  * change files can be checked. Runs before every pull.
+ *
+ * Once someone has been removed, a member this PC doesn't know yet is only
+ * taken from a file sealed with the current key: an old invite, which the
+ * removed member still has, adds no one. Members from before the removal
+ * arrive with the new key's file instead (rotation.ts).
  */
 export async function refreshMembers(
   db: Database.Database,
   transport: SyncTransport,
   shareId: string,
-  projectKey: Buffer
+  projectKey: KeySource
 ): Promise<{ members: number; problems: MemberProblem[] }> {
   const upsert = db.prepare(
-    `INSERT INTO sync_members (share_id, member_id, person_id, name, public_key, joined_at)
-     VALUES (@shareId, @memberId, NULL, @name, @publicKey, @joinedAt)
-     ON CONFLICT(share_id, member_id) DO UPDATE SET name = excluded.name, joined_at = excluded.joined_at
+    `INSERT INTO sync_members (share_id, member_id, person_id, name, public_key, box_public_key, joined_at)
+     VALUES (@shareId, @memberId, NULL, @name, @publicKey, @boxPublicKey, @joinedAt)
+     ON CONFLICT(share_id, member_id) DO UPDATE SET name = excluded.name, joined_at = excluded.joined_at,
+       box_public_key = COALESCE(excluded.box_public_key, sync_members.box_public_key)
      WHERE sync_members.public_key = excluded.public_key`
   )
+  const known = db.prepare(
+    'SELECT 1 FROM sync_members WHERE share_id = @shareId AND member_id = @memberId'
+  )
+  const current =
+    (
+      db.prepare('SELECT key_generation FROM sync_shares WHERE share_id = @shareId').get({
+        shareId
+      }) as { key_generation: number } | undefined
+    )?.key_generation ?? 0
   const problems: MemberProblem[] = []
   let members = 0
   for (const relativePath of await transport.list('members')) {
@@ -192,7 +258,7 @@ export async function refreshMembers(
     try {
       // A member file is signed with the key its own header names; the project key proves it is from a member.
       let named: MemberHeader | null = null
-      const { header, payload } = openEnvelope(
+      const { header, payload, keyGeneration } = openEnvelope(
         MEMBER_FILE,
         await transport.read(relativePath),
         { projectKey, publicKeyFor: () => named?.publicKey ?? null },
@@ -202,9 +268,21 @@ export async function refreshMembers(
         problems.push({ path: relativePath, reason: 'mismatch' })
         continue
       }
-      const { name, joinedAt } = payload as { name?: unknown; joinedAt?: unknown }
-      if (typeof name !== 'string' || typeof joinedAt !== 'number') {
+      const { name, joinedAt, boxPublicKey } = payload as {
+        name?: unknown
+        joinedAt?: unknown
+        boxPublicKey?: unknown
+      }
+      if (
+        typeof name !== 'string' ||
+        typeof joinedAt !== 'number' ||
+        (boxPublicKey !== undefined && typeof boxPublicKey !== 'string')
+      ) {
         problems.push({ path: relativePath, reason: 'not-a-change-file' })
+        continue
+      }
+      if (keyGeneration < current && !known.get({ shareId, memberId: header.memberId })) {
+        problems.push({ path: relativePath, reason: 'old-invite' })
         continue
       }
       upsert.run({
@@ -212,6 +290,7 @@ export async function refreshMembers(
         memberId: header.memberId,
         name,
         publicKey: header.publicKey,
+        boxPublicKey: boxPublicKey ?? null,
         joinedAt
       })
       members++
@@ -233,7 +312,13 @@ export function formatInvite(invite: Invite): string {
       JSON.stringify({
         shareId: invite.shareId,
         projectId: invite.projectId,
-        projectKey: invite.projectKey.toString('base64')
+        projectKey: invite.projectKey.toString('base64'),
+        ...(invite.generation > 0
+          ? {
+              generation: invite.generation,
+              previousKeys: invite.previousKeys.map((key) => key.toString('base64'))
+            }
+          : {})
       }),
       'utf8'
     ).toString('base64url')
@@ -251,17 +336,34 @@ export function parseInvite(text: string): Invite {
   } catch {
     throw new SharingError('not-an-invite')
   }
-  const { shareId, projectId, projectKey } = (parsed ?? {}) as Record<string, unknown>
+  const { shareId, projectId, projectKey, generation, previousKeys } = (parsed ?? {}) as Record<
+    string,
+    unknown
+  >
+  const olderKeys = previousKeys ?? []
+  const keyGeneration = generation ?? 0
   if (
     typeof shareId !== 'string' ||
     typeof projectId !== 'string' ||
-    typeof projectKey !== 'string'
+    typeof projectKey !== 'string' ||
+    typeof keyGeneration !== 'number' ||
+    !Number.isSafeInteger(keyGeneration) ||
+    keyGeneration < 0 ||
+    !Array.isArray(olderKeys) ||
+    olderKeys.length !== keyGeneration ||
+    !olderKeys.every((key) => typeof key === 'string')
   ) {
     throw new SharingError('not-an-invite')
   }
-  const key = Buffer.from(projectKey, 'base64')
-  if (key.length !== PROJECT_KEY_BYTES) throw new SharingError('not-an-invite')
-  return { shareId, projectId, projectKey: key }
+  const keys = [...(olderKeys as string[]), projectKey].map((key) => Buffer.from(key, 'base64'))
+  if (keys.some((key) => key.length !== PROJECT_KEY_BYTES)) throw new SharingError('not-an-invite')
+  return {
+    shareId,
+    projectId,
+    projectKey: keys[keys.length - 1],
+    generation: keyGeneration,
+    previousKeys: keys.slice(0, -1)
+  }
 }
 
 /** `share.json` of a shared folder. */
@@ -304,7 +406,10 @@ function insertShare(
       formatVersion: SHARE_FORMAT_VERSION,
       createdAt: Date.now()
     })
-    storeProjectKey(db, invite.projectId, invite.projectKey)
+    invite.previousKeys.forEach((key, generation) => {
+      storeProjectKey(db, invite.projectId, key, generation)
+    })
+    storeProjectKey(db, invite.projectId, invite.projectKey, invite.generation)
   })()
 }
 
@@ -316,12 +421,17 @@ async function writeMember(
   name: string
 ): Promise<void> {
   const identity = identityKeys(db)
+  const boxPublicKey = boxKeys(db).publicKey
   const joinedAt = Date.now()
   const bytes = sealEnvelope(
     MEMBER_FILE,
     { formatVersion: 1, shareId: invite.shareId, memberId, publicKey: identity.publicKey },
-    { name, joinedAt },
-    { projectKey: invite.projectKey, privateKey: identity.privateKey }
+    { name, joinedAt, boxPublicKey },
+    {
+      projectKey: invite.projectKey,
+      keyGeneration: invite.generation,
+      privateKey: identity.privateKey
+    }
   )
   try {
     await transport.writeOnce(`members/${memberId}.ostlermember`, bytes)
@@ -329,9 +439,16 @@ async function writeMember(
     if (!(error instanceof SyncTransportError && error.reason === 'exists')) throw error
   }
   db.prepare(
-    `INSERT OR REPLACE INTO sync_members (share_id, member_id, person_id, name, public_key, joined_at)
-     VALUES (@shareId, @memberId, NULL, @name, @publicKey, @joinedAt)`
-  ).run({ shareId: invite.shareId, memberId, name, publicKey: identity.publicKey, joinedAt })
+    `INSERT OR REPLACE INTO sync_members (share_id, member_id, person_id, name, public_key, box_public_key, joined_at)
+     VALUES (@shareId, @memberId, NULL, @name, @publicKey, @boxPublicKey, @joinedAt)`
+  ).run({
+    shareId: invite.shareId,
+    memberId,
+    name,
+    publicKey: identity.publicKey,
+    boxPublicKey,
+    joinedAt
+  })
 }
 
 function parseMemberHeader(header: Record<string, unknown>): MemberHeader {

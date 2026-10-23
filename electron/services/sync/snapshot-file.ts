@@ -9,7 +9,14 @@
  * files, so a pull afterwards starts from there. The payload is every synced row
  * of the project and every field stamp.
  */
-import { openEnvelope, sealEnvelope, type EnvelopeKind, type SyncFileRefusal } from './envelope'
+import {
+  openEnvelope,
+  sealEnvelope,
+  type EnvelopeKind,
+  type SyncFileRefusal,
+  type SealKeys,
+  type KeySource
+} from './envelope'
 
 export type SnapshotFileErrorReason = SyncFileRefusal
 
@@ -65,10 +72,7 @@ const SNAPSHOT_FILE: EnvelopeKind = {
   refuse
 }
 
-export function encodeSnapshot(
-  snapshot: Snapshot,
-  keys: { projectKey: Buffer; privateKey: string }
-): Buffer {
+export function encodeSnapshot(snapshot: Snapshot, keys: SealKeys): Buffer {
   if (snapshot.formatVersion !== FORMAT_VERSION) {
     throw new RangeError('Snapshot format version must be 1')
   }
@@ -92,7 +96,7 @@ export function encodeSnapshot(
 
 export function decodeSnapshot(
   bytes: Buffer,
-  keys: { projectKey: Buffer; publicKeyFor(memberId: string): string | null }
+  keys: { projectKey: KeySource; publicKeyFor(memberId: string): string | null }
 ): Snapshot {
   const { header, payload } = openEnvelope(SNAPSHOT_FILE, bytes, keys, parseHeader)
   if (typeof payload !== 'object' || payload === null) refuse('not-a-change-file')

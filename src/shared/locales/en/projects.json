@@ -349,7 +349,8 @@
       "member": "A member file ({{reason}})",
       "change": "A change file ({{reason}})",
       "library": "A Library file ({{reason}})",
-      "record": "A person or project settings file ({{reason}})"
+      "record": "A person or project settings file ({{reason}})",
+      "key": "A key change ({{reason}})"
     },
     "members_one": "{{count}} member",
     "members_other": "{{count}} members",
@@ -360,7 +361,15 @@
     "stopSharingOnThisPc": "Stop sharing on this PC",
     "stopSharingDescription": "The project stays here with everything it has, and stops sending or receiving changes. The others keep their copy.",
     "stopTitle": "Stop sharing {{projectName}} on this PC?",
-    "stopBody": "Nothing is deleted. Changes made here will no longer reach the others, and theirs will no longer arrive here."
+    "stopBody": "Nothing is deleted. Changes made here will no longer reach the others, and theirs will no longer arrive here.",
+    "remove": "Remove…",
+    "removeLabel": "Remove {{name}}",
+    "removeTitle": "Remove {{name}} from {{projectName}}?",
+    "removeBody": "They keep what they already have. Nothing changed from now on reaches them, and the old invite stops working: copy a new one for anyone who joins later.",
+    "removeConfirm": "Remove",
+    "removed": "{{name}} was removed",
+    "removedHereTitle": "You were removed from this project",
+    "removedHereBody": "Another member removed this PC. Everything already here stays, but changes are no longer sent or received. Stop sharing on this PC to keep working on it on your own."
   },
   "projectActions": {
     "rename": "Rename {{projectName}}",

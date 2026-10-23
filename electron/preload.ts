@@ -1047,6 +1047,8 @@ const api: OstlerAPI = {
   joinShare: (invite) => ipcRenderer.invoke(IPC_CHANNELS.JOIN_SHARE, invite),
   leaveShare: (projectId) => ipcRenderer.invoke(IPC_CHANNELS.LEAVE_SHARE, projectId),
   syncShareNow: (projectId) => ipcRenderer.invoke(IPC_CHANNELS.SYNC_SHARE_NOW, projectId),
+  removeShareMember: (projectId, memberId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.REMOVE_SHARE_MEMBER, projectId, memberId),
 
   // --- Code workspace ---
   listCodeDirectory: (projectId, rootPath, relativePath) =>

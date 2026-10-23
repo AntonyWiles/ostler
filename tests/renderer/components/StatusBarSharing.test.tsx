@@ -27,7 +27,8 @@ describe('the status bar sharing item', () => {
                 lastSyncedAt: null,
                 waitingToSend: 0,
                 waitingToApply: 0,
-                problems: []
+                problems: [],
+                removed: false
               }
             : null
       })

@@ -14,7 +14,14 @@
  */
 import { createHash } from 'node:crypto'
 import type Database from 'better-sqlite3'
-import { openEnvelope, sealEnvelope, type EnvelopeKind, type SyncFileRefusal } from './envelope'
+import {
+  openEnvelope,
+  sealEnvelope,
+  type EnvelopeKind,
+  type SyncFileRefusal,
+  type SealKeys,
+  type KeySource
+} from './envelope'
 import { SyncTransportError, type SyncTransport } from './folder-transport'
 
 /** Larger files are reported as a problem, never silently skipped. */
@@ -69,7 +76,7 @@ export async function pushLibraryFiles(
   db: Database.Database,
   transport: SyncTransport,
   projectId: string,
-  keys: { projectKey: Buffer; privateKey: string },
+  keys: SealKeys,
   store: LibraryFileStore
 ): Promise<LibraryFilesResult> {
   const share = shareOf(db, projectId)
@@ -114,7 +121,7 @@ export async function pullLibraryFiles(
   db: Database.Database,
   transport: SyncTransport,
   projectId: string,
-  keys: { projectKey: Buffer },
+  keys: { projectKey: KeySource },
   store: LibraryFileStore
 ): Promise<LibraryFilesResult> {
   const share = shareOf(db, projectId)

@@ -13,7 +13,9 @@ import {
   PROJECT_KEY_BYTES,
   sealEnvelope,
   type EnvelopeKind,
-  type SyncFileRefusal
+  type SyncFileRefusal,
+  type SealKeys,
+  type KeySource
 } from './envelope'
 
 /** One change to one row. `stamp` is a clock stamp from src/shared/sync/clock.ts (a string). */
@@ -89,10 +91,7 @@ export function newIdentityKeys(): IdentityKeys {
   }
 }
 
-export function encodeChangeFile(
-  batch: ChangeBatch,
-  keys: { projectKey: Buffer; privateKey: string }
-): Buffer {
+export function encodeChangeFile(batch: ChangeBatch, keys: SealKeys): Buffer {
   if (batch.formatVersion !== FORMAT_VERSION) {
     throw new RangeError('Change batch format version must be 1')
   }
@@ -119,7 +118,7 @@ export function encodeChangeFile(
 
 export function decodeChangeFile(
   bytes: Buffer,
-  keys: { projectKey: Buffer; publicKeyFor(memberId: string): string | null }
+  keys: { projectKey: KeySource; publicKeyFor(memberId: string): string | null }
 ): ChangeBatch {
   const { header, payload: changes } = openEnvelope(CHANGE_FILE, bytes, keys, parseHeader)
   if (!Array.isArray(changes)) refuse('not-a-change-file')

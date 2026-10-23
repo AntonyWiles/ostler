@@ -19,7 +19,6 @@ import { formatStamp } from '@shared/sync/clock'
 import { quote, tableShape, type TableShape } from '../change-history/recorder'
 import { advanceTaskCounter } from './apply'
 import { observeRemoteStamp, withSyncApplying } from './capture'
-import { type IdentityKeys } from './change-file'
 import { type SyncTransport } from './folder-transport'
 import {
   decodeSnapshot,
@@ -29,6 +28,7 @@ import {
   type SnapshotStamp
 } from './snapshot-file'
 import { SYNCED_TABLES, type SyncedTable } from './synced-tables'
+import { type KeySource, type SealKeys } from './envelope'
 
 const SNAPSHOT_PATTERN = /^(\d{15}-\d{6}-\S+)\.ostlersnap$/
 const CHANGE_PATTERN = /^(\d{6,})\.ostlerchanges$/
@@ -52,7 +52,7 @@ export async function writeSnapshot(
   db: Database.Database,
   transport: SyncTransport,
   projectId: string,
-  keys: { projectKey: Buffer; privateKey: IdentityKeys['privateKey'] },
+  keys: SealKeys,
   project?: SnapshotProject
 ): Promise<string> {
   const share = shareOf(db, projectId)
@@ -116,15 +116,21 @@ export function readSnapshot(
 
 /** The newest snapshot in the folder across every device, by the stamp in its name; null when there is none. */
 export async function latestSnapshot(transport: SyncTransport): Promise<string | null> {
-  let latest: { path: string; stamp: string } | null = null
+  return (await snapshotsNewestFirst(transport))[0] ?? null
+}
+
+/** Every snapshot in the folder, newest first by the stamp in its name. */
+export async function snapshotsNewestFirst(transport: SyncTransport): Promise<string[]> {
+  const found: { path: string; stamp: string }[] = []
   for (const relativePath of await transport.list('snapshots')) {
     const segments = relativePath.split('/')
     if (segments.length !== 3) continue
     const match = SNAPSHOT_PATTERN.exec(segments[2])
-    if (!match) continue
-    if (!latest || match[1] > latest.stamp) latest = { path: relativePath, stamp: match[1] }
+    if (match) found.push({ path: relativePath, stamp: match[1] })
   }
-  return latest?.path ?? null
+  return found
+    .sort((a, b) => (a.stamp < b.stamp ? 1 : a.stamp > b.stamp ? -1 : 0))
+    .map((snapshot) => snapshot.path)
 }
 
 /** Reads and checks a snapshot file against the share's members. */
@@ -133,10 +139,11 @@ export async function readSnapshotFile(
   transport: SyncTransport,
   shareId: string,
   path: string,
-  projectKey: Buffer
+  projectKey: KeySource
 ): Promise<Snapshot> {
+  // A removed member's snapshots are not trusted: they could say anything about later changes.
   const memberKey = db.prepare(
-    'SELECT public_key FROM sync_members WHERE share_id = @shareId AND member_id = @memberId'
+    'SELECT public_key FROM sync_members WHERE share_id = @shareId AND member_id = @memberId AND removed_at IS NULL'
   )
   const snapshot = decodeSnapshot(await transport.read(path), {
     projectKey,
