@@ -1,4 +1,5 @@
 import { useRef, useState, type RefObject } from 'react'
+import { usePolicy } from '../../../hooks/usePolicy'
 import type { RendererConfig } from '@shared/ostler-api'
 import { DEFAULT_OSTLER_AI_SYSTEM_PROMPT } from '@shared/ostler-api'
 import { presetForSettings } from '@shared/ai-presets'
@@ -17,6 +18,7 @@ export function AiSection() {
   const [settingUp, setSettingUp] = useState(false)
   // Once set up, "Set up AI" gives way to "Change", where focus goes back to.
   const changeRef = useRef<HTMLButtonElement>(null)
+  const policy = usePolicy()
 
   const dialog = settingUp && (
     <AiSetupDialog
@@ -27,6 +29,14 @@ export function AiSection() {
       onKeyCleared={setConfig}
     />
   )
+
+  if (policy?.disableAi) {
+    return (
+      <SettingsGroup title={t('ai:aiSection.isntSetUp')}>
+        <p className="ostler-settings-text">{t('settings:policy.aiOff')}</p>
+      </SettingsGroup>
+    )
+  }
 
   if (!features.ai) {
     return (

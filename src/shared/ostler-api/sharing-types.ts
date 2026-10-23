@@ -44,3 +44,31 @@ export interface JoinShareResult {
   projectId: string
   name: string
 }
+
+/**
+ * The sync server (integrations phase 7): where projects can be shared in
+ * place of a folder. The access key never leaves main.
+ */
+export interface SyncServerState {
+  /** `https://sync.example.com`; null until one is set. */
+  url: string | null
+  signIn: 'key' | 'microsoft'
+  /** For a Microsoft work account: the server's API scope. */
+  scope: string | null
+  /** The connected Microsoft account it signs in with. */
+  accountId: string | null
+  hasKey: boolean
+  /** The address and way of signing in come from your organisation's policy. */
+  managed: boolean
+  /** Projects can be shared through it now. */
+  ready: boolean
+}
+
+export interface SetSyncServerInput {
+  url: string
+  signIn: 'key' | 'microsoft'
+  /** A new access key; left out to keep the saved one. */
+  key?: string
+  scope?: string
+  accountId?: string
+}

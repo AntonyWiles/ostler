@@ -102,7 +102,13 @@ import type {
 } from './common-types'
 import type { OstlerNotification, RendererConfig, RendererConfigUpdate } from './config-types'
 import type { BackupCopyStatus, BackupEntry } from './backup-types'
-import type { JoinShareResult, ShareState } from './sharing-types'
+import type {
+  JoinShareResult,
+  SetSyncServerInput,
+  ShareState,
+  SyncServerState
+} from './sharing-types'
+import type { PolicySummary } from './policy-types'
 import type {
   AccountAppInput,
   AccountCapability,
@@ -117,11 +123,7 @@ import type {
   TaskListTarget,
   SetTaskListTargetInput
 } from './account-types'
-import type {
-  AddWebhookInput,
-  ProjectWebhook,
-  UpdateWebhookInput
-} from './webhook-types'
+import type { AddWebhookInput, ProjectWebhook, UpdateWebhookInput } from './webhook-types'
 import type { RestartToUpdateMode, UpdateState } from './update-types'
 import type { GettingStarted, GettingStartedActivity } from '../getting-started'
 import type { ProjectReport, ReportRange, RoundComparison } from './report-types'
@@ -1045,6 +1047,11 @@ export const IPC_CHANNELS = {
   LIST_TASK_LISTS: 'ostler:list-task-lists',
   GET_TASK_LIST_TARGET: 'ostler:get-task-list-target',
   SET_TASK_LIST_TARGET: 'ostler:set-task-list-target',
+  GET_POLICY: 'ostler:get-policy',
+  GET_SYNC_SERVER: 'ostler:get-sync-server',
+  SET_SYNC_SERVER: 'ostler:set-sync-server',
+  CLEAR_SYNC_SERVER: 'ostler:clear-sync-server',
+  SHARE_PROJECT_ON_SERVER: 'ostler:share-project-on-server',
 
   // Code workspace (embedded file browser/editor/command runner)
   CODE_LIST_DIRECTORY: 'ostler:code-list-directory',
@@ -2839,6 +2846,11 @@ export interface OstlerAPI {
    * person cancels.
    */
   shareProject(projectId: string): Promise<Result<ShareState | null>>
+  /**
+   * Shares the project through the sync server (phase 7) and puts the invite on
+   * the clipboard; whoever joins needs no folder.
+   */
+  shareProjectOnServer(projectId: string): Promise<Result<ShareState>>
   /** Puts the project's invite on the clipboard. The invite never comes back to the renderer. */
   copyShareInvite(projectId: string): Promise<Result<void>>
   /**
@@ -2877,6 +2889,14 @@ export interface OstlerAPI {
   listTaskLists(accountId: string): Promise<Result<AccountTaskList[]>>
   /** The list my open tasks are copied into, or null. */
   getTaskListTarget(): Promise<Result<TaskListTarget | null>>
+  /** What your organisation's policy sets (phase 7); no client IDs. */
+  getPolicy(): Promise<Result<PolicySummary>>
+  /** The sync server projects can be shared through (phase 7). */
+  getSyncServer(): Promise<Result<SyncServerState | null>>
+  /** Saves the sync server; an access key comes in once and never comes back. */
+  setSyncServer(input: SetSyncServerInput): Promise<Result<SyncServerState | null>>
+  /** Forgets the sync server and its key; projects shared through it stop syncing. */
+  clearSyncServer(): Promise<Result<SyncServerState | null>>
   /** Copies my open tasks into this list from now on; null stops and deletes the open copies. */
   setTaskListTarget(input: SetTaskListTargetInput | null): Promise<Result<TaskListTarget | null>>
   /** The calendar time blocks are copied into (phase 6), or null. */

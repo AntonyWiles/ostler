@@ -311,3 +311,72 @@ END:VCALENDAR</C:calendar-data></D:prop></D:propstat></D:response>
     expect(textOf(responses[1], 'calendar-data')).toContain('SUMMARY:Tom & Ann')
   })
 })
+
+describe("connected accounts under an organisation's policy (phase 7)", () => {
+  let tempDir: string
+  let databasePath: string
+
+  beforeEach(async () => {
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-accounts-policy-'))
+    databasePath = await createMigratedDatabase(tempDir)
+  })
+
+  afterEach(() => {
+    fs.rmSync(tempDir, { recursive: true, force: true })
+  })
+
+  it("signs in at the organisation's tenant, hides forbidden kinds, and gets its server a token", async () => {
+    const tenantToken =
+      'https://login.microsoftonline.com/contoso.onmicrosoft.com/oauth2/v2.0/token'
+    const scopes: (string | null)[] = []
+    const { fetch } = fakeFetch([
+      [
+        tenantToken,
+        (_url, init) => {
+          const form = new URLSearchParams(String(init.body))
+          scopes.push(form.get('grant_type') === 'refresh_token' ? form.get('scope') : null)
+          return form.get('grant_type') === 'authorization_code'
+            ? json({ access_token: 'at-1', refresh_token: 'rt-1', expires_in: 3600 })
+            : json({ access_token: 'server-token', expires_in: 3600 })
+        }
+      ],
+      ['https://graph.microsoft.com/v1.0/me?', () => json({ mail: 'ann@contoso.com' })]
+    ])
+    const openBrowser = browserThatSignsIn()
+    const service = new ConnectedAccountsService(databasePath, {
+      fetch,
+      userAgent: 'Ostler',
+      openBrowser,
+      seal: (secret) => `sealed:${secret}`,
+      open: (sealed) => sealed.slice(7),
+      policyApps: () => ({
+        microsoft: { clientId: 'org-client', tenant: 'contoso.onmicrosoft.com' }
+      }),
+      forbiddenProviders: () => ['dropbox']
+    })
+    try {
+      expect(service.providers().map((info) => info.provider)).not.toContain('dropbox')
+      await expect(service.connect({ provider: 'dropbox' })).rejects.toThrow()
+      expect(service.providers().find((info) => info.provider === 'microsoft')).toMatchObject({
+        ready: true,
+        registration: 'policy'
+      })
+
+      const account = await service.connect({ provider: 'microsoft' })
+      expect(openBrowser.mock.calls[0][0]).toMatch(
+        /^https:\/\/login\.microsoftonline\.com\/contoso\.onmicrosoft\.com\/oauth2\/v2\.0\/authorize\?/
+      )
+
+      expect(await service.accessTokenFor(account.id, 'api://ostler-sync/sync')).toBe(
+        'server-token'
+      )
+      // Held until it lapses: one token request for the server, not one per call.
+      expect(await service.accessTokenFor(account.id, 'api://ostler-sync/sync')).toBe(
+        'server-token'
+      )
+      expect(scopes.filter((scope) => scope !== null)).toEqual(['api://ostler-sync/sync'])
+    } finally {
+      service.close()
+    }
+  })
+})

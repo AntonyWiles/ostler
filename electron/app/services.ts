@@ -2,7 +2,7 @@ import { app, net, powerMonitor, type BrowserWindow } from 'electron'
 import { join, resolve } from 'path'
 import { existsSync } from 'fs'
 import { userInfo } from 'os'
-import { IPC_CHANNELS } from '@shared/ostler-api'
+import { EMPTY_POLICY, IPC_CHANNELS, type OrgPolicy } from '@shared/ostler-api'
 import { projectReviewBeforeMe } from '@shared/reviewer-runs'
 import type {
   AIDraftSource,
@@ -81,6 +81,9 @@ import { TaskListMirror } from '../services/accounts/task-list-mirror'
 import { registerWebhookHandlers } from '../ipc/webhook-handlers'
 import { openExternalUrl } from './security'
 import { SyncService } from '../services/sync/sync-service'
+import { SyncServerSettings } from '../services/sync/sync-server-settings'
+import { readPolicy, systemPolicySources } from '../services/policy'
+import { registerPolicyHandlers } from '../ipc/policy-handlers'
 import { registerProjectCareHandlers } from '../ipc/project-care-handlers'
 import { registerUpdateHandlers } from '../ipc/update-handlers'
 import { autoUpdater } from 'electron-updater'
@@ -247,6 +250,9 @@ let aiPlanningService!: AIPlanningService
 let projectAiSettingsService!: ProjectAiSettingsService
 let libraryService!: LibraryService
 let syncService: SyncService | null = null
+let syncServerSettings: SyncServerSettings | null = null
+/** The organisation's policy (integrations phase 7), read once at start. */
+let orgPolicy: OrgPolicy = EMPTY_POLICY
 let accountsService: ConnectedAccountsService | null = null
 let libraryTextPass: LibraryTextPass | null = null
 let libraryTextPassTimer: ReturnType<typeof setTimeout> | null = null
@@ -918,6 +924,7 @@ async function stopServices(): Promise<void> {
   webhookService?.close()
   blockMirror?.close()
   taskMirror?.close()
+  syncServerSettings?.close()
   outsideCalendarService.close()
   libraryService.close()
   database.close()
@@ -1239,9 +1246,11 @@ function registerHandlers(): void {
     getMainWindow: dialogParent,
     notifyHomeChanged
   })
+  registerPolicyHandlers({ policy: () => orgPolicy, syncServer: syncServerSettings })
   if (syncService) {
     registerSharingHandlers({
       syncService,
+      syncServer: syncServerSettings,
       configStore,
       dataDir,
       getMainWindow: dialogParent
@@ -1597,6 +1606,8 @@ export async function createAppServices(dir: string): Promise<AppServices> {
   dataDir = dir
   const databasePath = join(dataDir, 'ostler.db')
   configStore = new ConfigStore(join(dataDir, 'config.json'))
+  orgPolicy = await readPolicy(systemPolicySources((message) => console.warn(message)))
+  configStore.setPolicy(orgPolicy)
   configStore.setProjectsChangedListener(notifyProjectsChanged)
   configStore.setConfigChangedListener(notifyConfigChanged)
   setAiActivityListener(notifyAiActivity)
@@ -1928,6 +1939,8 @@ export async function createAppServices(dir: string): Promise<AppServices> {
     openBrowser: openExternalUrl,
     seal: encryptApiKey,
     open: decryptApiKey,
+    policyApps: () => orgPolicy.apps,
+    forbiddenProviders: () => orgPolicy.forbiddenProviders,
     onChanged: () => sendToRenderer(IPC_CHANNELS.ON_ACCOUNTS_CHANGE, null)
   })
   // Telling the team (integrations phase 4): a project's news to its channels,
@@ -2032,7 +2045,25 @@ export async function createAppServices(dir: string): Promise<AppServices> {
   libraryService = new LibraryService(databasePath, dataDir)
   // Shared-folder sync (docs/plans/integrations/shared-folder-sync.md): after the
   // Library, whose files it carries.
+  // The sync server (integrations phase 7): shares kept in a space on it.
+  const accountsForServer = accountsService
+  const serverSettings = new SyncServerSettings(databasePath, {
+    seal: encryptApiKey,
+    open: decryptApiKey,
+    policy: () => orgPolicy.syncServer,
+    accessTokenFor: (accountId, scope) => {
+      if (!accountsForServer) return Promise.reject(new Error('No connected accounts'))
+      return accountsForServer.accessTokenFor(accountId, scope)
+    },
+    isMicrosoftAccount: (accountId) =>
+      accountsForServer
+        ?.list()
+        .some((account) => account.id === accountId && account.provider === 'microsoft') ?? false,
+    fetch: (url, init) => net.fetch(url, init)
+  })
+  syncServerSettings = serverSettings
   syncService = new SyncService({
+    openServer: (location) => serverSettings.open(location),
     databasePath,
     library: libraryService,
     projectSettings: (projectId) => {

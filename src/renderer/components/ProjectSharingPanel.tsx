@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import type { RendererProject, ShareMember, ShareState } from '@shared/ostler-api'
+import type { RendererProject, ShareMember, ShareState, SyncServerState } from '@shared/ostler-api'
 import { formatDateTime } from '@shared/format'
 import { t } from '@shared/i18n'
 import { Badge, Button, InlineAlert, Skeleton, useConfirm, useToast } from '../ui'
@@ -25,6 +25,14 @@ export function ProjectSharingPanel({ project }: { project: RendererProject }) {
   const [state, setState] = useState<ShareState | null | undefined>(undefined)
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  // The sync server (integrations phase 7): a second way to share, once it is set up.
+  const [server, setServer] = useState<SyncServerState | null>(null)
+
+  useEffect(() => {
+    void window.ostlerAPI.getSyncServer().then((result) => {
+      if (result.ok) setServer(result.value)
+    })
+  }, [])
 
   const load = useCallback(async () => {
     const result = await window.ostlerAPI.getShareState(project.id)
@@ -65,6 +73,17 @@ export function ProjectSharingPanel({ project }: { project: RendererProject }) {
     toast({
       title: t('projects:projectSharing.sharedTitle', { projectName: project.name }),
       body: t('projects:projectSharing.sharedBody'),
+      tone: 'success'
+    })
+  }
+
+  const shareOnServer = async () => {
+    const done = await run('server', () => window.ostlerAPI.shareProjectOnServer(project.id))
+    if (!done) return
+    setState(done.value)
+    toast({
+      title: t('projects:projectSharing.sharedTitle', { projectName: project.name }),
+      body: t('projects:projectSharing.sharedOnServerBody'),
       tone: 'success'
     })
   }
@@ -148,6 +167,23 @@ export function ProjectSharingPanel({ project }: { project: RendererProject }) {
               </Button>
             }
           />
+          {server?.ready && server.url && (
+            <CareRow
+              title={t('projects:projectSharing.shareOnServer')}
+              description={t('projects:projectSharing.shareOnServerDescription', {
+                server: hostOf(server.url)
+              })}
+              action={
+                <Button
+                  loading={busy === 'server'}
+                  disabled={busy !== null}
+                  onClick={() => void shareOnServer()}
+                >
+                  {t('projects:projectSharing.shareOnServerButton')}
+                </Button>
+              }
+            />
+          )}
         </CareGroup>
       </>
     )
@@ -176,11 +212,19 @@ export function ProjectSharingPanel({ project }: { project: RendererProject }) {
           </Button>
         }
       >
-        <CareRow
-          title={t('projects:projectSharing.folder')}
-          description={<span title={state.folder}>{state.folder}</span>}
-          action={null}
-        />
+        {/^https?:\/\//i.test(state.folder) ? (
+          <CareRow
+            title={t('projects:projectSharing.server')}
+            description={hostOf(state.folder)}
+            action={null}
+          />
+        ) : (
+          <CareRow
+            title={t('projects:projectSharing.folder')}
+            description={<span title={state.folder}>{state.folder}</span>}
+            action={null}
+          />
+        )}
         <CareRow
           title={t('projects:projectSharing.invite')}
           description={t('projects:projectSharing.inviteDescription')}
@@ -280,4 +324,13 @@ export function ProjectSharingPanel({ project }: { project: RendererProject }) {
       </CareGroup>
     </>
   )
+}
+
+/** `sync.example.com` for a server or one of its spaces. */
+function hostOf(url: string): string {
+  try {
+    return new URL(url).host
+  } catch {
+    return url
+  }
 }

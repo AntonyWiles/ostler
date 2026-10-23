@@ -22,7 +22,15 @@ import { FolderTransport, type SyncTransport } from './folder-transport'
 import { retryWaiting } from './apply'
 import { pullLibraryFiles, pushLibraryFiles, type LibraryFileStore } from './library-files'
 import { pullRecords, pushRecords } from './records'
-import { inviteFor, joinShare, refreshMembers, shareProject, type JoinResult } from './sharing'
+import {
+  inviteFor,
+  isServerLocation,
+  joinShare,
+  refreshMembers,
+  shareProject,
+  SharingError,
+  type JoinResult
+} from './sharing'
 import { type SnapshotProject } from './snapshot-file'
 import { refreshKeys, removeMember } from './rotation'
 import { latestSnapshot, writeSnapshot } from './snapshots'
@@ -52,6 +60,8 @@ export interface SyncServiceOptions {
   /** The name this PC's member shows to the others. */
   memberName?(): string
   logError(message: string, error: unknown): void
+  /** A share kept on a sync server (phase 7): its space, signed in. */
+  openServer?(location: string): SyncTransport
   /** Tests: the folder transport, and timer lengths. */
   openTransport?(folder: string): SyncTransport
   pushCheckMs?: number
@@ -476,10 +486,13 @@ export class SyncService {
   }
 
   private transportFor(folder: string): SyncTransport {
-    return (
-      this.options.openTransport?.(folder) ??
-      new FolderTransport(folder, { scanIntervalMs: this.options.scanIntervalMs })
-    )
+    const opened = this.options.openTransport?.(folder)
+    if (opened) return opened
+    if (isServerLocation(folder)) {
+      if (!this.options.openServer) throw new SharingError('no-sync-server')
+      return this.options.openServer(folder)
+    }
+    return new FolderTransport(folder, { scanIntervalMs: this.options.scanIntervalMs })
   }
 
   private memberName(): string {

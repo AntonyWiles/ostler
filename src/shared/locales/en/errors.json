@@ -783,6 +783,21 @@
     "tooLong": "These release notes are too long to send at once: {{aiName}} polishes up to {{max}} characters. Group them differently or leave out first sentences, then try again.",
     "emptyAnswer": "{{aiName}} sent back no release notes. Try again."
   },
+  "syncServer": {
+    "badAddress": "That isn't a sync server address. It starts with https://, such as https://sync.example.com.",
+    "badKey": "That access key has spaces in it or is too long. Paste it exactly as you were given it.",
+    "needsKey": "Paste the access key the server's owner gave you.",
+    "needsScope": "Enter the server's scope, such as api://ostler-sync/sync. The server's owner can tell you it.",
+    "needsAccount": "Choose the Microsoft work account to sign in with. Connect one in Settings › Connections › Accounts first.",
+    "cannotSeal": "Windows couldn't protect the access key on this PC, so it wasn't saved.",
+    "notReady": "Set up the sync server in Settings › Connections first.",
+    "call": {
+      "signIn": "The sync server didn't accept this PC's sign-in. Check the access key or work account in Settings › Connections › Sync server.",
+      "refused": "The sync server refused. Ask its owner whether you may use it.",
+      "unreachable": "{{brand}} couldn't reach the sync server. Check you're online, then try again.",
+      "bad-answer": "The sync server sent back something {{brand}} couldn't read. Ask its owner to check it."
+    }
+  },
   "sharing": {
     "chooseShareFolder": "Share this project through",
     "chooseJoinFolder": "The shared folder on this PC",
@@ -796,6 +811,7 @@
     "not-a-share-folder": "This folder has no shared project in it yet. Choose the folder that was shared with you, and wait until it has finished syncing.",
     "no-snapshot": "The shared project hasn't finished arriving in this folder. Wait for it to sync, then try again.",
     "old-invite": "Someone was removed from this project after this invite was made, so it no longer works. Ask a member for a new invite.",
+    "no-sync-server": "This project is shared through a sync server that isn't set up on this PC. Set it up in Settings › Connections › Sync server, then try again.",
     "removeMember": {
       "not-shared": "This project isn't shared.",
       "not-a-member": "That member is no longer in this project.",
@@ -906,6 +922,7 @@
   },
   "accounts": {
     "unknownProvider": "{{brand}} can't connect that kind of account.",
+    "forbiddenByPolicy": "Your organisation doesn't allow that kind of account here.",
     "badClientId": "Enter the client ID exactly as your app registration shows it.",
     "nothingToAsk": "Choose at least one thing for the account to give.",
     "needsApp": "{{brand}} has no app registration for this provider yet. Add your organisation's client ID first.",

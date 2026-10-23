@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { usePolicy } from '../../../hooks/usePolicy'
 import type {
   AIConnectionDraft,
   AIProvider,
@@ -53,6 +54,15 @@ export function AgentsSection() {
   // Turning agents on walks through the guided setup first (P7.2); "Set up
   // AI…" in it swaps to Ostler AI's own setup and back.
   const [setup, setSetup] = useState<'agents' | 'ai' | null>(null)
+  const policy = usePolicy()
+
+  if (policy?.disableAgents) {
+    return (
+      <SettingsGroup title={t('agents:agentsSection.aiAgents')}>
+        <p className="ostler-settings-text">{t('settings:policy.agentsOff')}</p>
+      </SettingsGroup>
+    )
+  }
 
   return (
     <>

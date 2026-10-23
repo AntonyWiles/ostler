@@ -127,4 +127,33 @@ describe('Project settings › Sharing', () => {
     expect(await screen.findByText('You were removed from this project')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Remove Ben' })).toBeNull()
   })
+
+  it('offers the sync server once it is set up, and shows it in place of a folder', async () => {
+    const shareProjectOnServer = vi.fn(async () => ({
+      ok: true as const,
+      value: { ...shared, folder: 'https://sync.contoso.com/spaces/0f8fad5b' }
+    }))
+    installOstlerApi({
+      getShareState: async () => ({ ok: true, value: null }),
+      getSyncServer: async () => ({
+        ok: true,
+        value: {
+          url: 'https://sync.contoso.com',
+          signIn: 'key',
+          scope: null,
+          accountId: null,
+          hasKey: true,
+          managed: false,
+          ready: true
+        }
+      }),
+      shareProjectOnServer
+    })
+    renderPanel()
+    expect(await screen.findByText(/Kept on sync\.contoso\.com/)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Share through the server' }))
+    await waitFor(() => expect(shareProjectOnServer).toHaveBeenCalledWith('p1'))
+    expect(await screen.findByText('Sync server')).toBeTruthy()
+    expect(screen.getByText('sync.contoso.com')).toBeTruthy()
+  })
 })

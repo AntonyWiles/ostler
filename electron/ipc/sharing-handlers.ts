@@ -5,12 +5,17 @@ import { IPC_CHANNELS, type JoinShareResult } from '@shared/ostler-api'
 import { t } from '@shared/i18n'
 import type { ConfigStore } from '../config-store'
 import { RemoveMemberError } from '../services/sync/rotation'
-import { SharingError } from '../services/sync/sharing'
+import { parseInvite, SharingError } from '../services/sync/sharing'
 import type { SyncService } from '../services/sync/sync-service'
+import type { SyncServerSettings } from '../services/sync/sync-server-settings'
+import { SyncServerError } from '../services/sync/http-transport'
+import { randomUUID } from 'node:crypto'
 import { handleIpc } from './handle-ipc'
 
 export interface SharingHandlerDependencies {
   syncService: SyncService
+  /** The sync server (integrations phase 7); null when it can't be kept. */
+  syncServer: SyncServerSettings | null
   configStore: ConfigStore
   dataDir: string
   getMainWindow(): BrowserWindow | null
@@ -24,6 +29,7 @@ export interface SharingHandlerDependencies {
  */
 export function registerSharingHandlers({
   syncService,
+  syncServer,
   configStore,
   dataDir,
   getMainWindow
@@ -50,6 +56,9 @@ export function registerSharingHandlers({
 
   const refuse = (error: unknown): never => {
     if (error instanceof SharingError) throw new Error(t(`errors:sharing.${error.reason}`))
+    if (error instanceof SyncServerError) {
+      throw new Error(t(`errors:syncServer.call.${error.reason}`))
+    }
     if (error instanceof RemoveMemberError) {
       throw new Error(t(`errors:sharing.removeMember.${error.reason}`))
     }
@@ -76,6 +85,17 @@ export function registerSharingHandlers({
     return syncService.stateOf(projectId)
   })
 
+  // Through the sync server (phase 7): a new space for the project, no folder.
+  handleIpc(IPC_CHANNELS.SHARE_PROJECT_ON_SERVER, async (_event, projectId: string) => {
+    requireProject(projectId)
+    if (!syncServer) throw new Error(t('errors:syncServer.notReady'))
+    const location = syncServer.newSpace(randomUUID())
+    await syncService.share(projectId, location).catch(refuse)
+    const invite = syncService.invite(projectId)
+    if (invite) copyText(invite)
+    return syncService.stateOf(projectId)
+  })
+
   handleIpc(IPC_CHANNELS.COPY_SHARE_INVITE, (_event, projectId: string) => {
     const invite = syncService.invite(projectId)
     if (!invite) throw new Error(t('errors:sharing.notShared'))
@@ -88,7 +108,17 @@ export function registerSharingHandlers({
       if (typeof invite !== 'string' || invite.length > 4096) {
         throw new Error(t('errors:sharing.not-an-invite'))
       }
-      const folder = await chooseFolder(t('errors:sharing.chooseJoinFolder'))
+      // An invite to a project on the sync server says where it is: no folder to choose.
+      let location: string | undefined
+      try {
+        location = parseInvite(invite).location
+      } catch (error) {
+        refuse(error)
+      }
+      if (location && !syncServer?.canOpen(location)) {
+        throw new Error(t('errors:sharing.no-sync-server'))
+      }
+      const folder = location ?? (await chooseFolder(t('errors:sharing.chooseJoinFolder')))
       if (!folder) return null
       const joined = await syncService.join(invite, folder).catch(refuse)
       const existing = configStore.getProjects().find((project) => project.id === joined.projectId)

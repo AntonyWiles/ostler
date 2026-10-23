@@ -148,11 +148,14 @@ export async function signInWithBrowser(options: SignInOptions): Promise<OAuthTo
 /** A new access token from a refresh token. A refused refresh means signing in again. */
 export async function refreshAccessToken(
   options: Pick<SignInOptions, 'provider' | 'client' | 'fetch' | 'userAgent' | 'now'>,
-  refreshToken: string
+  refreshToken: string,
+  /** Another resource's scope (Microsoft): a token for that API, not the account's own. */
+  scope?: string
 ): Promise<OAuthTokens> {
   const tokens = await tokenRequest(options, {
     grant_type: 'refresh_token',
-    refresh_token: refreshToken
+    refresh_token: refreshToken,
+    ...(scope ? { scope } : {})
   })
   // Most providers send the refresh token only once.
   return { ...tokens, refreshToken: tokens.refreshToken ?? refreshToken }

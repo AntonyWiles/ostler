@@ -12,7 +12,9 @@
  * The invite is `ostler-invite:1:` plus base64url JSON `{ shareId, projectId,
  * projectKey, generation, previousKeys }`: the current key, its generation and
  * every older one, so a new member can read files from before a removal (S7d;
- * the last two are absent while no one has been removed). It is a secret: it goes to the clipboard, never to a log or the
+ * the last two are absent while no one has been removed), and `location`, the
+ * server space, when the project is shared through a sync server (phase 7), so
+ * the person joining needs no folder. It is a secret: it goes to the clipboard, never to a log or the
  * renderer. This module only touches the database and the folder; the project's
  * entry in the config store (name, colour, no folder) is made by the caller from
  * what `joinShare` returns.
@@ -54,6 +56,13 @@ export interface Invite {
   generation: number
   /** Generations 0 to `generation - 1`, in order. */
   previousKeys: Buffer[]
+  /** The sync server space it is shared through; absent for a folder. */
+  location?: string
+}
+
+/** A share kept on a sync server: its `folder` is the space's https address. */
+export function isServerLocation(folder: string): boolean {
+  return /^https?:\/\//i.test(folder)
 }
 
 export interface MemberProblem {
@@ -77,6 +86,7 @@ export class SharingError extends Error {
       | 'not-a-share-folder'
       | 'no-snapshot'
       | 'old-invite'
+      | 'no-sync-server'
   ) {
     super(`Sharing refused: ${reason}`)
     this.name = 'SharingError'
@@ -154,8 +164,8 @@ export async function shareProject(
 /** The invite for a project this PC shares; null when it isn't shared. A secret: never log it. */
 export function inviteFor(db: Database.Database, projectId: string): string | null {
   const share = db
-    .prepare('SELECT share_id FROM sync_shares WHERE project_id = @projectId')
-    .get({ projectId }) as { share_id: string } | undefined
+    .prepare('SELECT share_id, folder FROM sync_shares WHERE project_id = @projectId')
+    .get({ projectId }) as { share_id: string; folder: string } | undefined
   const projectKey = projectKeyFor(db, projectId)
   if (!share || !projectKey) return null
   const generation = keyGenerationOf(db, projectId)
@@ -166,7 +176,14 @@ export function inviteFor(db: Database.Database, projectId: string): string | nu
     if (!key) return null
     previousKeys.push(key)
   }
-  return formatInvite({ shareId: share.share_id, projectId, projectKey, generation, previousKeys })
+  return formatInvite({
+    shareId: share.share_id,
+    projectId,
+    projectKey,
+    generation,
+    previousKeys,
+    ...(isServerLocation(share.folder) ? { location: share.folder } : {})
+  })
 }
 
 /**
@@ -318,7 +335,8 @@ export function formatInvite(invite: Invite): string {
               generation: invite.generation,
               previousKeys: invite.previousKeys.map((key) => key.toString('base64'))
             }
-          : {})
+          : {}),
+        ...(invite.location ? { location: invite.location } : {})
       }),
       'utf8'
     ).toString('base64url')
@@ -336,10 +354,8 @@ export function parseInvite(text: string): Invite {
   } catch {
     throw new SharingError('not-an-invite')
   }
-  const { shareId, projectId, projectKey, generation, previousKeys } = (parsed ?? {}) as Record<
-    string,
-    unknown
-  >
+  const { shareId, projectId, projectKey, generation, previousKeys, location } = (parsed ??
+    {}) as Record<string, unknown>
   const olderKeys = previousKeys ?? []
   const keyGeneration = generation ?? 0
   if (
@@ -351,7 +367,8 @@ export function parseInvite(text: string): Invite {
     keyGeneration < 0 ||
     !Array.isArray(olderKeys) ||
     olderKeys.length !== keyGeneration ||
-    !olderKeys.every((key) => typeof key === 'string')
+    !olderKeys.every((key) => typeof key === 'string') ||
+    (location !== undefined && !serverLocationFits(location))
   ) {
     throw new SharingError('not-an-invite')
   }
@@ -362,7 +379,21 @@ export function parseInvite(text: string): Invite {
     projectId,
     projectKey: keys[keys.length - 1],
     generation: keyGeneration,
-    previousKeys: keys.slice(0, -1)
+    previousKeys: keys.slice(0, -1),
+    ...(typeof location === 'string' ? { location } : {})
+  }
+}
+
+/** An https space address with no user name or password (http only on this computer). */
+function serverLocationFits(location: unknown): location is string {
+  if (typeof location !== 'string' || location.length > 2048) return false
+  try {
+    const url = new URL(location)
+    if (url.username || url.password || url.search || url.hash) return false
+    if (url.protocol === 'https:') return true
+    return url.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)
+  } catch {
+    return false
   }
 }
 

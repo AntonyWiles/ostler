@@ -326,6 +326,11 @@
     "shareButton": "Share this project…",
     "sharedTitle": "{{projectName}} is shared",
     "sharedBody": "The invite is on the clipboard. Send it with the folder: anyone with both can open and change this project.",
+    "sharedOnServerBody": "The invite is on the clipboard. Send it to the people you share with: anyone with it, who can sign in to the sync server, can open and change this project.",
+    "shareOnServer": "Share through the sync server",
+    "shareOnServerDescription": "Kept on {{server}}, encrypted so the server can't read it. Whoever joins needs only the invite, not a folder.",
+    "shareOnServerButton": "Share through the server",
+    "server": "Sync server",
     "status": {
       "up-to-date": "Up to date",
       "catching-up": "Catching up",

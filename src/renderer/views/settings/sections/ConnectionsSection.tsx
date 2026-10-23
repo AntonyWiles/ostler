@@ -8,6 +8,7 @@ import { CommittedNumberField, SettingsGroup, useSettings } from '../settings-fo
 import { TokenControls } from '../TokenControls'
 import { GithubTokenGroup } from '../../../github/GithubTokenGroup'
 import { AccountsGroup } from '../../../accounts/AccountsGroup'
+import { SyncServerGroup } from '../../../accounts/SyncServerGroup'
 import { t } from '@shared/i18n'
 import { projectSelectOptions } from '../../../components/areas/project-options'
 
@@ -16,7 +17,8 @@ import { projectSelectOptions } from '../../../components/areas/project-options'
  * AI agents, and for each project its token and how to connect an AI
  * assistant over MCP (D39). Text that carries a token is built and copied in
  * main; the renderer shows it masked. Below them, the optional GitHub token (R4.4).
- * Connected accounts come first (integrations phase 0).
+ * Connected accounts come first (integrations phase 0), then the sync server
+ * projects can be shared through (phase 7).
  */
 export function ConnectionsSection() {
   const { config, saveConfig } = useSettings()
@@ -24,6 +26,7 @@ export function ConnectionsSection() {
   return (
     <>
       <AccountsGroup />
+      <SyncServerGroup />
       <SettingsGroup
         title={t('settings:connectionsSection.automationApi')}
         description={t('settings:connectionsSection.letsAssistantPlan')}

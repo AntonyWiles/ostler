@@ -91,6 +91,7 @@ const EXPECTED_TABLES = [
   'sync_outbox',
   'sync_pending',
   'sync_records',
+  'sync_server',
   'sync_shares',
   'task_commit_links',
   'task_contacts',
@@ -1394,6 +1395,7 @@ describe('migrateOstlerDatabase', () => {
         { name: 'sync_outbox' },
         { name: 'sync_pending' },
         { name: 'sync_records' },
+        { name: 'sync_server' },
         { name: 'sync_shares' }
       ])
       const indexes = db

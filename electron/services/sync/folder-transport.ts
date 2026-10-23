@@ -39,7 +39,7 @@ const DEBOUNCE_MS = 500
 const DEFAULT_SCAN_INTERVAL_MS = 30_000
 
 /** Hidden and temporary files are never listed. */
-function isHiddenOrTemp(name: string): boolean {
+export function isHiddenOrTemp(name: string): boolean {
   return name.startsWith('.') || name.endsWith('.tmp')
 }
 
@@ -62,7 +62,7 @@ function isInside(parent: string, child: string): boolean {
  * slash, empty segments and `.` or `..` segments. The empty path is only
  * allowed when `allowRoot` is set (the root folder).
  */
-function segmentsOf(relativePath: string, allowRoot: boolean): string[] {
+export function segmentsOf(relativePath: string, allowRoot: boolean): string[] {
   if (relativePath === '') {
     if (allowRoot) return []
     throw new SyncTransportError('bad-path')

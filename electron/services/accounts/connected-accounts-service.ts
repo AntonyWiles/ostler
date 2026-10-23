@@ -57,7 +57,9 @@ export interface ConnectedAccountsDependencies {
   /** Opens a sealed secret; throws on another computer (`decryptApiKey`). */
   open(sealed: string): string
   /** App registrations your organisation's policy sets (phase 7); none by default. */
-  policyApps?(): Partial<Record<AccountProvider, OAuthClient>>
+  policyApps?(): Partial<Record<AccountProvider, OAuthClient & { tenant?: string }>>
+  /** Kinds of account your organisation's policy doesn't allow (phase 7). */
+  forbiddenProviders?(): AccountProvider[]
   /** Called when an account is added, changes state or goes. */
   onChanged?(): void
   now?(): number
@@ -98,6 +100,8 @@ export class ConnectedAccountsService {
   private readonly db: Database.Database
   /** One refresh per account at a time. */
   private readonly refreshing = new Map<string, Promise<string>>()
+  /** Tokens for other APIs (`accessTokenFor`), by account and scope; never stored. */
+  private readonly otherTokens = new Map<string, { token: string; expiresAt: number }>()
 
   constructor(
     dbPath: string,
@@ -114,7 +118,8 @@ export class ConnectedAccountsService {
 
   /** The providers Settings offers, and whether each can sign in yet. */
   providers(): AccountProviderInfo[] {
-    return ACCOUNT_PROVIDERS.map((provider) => {
+    const forbidden = this.forbidden()
+    return ACCOUNT_PROVIDERS.filter((provider) => !forbidden.includes(provider)).map((provider) => {
       const definition = PROVIDERS[provider]
       if (definition.method === 'password') {
         return {
@@ -191,6 +196,9 @@ export class ConnectedAccountsService {
    */
   async connect(input: ConnectAccountInput): Promise<ConnectedAccount> {
     if (!isAccountProvider(input?.provider)) throw new Refusal(t('errors:accounts.unknownProvider'))
+    if (this.forbidden().includes(input.provider)) {
+      throw new Refusal(t('errors:accounts.forbiddenByPolicy'))
+    }
     const offered = capabilitiesOf(input.provider)
     const wanted = (input.capabilities ?? defaultCapabilities(input.provider)).filter(
       (capability) => offered.includes(capability)
@@ -306,7 +314,7 @@ export class ConnectedAccountsService {
     let tokens: OAuthTokens
     try {
       tokens = await signInWithBrowser({
-        provider,
+        provider: app.provider,
         client: app.client,
         scopes: scopesFor(provider, capabilities),
         openBrowser: this.deps.openBrowser,
@@ -459,6 +467,44 @@ export class ConnectedAccountsService {
     })
   }
 
+  /**
+   * A token for another API the organisation runs, such as its sync server
+   * (phase 7): Microsoft hands one out for a work account's refresh token and
+   * the API's scope. Kept in memory until it lapses; never stored or logged.
+   */
+  async accessTokenFor(id: string, scope: string): Promise<string> {
+    const row = this.require(id)
+    if (row.provider !== 'microsoft') throw new AccountCallError('refused')
+    const key = `${id} ${scope}`
+    const held = this.otherTokens.get(key)
+    if (held && held.expiresAt > this.now()) return held.token
+    const secret = this.secretOf(row)
+    const definition = PROVIDERS.microsoft as OAuthProvider
+    const app = this.appFor(definition)
+    if (secret.kind !== 'oauth' || !secret.refreshToken || !app) {
+      throw new AccountCallError('expired')
+    }
+    let tokens: OAuthTokens
+    try {
+      tokens = await refreshAccessToken(
+        {
+          provider: app.provider,
+          client: app.client,
+          fetch: this.deps.fetch,
+          userAgent: this.deps.userAgent,
+          now: this.deps.now
+        },
+        secret.refreshToken,
+        scope
+      )
+    } catch (error) {
+      if (error instanceof SignInError) throw new AccountCallError('expired')
+      throw error
+    }
+    this.otherTokens.set(key, { token: tokens.accessToken, expiresAt: tokens.expiresAt })
+    return tokens.accessToken
+  }
+
   // ─── Tokens ───────────────────────────────────────────────────────────
 
   private async authorization(row: AccountRow, forceRefresh: boolean): Promise<string> {
@@ -483,7 +529,7 @@ export class ConnectedAccountsService {
     try {
       tokens = await refreshAccessToken(
         {
-          provider: definition,
+          provider: app.provider,
           client: app.client,
           fetch: this.deps.fetch,
           userAgent: this.deps.userAgent,
@@ -533,13 +579,26 @@ export class ConnectedAccountsService {
     return row.server ? davHosts(row.server) : []
   }
 
-  private appFor(
+  private forbidden(): AccountProvider[] {
+    return this.deps.forbiddenProviders?.() ?? []
+  }
+
+  /**
+   * The app an account signs in with, and the provider as that app sees it: an
+   * organisation's Microsoft tenant signs in at its own endpoints, not `common`.
+   */
+  private appFor(provider: OAuthProvider): {
+    client: OAuthClient
+    source: 'built-in' | 'policy' | 'yours'
     provider: OAuthProvider
-  ): { client: OAuthClient; source: 'built-in' | 'policy' | 'yours' } | null {
+  } | null {
     const policy = this.deps.policyApps?.()[provider.provider]
-    if (policy?.clientId) return { client: policy, source: 'policy' }
+    if (policy?.clientId) {
+      const { tenant, ...client } = policy
+      return { client, source: 'policy', provider: withTenant(provider, tenant) }
+    }
     if (provider.builtInClientId) {
-      return { client: { clientId: provider.builtInClientId }, source: 'built-in' }
+      return { client: { clientId: provider.builtInClientId }, source: 'built-in', provider }
     }
     const row = this.db
       .prepare('SELECT client_id, client_secret FROM account_apps WHERE provider = @provider')
@@ -552,7 +611,7 @@ export class ConnectedAccountsService {
     } catch {
       clientSecret = null
     }
-    return { client: { clientId: row.client_id, clientSecret }, source: 'yours' }
+    return { client: { clientId: row.client_id, clientSecret }, source: 'yours', provider }
   }
 
   // ─── State ────────────────────────────────────────────────────────────
@@ -651,4 +710,11 @@ function parseCapabilities(text: string): AccountCapability[] {
 
 function basic(username: string, password: string): string {
   return `Basic ${Buffer.from(`${username}:${password}`, 'utf8').toString('base64')}`
+}
+
+/** Microsoft's `common` endpoints made the organisation's tenant's own. */
+function withTenant(provider: OAuthProvider, tenant: string | undefined): OAuthProvider {
+  if (!tenant || provider.provider !== 'microsoft') return provider
+  const own = (url: string) => url.replace('/common/', `/${encodeURIComponent(tenant)}/`)
+  return { ...provider, authorizeUrl: own(provider.authorizeUrl), tokenUrl: own(provider.tokenUrl) }
 }

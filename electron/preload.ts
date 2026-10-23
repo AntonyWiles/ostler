@@ -1043,6 +1043,8 @@ const api: OstlerAPI = {
   // --- Sharing a project through a synced folder ---
   getShareState: (projectId) => ipcRenderer.invoke(IPC_CHANNELS.GET_SHARE_STATE, projectId),
   shareProject: (projectId) => ipcRenderer.invoke(IPC_CHANNELS.SHARE_PROJECT, projectId),
+  shareProjectOnServer: (projectId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.SHARE_PROJECT_ON_SERVER, projectId),
   copyShareInvite: (projectId) => ipcRenderer.invoke(IPC_CHANNELS.COPY_SHARE_INVITE, projectId),
   joinShare: (invite) => ipcRenderer.invoke(IPC_CHANNELS.JOIN_SHARE, invite),
   leaveShare: (projectId) => ipcRenderer.invoke(IPC_CHANNELS.LEAVE_SHARE, projectId),
@@ -1064,6 +1066,10 @@ const api: OstlerAPI = {
   listTaskLists: (accountId) => ipcRenderer.invoke(IPC_CHANNELS.LIST_TASK_LISTS, accountId),
   getTaskListTarget: () => ipcRenderer.invoke(IPC_CHANNELS.GET_TASK_LIST_TARGET),
   setTaskListTarget: (input) => ipcRenderer.invoke(IPC_CHANNELS.SET_TASK_LIST_TARGET, input),
+  getPolicy: () => ipcRenderer.invoke(IPC_CHANNELS.GET_POLICY),
+  getSyncServer: () => ipcRenderer.invoke(IPC_CHANNELS.GET_SYNC_SERVER),
+  setSyncServer: (input) => ipcRenderer.invoke(IPC_CHANNELS.SET_SYNC_SERVER, input),
+  clearSyncServer: () => ipcRenderer.invoke(IPC_CHANNELS.CLEAR_SYNC_SERVER),
   getCalendarWriteTarget: () => ipcRenderer.invoke(IPC_CHANNELS.GET_CALENDAR_WRITE_TARGET),
   setCalendarWriteTarget: (input) =>
     ipcRenderer.invoke(IPC_CHANNELS.SET_CALENDAR_WRITE_TARGET, input),
@@ -1154,7 +1160,8 @@ const api: OstlerAPI = {
     subscribe<AIStreamChunk>(IPC_CHANNELS.ON_AI_STREAM_CHUNK, callback),
   onProjectStateChange: (callback) =>
     subscribe<ProjectStateUpdate>(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, callback),
-  onAccountsChange: (callback) => subscribe<null>(IPC_CHANNELS.ON_ACCOUNTS_CHANGE, () => callback()),
+  onAccountsChange: (callback) =>
+    subscribe<null>(IPC_CHANNELS.ON_ACCOUNTS_CHANGE, () => callback()),
   onNotification: (callback) =>
     subscribe<OstlerNotification>(IPC_CHANNELS.ON_NOTIFICATION, callback),
   onCodeCommandOutput: (callback) =>

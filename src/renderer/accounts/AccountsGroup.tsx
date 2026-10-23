@@ -205,7 +205,10 @@ export function AccountsGroup() {
             role="group"
             aria-label={t('settings:accounts.chooseProvider')}
           >
-            {CHOICES.map((candidate) => (
+            {/* A kind your organisation doesn't allow isn't offered (phase 7). */}
+            {CHOICES.filter(
+              (candidate) => providers.length === 0 || info(providerOf(candidate))
+            ).map((candidate) => (
               <Button
                 key={candidate}
                 size="sm"

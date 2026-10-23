@@ -1098,7 +1098,27 @@ export class ConfigStore {
    * @returns The current OstlerConfig.
    */
   public get(): OstlerConfig {
-    return this.config
+    return this.withPolicy(this.config)
+  }
+
+  /**
+   * The organisation's switches (integrations phase 7): AI or agents off,
+   * whatever Settings says. Laid over what `get` returns, never saved, so
+   * the person's own choice comes back if the policy goes.
+   */
+  public setPolicy(policy: { disableAi: boolean; disableAgents: boolean }): void {
+    this.policy = policy.disableAi || policy.disableAgents ? { ...policy } : null
+  }
+
+  private policy: { disableAi: boolean; disableAgents: boolean } | null = null
+
+  private withPolicy(config: OstlerConfig): OstlerConfig {
+    if (!this.policy) return config
+    return {
+      ...config,
+      ai: this.policy.disableAi ? { ...config.ai, model: '' } : config.ai,
+      harness: this.policy.disableAgents ? { ...config.harness, enabled: false } : config.harness
+    }
   }
 
   /**
@@ -1108,6 +1128,9 @@ export class ConfigStore {
    */
   public update(updates: OstlerConfigUpdate): OstlerConfig {
     const nextConfig = deepMerge<OstlerConfig>(this.config, updates)
+    // What the policy sets stays as the person left it underneath.
+    if (this.policy?.disableAi) nextConfig.ai.model = this.config.ai.model
+    if (this.policy?.disableAgents) nextConfig.harness.enabled = this.config.harness.enabled
     if (!AI_VISION_SETTINGS.includes(nextConfig.ai.vision)) nextConfig.ai.vision = 'auto'
     if (nextConfig.ai.effort !== '' && !isAIEffortLevel(nextConfig.ai.effort))
       nextConfig.ai.effort = ''
@@ -1133,7 +1156,7 @@ export class ConfigStore {
     } catch (error) {
       console.error('Config-changed listener failed:', error)
     }
-    return nextConfig
+    return this.withPolicy(nextConfig)
   }
 
   /**
