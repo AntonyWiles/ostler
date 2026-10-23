@@ -32,6 +32,7 @@ import type Database from 'better-sqlite3'
 import { newProjectKey } from './change-file'
 import { openEnvelope, sealEnvelope, type EnvelopeKind, type SyncFileRefusal } from './envelope'
 import { SyncTransportError, type SyncTransport } from './folder-transport'
+import { isOwner, personOfMember } from './roles'
 import {
   boxKeys,
   identityKeys,
@@ -45,7 +46,7 @@ const ROTATION_PATTERN = /^keys\/(\d{1,9})\.ostlerrotation$/
 
 export interface KeyProblem {
   generation: number
-  reason: SyncFileRefusal | 'unreadable' | 'mismatch' | 'no-key'
+  reason: SyncFileRefusal | 'unreadable' | 'mismatch' | 'no-key' | 'not-an-owner'
 }
 
 export interface KeysResult {
@@ -265,6 +266,14 @@ export async function refreshKeys(
       rotation.members.some((member) => member.memberId === rotation.removed.memberId)
     ) {
       result.problems.push({ generation, reason: 'mismatch' })
+      break
+    }
+    // Only an Owner may remove someone (D1). A signer this PC has not read yet is let through:
+    // the file's roster is how a new PC learns the members, and their roles come with their
+    // member files (roles.ts). Known signers are checked.
+    const signer = personOfMember(db, share.share_id, header.memberId)
+    if (signer && !isOwner(db, share.share_id, signer)) {
+      result.problems.push({ generation, reason: 'not-an-owner' })
       break
     }
 

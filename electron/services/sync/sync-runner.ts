@@ -20,6 +20,7 @@ import {
 } from './change-file'
 import { SyncTransportError, type SyncTransport } from './folder-transport'
 import { type SealKeys, type KeySource } from './envelope'
+import { roleAtSequence } from './roles'
 
 export interface PushResult {
   /** Changes written; 0 when the outbox was empty. */
@@ -222,7 +223,21 @@ export async function pullChanges(
         continue
       }
 
-      const counts = applyChanges(db, share.share_id, batch.changes)
+      // What a file may change depends on its sender's role when it was written (D1, D7).
+      // Owners and Editors change anything; a Viewer only its own comments.
+      const sender = senderOf(db, share.share_id, batch.memberId)
+      const role = sender
+        ? roleAtSequence(db, share.share_id, sender.personKey, deviceId, file.sequence)
+        : 'viewer'
+      const allowed =
+        role === 'owner' || role === 'editor'
+          ? batch.changes
+          : batch.changes.filter((change) => isOwnComment(db, change, sender?.personId ?? null))
+      if (allowed.length < batch.changes.length) {
+        result.skipped += batch.changes.length - allowed.length
+        result.problems.push({ deviceId, sequence: file.sequence, reason: 'not-allowed' })
+      }
+      const counts = applyChanges(db, share.share_id, allowed)
       result.applied += counts.applied
       result.skipped += counts.skipped
       result.pending = counts.pending
@@ -249,6 +264,50 @@ export async function pullChanges(
     })
   }
   return result
+}
+
+/** The person a member's device belongs to, and that person's Me (null when this PC does not know it). */
+function senderOf(
+  db: Database.Database,
+  shareId: string,
+  memberId: string
+): { personKey: string; personId: string | null } | null {
+  const row = db
+    .prepare(
+      `SELECT COALESCE(person_public_key, public_key) AS person_key, person_id FROM sync_members
+       WHERE share_id = @shareId AND member_id = @memberId`
+    )
+    .get({ shareId, memberId }) as { person_key: string; person_id: string | null } | undefined
+  return row ? { personKey: row.person_key, personId: row.person_id } : null
+}
+
+/**
+ * Whether a change is to a comment the sender wrote (D1): the comment's author
+ * is the sender's person now, and after the change too. A new comment must name
+ * the sender as its author; a change or delete must touch one already theirs.
+ */
+function isOwnComment(db: Database.Database, change: SyncChange, personId: string | null): boolean {
+  if (change.table !== 'planning_comments' || personId === null) return false
+  const id = commentId(change.rowKey)
+  if (id === null) return false
+  const stored = db
+    .prepare('SELECT author_person_id FROM planning_comments WHERE id = @id')
+    .get({ id }) as { author_person_id: string | null } | undefined
+  if (stored && stored.author_person_id !== personId) return false
+  if (change.op === 'delete') return stored !== undefined
+  const author = change.columns.author_person_id
+  if (author !== undefined && author !== personId) return false
+  return stored !== undefined || author === personId
+}
+
+/** The comment id a row key names (`["<id>"]`), or null when it names none. */
+function commentId(rowKey: string): string | null {
+  try {
+    const key = JSON.parse(rowKey) as unknown
+    return Array.isArray(key) && typeof key[0] === 'string' ? key[0] : null
+  } catch {
+    return null
+  }
 }
 
 /** Removed members of the share, each with how far its devices' files still count. */

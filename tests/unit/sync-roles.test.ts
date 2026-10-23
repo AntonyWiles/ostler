@@ -1,0 +1,290 @@
+import Database from 'better-sqlite3'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { attachChangeRecorder } from '../../electron/services/change-history/recorder'
+import { MIGRATIONS } from '../../electron/services/database/migrations'
+import { FolderTransport } from '../../electron/services/sync/folder-transport'
+import { refreshKeys } from '../../electron/services/sync/rotation'
+import {
+  formatInvite,
+  inviteFor,
+  joinShare,
+  parseInvite,
+  refreshMembers,
+  shareProject
+} from '../../electron/services/sync/sharing'
+import {
+  assertOwner,
+  refreshRoles,
+  roleAtSequence,
+  roleOf,
+  writeRoleChange
+} from '../../electron/services/sync/roles'
+import { pullChanges, pushChanges } from '../../electron/services/sync/sync-runner'
+import {
+  identityKeys,
+  keyGenerationOf,
+  personKeys,
+  projectKeyFor,
+  projectKeyring
+} from '../../electron/services/sync/sync-keys'
+import { createMigratedDatabase } from '../helpers/database'
+
+const PROJECT = 'house-project'
+const SETTINGS = { name: 'House', color: '#336699', notes: '', tags: [] }
+
+/** This PC's Me person, sent with its member file (sharing.ts MePerson). */
+const MY_PERSON = (personId: string, name: string) => ({
+  personId,
+  name,
+  initials: name[0],
+  color: '#336699'
+})
+
+describe('roles in a shared project (people and devices, D1, D6 to D8)', () => {
+  let tempDir: string
+  let folder: string
+  let dbA: Database.Database
+  let dbB: Database.Database
+  let dbC: Database.Database
+  let shareId: string
+  const opened: Database.Database[] = []
+
+  const transport = (): FolderTransport => new FolderTransport(folder)
+
+  const openPc = async (name: string) => {
+    const db = new Database(await createMigratedDatabase(fs.mkdtempSync(path.join(tempDir, name))))
+    attachChangeRecorder(db)
+    opened.push(db)
+    return db
+  }
+
+  const personOf = (db: Database.Database): string => personKeys(db).publicKey
+
+  const deviceOf = (db: Database.Database): string =>
+    (db.prepare('SELECT device_id FROM sync_shares').get() as { device_id: string }).device_id
+
+  const insertItem = (db: Database.Database, id: string, title: string) =>
+    db
+      .prepare(
+        `INSERT INTO planning_work_items (id, project_id, title, status, priority, origin, created_at, updated_at)
+         VALUES (?, ?, ?, 'ready', 'medium', 'human', 1, 1)`
+      )
+      .run(id, PROJECT, title)
+
+  const insertComment = (db: Database.Database, id: string, authorPersonId: string, body: string) =>
+    db
+      .prepare(
+        `INSERT INTO planning_comments (id, project_id, work_item_id, author_person_id, author_kind, body, created_at, updated_at)
+         VALUES (?, ?, 'item-1', ?, 'human', ?, 1, 1)`
+      )
+      .run(id, PROJECT, authorPersonId, body)
+
+  const rename = (db: Database.Database, id: string, title: string) =>
+    db.prepare('UPDATE planning_work_items SET title = ? WHERE id = ?').run(title, id)
+
+  const titleOf = (db: Database.Database, id: string): string | undefined =>
+    (
+      db.prepare('SELECT title FROM planning_work_items WHERE id = ?').get(id) as
+        { title: string } | undefined
+    )?.title
+
+  const bodyOf = (db: Database.Database, id: string): string | undefined =>
+    (
+      db.prepare('SELECT body FROM planning_comments WHERE id = ?').get(id) as
+        { body: string } | undefined
+    )?.body
+
+  const push = (db: Database.Database) =>
+    pushChanges(db, transport(), PROJECT, {
+      projectKey: projectKeyFor(db, PROJECT)!,
+      keyGeneration: keyGenerationOf(db, PROJECT),
+      privateKey: identityKeys(db).privateKey
+    })
+
+  /** What a pull does: key changes, members, roles, then changes. */
+  const pull = async (db: Database.Database) => {
+    await refreshKeys(db, transport(), PROJECT)
+    const keyring = projectKeyring(db, PROJECT)
+    await refreshMembers(db, transport(), shareId, keyring)
+    const roles = await refreshRoles(db, transport(), shareId, keyring)
+    const changes = await pullChanges(db, transport(), PROJECT, { projectKey: keyring })
+    return { roles, changes }
+  }
+
+  const roleIn = (db: Database.Database, person: string) => roleOf(db, shareId, person)
+
+  beforeEach(async () => {
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-sync-roles-'))
+    folder = path.join(tempDir, 'shared')
+    fs.mkdirSync(folder)
+    dbA = await openPc('pc-a-')
+    dbB = await openPc('pc-b-')
+    dbC = await openPc('pc-c-')
+    insertItem(dbA, 'item-1', 'Paint hall')
+    await shareProject(dbA, transport(), PROJECT, {
+      folder,
+      memberName: 'Ann',
+      project: SETTINGS,
+      me: MY_PERSON('person-ann', 'Ann')
+    })
+    shareId = (dbA.prepare('SELECT share_id FROM sync_shares').get() as { share_id: string })
+      .share_id
+    await joinShare(dbB, transport(), inviteFor(dbA, PROJECT, 'editor')!, {
+      folder,
+      memberName: 'Ben',
+      me: MY_PERSON('person-ben', 'Ben')
+    })
+    await joinShare(dbC, transport(), inviteFor(dbA, PROJECT, 'viewer')!, {
+      folder,
+      memberName: 'Cat',
+      me: MY_PERSON('person-cat', 'Cat')
+    })
+    await pull(dbA)
+    await pull(dbB)
+    await pull(dbC)
+    await pull(dbA)
+  })
+
+  afterEach(() => {
+    for (const db of opened.splice(0)) db.close()
+    fs.rmSync(tempDir, { recursive: true, force: true })
+  })
+
+  it('gives every PC the same three roles: the sharer Owner, the Editor Editor, the Viewer Viewer (a)', async () => {
+    for (const db of [dbA, dbB, dbC]) {
+      expect(roleIn(db, personOf(dbA))).toBe('owner')
+      expect(roleIn(db, personOf(dbB))).toBe('editor')
+      expect(roleIn(db, personOf(dbC))).toBe('viewer')
+    }
+  })
+
+  it("skips a Viewer task edit on every PC, applies its own new comment, and skips an edit to someone else's comment (b)", async () => {
+    insertComment(dbB, 'b-1', 'person-ben', 'Ben says hello')
+    await push(dbB)
+    await pull(dbA)
+    await pull(dbC)
+
+    rename(dbC, 'item-1', 'Paint hall blue')
+    await push(dbC)
+    const atA = await pull(dbA)
+    const atB = await pull(dbB)
+    expect(atA.changes.problems).toEqual([expect.objectContaining({ reason: 'not-allowed' })])
+    expect(atB.changes.problems).toEqual([expect.objectContaining({ reason: 'not-allowed' })])
+    expect(titleOf(dbA, 'item-1')).toBe('Paint hall')
+    expect(titleOf(dbB, 'item-1')).toBe('Paint hall')
+
+    insertComment(dbC, 'c-1', 'person-cat', 'Looks fine')
+    await push(dbC)
+    await pull(dbA)
+    expect(bodyOf(dbA, 'c-1')).toBe('Looks fine')
+
+    dbC.prepare("UPDATE planning_comments SET body = 'hacked' WHERE id = 'b-1'").run()
+    await push(dbC)
+    const editOfOthers = await pull(dbA)
+    expect(editOfOthers.changes.problems).toContainEqual(
+      expect.objectContaining({ reason: 'not-allowed' })
+    )
+    expect(bodyOf(dbA, 'b-1')).toBe('Ben says hello')
+  })
+
+  it("applies a demoted person's edits from before the change and skips the ones after it (c)", async () => {
+    rename(dbB, 'item-1', 'Paint the hall')
+    await push(dbB)
+    await pull(dbA)
+    expect(titleOf(dbA, 'item-1')).toBe('Paint the hall')
+
+    await writeRoleChange(dbA, transport(), PROJECT, personOf(dbB), 'viewer')
+    expect(roleIn(dbA, personOf(dbB))).toBe('viewer')
+
+    rename(dbB, 'item-1', 'Paint the hall white')
+    await push(dbB)
+    const atA = await pull(dbA)
+    expect(atA.changes.problems).toEqual([expect.objectContaining({ reason: 'not-allowed' })])
+    expect(titleOf(dbA, 'item-1')).toBe('Paint the hall')
+
+    // C has not seen the change: it reads B's first file as Editor and the second as Viewer.
+    await pull(dbC)
+    expect(roleIn(dbC, personOf(dbB))).toBe('viewer')
+    expect(titleOf(dbC, 'item-1')).toBe('Paint the hall')
+    expect(roleAtSequence(dbC, shareId, personOf(dbB), deviceOf(dbB), 1)).toBe('editor')
+    expect(roleAtSequence(dbC, shareId, personOf(dbB), deviceOf(dbB), 2)).toBe('viewer')
+  })
+
+  it('refuses an Editor inviting, changing a role, or removing anyone (d)', async () => {
+    expect(inviteFor(dbB, PROJECT, 'editor')).toBeNull()
+    expect(() => assertOwner(dbB, PROJECT)).toThrow('not-an-owner')
+    await expect(
+      writeRoleChange(dbB, transport(), PROJECT, personOf(dbC), 'editor')
+    ).rejects.toThrow('not-an-owner')
+    expect(roleIn(dbB, personOf(dbC))).toBe('viewer')
+  })
+
+  it('gives a Viewer when a grant is tampered with (role changed) or its signature is wrong (e)', async () => {
+    const parsed = parseInvite(inviteFor(dbA, PROJECT, 'editor')!)
+    const forged = formatInvite({ ...parsed, grant: { ...parsed.grant!, role: 'owner' } })
+    const badSignature = formatInvite({
+      ...parsed,
+      grant: { ...parsed.grant!, signature: Buffer.alloc(64).toString('base64') }
+    })
+    const dbD = await openPc('pc-d-')
+    const dbE = await openPc('pc-e-')
+    await joinShare(dbD, transport(), forged, { folder, memberName: 'Dan' })
+    await joinShare(dbE, transport(), badSignature, { folder, memberName: 'Eve' })
+    await pull(dbA)
+
+    const rowOf = (db: Database.Database, person: string) =>
+      (
+        db
+          .prepare('SELECT role FROM sync_roles WHERE share_id = ? AND person_public_key = ?')
+          .get(shareId, person) as { role: string } | undefined
+      )?.role
+    expect(rowOf(dbD, personOf(dbD))).toBe('viewer')
+    expect(rowOf(dbE, personOf(dbE))).toBe('viewer')
+    expect(rowOf(dbA, personOf(dbD))).toBe('viewer')
+    expect(rowOf(dbA, personOf(dbE))).toBe('viewer')
+  })
+
+  it('refuses to demote the last Owner (f)', async () => {
+    await expect(
+      writeRoleChange(dbA, transport(), PROJECT, personOf(dbA), 'editor')
+    ).rejects.toThrow('last-owner')
+    expect(roleIn(dbA, personOf(dbA))).toBe('owner')
+  })
+
+  it('treats every member of a share from before roles as Owner (g)', () => {
+    const legacy = new Database(':memory:')
+    try {
+      for (const migration of MIGRATIONS.filter((m) => m.version <= 72)) migration.up(legacy)
+      legacy.exec(`
+        INSERT INTO sync_members (share_id, member_id, name, public_key, joined_at, person_public_key) VALUES
+          ('old', 'm1', 'Ann', 'dev-1', 1, 'person-ann'),
+          ('old', 'm2', 'Ben', 'dev-2', 2, 'person-ben');
+      `)
+      MIGRATIONS.find((m) => m.version === 73)!.up(legacy)
+
+      expect(roleOf(legacy, 'old', 'person-ann')).toBe('owner')
+      expect(roleOf(legacy, 'old', 'person-ben')).toBe('owner')
+      expect(roleAtSequence(legacy, 'old', 'person-ben', 'dev-2', 99)).toBe('owner')
+      expect(
+        (legacy.prepare('SELECT COUNT(*) AS n FROM sync_role_files').get() as { n: number }).n
+      ).toBe(0)
+    } finally {
+      legacy.close()
+    }
+  })
+
+  it('still joins from an invite from before roles, with no founder and no grant (h)', async () => {
+    const parsed = parseInvite(inviteFor(dbA, PROJECT, 'editor')!)
+    const old = formatInvite({ ...parsed, founder: undefined, grant: undefined })
+    const dbD = await openPc('pc-d-')
+    const joined = await joinShare(dbD, transport(), old, { folder, memberName: 'Dan' })
+
+    expect(joined.projectId).toBe(PROJECT)
+    expect(titleOf(dbD, 'item-1')).toBe('Paint hall')
+    await pull(dbA)
+    expect(roleIn(dbA, personOf(dbD))).toBe('viewer')
+  })
+})

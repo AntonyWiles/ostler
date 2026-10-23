@@ -48,6 +48,16 @@ import {
   type DeviceCertificate
 } from './sync-keys'
 import { pullChanges, type PullResult } from './sync-runner'
+import {
+  assignGrantedRole,
+  grantOf,
+  isOwner,
+  recordFounder,
+  refreshRoles,
+  seedFounder,
+  signGrant,
+  type Grant
+} from './roles'
 
 export const SHARE_FORMAT_VERSION = 1
 const INVITE_PREFIX = 'ostler-invite:1:'
@@ -63,6 +73,10 @@ export interface Invite {
   previousKeys: Buffer[]
   /** The sync server space it is shared through; absent for a folder. */
   location?: string
+  /** The founder's person public key (D6); absent for an invite from before roles. */
+  founder?: string
+  /** The role the joiner gets, signed by an Owner (D8); absent for an invite from before roles. */
+  grant?: Grant
 }
 
 /** A share kept on a sync server: its `folder` is the space's https address. */
@@ -164,6 +178,8 @@ export async function shareProject(
     )
   )
   await writeMember(db, transport, invite, memberId, options.memberName, options.me ?? null)
+  // The first Owner: this PC, whose first role change later joiners read (D6).
+  await recordFounder(db, transport, projectId)
   await writeSnapshot(
     db,
     transport,
@@ -171,16 +187,30 @@ export async function shareProject(
     { projectKey: invite.projectKey, privateKey: identityKeys(db).privateKey },
     options.project
   )
-  return formatInvite(invite)
+  // The founder's own invite: an Editor, with the founder named so joiners know the Owner (D6, D8).
+  return formatInvite({
+    ...invite,
+    founder: personKeys(db).publicKey,
+    grant: signGrant(db, invite.shareId, 'editor')
+  })
 }
 
-/** The invite for a project this PC shares; null when it isn't shared. A secret: never log it. */
-export function inviteFor(db: Database.Database, projectId: string): string | null {
+/**
+ * The invite for a project this PC shares, giving the joiner `role` (an Editor
+ * by default). Null when it isn't shared, or when this PC's person is not an
+ * Owner (D1). A secret: never log it.
+ */
+export function inviteFor(
+  db: Database.Database,
+  projectId: string,
+  role: 'editor' | 'viewer' = 'editor'
+): string | null {
   const share = db
     .prepare('SELECT share_id, folder FROM sync_shares WHERE project_id = @projectId')
     .get({ projectId }) as { share_id: string; folder: string } | undefined
   const projectKey = projectKeyFor(db, projectId)
   if (!share || !projectKey) return null
+  if (!isOwner(db, share.share_id, personKeys(db).publicKey)) return null
   const generation = keyGenerationOf(db, projectId)
   const keyring = projectKeyring(db, projectId)
   const previousKeys: Buffer[] = []
@@ -195,8 +225,25 @@ export function inviteFor(db: Database.Database, projectId: string): string | nu
     projectKey,
     generation,
     previousKeys,
-    ...(isServerLocation(share.folder) ? { location: share.folder } : {})
+    ...(isServerLocation(share.folder) ? { location: share.folder } : {}),
+    ...founderField(db, share.share_id),
+    grant: signGrant(db, share.share_id, role)
   })
+}
+
+/**
+ * The founder of a share as this PC knows it: the person of its first role
+ * change, which has no role before it. Empty for a share from before roles.
+ */
+function founderField(db: Database.Database, shareId: string): { founder?: string } {
+  const row = db
+    .prepare(
+      `SELECT person_public_key FROM sync_role_files
+       WHERE share_id = @shareId AND applied = 1 AND previous_role IS NULL
+       ORDER BY stamp LIMIT 1`
+    )
+    .get({ shareId }) as { person_public_key: string | null } | undefined
+  return row?.person_public_key ? { founder: row.person_public_key } : {}
 }
 
 /**
@@ -227,10 +274,23 @@ export async function joinShare(
 
   const memberId = randomUUID()
   insertShare(db, invite, options.folder, memberId)
-  await writeMember(db, transport, invite, memberId, options.memberName, options.me ?? null)
+  // The founder is an Owner before anything is read, so the grants and the first role change can be checked.
+  if (invite.founder) seedFounder(db, invite.shareId, invite.founder)
+  await writeMember(
+    db,
+    transport,
+    invite,
+    memberId,
+    options.memberName,
+    options.me ?? null,
+    invite.grant
+  )
   // Key changes first: they name the members from before them, whose own files use an older key.
   await refreshKeys(db, transport, invite.projectId)
   const keyring = projectKeyring(db, invite.projectId)
+  await refreshMembers(db, transport, invite.shareId, keyring)
+  await refreshRoles(db, transport, invite.shareId, keyring)
+  // A grant can be signed by an Owner who was only just read: members again, once roles are known.
   await refreshMembers(db, transport, invite.shareId, keyring)
 
   // The newest one this PC can trust: one from a removed member, or half-synced, is passed over.
@@ -299,13 +359,14 @@ export async function refreshMembers(
         problems.push({ path: relativePath, reason: 'mismatch' })
         continue
       }
-      const { name, joinedAt, boxPublicKey, personPublicKey, certificate, me } = payload as {
+      const { name, joinedAt, boxPublicKey, personPublicKey, certificate, me, grant } = payload as {
         name?: unknown
         joinedAt?: unknown
         boxPublicKey?: unknown
         personPublicKey?: unknown
         certificate?: unknown
         me?: unknown
+        grant?: unknown
       }
       if (
         typeof name !== 'string' ||
@@ -341,6 +402,12 @@ export async function refreshMembers(
         me: verifiedMe ? JSON.stringify(verifiedMe) : null
       })
       if (verifiedMe) linkMemberPerson(db, shareId, header.memberId, verifiedMe)
+      assignGrantedRole(
+        db,
+        shareId,
+        verified ? (personPublicKey as string) : header.publicKey,
+        grant
+      )
       members++
     } catch (error) {
       if (error instanceof MemberFileError) {
@@ -367,7 +434,9 @@ export function formatInvite(invite: Invite): string {
               previousKeys: invite.previousKeys.map((key) => key.toString('base64'))
             }
           : {}),
-        ...(invite.location ? { location: invite.location } : {})
+        ...(invite.location ? { location: invite.location } : {}),
+        ...(invite.founder ? { founder: invite.founder } : {}),
+        ...(invite.grant ? { grant: invite.grant } : {})
       }),
       'utf8'
     ).toString('base64url')
@@ -385,8 +454,8 @@ export function parseInvite(text: string): Invite {
   } catch {
     throw new SharingError('not-an-invite')
   }
-  const { shareId, projectId, projectKey, generation, previousKeys, location } = (parsed ??
-    {}) as Record<string, unknown>
+  const { shareId, projectId, projectKey, generation, previousKeys, location, founder, grant } =
+    (parsed ?? {}) as Record<string, unknown>
   const olderKeys = previousKeys ?? []
   const keyGeneration = generation ?? 0
   if (
@@ -405,13 +474,17 @@ export function parseInvite(text: string): Invite {
   }
   const keys = [...(olderKeys as string[]), projectKey].map((key) => Buffer.from(key, 'base64'))
   if (keys.some((key) => key.length !== PROJECT_KEY_BYTES)) throw new SharingError('not-an-invite')
+  // A grant that is malformed is dropped: the joiner then gets Viewer, as one with none does.
+  const validGrant = grantOf(grant)
   return {
     shareId,
     projectId,
     projectKey: keys[keys.length - 1],
     generation: keyGeneration,
     previousKeys: keys.slice(0, -1),
-    ...(typeof location === 'string' ? { location } : {})
+    ...(typeof location === 'string' ? { location } : {}),
+    ...(typeof founder === 'string' ? { founder } : {}),
+    ...(validGrant ? { grant: validGrant } : {})
   }
 }
 
@@ -481,7 +554,8 @@ async function writeMember(
   invite: Invite,
   memberId: string,
   name: string,
-  me: MePerson | null
+  me: MePerson | null,
+  grant?: Grant
 ): Promise<void> {
   const identity = identityKeys(db)
   const boxPublicKey = boxKeys(db).publicKey
@@ -491,7 +565,7 @@ async function writeMember(
   const bytes = sealEnvelope(
     MEMBER_FILE,
     { formatVersion: 1, shareId: invite.shareId, memberId, publicKey: identity.publicKey },
-    { name, joinedAt, boxPublicKey, personPublicKey, certificate, me },
+    { name, joinedAt, boxPublicKey, personPublicKey, certificate, me, grant },
     {
       projectKey: invite.projectKey,
       keyGeneration: invite.generation,

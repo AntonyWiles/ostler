@@ -1,0 +1,653 @@
+/**
+ * Roles in a shared project (docs/plans/people-and-devices/overview.md, D1, D6, D7, D8).
+ *
+ * An Owner invites, changes roles and removes people. An Editor changes the
+ * project's content but cannot invite, change roles or remove. A Viewer reads
+ * and may add, edit and delete only its own comments. Anyone with no known
+ * role counts as a Viewer.
+ *
+ * A role change is `roles/<stamp>.ostlerrole`, a sealed envelope (envelope.ts)
+ * signed by an Owner's device key. Its payload names the person, the role they
+ * now have, the role before it and `cutoffs`: how far each device's change files
+ * had been applied when the change was written. A change file counts under the
+ * role its person had at that file's sequence (`roleAtSequence`), so edits made
+ * before a demotion still apply and later ones do not.
+ *
+ * An invite may carry a grant (D8): the role a joiner gets, signed with an
+ * Owner's person key over `{ v, shareId, role, inviteId }`. A grant that does
+ * not verify gives Viewer; so does a new person with no grant.
+ *
+ * `refreshRoles` runs after the member files and before the change files
+ * (sync-service.ts), so the signers and people it names are already known.
+ */
+import { createHash, createPrivateKey, sign, verify } from 'node:crypto'
+import type Database from 'better-sqlite3'
+import type { ShareRole } from '@shared/ostler-api/sharing-types'
+import { Refusal } from '@shared/refusal'
+import { localStamp } from './capture'
+import {
+  openEnvelope,
+  sealEnvelope,
+  type EnvelopeKind,
+  type KeySource,
+  type SyncFileRefusal
+} from './envelope'
+import type { SyncTransport } from './folder-transport'
+import {
+  ed25519PublicKey,
+  identityKeys,
+  keyGenerationOf,
+  personKeys,
+  projectKeyFor,
+  projectKeyring
+} from './sync-keys'
+
+export const ROLES: readonly ShareRole[] = ['owner', 'editor', 'viewer']
+const ROLE_FILE_PATTERN = /^roles\/([^/]+)\.ostlerrole$/
+const CHANGE_FILE_PATTERN = /^(\d{6,})\.ostlerchanges$/
+
+/** A grant as an invite carries it (D8). */
+export interface Grant {
+  role: ShareRole
+  inviteId: string
+  /** The Owner's person public key that signed the grant. */
+  signedBy: string
+  /** Ed25519 signature over the canonical JSON of `{ v, shareId, role, inviteId }`, base64. */
+  signature: string
+}
+
+export interface RoleProblem {
+  path: string
+  reason: string
+}
+
+export interface RolesResult {
+  /** Role change files read this time (applied or refused). */
+  read: number
+  problems: RoleProblem[]
+}
+
+export class RoleError extends Error {
+  constructor(readonly reason: 'not-shared' | 'not-a-member' | 'last-owner') {
+    super(`Changing a role refused: ${reason}`)
+    this.name = 'RoleError'
+  }
+}
+
+type RoleFileReason =
+  SyncFileRefusal | 'bad-role' | 'mismatch' | 'not-a-member' | 'not-an-owner' | 'no-owner'
+
+class RoleFileError extends Error {
+  constructor(readonly reason: RoleFileReason) {
+    super(`Role change refused: ${reason}`)
+  }
+}
+
+const ROLE_FILE: EnvelopeKind = {
+  magic: Buffer.from('OSTLERRL', 'ascii'),
+  version: 1,
+  maxBytes: 64 * 1024,
+  refuse: (reason) => {
+    throw new RoleFileError(reason)
+  }
+}
+
+interface RoleHeader {
+  shareId: string
+  memberId: string
+  publicKey: string
+}
+
+interface RolePayload {
+  person: string
+  role: ShareRole
+  previousRole: ShareRole | null
+  cutoffs: Record<string, number>
+}
+
+interface ShareRow {
+  share_id: string
+  member_id: string
+  device_id: string
+}
+
+interface MemberRow {
+  person: string
+  public_key: string
+}
+
+/** What one role change file did, for the row kept in `sync_role_files`. */
+interface RoleRecord extends Partial<RolePayload> {
+  reason: string | null
+}
+
+/**
+ * The role a person has in a share: the role on record. A person with no role
+ * yet is a Viewer, a person this PC has not finished reading is never more than
+ * that. A share with no roles recorded at all is from before roles: everyone in
+ * it is an Owner (D6).
+ */
+export function roleOf(db: Database.Database, shareId: string, personKey: string): ShareRole {
+  const recorded = recordedRole(db, shareId, personKey)
+  if (recorded) return recorded
+  const anyRole = db.prepare('SELECT 1 FROM sync_roles WHERE share_id = @shareId LIMIT 1').get({
+    shareId
+  })
+  return anyRole ? 'viewer' : 'owner'
+}
+
+/**
+ * Whether a person is recorded as an Owner. Only a recorded role counts here: the
+ * fallback in `roleOf` must never grant authority (a signer, a grant, a removal).
+ */
+export function isOwner(db: Database.Database, shareId: string, personKey: string): boolean {
+  return recordedRole(db, shareId, personKey) === 'owner'
+}
+
+/** The role on record for a person, or null when none is recorded. */
+function recordedRole(db: Database.Database, shareId: string, personKey: string): ShareRole | null {
+  const row = db
+    .prepare(
+      'SELECT role FROM sync_roles WHERE share_id = @shareId AND person_public_key = @personKey'
+    )
+    .get({ shareId, personKey }) as { role: ShareRole } | undefined
+  return row?.role ?? null
+}
+
+/** Whether this PC's own person is an Owner of the project; false when it is not shared. */
+export function isOwnerHere(db: Database.Database, projectId: string): boolean {
+  const share = shareRowOf(db, projectId)
+  return share !== null && isOwner(db, share.share_id, personKeys(db).publicKey)
+}
+
+/** Refuses (a `Refusal`) unless this PC's person is an Owner of the project. */
+export function assertOwner(db: Database.Database, projectId: string): void {
+  if (!isOwnerHere(db, projectId)) throw new Refusal('not-an-owner')
+}
+
+/**
+ * The role a person had at a change file's sequence (D7). Each role change
+ * names the cutoff for the device that wrote the file: its files up to the
+ * cutoff counted under the role before the change, later ones under the new
+ * role. With no role changes read, the person has their current role.
+ */
+export function roleAtSequence(
+  db: Database.Database,
+  shareId: string,
+  personKey: string,
+  deviceId: string,
+  sequence: number
+): ShareRole {
+  const files = db
+    .prepare(
+      `SELECT role, previous_role, cutoffs FROM sync_role_files
+       WHERE share_id = @shareId AND person_public_key = @personKey AND applied = 1
+       ORDER BY stamp`
+    )
+    .all({ shareId, personKey }) as {
+    role: ShareRole
+    previous_role: ShareRole | null
+    cutoffs: string | null
+  }[]
+  if (files.length === 0) return roleOf(db, shareId, personKey)
+  let role: ShareRole = files[0].previous_role ?? 'viewer'
+  for (const file of files) {
+    if (sequence > (cutoffsOf(file.cutoffs)[deviceId] ?? 0)) role = file.role
+  }
+  return role
+}
+
+/**
+ * Makes this PC's person the Owner of a share it has just started (D6). Writes
+ * the first role change, with no role before it, so later joiners can read it.
+ */
+export async function recordFounder(
+  db: Database.Database,
+  transport: SyncTransport,
+  projectId: string
+): Promise<void> {
+  const share = shareRowOf(db, projectId)
+  if (!share) throw new RoleError('not-shared')
+  const person = personKeys(db).publicKey
+  await writeRoleFile(db, transport, projectId, share, {
+    person,
+    role: 'owner',
+    previousRole: null,
+    cutoffs: {}
+  })
+}
+
+/**
+ * Seeds the founder from an invite as Owner, so their first role change and
+ * their grants can be checked before the role file itself is read.
+ */
+export function seedFounder(db: Database.Database, shareId: string, personKey: string): void {
+  db.prepare(
+    `INSERT OR IGNORE INTO sync_roles (share_id, person_public_key, role, since_stamp, granted_by, cutoffs)
+     VALUES (@shareId, @personKey, 'owner', '0', NULL, NULL)`
+  ).run({ shareId, personKey })
+}
+
+/**
+ * Gives a person their role from the grant in their member file, the first
+ * time it is read (D8). A grant that does not verify, or none, gives Viewer.
+ * A grant whose signer is not yet an Owner here is left for a later read.
+ */
+export function assignGrantedRole(
+  db: Database.Database,
+  shareId: string,
+  personKey: string,
+  grant: unknown
+): void {
+  if (recordedRole(db, shareId, personKey)) return
+  const verified = verifyGrant(grant, shareId)
+  if (!verified) {
+    insertRole(db, shareId, personKey, 'viewer', '0', null)
+  } else if (isOwner(db, shareId, verified.signedBy)) {
+    insertRole(db, shareId, personKey, verified.role, '0', verified.signedBy)
+  }
+}
+
+/** Signs a grant of `role` with this PC's person key. The caller checks that this PC is an Owner. */
+export function signGrant(db: Database.Database, shareId: string, role: Grant['role']): Grant {
+  const person = personKeys(db)
+  // Derived from the share and the role, so the same invite always reads the same (the
+  // signature is deterministic too). Nothing needs a random id: an invite is a share's grant.
+  const inviteId = createHash('sha256')
+    .update(`${shareId}:${role}`)
+    .digest('base64url')
+    .slice(0, 22)
+  const key = createPrivateKey({
+    key: Buffer.from(person.privateKey, 'base64'),
+    format: 'der',
+    type: 'pkcs8'
+  })
+  const signature = sign(null, Buffer.from(grantBody(shareId, role, inviteId)), key)
+  return {
+    role,
+    inviteId,
+    signedBy: person.publicKey,
+    signature: signature.toString('base64')
+  }
+}
+
+/** The grant when it has the right shape and its signature verifies for this share; else null. */
+export function verifyGrant(value: unknown, shareId: string): Grant | null {
+  const grant = grantOf(value)
+  // A grant gives an Editor or a Viewer only; Owners are made by role changes (D1, D8).
+  if (!grant || grant.role === 'owner') return null
+  try {
+    const valid = verify(
+      null,
+      Buffer.from(grantBody(shareId, grant.role, grant.inviteId)),
+      ed25519PublicKey(grant.signedBy),
+      Buffer.from(grant.signature, 'base64')
+    )
+    return valid ? grant : null
+  } catch {
+    return null
+  }
+}
+
+/** A grant's fields when the value has them as text and a role name; else null. Checks no signature. */
+export function grantOf(value: unknown): Grant | null {
+  if (!value || typeof value !== 'object') return null
+  const grant = value as Record<string, unknown>
+  if (
+    typeof grant.role !== 'string' ||
+    !ROLES.includes(grant.role as ShareRole) ||
+    typeof grant.inviteId !== 'string' ||
+    typeof grant.signedBy !== 'string' ||
+    typeof grant.signature !== 'string'
+  ) {
+    return null
+  }
+  return {
+    role: grant.role as ShareRole,
+    inviteId: grant.inviteId,
+    signedBy: grant.signedBy,
+    signature: grant.signature
+  }
+}
+
+/**
+ * Changes a person's role (Owner only; D1). Refuses to demote the last Owner.
+ * Reads the role files first, so the change starts from the current roles.
+ */
+export async function writeRoleChange(
+  db: Database.Database,
+  transport: SyncTransport,
+  projectId: string,
+  personKey: string,
+  role: ShareRole
+): Promise<void> {
+  const share = shareRowOf(db, projectId)
+  if (!share) throw new RoleError('not-shared')
+  assertOwner(db, projectId)
+  await refreshRoles(db, transport, share.share_id, projectKeyring(db, projectId))
+  if (!isCurrentPerson(db, share.share_id, personKey)) throw new RoleError('not-a-member')
+  const before = roleOf(db, share.share_id, personKey)
+  if (before === role) return
+  if (before === 'owner' && role !== 'owner' && ownerCount(db, share.share_id) <= 1) {
+    throw new RoleError('last-owner')
+  }
+  await writeRoleFile(db, transport, projectId, share, {
+    person: personKey,
+    role,
+    previousRole: before,
+    cutoffs: await cutoffsNow(db, transport, share)
+  })
+}
+
+/**
+ * Reads the role change files this PC has not read yet, in stamp order. Each
+ * is applied when its signer is a current Owner and at least one Owner would
+ * remain; any other is refused and reported. Stops at a file it cannot open,
+ * to retry next time.
+ */
+export async function refreshRoles(
+  db: Database.Database,
+  transport: SyncTransport,
+  shareId: string,
+  keys: KeySource
+): Promise<RolesResult> {
+  const result: RolesResult = { read: 0, problems: [] }
+  const seen = new Set(
+    (
+      db.prepare('SELECT path FROM sync_role_files WHERE share_id = @shareId').all({ shareId }) as {
+        path: string
+      }[]
+    ).map((row) => row.path)
+  )
+  const paths = (await transport.list('roles'))
+    .filter((path) => ROLE_FILE_PATTERN.test(path) && !seen.has(path))
+    .sort()
+  for (const path of paths) {
+    const stamp = (ROLE_FILE_PATTERN.exec(path) as RegExpExecArray)[1]
+    let opened: { header: RoleHeader; payload: unknown }
+    try {
+      let named: RoleHeader | null = null
+      const { header, payload } = openEnvelope(
+        ROLE_FILE,
+        await transport.read(path),
+        // Signed with the key its header names; the project key proves it is from a member.
+        { projectKey: keys, publicKeyFor: () => named?.publicKey ?? null },
+        (raw) => (named = parseRoleHeader(raw))
+      )
+      opened = { header, payload }
+    } catch (error) {
+      result.problems.push({
+        path,
+        reason: error instanceof RoleFileError ? error.reason : 'unreadable'
+      })
+      break
+    }
+    const record = db.transaction(() => {
+      const outcome = acceptRoleFile(db, shareId, stamp, opened.header, opened.payload)
+      db.prepare(
+        `INSERT INTO sync_role_files (share_id, path, stamp, person_public_key, role, previous_role, cutoffs, applied)
+         VALUES (@shareId, @path, @stamp, @person, @role, @previousRole, @cutoffs, @applied)`
+      ).run({
+        shareId,
+        path,
+        stamp,
+        person: outcome.person ?? null,
+        role: outcome.role ?? null,
+        previousRole: outcome.previousRole ?? null,
+        cutoffs: outcome.cutoffs ? JSON.stringify(outcome.cutoffs) : null,
+        applied: outcome.reason === null ? 1 : 0
+      })
+      return outcome
+    })()
+    result.read++
+    if (record.reason) result.problems.push({ path, reason: record.reason })
+  }
+  return result
+}
+
+/** Applies one read role change, or refuses it with the reason. Runs inside a transaction. */
+function acceptRoleFile(
+  db: Database.Database,
+  shareId: string,
+  stamp: string,
+  header: RoleHeader,
+  payload: unknown
+): RoleRecord {
+  const refuse = (reason: string): RoleRecord => ({ reason })
+  if (header.shareId !== shareId) return refuse('mismatch')
+  const signer = memberOf(db, shareId, header.memberId)
+  if (!signer || signer.public_key !== header.publicKey) return refuse('not-a-member')
+  if (!isOwner(db, shareId, signer.person)) return refuse('not-an-owner')
+  const change = parseRolePayload(payload)
+  if (!change) return refuse('bad-role')
+  if (!isCurrentPerson(db, shareId, change.person)) return refuse('not-a-member')
+  if (
+    isOwner(db, shareId, change.person) &&
+    change.role !== 'owner' &&
+    ownerCount(db, shareId) <= 1
+  ) {
+    return { ...change, reason: 'no-owner' }
+  }
+  storeRole(db, shareId, stamp, signer.person, change)
+  return { ...change, reason: null }
+}
+
+/** Writes this PC's own role change: the file, then the record it makes. */
+async function writeRoleFile(
+  db: Database.Database,
+  transport: SyncTransport,
+  projectId: string,
+  share: ShareRow,
+  change: RolePayload
+): Promise<void> {
+  const projectKey = projectKeyFor(db, projectId)
+  if (!projectKey) throw new RoleError('not-shared')
+  const identity = identityKeys(db)
+  const stamp = localStamp(share.device_id)
+  const bytes = sealEnvelope(
+    ROLE_FILE,
+    {
+      formatVersion: 1,
+      shareId: share.share_id,
+      memberId: share.member_id,
+      publicKey: identity.publicKey
+    },
+    {
+      personPublicKey: change.person,
+      role: change.role,
+      previousRole: change.previousRole,
+      cutoffs: change.cutoffs
+    },
+    {
+      projectKey,
+      keyGeneration: keyGenerationOf(db, projectId),
+      privateKey: identity.privateKey
+    }
+  )
+  await transport.writeOnce(`roles/${stamp}.ostlerrole`, bytes)
+  db.transaction(() => {
+    storeRole(db, share.share_id, stamp, personKeys(db).publicKey, change)
+    db.prepare(
+      `INSERT INTO sync_role_files (share_id, path, stamp, person_public_key, role, previous_role, cutoffs, applied)
+       VALUES (@shareId, @path, @stamp, @person, @role, @previousRole, @cutoffs, 1)`
+    ).run({
+      shareId: share.share_id,
+      path: `roles/${stamp}.ostlerrole`,
+      stamp,
+      person: change.person,
+      role: change.role,
+      previousRole: change.previousRole,
+      cutoffs: JSON.stringify(change.cutoffs)
+    })
+  })()
+}
+
+/** Sets a person's role and the record of the change that set it, when it is newer than the one on record. */
+function storeRole(
+  db: Database.Database,
+  shareId: string,
+  stamp: string,
+  grantedBy: string,
+  change: RolePayload
+): void {
+  const existing = db
+    .prepare(
+      'SELECT since_stamp FROM sync_roles WHERE share_id = @shareId AND person_public_key = @person'
+    )
+    .get({ shareId, person: change.person }) as { since_stamp: string } | undefined
+  if (existing && stamp <= existing.since_stamp) return
+  db.prepare(
+    `INSERT OR REPLACE INTO sync_roles (share_id, person_public_key, role, since_stamp, granted_by, cutoffs)
+     VALUES (@shareId, @person, @role, @stamp, @grantedBy, @cutoffs)`
+  ).run({
+    shareId,
+    person: change.person,
+    role: change.role,
+    stamp,
+    grantedBy,
+    cutoffs: JSON.stringify(change.cutoffs)
+  })
+}
+
+function insertRole(
+  db: Database.Database,
+  shareId: string,
+  personKey: string,
+  role: ShareRole,
+  sinceStamp: string,
+  grantedBy: string | null
+): void {
+  db.prepare(
+    `INSERT INTO sync_roles (share_id, person_public_key, role, since_stamp, granted_by, cutoffs)
+     VALUES (@shareId, @personKey, @role, @sinceStamp, @grantedBy, NULL)`
+  ).run({ shareId, personKey, role, sinceStamp, grantedBy })
+}
+
+/** This PC's cutoffs for a role change: how far every device's files were applied, and this device's own last file. */
+async function cutoffsNow(
+  db: Database.Database,
+  transport: SyncTransport,
+  share: ShareRow
+): Promise<Record<string, number>> {
+  const cutoffs: Record<string, number> = {}
+  for (const row of db
+    .prepare('SELECT device_id, last_sequence FROM sync_applied WHERE share_id = @shareId')
+    .all({ shareId: share.share_id }) as { device_id: string; last_sequence: number }[]) {
+    cutoffs[row.device_id] = row.last_sequence
+  }
+  cutoffs[share.device_id] = await highestOwnSequence(transport, share.device_id)
+  return cutoffs
+}
+
+async function highestOwnSequence(transport: SyncTransport, deviceId: string): Promise<number> {
+  let highest = 0
+  for (const path of await transport.list(`changes/${deviceId}`)) {
+    const match = CHANGE_FILE_PATTERN.exec(path.slice(path.lastIndexOf('/') + 1))
+    if (match && Number(match[1]) > highest) highest = Number(match[1])
+  }
+  return highest
+}
+
+/** How many Owners the share has among its current members. */
+function ownerCount(db: Database.Database, shareId: string): number {
+  return (
+    db
+      .prepare(
+        `SELECT COUNT(*) AS n FROM sync_roles AS r
+         WHERE r.share_id = @shareId AND r.role = 'owner'
+           AND EXISTS (
+             SELECT 1 FROM sync_members AS m
+             WHERE m.share_id = r.share_id AND m.removed_at IS NULL
+               AND COALESCE(m.person_public_key, m.public_key) = r.person_public_key
+           )`
+      )
+      .get({ shareId }) as { n: number }
+  ).n
+}
+
+function isCurrentPerson(db: Database.Database, shareId: string, personKey: string): boolean {
+  return (
+    db
+      .prepare(
+        `SELECT 1 FROM sync_members
+         WHERE share_id = @shareId AND removed_at IS NULL
+           AND COALESCE(person_public_key, public_key) = @personKey`
+      )
+      .get({ shareId, personKey }) !== undefined
+  )
+}
+
+function memberOf(db: Database.Database, shareId: string, memberId: string): MemberRow | null {
+  const row = db
+    .prepare(
+      `SELECT COALESCE(person_public_key, public_key) AS person, public_key FROM sync_members
+       WHERE share_id = @shareId AND member_id = @memberId AND removed_at IS NULL`
+    )
+    .get({ shareId, memberId }) as { person: string; public_key: string } | undefined
+  return row ? { person: row.person, public_key: row.public_key } : null
+}
+
+/** The person a current member belongs to, or null when this PC does not know the member (yet). */
+export function personOfMember(
+  db: Database.Database,
+  shareId: string,
+  memberId: string
+): string | null {
+  return memberOf(db, shareId, memberId)?.person ?? null
+}
+
+function shareRowOf(db: Database.Database, projectId: string): ShareRow | null {
+  return (
+    (db
+      .prepare(
+        'SELECT share_id, member_id, device_id FROM sync_shares WHERE project_id = @projectId'
+      )
+      .get({ projectId }) as ShareRow | undefined) ?? null
+  )
+}
+
+function cutoffsOf(text: string | null): Record<string, number> {
+  if (!text) return {}
+  try {
+    return (JSON.parse(text) as Record<string, number>) ?? {}
+  } catch {
+    return {}
+  }
+}
+
+function grantBody(shareId: string, role: ShareRole, inviteId: string): string {
+  return JSON.stringify({ v: 1, shareId, role, inviteId })
+}
+
+function parseRoleHeader(header: Record<string, unknown>): RoleHeader {
+  if (
+    header.formatVersion !== 1 ||
+    typeof header.shareId !== 'string' ||
+    typeof header.memberId !== 'string' ||
+    typeof header.publicKey !== 'string'
+  ) {
+    throw new RoleFileError('not-a-change-file')
+  }
+  return { shareId: header.shareId, memberId: header.memberId, publicKey: header.publicKey }
+}
+
+function parseRolePayload(value: unknown): RolePayload | null {
+  if (typeof value !== 'object' || value === null) return null
+  const { personPublicKey, role, previousRole, cutoffs } = value as Record<string, unknown>
+  if (typeof personPublicKey !== 'string' || !isRole(role)) return null
+  if (previousRole !== null && previousRole !== undefined && !isRole(previousRole)) return null
+  if (typeof cutoffs !== 'object' || cutoffs === null || Array.isArray(cutoffs)) return null
+  if (!Object.values(cutoffs).every((n) => typeof n === 'number' && Number.isSafeInteger(n))) {
+    return null
+  }
+  return {
+    person: personPublicKey,
+    role,
+    previousRole: (previousRole as ShareRole | null | undefined) ?? null,
+    cutoffs: cutoffs as Record<string, number>
+  }
+}
+
+function isRole(value: unknown): value is ShareRole {
+  return typeof value === 'string' && ROLES.includes(value as ShareRole)
+}

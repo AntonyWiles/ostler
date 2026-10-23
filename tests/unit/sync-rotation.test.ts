@@ -14,9 +14,11 @@ import {
   shareProject,
   SharingError
 } from '../../electron/services/sync/sharing'
+import { writeRoleChange } from '../../electron/services/sync/roles'
 import { pullChanges, pushChanges } from '../../electron/services/sync/sync-runner'
 import {
   identityKeys,
+  personKeys,
   keyGenerationOf,
   projectKeyFor,
   projectKeyring
@@ -189,6 +191,8 @@ describe('removing a member from a shared project (S7d)', () => {
   })
 
   it('removes a second member on top of the first', async () => {
+    // Only an Owner may remove (D1): Ben joined as an Editor, so Ann makes him an Owner first.
+    await writeRoleChange(dbA, transport(), PROJECT, personKeys(dbB).publicKey, 'owner')
     await removeMember(dbA, transport(), PROJECT, memberIdOf(dbC))
     await pull(dbB)
     expect(await removeMember(dbB, transport(), PROJECT, memberIdOf(dbA))).toBe(2)

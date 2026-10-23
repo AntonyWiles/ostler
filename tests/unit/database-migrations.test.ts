@@ -93,6 +93,8 @@ const EXPECTED_TABLES = [
   'sync_person',
   'sync_person_link_answers',
   'sync_records',
+  'sync_role_files',
+  'sync_roles',
   'sync_server',
   'sync_shares',
   'task_commit_links',
@@ -1399,6 +1401,8 @@ describe('migrateOstlerDatabase', () => {
         { name: 'sync_person' },
         { name: 'sync_person_link_answers' },
         { name: 'sync_records' },
+        { name: 'sync_role_files' },
+        { name: 'sync_roles' },
         { name: 'sync_server' },
         { name: 'sync_shares' }
       ])
@@ -1527,6 +1531,52 @@ describe('migrateOstlerDatabase', () => {
     try {
       const columns = db.prepare('PRAGMA table_info(sync_pending)').all() as { name: string }[]
       expect(columns.map((column) => column.name)).toContain('actor')
+    } finally {
+      db.close()
+    }
+  })
+
+  it('gives every existing person of a share the Owner role, and adds the role tables (people and devices, D6)', async () => {
+    await migrate(MIGRATIONS.filter((migration) => migration.version <= 72))
+    const before = new Database(dbPath)
+    try {
+      before.exec(`
+        INSERT INTO sync_members (share_id, member_id, name, public_key, joined_at, person_public_key) VALUES
+          ('s1', 'm-ann-pc', 'Ann', 'dev-ann', 1, 'person-ann'),
+          ('s1', 'm-ann-laptop', 'Ann laptop', 'dev-ann-2', 1, 'person-ann'),
+          ('s1', 'm-bob', 'Bob', 'dev-bob', 2, 'person-bob');
+        INSERT INTO sync_members (share_id, member_id, name, public_key, joined_at, person_public_key, removed_at) VALUES
+          ('s1', 'm-gone', 'Gone', 'dev-gone', 3, 'person-gone', 4);
+      `)
+    } finally {
+      before.close()
+    }
+
+    const result = await migrate()
+
+    expect(result.from).toBe(72)
+    const db = new Database(dbPath)
+    try {
+      expect(
+        db
+          .prepare(
+            'SELECT person_public_key, role FROM sync_roles WHERE share_id = ? ORDER BY person_public_key'
+          )
+          .all('s1')
+      ).toEqual([
+        { person_public_key: 'person-ann', role: 'owner' },
+        { person_public_key: 'person-bob', role: 'owner' }
+      ])
+      const insert = db.prepare(
+        "INSERT INTO sync_roles (share_id, person_public_key, role, since_stamp) VALUES ('s1', 'person-cy', ?, '0')"
+      )
+      expect(() => insert.run('admin')).toThrow(/CHECK constraint failed/)
+      expect(() => insert.run('viewer')).not.toThrow()
+      const file = db.prepare(
+        "INSERT INTO sync_role_files (share_id, path, stamp, applied) VALUES ('s1', 'roles/x.ostlerrole', 's', ?)"
+      )
+      expect(() => file.run(2)).toThrow(/CHECK constraint failed/)
+      expect(() => file.run(1)).not.toThrow()
     } finally {
       db.close()
     }

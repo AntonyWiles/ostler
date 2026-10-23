@@ -15,6 +15,7 @@ import { userInfo } from 'node:os'
 import type {
   ShareMember,
   ShareProblem,
+  ShareRole,
   ShareState,
   ShareStatus
 } from '@shared/ostler-api/sharing-types'
@@ -41,6 +42,7 @@ import {
 } from './sharing'
 import { type SnapshotProject } from './snapshot-file'
 import { refreshKeys, removeMember, RemoveMemberError } from './rotation'
+import { assertOwner, refreshRoles, roleOf, writeRoleChange } from './roles'
 import { latestSnapshot, writeSnapshot } from './snapshots'
 import { identityKeys, keyGenerationOf, projectKeyFor, projectKeyring } from './sync-keys'
 import { pullChanges, pushChanges, type AssignedToMe } from './sync-runner'
@@ -197,9 +199,31 @@ export class SyncService {
     this.options.onStateChanged(projectId)
   }
 
-  /** The invite for a shared project. A secret: main puts it on the clipboard; never log it. */
-  invite(projectId: string): string | null {
-    return inviteFor(this.db, projectId)
+  /**
+   * The invite for a shared project, giving the joiner `role` (an Editor by
+   * default). Only an Owner may invite (D1). A secret: main puts it on the
+   * clipboard; never log it.
+   */
+  invite(projectId: string, role: 'editor' | 'viewer' = 'editor'): string | null {
+    assertOwner(this.db, projectId)
+    return inviteFor(this.db, projectId, role)
+  }
+
+  /** Changes a person's role in a shared project. Only an Owner may (D1, D7). */
+  async setRole(projectId: string, personKey: string, role: ShareRole): Promise<void> {
+    assertOwner(this.db, projectId)
+    const running = this.running.get(projectId)
+    if (!running) throw new Error('Project is not shared')
+    let failure: unknown = null
+    await this.enqueue(running, async () => {
+      try {
+        await writeRoleChange(this.db, running.transport, projectId, personKey, role)
+      } catch (error) {
+        failure = error
+      }
+    })
+    if (failure) throw failure
+    this.options.onStateChanged(projectId)
   }
 
   /**
@@ -226,6 +250,7 @@ export class SyncService {
    * needs nothing from them. They keep what they already had.
    */
   async removeMember(projectId: string, memberId: string): Promise<void> {
+    assertOwner(this.db, projectId)
     const running = this.running.get(projectId)
     if (!running) throw new Error('Project is not shared')
     let failure: unknown = null
@@ -257,6 +282,7 @@ export class SyncService {
    * turn (one key rotation per device). Refuses this person (this PC's own).
    */
   async removePerson(projectId: string, personKey: string): Promise<void> {
+    assertOwner(this.db, projectId)
     const share = this.shareRow(projectId)
     if (!share) throw new RemoveMemberError('not-shared')
     const person = this.peopleOf(share).find((candidate) => candidate.personKey === personKey)
@@ -451,6 +477,8 @@ export class SyncService {
       running.shareId,
       keys.projectKey
     )
+    // Roles after members (they name the signers) and before changes (they decide what a change may do).
+    const roles = await refreshRoles(this.db, running.transport, running.shareId, keys.projectKey)
     const records = await pullRecords(this.db, running.transport, running.projectId, keys)
     if (records.project) this.options.applyProjectSettings?.(running.projectId, records.project)
     if (records.people > 0) retryWaiting(this.db, running.shareId)
@@ -466,6 +494,7 @@ export class SyncService {
     const problems: ShareProblem[] = [
       ...keyChanges.problems.map((problem) => ({ kind: 'key' as const, reason: problem.reason })),
       ...members.problems.map((problem) => ({ kind: 'member' as const, reason: problem.reason })),
+      ...roles.problems.map((problem) => ({ kind: 'role' as const, reason: problem.reason })),
       ...records.problems.map((problem) => ({ kind: 'record' as const, reason: problem.reason })),
       ...pulled.problems.map((problem) => ({ kind: 'change' as const, reason: problem.reason })),
       ...files.problems.map((problem) => ({ kind: 'library' as const, reason: problem.reason }))
@@ -562,6 +591,7 @@ export class SyncService {
       return {
         personKey,
         name: named ?? devices[devices.length - 1].name,
+        role: roleOf(this.db, share.share_id, personKey),
         devices: devices.map((device) => ({
           memberId: device.member_id,
           name: device.name,

@@ -3,6 +3,7 @@ import { copyText } from '../app/clipboard'
 import * as path from 'path'
 import { IPC_CHANNELS, type JoinShareResult } from '@shared/ostler-api'
 import { t } from '@shared/i18n'
+import { isRefusal } from '@shared/refusal'
 import type { ConfigStore } from '../config-store'
 import { RemoveMemberError } from '../services/sync/rotation'
 import { PersonLinkError } from '../services/sync/person-links'
@@ -66,6 +67,9 @@ export function registerSharingHandlers({
     if (error instanceof PersonLinkError) {
       throw new Error(t(`errors:sharing.personLink.${error.reason}`))
     }
+    if (isRefusal(error) && error.message === 'not-an-owner') {
+      throw new Error(t('errors:sharing.notAnOwner'))
+    }
     throw error
   }
 
@@ -101,7 +105,12 @@ export function registerSharingHandlers({
   })
 
   handleIpc(IPC_CHANNELS.COPY_SHARE_INVITE, (_event, projectId: string) => {
-    const invite = syncService.invite(projectId)
+    let invite: string | null
+    try {
+      invite = syncService.invite(projectId)
+    } catch (error) {
+      return refuse(error)
+    }
     if (!invite) throw new Error(t('errors:sharing.notShared'))
     copyText(invite)
   })

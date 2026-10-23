@@ -228,7 +228,7 @@ function ed25519PrivateKey(base64: string) {
   return key
 }
 
-function ed25519PublicKey(base64: string) {
+export function ed25519PublicKey(base64: string) {
   const key = createPublicKey({ key: Buffer.from(base64, 'base64'), format: 'der', type: 'spki' })
   if (key.asymmetricKeyType !== 'ed25519') throw new Error('Not an Ed25519 key.')
   return key

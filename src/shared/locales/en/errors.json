@@ -804,6 +804,7 @@
     "insideDataFolder": "Choose a folder outside {{brand}}'s data folder, such as one in OneDrive, Dropbox or Google Drive.",
     "projectNotFound": "That project is no longer in the list.",
     "notShared": "This project isn't shared.",
+    "notAnOwner": "Only an owner of this project can do that.",
     "sharedProjectName": "Shared project",
     "already-shared": "This project is already shared.",
     "not-an-invite": "That isn't an {{brand}} invite. Copy the whole invite and paste it again.",

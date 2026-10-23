@@ -7,6 +7,9 @@
 /** How a shared project's sync stands on this PC. */
 export type ShareStatus = 'up-to-date' | 'catching-up' | 'cannot-reach-folder' | 'problems'
 
+/** What a person may do in a shared project (people and devices, D1). */
+export type ShareRole = 'owner' | 'editor' | 'viewer'
+
 /** A person in a shared project: one or more devices (people and devices, D5). */
 export interface ShareMember {
   /** The person's public key (not secret). Identifies the person in removal calls. */
@@ -16,6 +19,8 @@ export interface ShareMember {
   /** This person includes this PC. */
   isMe: boolean
   joinedAt: number
+  /** The person's role; absent when this PC does not know it yet. */
+  role?: ShareRole
 }
 
 export interface ShareDevice {
@@ -45,7 +50,7 @@ export interface ShareState {
 }
 
 export interface ShareProblem {
-  kind: 'member' | 'key' | 'change' | 'library' | 'record'
+  kind: 'member' | 'key' | 'change' | 'library' | 'record' | 'role'
   /** A reason code such as `bad-signature`, `unknown-member` or `hash-mismatch`. */
   reason: string
 }
