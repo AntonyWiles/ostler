@@ -4,14 +4,16 @@
  * "Capture"). It records any writer, not only the person's steps: the person,
  * the automation API, agents, rules and imports all go through the same
  * triggers. Changes applied from another PC are not captured again: they run
- * inside `withSyncApplying`, which turns the capture off.
+ * inside `withSyncApplying`, which turns the capture off. Each captured change
+ * also records its columns' stamps in `sync_field_stamps` (`'*'` for a delete),
+ * which the merge compares against.
  *
  * Like undo history (change-history/recorder.ts) the triggers are TEMP and made
  * again on each connection that attaches, so they are never part of the schema.
  * A project with no `sync_shares` row records nothing.
  */
 import type Database from 'better-sqlite3'
-import { HybridClock } from '@shared/sync/clock'
+import { HybridClock, type ClockStamp } from '@shared/sync/clock'
 import { openChangeContext } from '../change-history/context'
 import {
   NOW_MS,
@@ -39,6 +41,11 @@ export function withSyncApplying<T>(fn: () => T): T {
   } finally {
     applying -= 1
   }
+}
+
+/** A stamp read from another PC's change: moves every local clock past it, so later local changes sort after it. */
+export function observeRemoteStamp(stamp: ClockStamp): void {
+  for (const clock of clocks.values()) clock.receive(stamp)
 }
 
 /** Attaches the sync capture triggers to this connection (once; a no-op without `sync_shares`). */
@@ -116,10 +123,20 @@ function triggersFor(shape: TableShape, entry: SyncedTable): string {
     `(SELECT device_id FROM sync_shares WHERE project_id = ${scope(prefix)})`
   const keep = (prefix: 'OLD.' | 'NEW.') =>
     entry.skipRow ? ` AND NOT (${entry.skipRow.replace(/\bROW\./g, prefix)})` : ''
-  const outbox = (prefix: 'OLD.' | 'NEW.', op: 'upsert' | 'delete', columnsSql: string) =>
-    `INSERT INTO sync_outbox (project_id, table_name, row_key, op, columns, stamp, actor_kind, actor_person_id, created_at)
+  // The outbox row, then its field stamps (read back by id, so the stamp is not made twice).
+  const outbox = (prefix: 'OLD.' | 'NEW.', op: 'upsert' | 'delete', columnsSql: string) => {
+    const insert = `INSERT INTO sync_outbox (project_id, table_name, row_key, op, columns, stamp, actor_kind, actor_person_id, created_at)
      VALUES (${scope(prefix)}, '${table}', ${rowKey(key, prefix)}, '${op}', ${columnsSql},
        ostler_sync_stamp(${device(prefix)}), ostler_sync_actor(), NULL, ${NOW_MS});`
+    const stamps =
+      op === 'upsert'
+        ? `INSERT OR REPLACE INTO sync_field_stamps (table_name, row_key, column_name, stamp)
+     SELECT o.table_name, o.row_key, je.key, o.stamp FROM sync_outbox AS o, json_each(o.columns) AS je
+     WHERE o.id = last_insert_rowid();`
+        : `INSERT OR REPLACE INTO sync_field_stamps (table_name, row_key, column_name, stamp)
+     SELECT o.table_name, o.row_key, '*', o.stamp FROM sync_outbox AS o WHERE o.id = last_insert_rowid();`
+    return `${insert} ${stamps}`
+  }
   // The columns that changed, as a JSON object of their new values.
   const changed = `(SELECT json_group_object(k, v) FROM (${columns
     .map(

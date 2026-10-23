@@ -4,12 +4,19 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { attachChangeRecorder } from '../../electron/services/change-history/recorder'
-import { withSyncApplying } from '../../electron/services/sync/capture'
+import { observeRemoteStamp, withSyncApplying } from '../../electron/services/sync/capture'
 import { deleteProjectRows } from '../../electron/services/project-removal-service'
 import { createMigratedDatabase } from '../helpers/database'
 
 const SHARED = 'shared-project'
 const OTHER = 'other-project'
+
+interface FieldStampRow {
+  table_name: string
+  row_key: string
+  column_name: string
+  stamp: string
+}
 
 interface OutboxRow {
   project_id: string
@@ -51,6 +58,12 @@ describe('sync capture triggers', () => {
 
   const outbox = (): OutboxRow[] =>
     db.prepare('SELECT * FROM sync_outbox ORDER BY id').all() as OutboxRow[]
+
+  const fieldStamps = (): FieldStampRow[] =>
+    db.prepare('SELECT * FROM sync_field_stamps ORDER BY column_name').all() as FieldStampRow[]
+
+  const stampOf = (column: string): string | undefined =>
+    fieldStamps().find((row) => row.column_name === column)?.stamp
 
   it('captures an insert into the shared project only, as a whole-row upsert', () => {
     insertItem('item-1', SHARED, 'Paint hall')
@@ -139,5 +152,68 @@ describe('sync capture triggers', () => {
         }
       ).n
     ).toBe(0)
+  })
+
+  it('records a field stamp for every column of an insert, all equal to its outbox stamp', () => {
+    insertItem('item-1', SHARED, 'Paint hall')
+    const [row] = outbox()
+    const columns = Object.keys(JSON.parse(row.columns)).sort()
+    expect(columns).toContain('title')
+    expect(columns).toContain('status')
+
+    const stamps = fieldStamps()
+    expect(stamps.map((field) => field.column_name)).toEqual(columns)
+    for (const field of stamps) {
+      expect(field).toMatchObject({
+        table_name: 'planning_work_items',
+        row_key: row.row_key,
+        stamp: row.stamp
+      })
+    }
+  })
+
+  it('stamps only the changed column on an update', () => {
+    insertItem('item-1', SHARED, 'Paint hall')
+    const [first] = outbox()
+    db.prepare('UPDATE planning_work_items SET title = ? WHERE id = ?').run(
+      'Paint the hall',
+      'item-1'
+    )
+    const [, second] = outbox()
+
+    expect(stampOf('title')).toBe(second.stamp)
+    expect(stampOf('status')).toBe(first.stamp)
+  })
+
+  it('records a single whole-row stamp for a delete', () => {
+    insertItem('item-1', SHARED, 'Paint hall')
+    db.prepare('DELETE FROM planning_work_items WHERE id = ?').run('item-1')
+    const [, remove] = outbox()
+
+    const wholeRow = fieldStamps().filter((field) => field.column_name === '*')
+    expect(wholeRow).toEqual([
+      {
+        table_name: 'planning_work_items',
+        row_key: '["item-1"]',
+        column_name: '*',
+        stamp: remove.stamp
+      }
+    ])
+  })
+
+  it('records no field stamps for unshared projects or inside withSyncApplying', () => {
+    insertItem('item-2', OTHER, 'Not shared')
+    withSyncApplying(() => insertItem('item-1', SHARED, 'From another PC'))
+    expect(fieldStamps()).toEqual([])
+  })
+
+  it('stamps later local changes after an observed remote stamp', () => {
+    const remote = '900000000000000-000000-remote'
+    observeRemoteStamp(remote)
+    insertItem('item-1', SHARED, 'After remote')
+    const [row] = outbox()
+
+    expect(row.stamp.endsWith('-dev-a')).toBe(true)
+    expect(row.stamp > remote).toBe(true)
   })
 })
