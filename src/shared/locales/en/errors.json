@@ -901,5 +901,34 @@
     "writeChecksumButton": "Write checksum",
     "chooseFileToCheck": "Choose a file to check against its checksum file",
     "checkButton": "Check"
+  },
+  "accounts": {
+    "unknownProvider": "{{brand}} can't connect that kind of account.",
+    "badClientId": "Enter the client ID exactly as your app registration shows it.",
+    "nothingToAsk": "Choose at least one thing for the account to give.",
+    "needsApp": "{{brand}} has no app registration for this provider yet. Add your organisation's client ID first.",
+    "notFound": "That account is no longer connected.",
+    "needsPassword": "Enter the user name and the app password.",
+    "wrongPassword": "The server didn't accept that user name and password. For iCloud, use an app-specific password, not your Apple ID password.",
+    "needsServer": "Enter the server's address.",
+    "badServer": "That isn't a server address. It looks like https://dav.example.com.",
+    "serverNotHttps": "The server's address must start with https://.",
+    "signIn": {
+      "cancelled": "Signing in was cancelled.",
+      "denied": "Signing in was turned down in the browser. Nothing was connected.",
+      "timeout": "Signing in took more than five minutes. Try again.",
+      "mismatch": "The browser's answer didn't match this sign-in. Try again.",
+      "exchange": "The provider didn't finish signing in. Try again."
+    },
+    "failure": {
+      "unreachable": "Can't reach the provider",
+      "timeout": "The provider didn't answer in time",
+      "refused": "The provider refused",
+      "expired": "Sign in again",
+      "server": "The provider gave an answer {{brand}} can't use",
+      "tooBig": "The answer was too large",
+      "cannotEncrypt": "Windows can't encrypt the account's sign-in here, so it wasn't saved.",
+      "pasteAgain": "Connect this account again on this PC"
+    }
   }
 }

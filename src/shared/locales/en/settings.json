@@ -561,5 +561,66 @@
     "viewCount_other": "{{count}} views",
     "views": "Views for all projects",
     "customiseIn": "Customise board in {{projectName}}"
+  },
+  "accounts": {
+    "title": "Accounts",
+    "description": "Connect the accounts your calendars, contacts and files are in. Nothing is sent to any of them until you connect one, and you can remove one at any time.",
+    "list": "Connected accounts",
+    "connect": "Connect an account…",
+    "chooseProvider": "Account to connect",
+    "cancel": "Cancel",
+    "provider": {
+      "google": "Google",
+      "microsoft": "Microsoft 365 or Outlook.com",
+      "icloud": "iCloud",
+      "caldav": "Other calendar server",
+      "dropbox": "Dropbox"
+    },
+    "capability": {
+      "calendar.read": "Calendars",
+      "calendar.write": "Time blocks in your calendar",
+      "contacts.read": "Contacts",
+      "files.pick": "File links",
+      "tasks.sync": "My tasks"
+    },
+    "signInHint": {
+      "google": "Your browser opens to sign in to Google. {{brand}} asks to read: {{gives}}.",
+      "microsoft": "Your browser opens to sign in to Microsoft. {{brand}} asks to read: {{gives}}.",
+      "dropbox": "Your browser opens to sign in to Dropbox. {{brand}} asks to read: {{gives}}."
+    },
+    "signIn": "Sign in…",
+    "finishInBrowser": "Finish signing in in your browser, then come back here.",
+    "registrationPolicy": "Signing in uses your organisation's app registration.",
+    "needsRegistration": "{{brand}} isn't registered with this provider yet. If your organisation has its own app registration for {{brand}}, enter its client ID to sign in with it.",
+    "clientId": "Client ID",
+    "clientIdHint": {
+      "google": "From Google Cloud › APIs & Services › Credentials, a Desktop app client.",
+      "microsoft": "The Application (client) ID of a Microsoft Entra app that allows public client flows, with http://localhost as a redirect address.",
+      "dropbox": "The App key of a Dropbox app that uses PKCE."
+    },
+    "clientSecret": "Client secret",
+    "clientSecretHint": "Google gives Desktop app clients one. It is stored encrypted.",
+    "saveRegistration": "Save",
+    "icloudHint": "Apple has no sign-in for other apps. Make an app-specific password at account.apple.com › Sign-In and Security, and enter it here with your Apple ID. {{brand}} reads your iCloud calendars and contacts with it.",
+    "caldavHint": "For Fastmail, Nextcloud, Synology and other CalDAV and CardDAV servers. Your provider's help pages give the address.",
+    "server": "Server address",
+    "serverHint": "Such as https://dav.example.com",
+    "username": "User name",
+    "appleId": "Apple ID",
+    "appPassword": "App password",
+    "appPasswordHint": "Many providers ask for an app password rather than your normal one. It is stored encrypted and never shown again.",
+    "appPasswordHintIcloud": "An app-specific password, not your Apple ID password. It is stored encrypted and never shown again.",
+    "connectAccount": "Connect",
+    "connected": "Connected {{label}}",
+    "needsReconnect": "Sign in again",
+    "signInAgain": "Sign in again…",
+    "remove": "Remove",
+    "removeLabel": "Remove {{label}}",
+    "removeTitle": "Remove {{label}}?",
+    "removeBody": "{{brand}} stops reading from this account and forgets how to sign in to it. Calendars and contacts it brought in stop updating.",
+    "unnamed": "Account",
+    "browserTitle": "{{brand}}",
+    "browserDone": "You're signed in. You can close this tab and go back to {{brand}}.",
+    "browserFailed": "Signing in didn't finish. Close this tab and try again in {{brand}}."
   }
 }

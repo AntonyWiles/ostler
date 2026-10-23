@@ -71,6 +71,9 @@ import { mcpStdioLaunch } from './mcp-stdio'
 import { registerDiagnosticsHandlers } from '../ipc/diagnostics-handlers'
 import { registerBackupHandlers } from '../ipc/backup-handlers'
 import { registerSharingHandlers } from '../ipc/sharing-handlers'
+import { registerAccountHandlers } from '../ipc/account-handlers'
+import { ConnectedAccountsService } from '../services/accounts/connected-accounts-service'
+import { openExternalUrl } from './security'
 import { SyncService } from '../services/sync/sync-service'
 import { registerProjectCareHandlers } from '../ipc/project-care-handlers'
 import { registerUpdateHandlers } from '../ipc/update-handlers'
@@ -235,6 +238,7 @@ let aiPlanningService!: AIPlanningService
 let projectAiSettingsService!: ProjectAiSettingsService
 let libraryService!: LibraryService
 let syncService: SyncService | null = null
+let accountsService: ConnectedAccountsService | null = null
 let libraryTextPass: LibraryTextPass | null = null
 let libraryTextPassTimer: ReturnType<typeof setTimeout> | null = null
 /** Start-up is over this long after the first screen: then the Library's files are read (N4.5). */
@@ -892,6 +896,7 @@ async function stopServices(): Promise<void> {
   changeHistory.close()
   daysOffService.close()
   calendarLinkSchedule?.stop()
+  accountsService?.close()
   outsideCalendarService.close()
   libraryService.close()
   database.close()
@@ -1220,6 +1225,7 @@ function registerHandlers(): void {
       getMainWindow: dialogParent
     })
   }
+  if (accountsService) registerAccountHandlers(accountsService)
   registerUpdateHandlers(updateService)
   registerCodeWorkspaceHandlers({
     assertWorkspaceRoot: assertCodeWorkspaceRoot,
@@ -1882,6 +1888,16 @@ export async function createAppServices(dir: string): Promise<AppServices> {
     today: todayIsoDate(),
     ...ownWorkingDays()
   }))
+  // Connected accounts (docs/plans/integrations/overview.md, phase 0): tokens
+  // sealed with Windows' protection, every call host-pinned through net.fetch.
+  accountsService = new ConnectedAccountsService(databasePath, {
+    fetch: (url, init) => net.fetch(url, init),
+    userAgent: BRAND.fullName,
+    openBrowser: openExternalUrl,
+    seal: encryptApiKey,
+    open: decryptApiKey,
+    onChanged: () => sendToRenderer(IPC_CHANNELS.ON_ACCOUNTS_CHANGE, null)
+  })
   outsideCalendarService = new OutsideCalendarService(databasePath, {
     readFile: readCalendarFile,
     // A calendar link is a secret (N3.3b): encrypted, never kept in plain text.

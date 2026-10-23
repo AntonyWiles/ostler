@@ -103,6 +103,14 @@ import type {
 import type { OstlerNotification, RendererConfig, RendererConfigUpdate } from './config-types'
 import type { BackupCopyStatus, BackupEntry } from './backup-types'
 import type { JoinShareResult, ShareState } from './sharing-types'
+import type {
+  AccountAppInput,
+  AccountCapability,
+  AccountProvider,
+  AccountProviderInfo,
+  ConnectAccountInput,
+  ConnectedAccount
+} from './account-types'
 import type { RestartToUpdateMode, UpdateState } from './update-types'
 import type { GettingStarted, GettingStartedActivity } from '../getting-started'
 import type { ProjectReport, ReportRange, RoundComparison } from './report-types'
@@ -1002,6 +1010,14 @@ export const IPC_CHANNELS = {
   LEAVE_SHARE: 'ostler:leave-share',
   SYNC_SHARE_NOW: 'ostler:sync-share-now',
   REMOVE_SHARE_MEMBER: 'ostler:remove-share-member',
+  LIST_ACCOUNTS: 'ostler:list-accounts',
+  LIST_ACCOUNT_PROVIDERS: 'ostler:list-account-providers',
+  CONNECT_ACCOUNT: 'ostler:connect-account',
+  ADD_ACCOUNT_CAPABILITIES: 'ostler:add-account-capabilities',
+  DISCONNECT_ACCOUNT: 'ostler:disconnect-account',
+  SET_ACCOUNT_APP: 'ostler:set-account-app',
+  REMOVE_ACCOUNT_APP: 'ostler:remove-account-app',
+  ON_ACCOUNTS_CHANGE: 'ostler:on-accounts-change',
 
   // Code workspace (embedded file browser/editor/command runner)
   CODE_LIST_DIRECTORY: 'ostler:code-list-directory',
@@ -2812,6 +2828,21 @@ export interface OstlerAPI {
    * They keep what they already had.
    */
   removeShareMember(projectId: string, memberId: string): Promise<Result<ShareState | null>>
+
+  // --- Connected accounts ---
+  listAccounts(): Promise<Result<ConnectedAccount[]>>
+  listAccountProviders(): Promise<Result<AccountProviderInfo[]>>
+  /** OAuth opens the system browser; CalDAV checks the server and password. */
+  connectAccount(input: ConnectAccountInput): Promise<Result<ConnectedAccount>>
+  /** Signs in again asking for more (writing back, tasks). */
+  addAccountCapabilities(
+    id: string,
+    capabilities: AccountCapability[]
+  ): Promise<Result<ConnectedAccount>>
+  disconnectAccount(id: string): Promise<Result<void>>
+  setAccountApp(input: AccountAppInput): Promise<Result<AccountProviderInfo[]>>
+  removeAccountApp(provider: AccountProvider): Promise<Result<AccountProviderInfo[]>>
+  onAccountsChange(callback: () => void): () => void
 
   // --- Code workspace ---
   listCodeDirectory(

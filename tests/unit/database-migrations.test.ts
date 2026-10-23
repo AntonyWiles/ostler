@@ -12,12 +12,14 @@ import {
 } from '../../electron/services/database/migrations'
 
 const EXPECTED_TABLES = [
+  'account_apps',
   'agent_runs',
   'ai_conversations',
   'billings',
   'change_history_entries',
   'change_history_rows',
   'commit_link_scans',
+  'connected_accounts',
   'contacts',
   'costs',
   'days_off',
@@ -1410,9 +1412,31 @@ describe('migrateOstlerDatabase', () => {
     }
   })
 
+  it('adds connected accounts and app registrations (integrations phase 0)', async () => {
+    await migrate()
+    expect(LATEST_SCHEMA_VERSION).toBe(63)
+    const db = new Database(dbPath)
+    try {
+      const insert = db.prepare(
+        `INSERT INTO connected_accounts (id, provider, label, secret, status, created_at, updated_at)
+         VALUES (?, ?, 'ann@example.com', 'sealed', ?, 1, 1)`
+      )
+      expect(() => insert.run('a1', 'yahoo', 'connected')).toThrow(/CHECK constraint failed/)
+      expect(() => insert.run('a1', 'google', 'broken')).toThrow(/CHECK constraint failed/)
+      expect(() => insert.run('a1', 'google', 'connected')).not.toThrow()
+      const app = db.prepare(
+        "INSERT INTO account_apps (provider, client_id, updated_at) VALUES (?, 'id', 1)"
+      )
+      expect(() => app.run('caldav')).toThrow(/CHECK constraint failed/)
+      expect(() => app.run('microsoft')).not.toThrow()
+    } finally {
+      db.close()
+    }
+  })
+
   it('adds encryption keys, key generations and removed members (S7d)', async () => {
     await migrate()
-    expect(LATEST_SCHEMA_VERSION).toBe(62)
+    expect(LATEST_SCHEMA_VERSION).toBeGreaterThanOrEqual(62)
     const db = new Database(dbPath)
     try {
       const columns = (table: string) =>

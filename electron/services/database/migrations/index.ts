@@ -66,6 +66,7 @@ import { sync } from './0059-sync'
 import { syncKeys } from './0060-sync-keys'
 import { syncRecords } from './0061-sync-records'
 import { syncKeyRotation } from './0062-sync-key-rotation'
+import { connectedAccounts } from './0063-connected-accounts'
 
 export type { Migration } from './types'
 export { backupTimestamp } from '../backup-timestamp'
@@ -133,7 +134,8 @@ export const MIGRATIONS: readonly Migration[] = [
   sync,
   syncKeys,
   syncRecords,
-  syncKeyRotation
+  syncKeyRotation,
+  connectedAccounts
 ]
 
 /** The schema version this build writes. */

@@ -1049,6 +1049,14 @@ const api: OstlerAPI = {
   syncShareNow: (projectId) => ipcRenderer.invoke(IPC_CHANNELS.SYNC_SHARE_NOW, projectId),
   removeShareMember: (projectId, memberId) =>
     ipcRenderer.invoke(IPC_CHANNELS.REMOVE_SHARE_MEMBER, projectId, memberId),
+  listAccounts: () => ipcRenderer.invoke(IPC_CHANNELS.LIST_ACCOUNTS),
+  listAccountProviders: () => ipcRenderer.invoke(IPC_CHANNELS.LIST_ACCOUNT_PROVIDERS),
+  connectAccount: (input) => ipcRenderer.invoke(IPC_CHANNELS.CONNECT_ACCOUNT, input),
+  addAccountCapabilities: (id, capabilities) =>
+    ipcRenderer.invoke(IPC_CHANNELS.ADD_ACCOUNT_CAPABILITIES, id, capabilities),
+  disconnectAccount: (id) => ipcRenderer.invoke(IPC_CHANNELS.DISCONNECT_ACCOUNT, id),
+  setAccountApp: (input) => ipcRenderer.invoke(IPC_CHANNELS.SET_ACCOUNT_APP, input),
+  removeAccountApp: (provider) => ipcRenderer.invoke(IPC_CHANNELS.REMOVE_ACCOUNT_APP, provider),
 
   // --- Code workspace ---
   listCodeDirectory: (projectId, rootPath, relativePath) =>
@@ -1129,6 +1137,7 @@ const api: OstlerAPI = {
     subscribe<AIStreamChunk>(IPC_CHANNELS.ON_AI_STREAM_CHUNK, callback),
   onProjectStateChange: (callback) =>
     subscribe<ProjectStateUpdate>(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, callback),
+  onAccountsChange: (callback) => subscribe<null>(IPC_CHANNELS.ON_ACCOUNTS_CHANGE, () => callback()),
   onNotification: (callback) =>
     subscribe<OstlerNotification>(IPC_CHANNELS.ON_NOTIFICATION, callback),
   onCodeCommandOutput: (callback) =>
