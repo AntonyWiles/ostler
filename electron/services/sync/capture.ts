@@ -1,0 +1,144 @@
+/*
+ * Captures every write to a shared project into `sync_outbox`, so the changes
+ * can be written to the shared folder (docs/plans/integrations/shared-folder-sync.md,
+ * "Capture"). It records any writer, not only the person's steps: the person,
+ * the automation API, agents, rules and imports all go through the same
+ * triggers. Changes applied from another PC are not captured again: they run
+ * inside `withSyncApplying`, which turns the capture off.
+ *
+ * Like undo history (change-history/recorder.ts) the triggers are TEMP and made
+ * again on each connection that attaches, so they are never part of the schema.
+ * A project with no `sync_shares` row records nothing.
+ */
+import type Database from 'better-sqlite3'
+import { HybridClock } from '@shared/sync/clock'
+import { openChangeContext } from '../change-history/context'
+import {
+  NOW_MS,
+  quote,
+  rowImage,
+  rowKey,
+  tableShape,
+  type TableShape
+} from '../change-history/recorder'
+import { SYNCED_TABLES, type SyncedTable } from './synced-tables'
+
+/** Nesting depth of `withSyncApplying`; capture is off while it is above zero. */
+let applying = 0
+
+const attached = new WeakSet<Database.Database>()
+
+/** One clock per device id, shared by every connection in this process. */
+const clocks = new Map<string, HybridClock>()
+
+/** Runs `fn` while applying changes from another PC: nothing it writes is captured. Nests. */
+export function withSyncApplying<T>(fn: () => T): T {
+  applying += 1
+  try {
+    return fn()
+  } finally {
+    applying -= 1
+  }
+}
+
+/** Attaches the sync capture triggers to this connection (once; a no-op without `sync_shares`). */
+export function attachSyncCapture(db: Database.Database): void {
+  if (attached.has(db)) return
+  const hasShares = db
+    .prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'sync_shares'")
+    .get()
+  if (!hasShares) return
+  attached.add(db)
+
+  const devices = db.prepare('SELECT DISTINCT device_id FROM sync_shares').all() as {
+    device_id: string
+  }[]
+  for (const { device_id } of devices) seedClock(db, device_id)
+
+  db.function('ostler_sync_applying', { deterministic: false }, () => (applying > 0 ? 1 : 0))
+  db.function('ostler_sync_actor', { deterministic: false }, () =>
+    openChangeContext() ? 'human' : 'system'
+  )
+  db.function('ostler_sync_stamp', { deterministic: false }, (device: unknown) => {
+    if (typeof device !== 'string') return null
+    return clockFor(device).tick()
+  })
+
+  for (const table of Object.keys(SYNCED_TABLES)) {
+    const shape = tableShape(db, table)
+    if (!shape) continue
+    db.exec(triggersFor(shape, SYNCED_TABLES[table]))
+  }
+}
+
+/**
+ * Seeds this device's clock from the latest stamp already stored for it, when no clock exists yet.
+ * Runs at attach time, never inside a trigger: a user function must not query the connection running it.
+ */
+function seedClock(db: Database.Database, device: string): void {
+  if (clocks.has(device)) return
+  const pattern = `%-${device}`
+  const outbox = db
+    .prepare('SELECT MAX(stamp) AS stamp FROM sync_outbox WHERE stamp LIKE ?')
+    .get(pattern) as { stamp: string | null }
+  const fields = db
+    .prepare('SELECT MAX(stamp) AS stamp FROM sync_field_stamps WHERE stamp LIKE ?')
+    .get(pattern) as { stamp: string | null }
+  const last = [outbox.stamp, fields.stamp].reduce<string | null>(
+    (largest, stamp) => (stamp !== null && (largest === null || stamp > largest) ? stamp : largest),
+    null
+  )
+  clocks.set(device, new HybridClock(device, Date.now, last))
+}
+
+/** The stored clock for this device; creates a fresh one (no query) when none was seeded. */
+function clockFor(device: string): HybridClock {
+  let clock = clocks.get(device)
+  if (!clock) {
+    clock = new HybridClock(device, Date.now, null)
+    clocks.set(device, clock)
+  }
+  return clock
+}
+
+function triggersFor(shape: TableShape, entry: SyncedTable): string {
+  const { table, columns } = shape
+  const key = entry.keyColumns ?? shape.keyColumns
+  const link = entry.project
+  // The project a row belongs to, read from the row itself (or from its parent row).
+  const scope = (prefix: 'OLD.' | 'NEW.'): string =>
+    'column' in link
+      ? `${prefix}${quote(link.column)}`
+      : `(SELECT project_id FROM ${quote(link.via.table)} WHERE id = ${prefix}${quote(link.via.column)})`
+  const shared = (prefix: 'OLD.' | 'NEW.') =>
+    `${scope(prefix)} IN (SELECT project_id FROM sync_shares)`
+  const device = (prefix: 'OLD.' | 'NEW.') =>
+    `(SELECT device_id FROM sync_shares WHERE project_id = ${scope(prefix)})`
+  const keep = (prefix: 'OLD.' | 'NEW.') =>
+    entry.skipRow ? ` AND NOT (${entry.skipRow.replace(/\bROW\./g, prefix)})` : ''
+  const outbox = (prefix: 'OLD.' | 'NEW.', op: 'upsert' | 'delete', columnsSql: string) =>
+    `INSERT INTO sync_outbox (project_id, table_name, row_key, op, columns, stamp, actor_kind, actor_person_id, created_at)
+     VALUES (${scope(prefix)}, '${table}', ${rowKey(key, prefix)}, '${op}', ${columnsSql},
+       ostler_sync_stamp(${device(prefix)}), ostler_sync_actor(), NULL, ${NOW_MS});`
+  // The columns that changed, as a JSON object of their new values.
+  const changed = `(SELECT json_group_object(k, v) FROM (${columns
+    .map(
+      (column) =>
+        `SELECT '${column}' AS k, NEW.${quote(column)} AS v WHERE OLD.${quote(column)} IS NOT NEW.${quote(column)}`
+    )
+    .join(' UNION ALL ')}))`
+  const anyChange = `(${columns.map((column) => `OLD.${quote(column)} IS NOT NEW.${quote(column)}`).join(' OR ')})`
+  const name = (suffix: string) => quote(`ostler_sync_${table}_${suffix}`)
+  return `
+    CREATE TEMP TRIGGER IF NOT EXISTS ${name('insert')} AFTER INSERT ON main.${quote(table)}
+    WHEN NOT ostler_sync_applying() AND ${shared('NEW.')}${keep('NEW.')} BEGIN ${outbox('NEW.', 'upsert', rowImage(columns, 'NEW.'))} END;
+    CREATE TEMP TRIGGER IF NOT EXISTS ${name('update')} AFTER UPDATE ON main.${quote(table)}
+    WHEN NOT ostler_sync_applying() AND ${shared('NEW.')} AND ${rowKey(key, 'OLD.')} IS ${rowKey(key, 'NEW.')}
+      AND ${anyChange}${keep('NEW.')} BEGIN ${outbox('NEW.', 'upsert', changed)} END;
+    CREATE TEMP TRIGGER IF NOT EXISTS ${name('rekey')} AFTER UPDATE ON main.${quote(table)}
+    WHEN NOT ostler_sync_applying() AND ${shared('NEW.')} AND ${rowKey(key, 'OLD.')} IS NOT ${rowKey(key, 'NEW.')}${keep('NEW.')}
+      BEGIN ${outbox('OLD.', 'delete', "'{}'")} ${outbox('NEW.', 'upsert', rowImage(columns, 'NEW.'))} END;
+    CREATE TEMP TRIGGER IF NOT EXISTS ${name('delete')} AFTER DELETE ON main.${quote(table)}
+    WHEN NOT ostler_sync_applying() AND ${shared('OLD.')}${keep('OLD.')} BEGIN ${outbox('OLD.', 'delete', "'{}'")} END;
+  `
+}

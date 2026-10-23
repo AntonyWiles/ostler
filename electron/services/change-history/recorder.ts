@@ -1,6 +1,7 @@
 import type Database from 'better-sqlite3'
 import { openChangeContext } from './context'
 import { BOOKKEEPING_COLUMNS, TRACKED_TABLES } from './tables'
+import { attachSyncCapture } from '../sync/capture'
 
 /** A tracked table's columns as they are now, and the ones that identify a row. */
 export interface TableShape {
@@ -38,7 +39,7 @@ export function rowKey(keyColumns: readonly string[], prefix: string): string {
   return `json_array(${keyColumns.map((column) => `${prefix}${quote(column)}`).join(', ')})`
 }
 
-const NOW_MS = "CAST(ROUND((julianday('now') - 2440587.5) * 86400000) AS INTEGER)"
+export const NOW_MS = "CAST(ROUND((julianday('now') - 2440587.5) * 86400000) AS INTEGER)"
 
 const attached = new WeakSet<Database.Database>()
 
@@ -54,6 +55,7 @@ const attached = new WeakSet<Database.Database>()
  * never fail for want of the functions.
  */
 export function attachChangeRecorder(db: Database.Database): void {
+  attachSyncCapture(db)
   if (attached.has(db)) return
   const hasHistory = db
     .prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'change_history_rows'")
