@@ -200,4 +200,18 @@ describe('event-database.ts', () => {
     const statsAfter = db.getStats()
     expect(statsAfter.watchEventCount).toBe(1)
   })
+
+  it('reports the sync service the database folder is inside', async () => {
+    const syncRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-test-sync-'))
+    const dropboxDir = path.join(syncRoot, 'Dropbox')
+    fs.mkdirSync(dropboxDir)
+    const syncedDb = new EventDatabase(await createMigratedDatabase(dropboxDir))
+    try {
+      expect(syncedDb.getStats().syncedBy).toBe('Dropbox')
+      expect(db.getStats().syncedBy).toBeNull()
+    } finally {
+      syncedDb.close()
+      fs.rmSync(syncRoot, { recursive: true, force: true })
+    }
+  })
 })

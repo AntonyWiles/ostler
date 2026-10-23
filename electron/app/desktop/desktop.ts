@@ -2,7 +2,6 @@ import {
   app,
   globalShortcut,
   Menu,
-  nativeTheme,
   screen,
   Tray,
   type BrowserWindow,
@@ -14,8 +13,6 @@ import {
   badgeText,
   EMPTY_MENU_CONTEXT,
   IPC_CHANNELS,
-  TITLE_BAR_HEIGHT,
-  TITLE_BAR_OVERLAY,
   type AppCommand,
   type MenuContext,
   type NavigateRequest,
@@ -25,7 +22,6 @@ import {
 import { isAiConfigured } from '@shared/ai-configured'
 import { normalizeZoomLevel, stepZoomLevel, type ZoomStep } from '@shared/zoom'
 import { appLog } from '../logging'
-import { resolvedTheme } from '../appearance'
 import { USER_DATA_ARGUMENT } from '../data-dir'
 import { focusWindow } from '../window'
 import { offScreen, showDesktopNotification } from '../off-screen'
@@ -34,6 +30,7 @@ import { SnipController } from './snip'
 import { captureDisplays, hideForSnip, openSnipOverlays, snipImageFromPng } from './snip-electron'
 import { buildMenuTemplate, toElectronTemplate } from './app-menu'
 import { appIconPath, badgeImage } from './icons'
+import { watchWindowState } from './window-controls'
 import { buildJumpList, recentProjects, STOP_TIMER_ARGUMENT } from './jump-list'
 import { buildTrayMenu, PAUSE_REMINDERS_MS, trayTooltip, type TrayAction } from './tray-menu'
 import { CountdownWatch, type CountdownEntry } from './countdowns'
@@ -167,11 +164,9 @@ export class DesktopIntegration {
     this.customTitleBar = !this.deps.getConfig().desktop.nativeTitleBar
     const icon = appIconPath()
     if (!this.customTitleBar) return { icon, titleBarStyle: 'default' }
-    return {
-      icon,
-      titleBarStyle: 'hidden',
-      titleBarOverlay: { ...TITLE_BAR_OVERLAY[resolvedTheme()], height: TITLE_BAR_HEIGHT }
-    }
+    // No overlay: the title bar draws its own Minimise, Maximise and Close
+    // (`WindowControls`); the window keeps its resize edges and shadow.
+    return { icon, titleBarStyle: 'hidden' }
   }
 
   get usesCustomTitleBar(): boolean {
@@ -192,27 +187,22 @@ export class DesktopIntegration {
     })
     // The saved zoom, on every load: Chromium does not keep it across restarts.
     win.webContents.on('did-finish-load', () => this.applyZoom())
-    nativeTheme.on('updated', () => this.paintTitleBar())
+    watchWindowState(win)
     this.refreshBadge()
     this.refreshProgress()
   }
 
   /**
-   * A pop-out window (N5.8a): the saved zoom on every load, and its title bar
-   * repainted with the theme, as the main window's are. The taskbar badge,
-   * progress and flash stay on the main window.
+   * A pop-out window (N5.8a): the saved zoom on every load, and its title
+   * bar's Maximise button kept in step, as the main window's are. The taskbar
+   * badge, progress and flash stay on the main window.
    */
   attachPopOut(win: BrowserWindow): void {
     win.webContents.on('did-finish-load', () => {
       if (win.isDestroyed()) return
       win.webContents.setZoomLevel(normalizeZoomLevel(this.deps.getConfig().ui.zoom))
     })
-    const paint = () => {
-      if (!this.customTitleBar || win.isDestroyed()) return
-      win.setTitleBarOverlay({ ...TITLE_BAR_OVERLAY[resolvedTheme()], height: TITLE_BAR_HEIGHT })
-    }
-    nativeTheme.on('updated', paint)
-    win.on('closed', () => nativeTheme.off('updated', paint))
+    watchWindowState(win)
   }
 
   // ─── Menu and renderer context ─────────────────────────────────────────────
@@ -334,14 +324,6 @@ export class DesktopIntegration {
     if (this.window && !this.window.isDestroyed()) focusWindow(this.window)
   }
 
-  // ─── Title bar ─────────────────────────────────────────────────────────────
-
-  private paintTitleBar(): void {
-    const win = this.window
-    if (!this.customTitleBar || !win || win.isDestroyed()) return
-    win.setTitleBarOverlay({ ...TITLE_BAR_OVERLAY[resolvedTheme()], height: TITLE_BAR_HEIGHT })
-  }
-
   // ─── Taskbar ───────────────────────────────────────────────────────────────
 
   /** The Inbox changed: the badge and the tray's count. */
@@ -454,7 +436,6 @@ export class DesktopIntegration {
     this.installMenu()
     // The language may have changed: the jump list's words too (P11.1).
     this.refreshJumpList()
-    this.paintTitleBar()
     this.applyConfig()
   }
 
@@ -642,3 +623,4 @@ export class DesktopIntegration {
     this.destroyTray()
   }
 }
+

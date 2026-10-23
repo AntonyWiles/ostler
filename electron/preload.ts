@@ -20,7 +20,8 @@ import type {
   AppCommand,
   UpdateState,
   LocaleInfo,
-  FocusChange
+  FocusChange,
+  WindowState
 } from '@shared/ostler-api'
 import type { TryRun } from '@shared/try-it'
 
@@ -982,6 +983,8 @@ const api: OstlerAPI = {
   setMenuContext: (context) => ipcRenderer.invoke(IPC_CHANNELS.SET_MENU_CONTEXT, context),
   popupAppMenu: (position) => ipcRenderer.invoke(IPC_CHANNELS.POPUP_APP_MENU, position),
   getWindowChrome: () => ipcRenderer.invoke(IPC_CHANNELS.GET_WINDOW_CHROME),
+  windowControl: (control) => ipcRenderer.invoke(IPC_CHANNELS.WINDOW_CONTROL, control),
+  getWindowState: () => ipcRenderer.invoke(IPC_CHANNELS.GET_WINDOW_STATE),
   editsFlushed: (requestId) => ipcRenderer.invoke(IPC_CHANNELS.EDITS_FLUSHED, requestId),
   openInNewWindow: (route, closeOldest) =>
     ipcRenderer.invoke(IPC_CHANNELS.POP_OUT_OPEN, route, closeOldest === true),
@@ -1130,6 +1133,7 @@ const api: OstlerAPI = {
   onLocaleChanged: (callback) => subscribe<LocaleInfo>(IPC_CHANNELS.ON_LOCALE_CHANGED, callback),
   onNavigate: (callback) => subscribe<NavigateRequest>(IPC_CHANNELS.ON_NAVIGATE, callback),
   onAppCommand: (callback) => subscribe<AppCommand>(IPC_CHANNELS.ON_APP_COMMAND, callback),
+  onWindowState: (callback) => subscribe<WindowState>(IPC_CHANNELS.ON_WINDOW_STATE, callback),
   onFlushEdits: (callback) => subscribe<number>(IPC_CHANNELS.ON_FLUSH_EDITS, callback),
   onOpenInMainWindow: (callback) =>
     subscribe<string>(IPC_CHANNELS.ON_OPEN_IN_MAIN_WINDOW, callback),

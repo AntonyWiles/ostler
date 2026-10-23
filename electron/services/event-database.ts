@@ -1,5 +1,6 @@
 import Database from 'better-sqlite3'
 import * as fs from 'fs'
+import * as path from 'path'
 import {
   WatchEvent,
   EventQuery,
@@ -15,6 +16,7 @@ import { HarnessRepository, type HarnessEventRecord } from './database/harness-r
 import { WatchEventRepository } from './database/watch-event-repository'
 import { GitEventRepository } from './database/git-event-repository'
 import { AgentRunRepository } from './database/agent-run-repository'
+import { syncedService } from './backup-second-place'
 
 type HarnessEventRow = HarnessEventRecord
 
@@ -250,7 +252,8 @@ export class EventDatabase {
         gitEventCount: gitCount,
         harnessEventCount: harnessCount,
         conversationCount: conversationsCount,
-        oldestEvent: oldestEvent === Infinity ? null : oldestEvent
+        oldestEvent: oldestEvent === Infinity ? null : oldestEvent,
+        syncedBy: syncedService(path.dirname(this.dbPath))
       }
     } catch (error) {
       console.error('Failed to get database stats:', error)
@@ -260,7 +263,8 @@ export class EventDatabase {
         gitEventCount: 0,
         harnessEventCount: 0,
         conversationCount: 0,
-        oldestEvent: null
+        oldestEvent: null,
+        syncedBy: null
       }
     }
   }

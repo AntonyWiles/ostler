@@ -263,7 +263,11 @@
     "skipContent": "Skip to content"
   },
   "titleBar": {
-    "menu": "Menu"
+    "menu": "Menu",
+    "minimize": "Minimise",
+    "maximize": "Maximise",
+    "restore": "Restore",
+    "close": "Close"
   },
   "sidebar": {
     "sidebar": "Sidebar",

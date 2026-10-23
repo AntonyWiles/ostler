@@ -262,7 +262,7 @@ import type {
 } from './home-types'
 import type { Briefing, BriefingWriteUp } from './briefing-types'
 import type { ActivityPage, ActivityQuery, PlanningComment } from './activity-types'
-import type { AppCommand, MenuContext } from './desktop-types'
+import type { AppCommand, MenuContext, WindowControl, WindowState } from './desktop-types'
 import type { SnipOverlayPicture, SnipPreview, SnipSelection } from '../snip'
 import type { PictureBytes } from '../markup'
 import type {
@@ -1051,6 +1051,9 @@ export const IPC_CHANNELS = {
   SET_MENU_CONTEXT: 'ostler:set-menu-context',
   POPUP_APP_MENU: 'ostler:popup-app-menu',
   GET_WINDOW_CHROME: 'ostler:get-window-chrome',
+  WINDOW_CONTROL: 'ostler:window-control',
+  GET_WINDOW_STATE: 'ostler:get-window-state',
+  ON_WINDOW_STATE: 'ostler:on-window-state',
   EDITS_FLUSHED: 'ostler:edits-flushed',
 
   // Pop out a view (N5.8a)
@@ -2660,6 +2663,10 @@ export interface OstlerAPI {
   popupAppMenu(position: { x: number; y: number }): Promise<Result<void>>
   /** Whether this window draws its own title bar (the setting applies when the window opens). */
   getWindowChrome(): Promise<Result<{ customTitleBar: boolean }>>
+  /** The custom title bar's buttons: minimise, maximise or restore, or close this window. */
+  windowControl(control: WindowControl): Promise<Result<void>>
+  /** Whether this window is maximised or full screen: the Maximise button's icon. */
+  getWindowState(): Promise<Result<WindowState>>
   /** The window has saved the edits main asked for with `onFlushEdits` (R1.5). */
   editsFlushed(requestId: number): Promise<Result<void>>
 
@@ -2884,6 +2891,8 @@ export interface OstlerAPI {
   onNavigate(callback: (request: NavigateRequest) => void): () => void
   /** A command from the application menu, the title bar's menu button or the tray (P8.2). */
   onAppCommand(callback: (command: AppCommand) => void): () => void
+  /** This window was maximised, restored, or went in or out of full screen. */
+  onWindowState(callback: (state: WindowState) => void): () => void
   /** Updating moved on: checking, downloading, ready to restart (P10.1). */
   onUpdateState(callback: (state: UpdateState) => void): () => void
   /** A time entry or the timer changed, from any surface (R2.3). */

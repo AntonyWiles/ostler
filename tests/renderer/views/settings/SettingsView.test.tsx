@@ -66,7 +66,8 @@ function install(overrides: Parameters<typeof installOstlerApi>[0] = {}) {
         gitEventCount: 2,
         harnessEventCount: 0,
         conversationCount: 1,
-        oldestEvent: null
+        oldestEvent: null,
+        syncedBy: null
       }
     }),
     listBackups: async () => ({ ok: true, value: [] }),
@@ -343,6 +344,35 @@ describe('SettingsView', () => {
     await heading('Data')
     expect(await screen.findByText('4 kB')).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Backups' })).toBeInTheDocument()
+  })
+
+  it('Data warns when the data folder is in a synced folder, and keeps the database size', async () => {
+    install({
+      getDatabaseStats: async () => ({
+        ok: true,
+        value: {
+          sizeBytes: 4096,
+          watchEventCount: 0,
+          gitEventCount: 0,
+          harnessEventCount: 0,
+          conversationCount: 0,
+          oldestEvent: null,
+          syncedBy: 'Dropbox'
+        }
+      })
+    })
+    renderSettings('data')
+    await heading('Data')
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('Dropbox')
+    expect(screen.getByText('Database size')).toBeInTheDocument()
+  })
+
+  it('Data shows no synced-folder warning when the data folder is not synced', async () => {
+    renderSettings('data')
+    await heading('Data')
+    await screen.findByText('4 kB')
+    expect(screen.queryByRole('alert')).toBeNull()
   })
 
   it('Advanced saves a number when the field loses focus', async () => {

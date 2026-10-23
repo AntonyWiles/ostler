@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 import { useState } from 'react'
 import { fireEvent, render, screen } from '@testing-library/react'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { Drawer } from '@renderer/ui'
+import { findTarget } from '@renderer/tips/targets'
 
 const KEY = 'ostler.drawer-width.task'
 
@@ -129,6 +130,19 @@ describe('Drawer', () => {
     fireEvent.keyDown(handle, { key: 'Home' })
     expect(handle).toHaveAttribute('aria-valuenow', '320')
     expect(window.localStorage.getItem(KEY)).toBe('320')
+  })
+
+  it('gives the resize tip a target it can point at: the separator, not its hidden grip', () => {
+    // jsdom lays nothing out: every element counts as on screen.
+    const rects = vi
+      .spyOn(Element.prototype, 'getClientRects')
+      .mockReturnValue([{}] as unknown as DOMRectList)
+    render(<Harness />)
+    openDrawer()
+    expect(findTarget('[data-tour="drawer-resize"]')).toBe(
+      screen.getByRole('separator', { name: 'Resize panel' })
+    )
+    rects.mockRestore()
   })
 
   it('opens at the remembered width', () => {

@@ -61,6 +61,8 @@ export async function launchForAudit(options: {
   viewport?: { width: number; height: number }
   /** Settings beside the theme and density, such as Show my progress. */
   ui?: Partial<OstlerConfig['ui']>
+  /** Settings › General › Windows, such as background mode. */
+  desktop?: Partial<OstlerConfig['desktop']>
   /** Windows' languages and regional format, pinned so money and dates read the same everywhere. */
   locale?: string
 }): Promise<A11yApp> {
@@ -81,6 +83,7 @@ export async function launchForAudit(options: {
           lastSeenVersion: options.fresh ? '' : APP_VERSION,
           ...options.ui
         },
+        desktop: { ...DEFAULT_CONFIG.desktop, ...options.desktop },
         harness: { ...DEFAULT_CONFIG.harness, enabled: options.agents ?? false, port: harnessPort },
         automationApi: {
           ...DEFAULT_CONFIG.automationApi,
