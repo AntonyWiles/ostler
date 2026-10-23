@@ -2,6 +2,7 @@ import de from './de'
 import en from './en'
 import es from './es'
 import ja from './ja'
+import ptBR from './pt-BR'
 import zhHans from './zh-Hans'
 
 /**
@@ -19,6 +20,7 @@ export const BUNDLED_LOCALES: Readonly<Record<string, LocaleResources>> = {
   de,
   es,
   ja,
+  'pt-BR': ptBR,
   'zh-Hans': zhHans
 }
 
