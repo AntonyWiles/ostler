@@ -79,6 +79,12 @@ const EXPECTED_TABLES = [
   'session_transcripts',
   'shopping_items',
   'status_updates',
+  'sync_applied',
+  'sync_field_stamps',
+  'sync_members',
+  'sync_outbox',
+  'sync_pending',
+  'sync_shares',
   'task_commit_links',
   'task_contacts',
   'task_plans',
@@ -1355,6 +1361,44 @@ describe('migrateOstlerDatabase', () => {
       expect(() =>
         db.prepare("UPDATE planning_field_values SET filled_by = 'agent'").run()
       ).toThrow()
+    } finally {
+      db.close()
+    }
+  })
+
+  it('creates the sync tables and indexes, and accepts only upsert or delete as an outbox op (S2)', async () => {
+    await migrate()
+    expect(LATEST_SCHEMA_VERSION).toBe(59)
+    const db = new Database(dbPath)
+    try {
+      const tables = db
+        .prepare(
+          "SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'sync_%' ORDER BY name"
+        )
+        .all()
+      expect(tables).toEqual([
+        { name: 'sync_applied' },
+        { name: 'sync_field_stamps' },
+        { name: 'sync_members' },
+        { name: 'sync_outbox' },
+        { name: 'sync_pending' },
+        { name: 'sync_shares' }
+      ])
+      const indexes = db
+        .prepare(
+          "SELECT name FROM sqlite_master WHERE type = 'index' AND name LIKE 'idx_sync_%' ORDER BY name"
+        )
+        .all()
+      expect(indexes).toEqual([
+        { name: 'idx_sync_outbox_project' },
+        { name: 'idx_sync_pending_waiting' }
+      ])
+
+      const insert = db.prepare(
+        "INSERT INTO sync_outbox (project_id, table_name, row_key, op, columns, stamp, actor_kind, created_at) VALUES ('p1', 'planning_work_items', 't1', ?, '{}', 's1', 'human', 1)"
+      )
+      expect(() => insert.run('update')).toThrow(/CHECK constraint failed/)
+      expect(() => insert.run('upsert')).not.toThrow()
     } finally {
       db.close()
     }
