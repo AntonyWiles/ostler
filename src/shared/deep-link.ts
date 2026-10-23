@@ -113,7 +113,45 @@ export function deepLinkFor(request: NavigateRequest, scheme: string): string {
       return `${scheme}://${request.kind}/${request.projectId}/${request.id}`
     case 'personal-goal':
       return `${scheme}://goal/${request.id}`
+    // A join link carries an invite, which never goes into a notification: the nearest is the Inbox.
+    case 'join-share':
+      return `${scheme}://inbox`
   }
+}
+
+/** The start of every invite (`electron/services/sync/sharing.ts`). */
+export const INVITE_PREFIX = 'ostler-invite:1:'
+
+/** Longest invite a join link can carry (its payload), and the longest a pasted invite may be. */
+export const MAX_INVITE_LENGTH = 4096
+
+export type JoinLinkResult = { ok: true; invite: string } | { ok: false; reason: string }
+
+/**
+ * Reads a join link (people and devices, prompt 07): `<scheme>://join/<payload>`, where the
+ * payload is an invite's base64url part. An invite is longer than the other links, so
+ * it has its own parser. It only gives the invite back; it never reads its JSON, and
+ * the caller never joins from a link by itself.
+ */
+export function parseJoinLink(raw: unknown, scheme: string): JoinLinkResult {
+  if (typeof raw !== 'string') return { ok: false, reason: 'not text' }
+  const prefix = `${scheme}://`
+  if (raw.slice(0, prefix.length).toLowerCase() !== prefix.toLowerCase()) {
+    return { ok: false, reason: 'another scheme' }
+  }
+  const rest = raw.slice(prefix.length)
+  if (!rest.startsWith('join/')) return { ok: false, reason: 'not a join link' }
+  // Windows may add a trailing slash when it passes the link on.
+  const payload = rest.slice('join/'.length).replace(/\/$/, '')
+  if (payload.length === 0) return { ok: false, reason: 'empty' }
+  if (payload.length > MAX_INVITE_LENGTH) return { ok: false, reason: 'too long' }
+  if (!/^[A-Za-z0-9_-]+$/.test(payload)) return { ok: false, reason: 'unexpected characters' }
+  return { ok: true, invite: INVITE_PREFIX + payload }
+}
+
+/** The join link for an invite (the inverse of `parseJoinLink`). */
+export function joinLinkFor(invite: string, scheme: string): string {
+  return `${scheme}://join/${invite.slice(INVITE_PREFIX.length)}`
 }
 
 /** The first argument that looks like a link for `scheme` (Windows passes it as an argument). */

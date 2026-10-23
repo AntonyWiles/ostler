@@ -402,6 +402,11 @@ export type NavigateRequest =
   | { kind: 'milestone' | 'decision' | 'library'; projectId: string; id: string }
   /** A goal of one's own (N5.6b) in the Goals view: its countdown in the tray and jump list. */
   | { kind: 'personal-goal'; id: string }
+  /**
+   * A join link (prompt 07): the Join dialog opens filled in. The invite stays in main
+   * under `inviteId`; the renderer never sees its text.
+   */
+  | { kind: 'join-share'; inviteId: string }
 
 // ─── Weekly review (N1.5, N13) ──────────────────────────────────────────────
 

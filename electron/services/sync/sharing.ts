@@ -22,6 +22,7 @@
 import { randomUUID } from 'node:crypto'
 import type Database from 'better-sqlite3'
 import { newDeviceId } from '@shared/sync/clock'
+import { INVITE_PREFIX } from '@shared/deep-link'
 import { withSyncApplying } from './capture'
 import { newProjectKey } from './change-file'
 import {
@@ -61,7 +62,6 @@ import {
 } from './roles'
 
 export const SHARE_FORMAT_VERSION = 1
-const INVITE_PREFIX = 'ostler-invite:1:'
 const MEMBER_PATTERN = /^members\/([A-Za-z0-9-]+)\.ostlermember$/
 
 export interface Invite {
@@ -507,11 +507,27 @@ function serverLocationFits(location: unknown): location is string {
 export async function readShareFile(
   transport: SyncTransport
 ): Promise<{ shareId: string; projectId: string }> {
-  let parsed: unknown
+  let text: string
   try {
-    parsed = JSON.parse((await transport.read('share.json')).toString('utf8'))
+    text = (await transport.read('share.json')).toString('utf8')
   } catch {
     throw new SharingError('not-a-share-folder')
+  }
+  const share = shareFileFrom(text)
+  if (!share) throw new SharingError('not-a-share-folder')
+  return share
+}
+
+/**
+ * The ids in a `share.json`'s text, or null when it is not one. Shared by reading a
+ * folder here and finding one on this PC (`share-folder-finder.ts`).
+ */
+export function shareFileFrom(text: string): { shareId: string; projectId: string } | null {
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(text)
+  } catch {
+    return null
   }
   const { formatVersion, shareId, projectId } = (parsed ?? {}) as Record<string, unknown>
   if (
@@ -519,7 +535,7 @@ export async function readShareFile(
     typeof shareId !== 'string' ||
     typeof projectId !== 'string'
   ) {
-    throw new SharingError('not-a-share-folder')
+    return null
   }
   return { shareId, projectId }
 }

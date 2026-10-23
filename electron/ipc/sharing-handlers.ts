@@ -1,13 +1,22 @@
 import { dialog, type BrowserWindow } from 'electron'
 import { copyText } from '../app/clipboard'
+import { forgetJoinInvite, peekJoinInvite } from '../app/join-links'
+import * as fs from 'node:fs'
 import * as path from 'path'
-import { IPC_CHANNELS, type JoinShareResult } from '@shared/ostler-api'
+import { BRAND } from '@shared/brand'
+import { isEntityId, joinLinkFor, MAX_INVITE_LENGTH } from '@shared/deep-link'
+import { IPC_CHANNELS, type JoinShareResult, type ShareInviteForm } from '@shared/ostler-api'
 import { t } from '@shared/i18n'
 import { isRefusal } from '@shared/refusal'
 import type { ConfigStore } from '../config-store'
 import { RemoveMemberError } from '../services/sync/rotation'
 import { PersonLinkError } from '../services/sync/person-links'
 import { parseInvite, SharingError } from '../services/sync/sharing'
+import {
+  findShareFolder,
+  JOIN_FOLDER_LIMITS,
+  syncedRoots
+} from '../services/sync/share-folder-finder'
 import type { SyncService } from '../services/sync/sync-service'
 import type { SyncServerSettings } from '../services/sync/sync-server-settings'
 import { SyncServerError } from '../services/sync/http-transport'
@@ -36,6 +45,15 @@ export function registerSharingHandlers({
   dataDir,
   getMainWindow
 }: SharingHandlerDependencies): void {
+  // The data folder is this PC's own; sharing through it would mix the two.
+  const assertOutsideDataFolder = (folder: string): string => {
+    const relative = path.relative(path.resolve(dataDir).toLowerCase(), folder.toLowerCase())
+    if (relative === '' || (!relative.startsWith('..') && !path.isAbsolute(relative))) {
+      throw new Error(t('errors:sharing.insideDataFolder'))
+    }
+    return folder
+  }
+
   const chooseFolder = async (title: string): Promise<string | null> => {
     const options: Electron.OpenDialogOptions = {
       title,
@@ -47,14 +65,63 @@ export function registerSharingHandlers({
       : await dialog.showOpenDialog(options)
     const chosen = choice.filePaths[0]
     if (choice.canceled || !chosen) return null
-    const folder = path.resolve(chosen)
-    // The data folder is this PC's own; sharing through it would mix the two.
-    const relative = path.relative(path.resolve(dataDir).toLowerCase(), folder.toLowerCase())
-    if (relative === '' || (!relative.startsWith('..') && !path.isAbsolute(relative))) {
-      throw new Error(t('errors:sharing.insideDataFolder'))
-    }
-    return folder
+    return assertOutsideDataFolder(path.resolve(chosen))
   }
+
+  /**
+   * The invite a join call means: a pasted invite, or the one a join link left here
+   * (`pendingId`, an id, which no invite is).
+   */
+  const inviteFrom = (value: unknown): { invite: string; pendingId: string | null } => {
+    if (typeof value !== 'string') throw new Error(t('errors:sharing.not-an-invite'))
+    if (isEntityId(value)) {
+      const invite = peekJoinInvite(value)
+      if (!invite) throw new Error(t('errors:sharing.joinLinkExpired'))
+      return { invite, pendingId: value }
+    }
+    if (value.length > MAX_INVITE_LENGTH) throw new Error(t('errors:sharing.not-an-invite'))
+    return { invite: value, pendingId: null }
+  }
+
+  /** The folder the invite's project is in, found on this PC. Null when it is not there (yet). */
+  const findJoinFolder = async (shareId: string): Promise<string | null> => {
+    const folder = await findShareFolder(shareId, syncedRoots(process.env, fs), {
+      ...JOIN_FOLDER_LIMITS,
+      fs
+    })
+    return folder ? assertOutsideDataFolder(folder) : null
+  }
+
+  /** Joins a project into `folder` and lists it. */
+  const joinInto = async (
+    invite: string,
+    folder: string,
+    pendingId: string | null
+  ): Promise<JoinShareResult> => {
+    const joined = await syncService.join(invite, folder).catch(refuse)
+    if (pendingId) forgetJoinInvite(pendingId)
+    const existing = configStore.getProjects().find((project) => project.id === joined.projectId)
+    if (existing) return { projectId: existing.id, name: existing.name }
+    // A joined project has no folder here (D4); one can be linked later in its settings.
+    const project = configStore.registerProject({
+      id: joined.projectId,
+      name: joined.project?.name ?? t('errors:sharing.sharedProjectName'),
+      folder: null,
+      color: joined.project?.color,
+      notes: joined.project?.notes,
+      tags: joined.project?.tags,
+      taskPrefix: joined.project?.taskPrefix
+    })
+    return { projectId: project.id, name: project.name }
+  }
+
+  /** The message a person sends with an invite: the steps and the join link (prompt 07). */
+  const inviteMessage = (projectName: string, invite: string): string =>
+    t('projects:projectSharing.inviteMessage', {
+      project: projectName,
+      link: joinLinkFor(invite, BRAND.urlScheme),
+      invite
+    })
 
   const refuse = (error: unknown): never => {
     if (error instanceof SharingError) throw new Error(t(`errors:sharing.${error.reason}`))
@@ -104,49 +171,59 @@ export function registerSharingHandlers({
     return syncService.stateOf(projectId)
   })
 
-  handleIpc(IPC_CHANNELS.COPY_SHARE_INVITE, (_event, projectId: string, role?: unknown) => {
-    let invite: string | null
+  handleIpc(
+    IPC_CHANNELS.COPY_SHARE_INVITE,
+    (_event, projectId: string, role?: unknown, form?: unknown) => {
+      const project = requireProject(projectId)
+      let invite: string | null
+      try {
+        invite = syncService.invite(projectId, role === 'viewer' ? 'viewer' : 'editor')
+      } catch (error) {
+        return refuse(error)
+      }
+      if (!invite) throw new Error(t('errors:sharing.notShared'))
+      const shareForm: ShareInviteForm = form === 'invite' ? 'invite' : 'message'
+      copyText(shareForm === 'invite' ? invite : inviteMessage(project.name, invite))
+    }
+  )
+
+  /** Where an invite's project is kept, if the invite says (a sync server space). */
+  const inviteLocation = (invite: string): { shareId: string; location?: string } => {
+    let parsed: ReturnType<typeof parseInvite>
     try {
-      invite = syncService.invite(projectId, role === 'viewer' ? 'viewer' : 'editor')
+      parsed = parseInvite(invite)
     } catch (error) {
       return refuse(error)
     }
-    if (!invite) throw new Error(t('errors:sharing.notShared'))
-    copyText(invite)
-  })
+    if (parsed.location && !syncServer?.canOpen(parsed.location)) {
+      throw new Error(t('errors:sharing.no-sync-server'))
+    }
+    return { shareId: parsed.shareId, location: parsed.location }
+  }
 
+  // Finds the shared folder by itself (prompt 07). Not on this PC yet: `waiting`, and the
+  // Join step tries again; the person can choose the folder instead.
   handleIpc(
     IPC_CHANNELS.JOIN_SHARE,
-    async (_event, invite: string): Promise<JoinShareResult | null> => {
-      if (typeof invite !== 'string' || invite.length > 4096) {
-        throw new Error(t('errors:sharing.not-an-invite'))
-      }
-      // An invite to a project on the sync server says where it is: no folder to choose.
-      let location: string | undefined
-      try {
-        location = parseInvite(invite).location
-      } catch (error) {
-        refuse(error)
-      }
-      if (location && !syncServer?.canOpen(location)) {
-        throw new Error(t('errors:sharing.no-sync-server'))
-      }
+    async (_event, value: unknown): Promise<JoinShareResult | null> => {
+      const { invite, pendingId } = inviteFrom(value)
+      const { shareId, location } = inviteLocation(invite)
+      // An invite to a project on the sync server says where it is: no folder to find.
+      if (location) return joinInto(invite, location, pendingId)
+      const folder = await findJoinFolder(shareId)
+      if (!folder) return { waiting: true }
+      return joinInto(invite, folder, pendingId)
+    }
+  )
+
+  handleIpc(
+    IPC_CHANNELS.JOIN_SHARE_CHOOSE_FOLDER,
+    async (_event, value: unknown): Promise<JoinShareResult | null> => {
+      const { invite, pendingId } = inviteFrom(value)
+      const { location } = inviteLocation(invite)
       const folder = location ?? (await chooseFolder(t('errors:sharing.chooseJoinFolder')))
       if (!folder) return null
-      const joined = await syncService.join(invite, folder).catch(refuse)
-      const existing = configStore.getProjects().find((project) => project.id === joined.projectId)
-      if (existing) return { projectId: existing.id, name: existing.name }
-      // A joined project has no folder here (D4); one can be linked later in its settings.
-      const project = configStore.registerProject({
-        id: joined.projectId,
-        name: joined.project?.name ?? t('errors:sharing.sharedProjectName'),
-        folder: null,
-        color: joined.project?.color,
-        notes: joined.project?.notes,
-        tags: joined.project?.tags,
-        taskPrefix: joined.project?.taskPrefix
-      })
-      return { projectId: project.id, name: project.name }
+      return joinInto(invite, folder, pendingId)
     }
   )
 

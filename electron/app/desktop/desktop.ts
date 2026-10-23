@@ -8,7 +8,8 @@ import {
   type BrowserWindowConstructorOptions
 } from 'electron'
 import { BRAND } from '@shared/brand'
-import { deepLinkFor, findDeepLinkArgument, parseDeepLink } from '@shared/deep-link'
+import { deepLinkFor, findDeepLinkArgument, parseDeepLink, parseJoinLink } from '@shared/deep-link'
+import { rememberJoinInvite } from '../join-links'
 import {
   badgeText,
   EMPTY_MENU_CONTEXT,
@@ -288,6 +289,17 @@ export class DesktopIntegration {
 
   /** Opens a deep link, if it is one Ostler accepts; anything else is logged and ignored. */
   openLink(raw: string): void {
+    // A join link opens the Join step filled in; it never joins by itself (prompt 07).
+    // Its text is not logged: it carries the invite.
+    const join = parseJoinLink(raw, BRAND.urlScheme)
+    if (join.ok) {
+      this.navigate({ kind: 'join-share', inviteId: rememberJoinInvite(join.invite) })
+      return
+    }
+    if (join.reason !== 'another scheme' && join.reason !== 'not a join link') {
+      appLog.warn(`Ignored a join link (${join.reason})`)
+      return
+    }
     const viewIds = this.context.viewIds
     const parsed = parseDeepLink(raw, BRAND.urlScheme, (view) =>
       // Before the renderer has said which views exist, a view link waits to be checked there.
@@ -623,4 +635,3 @@ export class DesktopIntegration {
     this.destroyTray()
   }
 }
-

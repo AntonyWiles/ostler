@@ -113,20 +113,29 @@ function baseName(folderPath: string): string {
   )
 }
 
+/** How often a join looks again for a shared folder that is not on this PC yet. */
+const FOLDER_CHECK_MS = 15_000
+
 export function NewProjectWizard({
   onClose,
   onCreated,
-  onOpen
+  onOpen,
+  joinInviteId
 }: {
   onClose: () => void
   /** Called once the project is registered, while the success step is showing. */
   onCreated: (project: RendererProject) => void | Promise<void>
   /** The success step's primary action. */
   onOpen: (project: RendererProject) => void
+  /** An invite a join link left in main (prompt 07): the Join step opens filled in with it. */
+  joinInviteId?: string
 }) {
   const { projects } = useOstler()
   const [step, setStep] = useState<Step>('start')
   const [start, setStart] = useState<Start>('blank')
+  // The invite a join is waiting on: its shared folder is not on this PC yet.
+  const [waitingFor, setWaitingFor] = useState<string | null>(null)
+  const joiningRef = useRef(false)
   const [templates, setTemplates] = useState<ProjectTemplateSummary[]>([])
   const [templateId, setTemplateId] = useState<string | null>(null)
   const [place, setPlace] = useState<Place>('ostler')
@@ -240,7 +249,7 @@ export function NewProjectWizard({
     (place === 'new' && folderName.trim().length > 0 && check !== null && check.problem === null)
   const stepReady =
     step === 'start' && start === 'join'
-      ? invite.trim().length > 0
+      ? invite.trim().length > 0 || joinInviteId !== undefined
       : step === 'place'
         ? placeReady
         : step === 'details'
@@ -267,35 +276,74 @@ export function NewProjectWizard({
     return null
   }
 
+  // A join link opens this step filled in (prompt 07); it never joins by itself.
+  useEffect(() => {
+    if (!joinInviteId) return
+    setStart('join')
+    setStep('start')
+    setError(null)
+  }, [joinInviteId])
+
+  // A shared project: main finds its folder on this PC and joins it. Until the folder is
+  // there, the join is `waiting`, and the step looks again every FOLDER_CHECK_MS.
+  const joinFrom = async (value: string, choose: boolean) => {
+    joiningRef.current = true
+    const joined = choose
+      ? await window.ostlerAPI.joinShareChooseFolder(value)
+      : await window.ostlerAPI.joinShare(value)
+    joiningRef.current = false
+    if (!joined.ok) {
+      setBusy(false)
+      setWaitingFor(null)
+      setError(joined.error)
+      return
+    }
+    // Cancelled: keep waiting for the folder, if the join was already waiting on it.
+    if (joined.value === null) {
+      setBusy(false)
+      return
+    }
+    if ('waiting' in joined.value) {
+      setBusy(false)
+      setWaitingFor(value)
+      return
+    }
+    setWaitingFor(null)
+    const { projectId } = joined.value
+    const list = await window.ostlerAPI.getProjects()
+    const project = list.ok ? list.value.find((entry) => entry.id === projectId) : undefined
+    setBusy(false)
+    if (!project) {
+      setError(t('projects:newProjectWizard.joinedProjectMissing'))
+      return
+    }
+    setResult({
+      project,
+      createdFiles: [],
+      gitInitialized: false,
+      committed: false,
+      warnings: []
+    })
+    setStep('done')
+    await onCreated(project)
+  }
+
+  const joinFromRef = useRef(joinFrom)
+  joinFromRef.current = joinFrom
+
+  useEffect(() => {
+    if (waitingFor === null) return
+    const timer = setInterval(() => {
+      if (!joiningRef.current) void joinFromRef.current(waitingFor, false)
+    }, FOLDER_CHECK_MS)
+    return () => clearInterval(timer)
+  }, [waitingFor])
+
   const create = async () => {
     setBusy(true)
     setError(null)
-    // A shared project: main asks for the synced folder, adds the project and loads it.
     if (start === 'join') {
-      const joined = await window.ostlerAPI.joinShare(invite.trim())
-      if (!joined.ok || joined.value === null) {
-        setBusy(false)
-        if (!joined.ok) setError(joined.error)
-        return
-      }
-      const list = await window.ostlerAPI.getProjects()
-      const project = list.ok
-        ? list.value.find((entry) => entry.id === joined.value?.projectId)
-        : undefined
-      setBusy(false)
-      if (!project) {
-        setError(t('projects:newProjectWizard.joinedProjectMissing'))
-        return
-      }
-      setResult({
-        project,
-        createdFiles: [],
-        gitInitialized: false,
-        committed: false,
-        warnings: []
-      })
-      setStep('done')
-      await onCreated(project)
+      await joinFrom(joinInviteId ?? invite.trim(), false)
       return
     }
     // Both demo projects come together, in Ostler only; the simple one opens.
@@ -460,7 +508,7 @@ export function NewProjectWizard({
           </RadioGroup>
         )}
 
-        {step === 'start' && start === 'join' && (
+        {step === 'start' && start === 'join' && joinInviteId === undefined && (
           <TextArea
             label={t('projects:newProjectWizard.invite')}
             hint={t('projects:newProjectWizard.inviteHint')}
@@ -469,6 +517,26 @@ export function NewProjectWizard({
             spellCheck={false}
             onChange={(event) => setInvite(event.target.value)}
           />
+        )}
+        {step === 'start' && start === 'join' && joinInviteId !== undefined && (
+          <p>{t('projects:newProjectWizard.joinFromLink')}</p>
+        )}
+        {step === 'start' && start === 'join' && busy && (
+          <p>{t('projects:newProjectWizard.lookingForFolder')}</p>
+        )}
+        {step === 'start' && start === 'join' && waitingFor !== null && !busy && (
+          <>
+            <p>{t('projects:newProjectWizard.folderNotFound')}</p>
+            <Button
+              onClick={() => {
+                setBusy(true)
+                setError(null)
+                void joinFrom(waitingFor, true)
+              }}
+            >
+              {t('projects:newProjectWizard.chooseFolderMyself')}
+            </Button>
+          </>
         )}
 
         {step === 'template' && (

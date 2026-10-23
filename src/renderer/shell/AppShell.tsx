@@ -156,6 +156,7 @@ function Shell() {
   const collapsed = narrow ? !openWhileNarrow : collapsedSetting
   const [paletteOpen, setPaletteOpen] = useState(false)
   const [creatingProject, setCreatingProject] = useState(false)
+  const [joinInviteId, setJoinInviteId] = useState<string | undefined>(undefined)
 
   const toggleSidebar = () => {
     if (narrow) {
@@ -219,6 +220,11 @@ function Shell() {
           case 'personal-goal':
             navigate(goalsPath(request.id))
             return
+          // A join link: the Join step opens filled in (prompt 07).
+          case 'join-share':
+            setJoinInviteId(request.inviteId)
+            setCreatingProject(true)
+            return
         }
       }),
     [navigate, quickAdd]
@@ -276,12 +282,17 @@ function Shell() {
       {importer.dialog}
       {creatingProject && (
         <NewProjectWizard
-          onClose={() => setCreatingProject(false)}
+          onClose={() => {
+            setCreatingProject(false)
+            setJoinInviteId(undefined)
+          }}
           onCreated={() => void refreshProjects()}
           onOpen={(project) => {
             setCreatingProject(false)
+            setJoinInviteId(undefined)
             navigate(projectPath(project.id))
           }}
+          joinInviteId={joinInviteId}
         />
       )}
     </div>

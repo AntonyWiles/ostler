@@ -106,6 +106,7 @@ import type {
   JoinShareResult,
   PersonLinkCandidate,
   SetSyncServerInput,
+  ShareInviteForm,
   ShareRole,
   ShareState,
   SyncServerState
@@ -1024,6 +1025,7 @@ export const IPC_CHANNELS = {
   SHARE_PROJECT: 'ostler:share-project',
   COPY_SHARE_INVITE: 'ostler:copy-share-invite',
   JOIN_SHARE: 'ostler:join-share',
+  JOIN_SHARE_CHOOSE_FOLDER: 'ostler:join-share-choose-folder',
   LEAVE_SHARE: 'ostler:leave-share',
   SYNC_SHARE_NOW: 'ostler:sync-share-now',
   REMOVE_SHARE_MEMBER: 'ostler:remove-share-member',
@@ -2859,14 +2861,23 @@ export interface OstlerAPI {
   shareProjectOnServer(projectId: string): Promise<Result<ShareState>>
   /**
    * Puts the project's invite on the clipboard, giving the joiner `role` (an Editor
-   * by default). Only an Owner may. The invite never comes back to the renderer.
+   * by default). Only an Owner may. `form` picks the message with its link (the
+   * default) or the bare invite. The invite never comes back to the renderer.
    */
-  copyShareInvite(projectId: string, role?: ShareRole): Promise<Result<void>>
+  copyShareInvite(
+    projectId: string,
+    role?: ShareRole,
+    form?: ShareInviteForm
+  ): Promise<Result<void>>
   /**
-   * Joins a shared project from a pasted invite: asks for the synced folder on
-   * this PC, adds the project to the list and loads it. Null when the person cancels.
+   * Joins a shared project from a pasted invite, or from the invite a join link
+   * left in main (`inviteId`): finds the shared folder on this PC by itself, adds the
+   * project to the list and loads it. `waiting` when the folder is not here yet; null
+   * when the person cancels.
    */
   joinShare(invite: string): Promise<Result<JoinShareResult | null>>
+  /** Joins the same way, but asks the person to choose the folder (the old dialog). */
+  joinShareChooseFolder(invite: string): Promise<Result<JoinShareResult | null>>
   /** Stops sharing the project on this PC; it stays here with everything it has. */
   leaveShare(projectId: string): Promise<Result<void>>
   /** Sends and reads the project's changes now. */

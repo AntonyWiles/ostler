@@ -68,11 +68,18 @@ export interface PersonLinkCandidate {
   candidateName: string
 }
 
-/** What joining a shared project made: the project now in the list. */
-export interface JoinShareResult {
-  projectId: string
-  name: string
-}
+/**
+ * What joining a shared project made: the project now in the list, or `waiting`
+ * when the shared folder is not on this PC yet (the Join step keeps looking).
+ */
+export type JoinShareResult = { projectId: string; name: string } | { waiting: true }
+
+/**
+ * What COPY_SHARE_INVITE puts on the clipboard: `message` is the invite with the
+ * link and the steps for the person who receives it (the default); `invite` is
+ * only the bare invite, for pasting straight into Ostler.
+ */
+export type ShareInviteForm = 'message' | 'invite'
 
 /**
  * The sync server (integrations phase 7): where projects can be shared in

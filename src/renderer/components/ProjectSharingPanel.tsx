@@ -108,9 +108,19 @@ export function ProjectSharingPanel({ project }: { project: RendererProject }) {
     })
   }
 
-  const copyInvite = async () => {
-    const done = await run('invite', () => window.ostlerAPI.copyShareInvite(project.id, inviteRole))
-    if (done) toast({ title: t('projects:projectSharing.inviteCopied'), tone: 'success' })
+  const copyInvite = async (form: 'message' | 'invite') => {
+    const done = await run(`invite-${form}`, () =>
+      window.ostlerAPI.copyShareInvite(project.id, inviteRole, form)
+    )
+    if (done)
+      toast({
+        title: t(
+          form === 'message'
+            ? 'projects:projectSharing.inviteCopied'
+            : 'projects:projectSharing.inviteTextCopied'
+        ),
+        tone: 'success'
+      })
   }
 
   const changeRole = async (member: ShareMember, role: ShareRole) => {
@@ -282,11 +292,19 @@ export function ProjectSharingPanel({ project }: { project: RendererProject }) {
                   ]}
                 />
                 <Button
-                  loading={busy === 'invite'}
+                  loading={busy === 'invite-message'}
                   disabled={busy !== null}
-                  onClick={() => void copyInvite()}
+                  onClick={() => void copyInvite('message')}
                 >
                   {t('projects:projectSharing.copyInvite')}
+                </Button>
+                <Button
+                  variant="ghost"
+                  loading={busy === 'invite-invite'}
+                  disabled={busy !== null}
+                  onClick={() => void copyInvite('invite')}
+                >
+                  {t('projects:projectSharing.copyInviteTextOnly')}
                 </Button>
               </>
             }

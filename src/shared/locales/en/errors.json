@@ -808,6 +808,7 @@
     "readOnly": "You can view this project but not change it. Ask an owner if you need to edit it.",
     "invalidRole": "Choose Owner, Editor or Viewer.",
     "sharedProjectName": "Shared project",
+    "joinLinkExpired": "That join link has expired. Open the link again, or paste the invite in New project › Join a shared project.",
     "already-shared": "This project is already shared.",
     "not-an-invite": "That isn't an {{brand}} invite. Copy the whole invite and paste it again.",
     "wrong-folder": "This folder is for a different shared project. Choose the folder the invite belongs to.",
