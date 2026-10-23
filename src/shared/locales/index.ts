@@ -1,4 +1,5 @@
 import en from './en'
+import ja from './ja'
 
 /**
  * The bundled languages (P11.1): one folder per language under
@@ -11,7 +12,8 @@ import en from './en'
 export type LocaleResources = Record<string, object>
 
 export const BUNDLED_LOCALES: Readonly<Record<string, LocaleResources>> = {
-  en
+  en,
+  ja
 }
 
 /** The namespaces, from English, which has every one. */

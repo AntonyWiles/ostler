@@ -129,11 +129,9 @@ describe('matchBundled', () => {
 
 describe('resolveLocale', () => {
   it('matches Windows: the first preferred language that is bundled, formatted in its region', () => {
-    expect(resolveLocale('system', ['en-NZ'], { pseudo: false })).toEqual({
-      language: 'en',
-      formatLocale: 'en-NZ',
-      languages: ['en']
-    })
+    const locale = resolveLocale('system', ['en-NZ'], { pseudo: false })
+    expect(locale).toMatchObject({ language: 'en', formatLocale: 'en-NZ' })
+    expect(locale.languages).toEqual(bundledLanguages(false))
   })
 
   it('falls back to English when Windows has no bundled language', () => {
