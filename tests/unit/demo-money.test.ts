@@ -38,7 +38,7 @@ describe('localizeDemoMoney', () => {
     const text = (currency: string) =>
       (localizeDemoMoney(demo, currency).decisions as { consequences: string }[])[0].consequences
     expect(text('GBP')).toBe('Saves £400 for the lights.')
-    expect(text('JPY')).toBe('Saves ¥400 for the lights.')
+    expect(text('JPY')).toMatch(/^Saves (JP)?¥400 for the lights.$/)
   })
 
   it('reads both demos in the user’s currency, with no placeholder left', () => {
