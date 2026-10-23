@@ -16,6 +16,7 @@ const EXPECTED_TABLES = [
   'agent_runs',
   'ai_conversations',
   'billings',
+  'calendar_write_target',
   'change_history_entries',
   'change_history_rows',
   'commit_link_scans',
@@ -94,6 +95,7 @@ const EXPECTED_TABLES = [
   'task_commit_links',
   'task_contacts',
   'task_plans',
+  'time_block_events',
   'watch_events',
   'weekly_review_reminders',
   'weekly_reviews'

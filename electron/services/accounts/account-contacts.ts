@@ -7,7 +7,13 @@
  * `ContactsService`. Nothing is ever written to the account.
  */
 import type { ContactPhone } from '@shared/contacts'
-import { readVCards, VCARD_LIMITS, VCardError, type VCardContact, type VCardWords } from '@shared/vcard'
+import {
+  readVCards,
+  VCARD_LIMITS,
+  VCardError,
+  type VCardContact,
+  type VCardWords
+} from '@shared/vcard'
 import type { ConnectedAccountsService } from './connected-accounts-service'
 import { addressBookCards, listAddressBooks } from './dav'
 import { davSend } from './account-calendars'
@@ -46,7 +52,10 @@ function kept(all: VCardContact[], skippedBefore = 0): AccountContactsRead {
   const usable = all.filter((card) => card.name.trim() || card.emails.length > 0)
   return {
     cards: usable.slice(0, VCARD_LIMITS.cards),
-    skipped: skippedBefore + (all.length - usable.length) + Math.max(0, usable.length - VCARD_LIMITS.cards),
+    skipped:
+      skippedBefore +
+      (all.length - usable.length) +
+      Math.max(0, usable.length - VCARD_LIMITS.cards),
     tooManyCards: usable.length > VCARD_LIMITS.cards
   }
 }
@@ -113,10 +122,10 @@ async function googleContacts(
     )
     url.searchParams.set('pageSize', '1000')
     if (pageToken) url.searchParams.set('pageToken', pageToken)
-    const answer = await accounts.callJson<{ connections?: GooglePerson[]; nextPageToken?: string }>(
-      accountId,
-      url.toString()
-    )
+    const answer = await accounts.callJson<{
+      connections?: GooglePerson[]
+      nextPageToken?: string
+    }>(accountId, url.toString())
     for (const person of answer.connections ?? []) {
       all.push(
         card({
@@ -219,10 +228,7 @@ function graphAddress(address: GraphAddress | undefined): string {
     .join(', ')
 }
 
-function phones(
-  entries: { number?: string; type?: string }[],
-  words: VCardWords
-): ContactPhone[] {
+function phones(entries: { number?: string; type?: string }[], words: VCardWords): ContactPhone[] {
   const seen = new Set<string>()
   const out: ContactPhone[] = []
   for (const entry of entries) {
@@ -259,7 +265,8 @@ async function davContacts(
     return kept(result.cards, result.skipped)
   } catch (error) {
     // No card the reader could use: nothing to import.
-    if (error instanceof VCardError) return { cards: [], skipped: texts.length, tooManyCards: false }
+    if (error instanceof VCardError)
+      return { cards: [], skipped: texts.length, tooManyCards: false }
     throw error
   }
 }

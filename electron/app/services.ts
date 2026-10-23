@@ -76,6 +76,7 @@ import { ConnectedAccountsService } from '../services/accounts/connected-account
 import { accountCalendarIcs } from '../services/accounts/account-calendars'
 import { AccountCallError } from '../services/accounts/account-fetch'
 import { WebhookService } from '../services/webhook-service'
+import { TimeBlockMirror } from '../services/accounts/time-block-mirror'
 import { registerWebhookHandlers } from '../ipc/webhook-handlers'
 import { openExternalUrl } from './security'
 import { SyncService } from '../services/sync/sync-service'
@@ -238,6 +239,7 @@ let changeHistory!: ChangeHistoryService
 let daysOffService!: DaysOffService
 let outsideCalendarService!: OutsideCalendarService
 let webhookService: WebhookService | null = null
+let blockMirror: TimeBlockMirror | null = null
 let calendarLinkSchedule: CalendarLinkSchedule | null = null
 let aiPlanningService!: AIPlanningService
 let projectAiSettingsService!: ProjectAiSettingsService
@@ -912,6 +914,7 @@ async function stopServices(): Promise<void> {
   calendarLinkSchedule?.stop()
   accountsService?.close()
   webhookService?.close()
+  blockMirror?.close()
   outsideCalendarService.close()
   libraryService.close()
   database.close()
@@ -1244,7 +1247,8 @@ function registerHandlers(): void {
   if (accountsService) {
     registerAccountHandlers(accountsService, {
       calendars: { service: outsideCalendarService, changed: notifyCalendarsChanged },
-      contacts: () => planningService.contacts
+      contacts: () => planningService.contacts,
+      blockMirror
     })
   }
   registerUpdateHandlers(updateService)
@@ -1617,6 +1621,8 @@ export async function createAppServices(dir: string): Promise<AppServices> {
   planningService.setChangedListener((projectId) => {
     notifyHomeChanged()
     tellOtherWindows(projectId)
+    // A block may have moved: its copy in the chosen calendar follows (integrations phase 6).
+    blockMirror?.schedule()
   })
   // A time entry or the timer changed anywhere: the window, the tray and the jump list (R2.3).
   // Focus (N3.5): a countdown on the one timer, in memory only.
@@ -1929,6 +1935,20 @@ export async function createAppServices(dir: string): Promise<AppServices> {
       configStore.getProjects().find((project) => project.id === projectId)?.name ?? null
   })
   planningService.onTeamEvent((event) => void webhookService?.send(event))
+  // Writing back (integrations phase 6): time blocks copied into one account calendar.
+  if (accountsService) {
+    const accounts = accountsService
+    blockMirror = new TimeBlockMirror(databasePath, {
+      accounts,
+      blocks: (from, to) => timeBlockService.list({ from, to }),
+      today: () => todayIsoDate(),
+      projectName: (projectId) =>
+        configStore.getProjects().find((project) => project.id === projectId)?.name ?? null,
+      changed: notifyCalendarsChanged
+    })
+    // A minute after start, as calendar links are fetched.
+    blockMirror.schedule(60_000)
+  }
   outsideCalendarService = new OutsideCalendarService(databasePath, {
     readFile: readCalendarFile,
     // A calendar link is a secret (N3.3b): encrypted, never kept in plain text.

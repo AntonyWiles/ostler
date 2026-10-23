@@ -72,9 +72,14 @@ describe('account calendars as iCalendar', () => {
   it('merges CalDAV resources, keeping each time zone once', () => {
     const zone = ['BEGIN:VTIMEZONE', 'TZID:Europe/London', 'END:VTIMEZONE']
     const resource = (uid: string) =>
-      ['BEGIN:VCALENDAR', ...zone, 'BEGIN:VEVENT', `UID:${uid}`, 'END:VEVENT', 'END:VCALENDAR'].join(
-        '\r\n'
-      )
+      [
+        'BEGIN:VCALENDAR',
+        ...zone,
+        'BEGIN:VEVENT',
+        `UID:${uid}`,
+        'END:VEVENT',
+        'END:VCALENDAR'
+      ].join('\r\n')
     const merged = mergeCalendars([resource('a'), resource('b')])
     expect(merged.match(/BEGIN:VTIMEZONE/g)).toHaveLength(1)
     expect(merged.match(/BEGIN:VEVENT/g)).toHaveLength(2)
@@ -186,9 +191,7 @@ describe('OutsideCalendarService with account calendars', () => {
     accountCalendarText.mockResolvedValueOnce(ics('Pangolin retro'))
     const fresh = await service.refresh(calendar.id)
     expect(fresh.failure).toBeNull()
-    expect(service.events({ from: '2026-10-21', to: '2026-10-21' })[0].title).toBe(
-      'Pangolin retro'
-    )
+    expect(service.events({ from: '2026-10-21', to: '2026-10-21' })[0].title).toBe('Pangolin retro')
   })
 
   it('adds nothing when the first read fails', async () => {

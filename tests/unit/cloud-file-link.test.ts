@@ -14,9 +14,9 @@ describe('cloud file links (integrations phase 3)', () => {
     expect(cloudFileOf('https://contoso.sharepoint.com/:x:/s/team/EAbc')?.service).toBe(
       'sharepoint'
     )
-    expect(
-      cloudFileOf('https://docs.google.com/document/d/1AbCdEfGhIjKlMnOp/edit')?.service
-    ).toBe('googleDrive')
+    expect(cloudFileOf('https://docs.google.com/document/d/1AbCdEfGhIjKlMnOp/edit')?.service).toBe(
+      'googleDrive'
+    )
     expect(cloudFileOf('https://drive.google.com/drive/my-drive')).toBeNull()
     expect(cloudFileOf('https://www.dropbox.com/scl/fi/abc/plan.pdf?dl=0')?.provider).toBe(
       'dropbox'
@@ -45,8 +45,13 @@ describe('cloud file links (integrations phase 3)', () => {
       `https://graph.microsoft.com/v1.0/shares/u!${Buffer.from(one).toString('base64url')}/driveItem?$select=name,webUrl`
     )
     expect(
-      (await cloudFileName(accounts as never, 'a', 'https://docs.google.com/document/d/1AbCdEfGhIjKlMnOp/edit'))
-        ?.name
+      (
+        await cloudFileName(
+          accounts as never,
+          'a',
+          'https://docs.google.com/document/d/1AbCdEfGhIjKlMnOp/edit'
+        )
+      )?.name
     ).toBe('Budget')
     expect(String(callJson.mock.calls[1][1])).toContain('/drive/v3/files/1AbCdEfGhIjKlMnOp?')
     expect(

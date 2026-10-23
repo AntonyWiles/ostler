@@ -682,5 +682,23 @@
     "lastSent": "Last posted {{when}}",
     "neverSent": "Nothing posted yet",
     "failedLine": "Failed {{when}}: {{reason}}"
+  },
+  "calendarWrite": {
+    "title": "Time blocks in your calendar",
+    "description": "Copy your time blocks as busy events into a calendar, so others see the time is taken.",
+    "into": "Copied into {{name}} ({{account}})",
+    "synced": "updated {{when}}",
+    "notYet": "not copied yet",
+    "failedLine": "failed {{when}}: {{reason}}",
+    "choose": "Choose a calendar…",
+    "change": "Change…",
+    "stop": "Stop",
+    "stopTitle": "Stop copying time blocks?",
+    "stopBody": "The events {{brand}} wrote for your time blocks are deleted from that calendar. Your blocks stay here.",
+    "chooseTitle": "Copy time blocks into a calendar",
+    "chooseDescription": "Blocks from a week ago to 90 days ahead are copied as busy events. Moving or removing a block here changes its event there.",
+    "calendar": "Calendar",
+    "privacy": "Each event holds the task's title and the project's name, nothing else. Change an event there and {{brand}} puts it back as the block says.",
+    "eventText": "Time put aside in {{brand}} for “{{title}}” ({{project}})."
   }
 }

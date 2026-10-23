@@ -74,32 +74,34 @@ describe('contacts from connected accounts (integrations phase 2)', () => {
     const xml = (body: string) => ({ status: 207, headers: {}, text: body })
     const multistatus = (responses: string) =>
       `<?xml version="1.0"?><d:multistatus xmlns:d="DAV:" xmlns:card="urn:ietf:params:xml:ns:carddav" xmlns:cs="http://calendarserver.org/ns/">${responses}</d:multistatus>`
-    const call = vi.fn(async (_id: string, url: string, init: { method?: string; body?: string }) => {
-      const body = init.body ?? ''
-      if (body.includes('current-user-principal'))
+    const call = vi.fn(
+      async (_id: string, url: string, init: { method?: string; body?: string }) => {
+        const body = init.body ?? ''
+        if (body.includes('current-user-principal'))
+          return xml(
+            multistatus(
+              '<d:response><d:href>/</d:href><d:propstat><d:prop><d:current-user-principal><d:href>/p/</d:href></d:current-user-principal></d:prop></d:propstat></d:response>'
+            )
+          )
+        if (body.includes('addressbook-home-set'))
+          return xml(
+            multistatus(
+              '<d:response><d:href>/p/</d:href><d:propstat><d:prop><card:addressbook-home-set><d:href>/books/</d:href></card:addressbook-home-set></d:prop></d:propstat></d:response>'
+            )
+          )
+        if (body.includes('addressbook-query'))
+          return xml(
+            multistatus(
+              '<d:response><d:href>/books/a/1.vcf</d:href><d:propstat><d:prop><d:getetag>"1"</d:getetag><card:address-data>BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Ann Card\r\nEMAIL:ann@card.example\r\nEND:VCARD</card:address-data></d:prop></d:propstat></d:response>'
+            )
+          )
         return xml(
           multistatus(
-            '<d:response><d:href>/</d:href><d:propstat><d:prop><d:current-user-principal><d:href>/p/</d:href></d:current-user-principal></d:prop></d:propstat></d:response>'
+            '<d:response><d:href>/books/a/</d:href><d:propstat><d:prop><d:resourcetype><d:collection/><card:addressbook/></d:resourcetype><d:displayname>Contacts</d:displayname></d:prop></d:propstat></d:response>'
           )
         )
-      if (body.includes('addressbook-home-set'))
-        return xml(
-          multistatus(
-            '<d:response><d:href>/p/</d:href><d:propstat><d:prop><card:addressbook-home-set><d:href>/books/</d:href></card:addressbook-home-set></d:prop></d:propstat></d:response>'
-          )
-        )
-      if (body.includes('addressbook-query'))
-        return xml(
-          multistatus(
-            '<d:response><d:href>/books/a/1.vcf</d:href><d:propstat><d:prop><d:getetag>"1"</d:getetag><card:address-data>BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Ann Card\r\nEMAIL:ann@card.example\r\nEND:VCARD</card:address-data></d:prop></d:propstat></d:response>'
-          )
-        )
-      return xml(
-        multistatus(
-          '<d:response><d:href>/books/a/</d:href><d:propstat><d:prop><d:resourcetype><d:collection/><card:addressbook/></d:resourcetype><d:displayname>Contacts</d:displayname></d:prop></d:propstat></d:response>'
-        )
-      )
-    })
+      }
+    )
     const accounts = {
       get: () => ({ provider: 'caldav' as const }),
       call,

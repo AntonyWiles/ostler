@@ -45,7 +45,10 @@ describe('telling the team (integrations phase 4)', () => {
     expect(webhookUrlFits('discord', 'https://discord.com/api/webhooks/1/abc')).toBe(true)
     expect(webhookUrlFits('discord', 'https://discord.com/channels/1')).toBe(false)
     expect(
-      webhookUrlFits('teams', 'https://prod-12.westus.logic.azure.com:443/workflows/abc/triggers/manual')
+      webhookUrlFits(
+        'teams',
+        'https://prod-12.westus.logic.azure.com:443/workflows/abc/triggers/manual'
+      )
     ).toBe(true)
     expect(webhookUrlFits('teams', 'https://example.webhook.office.com/webhookb2/x')).toBe(false)
     expect(webhookUrlFits('generic', 'https://hook.eu1.make.com/abc')).toBe(true)
@@ -63,7 +66,13 @@ describe('telling the team (integrations phase 4)', () => {
     expect(hook).toMatchObject({ shown: 'hooks.slack.com/…', events: ['statusUpdate'] })
     expect(JSON.stringify(hook)).not.toContain('Pangolin')
     expect(() =>
-      service.add({ projectId: 'p1', kind: 'slack', name: 'x', url: 'https://example.com', events: ['statusUpdate'] })
+      service.add({
+        projectId: 'p1',
+        kind: 'slack',
+        name: 'x',
+        url: 'https://example.com',
+        events: ['statusUpdate']
+      })
     ).toThrow(/hooks\.slack\.com|badUrl/)
     expect(() =>
       service.add({ projectId: 'p1', kind: 'slack', name: 'x', url: SLACK, events: [] })
@@ -86,7 +95,12 @@ describe('telling the team (integrations phase 4)', () => {
       url: discordUrl,
       events: ['statusUpdate']
     })
-    await service.send({ kind: 'statusUpdate', projectId: 'p1', title: 'Status update: On track', text: 'Good week' })
+    await service.send({
+      kind: 'statusUpdate',
+      projectId: 'p1',
+      title: 'Status update: On track',
+      text: 'Good week'
+    })
     expect(fetch).toHaveBeenCalledTimes(1)
     expect(fetch.mock.calls[0][0]).toBe(discordUrl)
     expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({
@@ -96,7 +110,12 @@ describe('telling the team (integrations phase 4)', () => {
     expect(fetch.mock.calls[0][1].redirect).toBe('error')
 
     fetch.mockResolvedValueOnce({ status: 404 })
-    await service.send({ kind: 'milestoneDone', projectId: 'p1', title: 'Milestone done: Beta', text: '' })
+    await service.send({
+      kind: 'milestoneDone',
+      projectId: 'p1',
+      title: 'Milestone done: Beta',
+      text: ''
+    })
     expect(service.list('p1').find((hook) => hook.id === slack.id)).toMatchObject({
       failure: 'refused'
     })
@@ -108,7 +127,12 @@ describe('telling the team (integrations phase 4)', () => {
   })
 
   it('writes a Teams adaptive card and a generic JSON event', () => {
-    const event = { kind: 'reviewWaiting' as const, projectId: 'p1', title: 'Review waiting: Fix login', text: '' }
+    const event = {
+      kind: 'reviewWaiting' as const,
+      projectId: 'p1',
+      title: 'Review waiting: Fix login',
+      text: ''
+    }
     const teams = JSON.parse(webhookBody('teams', event, 'Launch', 0))
     expect(teams.attachments[0].contentType).toBe('application/vnd.microsoft.card.adaptive')
     expect(teams.attachments[0].content.body).toEqual([

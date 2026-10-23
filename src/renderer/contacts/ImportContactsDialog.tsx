@@ -132,7 +132,10 @@ export function ImportContactsDialog({
       {accounts && accounts.length > 1 && (
         <Select
           label={t('views:contacts.importAccount')}
-          options={accounts.map((account) => ({ value: account.id, label: accountName(account, t) }))}
+          options={accounts.map((account) => ({
+            value: account.id,
+            label: accountName(account, t)
+          }))}
           value={accountId ?? ''}
           disabled={saving}
           onChange={(event) => setAccountId(event.target.value)}

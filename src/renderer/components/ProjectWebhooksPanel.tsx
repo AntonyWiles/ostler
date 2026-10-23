@@ -57,7 +57,8 @@ export function ProjectWebhooksPanel({ project }: { project: RendererProject }) 
       return
     }
     await load()
-    if (!result.value.failure) toast({ title: t('settings:webhooks.tested', { name: webhook.name }) })
+    if (!result.value.failure)
+      toast({ title: t('settings:webhooks.tested', { name: webhook.name }) })
   }
 
   const remove = async (webhook: ProjectWebhook) => {

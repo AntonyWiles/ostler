@@ -51,7 +51,9 @@ describe('Project settings › Sharing › Tell the team (integrations phase 4)'
     renderPanel()
     fireEvent.click(await screen.findByRole('button', { name: 'Add a channel…' }))
     const dialog = await screen.findByRole('dialog', { name: 'Add a channel' })
-    expect(within(dialog).getByText(/Post to a channel when a webhook request is received/)).toBeTruthy()
+    expect(
+      within(dialog).getByText(/Post to a channel when a webhook request is received/)
+    ).toBeTruthy()
     fireEvent.change(within(dialog).getByLabelText('Address'), {
       target: { value: 'https://prod-1.westus.logic.azure.com/workflows/x' }
     })

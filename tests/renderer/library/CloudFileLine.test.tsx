@@ -15,7 +15,9 @@ describe('a Library link to a cloud file (integrations phase 3)', () => {
       })
     })
     const onRename = vi.fn()
-    render(<CloudFileLine item={{ id: 'l1', url: URL, title: 'Launch plan' }} onRename={onRename} />)
+    render(
+      <CloudFileLine item={{ id: 'l1', url: URL, title: 'Launch plan' }} onRename={onRename} />
+    )
     expect(await screen.findByText('In OneDrive, now named “Launch plan v2.docx”.')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Use this name' }))
     expect(onRename).toHaveBeenCalledWith('Launch plan v2.docx')

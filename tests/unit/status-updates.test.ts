@@ -61,8 +61,18 @@ describe('status updates (N5.5)', () => {
     planning.updateMilestone(milestone.id, { status: 'complete' })
     planning.updateMilestone(milestone.id, { name: 'Beta 1' })
     expect(events).toEqual([
-      { kind: 'statusUpdate', projectId: P1, title: expect.stringMatching(/At risk|atRisk/), text: 'Supplier late' },
-      { kind: 'milestoneDone', projectId: P1, title: expect.stringMatching(/Beta/), text: 'Ten testers' }
+      {
+        kind: 'statusUpdate',
+        projectId: P1,
+        title: expect.stringMatching(/At risk|atRisk/),
+        text: 'Supplier late'
+      },
+      {
+        kind: 'milestoneDone',
+        projectId: P1,
+        title: expect.stringMatching(/Beta/),
+        text: 'Ten testers'
+      }
     ])
   })
 

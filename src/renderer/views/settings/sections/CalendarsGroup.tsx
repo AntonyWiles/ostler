@@ -12,6 +12,7 @@ import { Badge, Button, Dialog, TextField, useToast } from '../../../ui'
 import { ProjectColorPicker } from '../../../components/ProjectColorPicker'
 import { CalendarLinkDialog } from './CalendarLinkDialog'
 import { AccountCalendarDialog } from './AccountCalendarDialog'
+import { CalendarWriteRow } from './CalendarWriteRow'
 import { useAccountsWith } from '../../../accounts/useAccountsWith'
 import { SettingsGroup, useSettings } from '../settings-form'
 import './CalendarsGroup.css'
@@ -63,6 +64,7 @@ export function CalendarsGroup() {
   const [linkDialog, setLinkDialog] = useState<{ replacing?: OutsideCalendar } | null>(null)
   const [fromAccount, setFromAccount] = useState(false)
   const calendarAccounts = useAccountsWith('calendar.read')
+  const writeAccounts = useAccountsWith('calendar.write')
 
   const changed = async <T,>(result: { ok: true; value: T } | { ok: false; error: string }) => {
     if (!result.ok) {
@@ -256,6 +258,7 @@ export function CalendarsGroup() {
           )}
         </ul>
       )}
+      {writeAccounts.length > 0 && <CalendarWriteRow accounts={writeAccounts} />}
       {linkDialog && (
         <CalendarLinkDialog
           replacing={linkDialog.replacing}

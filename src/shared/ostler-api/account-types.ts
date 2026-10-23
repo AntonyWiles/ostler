@@ -89,3 +89,23 @@ export interface CloudFileRead {
   name: string | null
   failure: AccountFailure | 'noAccount' | null
 }
+
+/**
+ * The calendar time blocks are copied into (integrations phase 6): one
+ * calendar of a connected account that can write calendars.
+ */
+export interface CalendarWriteTarget {
+  accountId: string
+  /** The calendar's name, as the provider gave it when it was chosen. */
+  name: string
+  syncedAt: number | null
+  failedAt: number | null
+  failure: AccountFailure | null
+}
+
+export interface SetCalendarWriteTargetInput {
+  accountId: string
+  /** The provider's id for the calendar, from `listAccountCalendars`. */
+  remoteId: string
+  name: string
+}

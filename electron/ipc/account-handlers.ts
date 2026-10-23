@@ -5,6 +5,7 @@ import {
   type AccountProvider,
   type AddAccountCalendarInput,
   type CloudFileRead,
+  type SetCalendarWriteTargetInput,
   type ConnectAccountInput
 } from '@shared/ostler-api'
 import type { ConnectedAccountsService } from '../services/accounts/connected-accounts-service'
@@ -12,6 +13,7 @@ import { listAccountCalendars } from '../services/accounts/account-calendars'
 import type { OutsideCalendarService } from '../services/outside-calendar-service'
 import { readAccountContacts } from '../services/accounts/account-contacts'
 import { cloudFileName } from '../services/accounts/account-files'
+import type { TimeBlockMirror } from '../services/accounts/time-block-mirror'
 import { cloudFileOf } from '@shared/cloud-file-link'
 import { AccountCallError } from '../services/accounts/account-fetch'
 import type { ContactsService } from '../services/contacts-service'
@@ -41,9 +43,12 @@ export function registerAccountHandlers(
   accounts: ConnectedAccountsService,
   {
     calendars,
-    contacts
+    contacts,
+    blockMirror
   }: {
     calendars: { service: OutsideCalendarService; changed(): void }
+    /** Writing back (phase 6): where time blocks are copied. */
+    blockMirror: TimeBlockMirror | null
     /** Contacts (phase 2): the cards are matched by email, then imported as from a `.vcf`. */
     contacts: () => ContactsService
   }
@@ -77,25 +82,40 @@ export function registerAccountHandlers(
 
   // Cloud file links (phase 3): the name a Library link's file has now. Each
   // account that picks files at that provider is tried until one can read it.
-  handleIpc(IPC_CHANNELS.READ_CLOUD_FILE, async (_event, url: unknown): Promise<CloudFileRead | null> => {
-    const link = typeof url === 'string' ? cloudFileOf(url) : null
-    if (!link || typeof url !== 'string') return null
-    const candidates = accounts
-      .accountsWith('files.pick')
-      .filter((account) => account.provider === link.provider)
-    let failure: CloudFileRead['failure'] = 'noAccount'
-    for (const account of candidates) {
-      try {
-        const file = await cloudFileName(accounts, account.id, url)
-        if (file) return { service: link.service, name: file.name, failure: null }
-        failure = 'server'
-      } catch (error) {
-        if (!(error instanceof AccountCallError)) throw error
-        failure = error.reason
+  handleIpc(
+    IPC_CHANNELS.READ_CLOUD_FILE,
+    async (_event, url: unknown): Promise<CloudFileRead | null> => {
+      const link = typeof url === 'string' ? cloudFileOf(url) : null
+      if (!link || typeof url !== 'string') return null
+      const candidates = accounts
+        .accountsWith('files.pick')
+        .filter((account) => account.provider === link.provider)
+      let failure: CloudFileRead['failure'] = 'noAccount'
+      for (const account of candidates) {
+        try {
+          const file = await cloudFileName(accounts, account.id, url)
+          if (file) return { service: link.service, name: file.name, failure: null }
+          failure = 'server'
+        } catch (error) {
+          if (!(error instanceof AccountCallError)) throw error
+          failure = error.reason
+        }
       }
+      return { service: link.service, name: null, failure }
     }
-    return { service: link.service, name: null, failure }
-  })
+  )
+
+  // Time blocks into a calendar (phase 6).
+  handleIpc(IPC_CHANNELS.GET_CALENDAR_WRITE_TARGET, () => blockMirror?.target() ?? null)
+  handleIpc(
+    IPC_CHANNELS.SET_CALENDAR_WRITE_TARGET,
+    async (_event, input: SetCalendarWriteTargetInput | null) => {
+      if (!blockMirror) return null
+      if (input === null) await blockMirror.clearTarget()
+      else await readable(() => blockMirror.setTarget(input))
+      return blockMirror.target()
+    }
+  )
 
   // Contacts from accounts (phase 2): read in main, previewed and imported like a `.vcf`.
   handleIpc(IPC_CHANNELS.READ_ACCOUNT_CONTACTS, async (_event, accountId: string) => {

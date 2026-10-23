@@ -39,7 +39,11 @@ export function cloudFileOf(url: string | null | undefined): CloudFileLink | nul
   if (host === 'drive.google.com' || host === 'docs.google.com') {
     return googleFileId(parsed) ? { service: 'googleDrive', provider: 'google' } : null
   }
-  if (host === 'www.dropbox.com' || host === 'dropbox.com' || host === 'dl.dropboxusercontent.com') {
+  if (
+    host === 'www.dropbox.com' ||
+    host === 'dropbox.com' ||
+    host === 'dl.dropboxusercontent.com'
+  ) {
     return { service: 'dropbox', provider: 'dropbox' }
   }
   return null

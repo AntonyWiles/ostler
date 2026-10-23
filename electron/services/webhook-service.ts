@@ -43,7 +43,13 @@ export interface TeamEvent {
 
 export type WebhookFetch = (
   url: string,
-  init: { method: 'POST'; headers: Record<string, string>; body: string; signal: AbortSignal; redirect: 'error' }
+  init: {
+    method: 'POST'
+    headers: Record<string, string>
+    body: string
+    signal: AbortSignal
+    redirect: 'error'
+  }
 ) => Promise<{ status: number }>
 
 export interface WebhookServiceDependencies {
@@ -80,7 +86,9 @@ export function webhookUrlFits(kind: WebhookKind, url: string): boolean {
   const host = parsed.hostname.toLowerCase()
   switch (kind) {
     case 'slack':
-      return host === 'hooks.slack.com' && /^\/(services|workflows|triggers)\//.test(parsed.pathname)
+      return (
+        host === 'hooks.slack.com' && /^\/(services|workflows|triggers)\//.test(parsed.pathname)
+      )
     case 'discord':
       return (
         /^((ptb|canary)\.)?discord(app)?\.com$/.test(host) &&
@@ -307,8 +315,7 @@ export class WebhookService {
     const row =
       typeof id === 'string'
         ? (this.db.prepare('SELECT * FROM project_webhooks WHERE id = ?').get(id) as
-            | WebhookRow
-            | undefined)
+            WebhookRow | undefined)
         : undefined
     if (!row) throw new Refusal(t('errors:webhooks.notFound'))
     return row

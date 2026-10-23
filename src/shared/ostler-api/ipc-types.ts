@@ -110,7 +110,9 @@ import type {
   AccountProviderInfo,
   ConnectAccountInput,
   ConnectedAccount,
-  CloudFileRead
+  CloudFileRead,
+  CalendarWriteTarget,
+  SetCalendarWriteTargetInput
 } from './account-types'
 import type {
   AddWebhookInput,
@@ -1035,6 +1037,8 @@ export const IPC_CHANNELS = {
   UPDATE_WEBHOOK: 'ostler:update-webhook',
   REMOVE_WEBHOOK: 'ostler:remove-webhook',
   TEST_WEBHOOK: 'ostler:test-webhook',
+  GET_CALENDAR_WRITE_TARGET: 'ostler:get-calendar-write-target',
+  SET_CALENDAR_WRITE_TARGET: 'ostler:set-calendar-write-target',
 
   // Code workspace (embedded file browser/editor/command runner)
   CODE_LIST_DIRECTORY: 'ostler:code-list-directory',
@@ -2863,6 +2867,12 @@ export interface OstlerAPI {
   /** The calendars a connected account has, and which are already added. */
   listAccountCalendars(accountId: string): Promise<Result<AccountCalendarChoice[]>>
   addAccountCalendar(input: AddAccountCalendarInput): Promise<Result<OutsideCalendar>>
+  /** The calendar time blocks are copied into (phase 6), or null. */
+  getCalendarWriteTarget(): Promise<Result<CalendarWriteTarget | null>>
+  /** Copies time blocks into this calendar from now on; null stops and deletes the copies. */
+  setCalendarWriteTarget(
+    input: SetCalendarWriteTargetInput | null
+  ): Promise<Result<CalendarWriteTarget | null>>
   /** A project's webhooks to Teams, Slack, Discord or any https endpoint (phase 4). */
   listWebhooks(projectId: string): Promise<Result<ProjectWebhook[]>>
   addWebhook(input: AddWebhookInput): Promise<Result<ProjectWebhook>>

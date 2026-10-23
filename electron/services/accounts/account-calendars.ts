@@ -13,6 +13,9 @@ import type { AccountProvider } from '@shared/ostler-api'
 import type { ConnectedAccountsService } from './connected-accounts-service'
 import { calendarEvents, listCalendars, type DavSend } from './dav'
 
+/** Time blocks Ostler copied into a calendar carry this (time-block-mirror.ts). */
+const BLOCK_MARK = 'ostler-block-'
+
 export interface AccountCalendarChoice {
   /** The provider's id for the calendar (a CalDAV calendar's address). Main only. */
   remoteId: string
@@ -38,7 +41,12 @@ export async function listAccountCalendars(
   switch (account.provider) {
     case 'google': {
       const answer = await accounts.callJson<{
-        items?: { id?: string; summary?: string; summaryOverride?: string; backgroundColor?: string }[]
+        items?: {
+          id?: string
+          summary?: string
+          summaryOverride?: string
+          backgroundColor?: string
+        }[]
       }>(accountId, 'https://www.googleapis.com/calendar/v3/users/me/calendarList?maxResults=250')
       return (answer.items ?? [])
         .filter((item) => typeof item.id === 'string')
@@ -51,7 +59,10 @@ export async function listAccountCalendars(
     case 'microsoft': {
       const answer = await accounts.callJson<{
         value?: { id?: string; name?: string; hexColor?: string }[]
-      }>(accountId, 'https://graph.microsoft.com/v1.0/me/calendars?$top=100&$select=id,name,hexColor')
+      }>(
+        accountId,
+        'https://graph.microsoft.com/v1.0/me/calendars?$top=100&$select=id,name,hexColor'
+      )
       return (answer.value ?? [])
         .filter((item) => typeof item.id === 'string')
         .map((item) => ({
@@ -115,6 +126,7 @@ interface GoogleEvent {
   end?: { date?: string; dateTime?: string }
   hangoutLink?: string
   conferenceData?: { entryPoints?: { entryPointType?: string; uri?: string }[] }
+  extendedProperties?: { private?: Record<string, string> }
 }
 
 async function googleIcs(
@@ -142,6 +154,8 @@ async function googleIcs(
     )
     for (const item of answer.items ?? []) {
       if (item.status === 'cancelled' || !item.id || !item.start || !item.end) continue
+      // Ostler's own copy of a time block: the block already shows.
+      if (item.extendedProperties?.private?.ostlerBlock) continue
       const video = item.conferenceData?.entryPoints?.find(
         (entry) => entry.entryPointType === 'video'
       )?.uri
@@ -173,6 +187,7 @@ interface GraphEvent {
   start?: { dateTime?: string }
   end?: { dateTime?: string }
   onlineMeeting?: { joinUrl?: string } | null
+  transactionId?: string | null
 }
 
 async function graphIcs(
@@ -191,7 +206,7 @@ async function graphIcs(
   first.searchParams.set('$top', '500')
   first.searchParams.set(
     '$select',
-    'id,subject,isAllDay,isCancelled,bodyPreview,location,start,end,onlineMeeting'
+    'id,subject,isAllDay,isCancelled,bodyPreview,location,start,end,onlineMeeting,transactionId'
   )
   let next: string | null = first.toString()
   for (let page = 0; next && page < MAX_PAGES && events.length < MAX_EVENTS; page++) {
@@ -203,6 +218,7 @@ async function graphIcs(
     )
     for (const item of answer.value ?? []) {
       if (item.isCancelled || !item.id || !item.start?.dateTime || !item.end?.dateTime) continue
+      if (item.transactionId?.startsWith(BLOCK_MARK)) continue
       const start = item.start.dateTime
       const end = item.end.dateTime
       const vevent = vEvent({
@@ -210,7 +226,9 @@ async function graphIcs(
         title: item.subject ?? '',
         location: item.location?.displayName ?? '',
         description: withLink(item.bodyPreview ?? '', item.onlineMeeting?.joinUrl),
-        start: item.isAllDay ? { date: start.slice(0, 10) } : { dateTime: `${start.slice(0, 19)}Z` },
+        start: item.isAllDay
+          ? { date: start.slice(0, 10) }
+          : { dateTime: `${start.slice(0, 19)}Z` },
         end: item.isAllDay ? { date: end.slice(0, 10) } : { dateTime: `${end.slice(0, 19)}Z` }
       })
       if (vevent) events.push(vevent)
@@ -256,13 +274,23 @@ function icsTime(time: { date?: string; dateTime?: string }): string | null {
   if (time.dateTime) {
     const instant = new Date(time.dateTime)
     if (Number.isNaN(instant.getTime())) return null
-    return `:${instant.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '')}`
+    return `:${instant
+      .toISOString()
+      .replace(/[-:]/g, '')
+      .replace(/\.\d{3}/, '')}`
   }
   return null
 }
 
 function wrap(events: string[]): string {
-  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Ostler//Account calendar//EN', ...events, 'END:VCALENDAR', ''].join('\r\n')
+  return [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//Ostler//Account calendar//EN',
+    ...events,
+    'END:VCALENDAR',
+    ''
+  ].join('\r\n')
 }
 
 /** Many CalDAV resources (each its own VCALENDAR) as one calendar: their time zones and events. */
@@ -290,7 +318,7 @@ export function mergeCalendars(texts: string[]): string {
               zones.add(id)
               parts.unshift(joined)
             }
-          } else {
+          } else if (!new RegExp(`^UID:${BLOCK_MARK}`, 'im').test(joined)) {
             parts.push(joined)
           }
           block = null
