@@ -1,3 +1,4 @@
+import de from './de'
 import en from './en'
 import ja from './ja'
 
@@ -13,6 +14,7 @@ export type LocaleResources = Record<string, object>
 
 export const BUNDLED_LOCALES: Readonly<Record<string, LocaleResources>> = {
   en,
+  de,
   ja
 }
 
