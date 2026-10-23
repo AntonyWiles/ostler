@@ -7,17 +7,14 @@
  * `docs/plans/integrations/shared-folder-sync.md`.
  */
 
+import { generateKeyPairSync, randomBytes } from 'node:crypto'
 import {
-  createCipheriv,
-  createDecipheriv,
-  createPrivateKey,
-  createPublicKey,
-  generateKeyPairSync,
-  randomBytes,
-  sign,
-  verify
-} from 'node:crypto'
-import { gunzipSync, gzipSync } from 'node:zlib'
+  openEnvelope,
+  PROJECT_KEY_BYTES,
+  sealEnvelope,
+  type EnvelopeKind,
+  type SyncFileRefusal
+} from './envelope'
 
 /** One change to one row. `stamp` is a clock stamp from src/shared/sync/clock.ts (a string). */
 export interface SyncChange {
@@ -48,14 +45,7 @@ export interface IdentityKeys {
   privateKey: string
 }
 
-export type ChangeFileErrorReason =
-  | 'not-a-change-file'
-  | 'unsupported-version'
-  | 'truncated'
-  | 'too-large'
-  | 'unknown-member'
-  | 'bad-signature'
-  | 'cannot-decrypt'
+export type ChangeFileErrorReason = SyncFileRefusal
 
 export class ChangeFileError extends Error {
   constructor(readonly reason: ChangeFileErrorReason) {
@@ -67,14 +57,7 @@ export class ChangeFileError extends Error {
 
 export const MAX_CHANGE_FILE_BYTES = 64 * 1024 * 1024
 
-const MAGIC = Buffer.from('OSTLERCH', 'ascii')
 const FORMAT_VERSION = 1
-/** Magic (8), format version (1) and header length (4). */
-const PREFIX_BYTES = 13
-const IV_BYTES = 12
-const TAG_BYTES = 16
-const SIGNATURE_BYTES = 64
-const PROJECT_KEY_BYTES = 32
 
 interface ChangeHeader {
   shareId: string
@@ -85,6 +68,13 @@ interface ChangeHeader {
 
 function refuse(reason: ChangeFileErrorReason): never {
   throw new ChangeFileError(reason)
+}
+
+const CHANGE_FILE: EnvelopeKind = {
+  magic: Buffer.from('OSTLERCH', 'ascii'),
+  version: FORMAT_VERSION,
+  maxBytes: MAX_CHANGE_FILE_BYTES,
+  refuse
 }
 
 export function newProjectKey(): Buffer {
@@ -113,106 +103,25 @@ export function encodeChangeFile(
     throw new RangeError('Project key must be 32 bytes')
   }
 
-  const header = Buffer.from(
-    JSON.stringify({
+  return sealEnvelope(
+    CHANGE_FILE,
+    {
       formatVersion: FORMAT_VERSION,
       shareId: batch.shareId,
       deviceId: batch.deviceId,
       memberId: batch.memberId,
       sequence: batch.sequence
-    }),
-    'utf8'
+    },
+    batch.changes,
+    keys
   )
-  const headerLength = Buffer.alloc(4)
-  headerLength.writeUInt32BE(header.length)
-  const prefix = Buffer.concat([MAGIC, Buffer.from([FORMAT_VERSION]), headerLength, header])
-
-  const iv = randomBytes(IV_BYTES)
-  const cipher = createCipheriv('aes-256-gcm', keys.projectKey, iv)
-  cipher.setAAD(prefix)
-  const plain = gzipSync(Buffer.from(JSON.stringify(batch.changes), 'utf8'))
-  const ciphertext = Buffer.concat([cipher.update(plain), cipher.final()])
-  const tag = cipher.getAuthTag()
-  const unsigned = Buffer.concat([prefix, iv, tag, ciphertext])
-
-  let identity
-  try {
-    identity = createPrivateKey({
-      key: Buffer.from(keys.privateKey, 'base64'),
-      format: 'der',
-      type: 'pkcs8'
-    })
-  } catch {
-    throw new Error('Identity private key is not a usable Ed25519 key')
-  }
-  return Buffer.concat([unsigned, sign(null, unsigned, identity)])
 }
 
 export function decodeChangeFile(
   bytes: Buffer,
   keys: { projectKey: Buffer; publicKeyFor(memberId: string): string | null }
 ): ChangeBatch {
-  if (bytes.length > MAX_CHANGE_FILE_BYTES) refuse('too-large')
-  if (bytes.length < PREFIX_BYTES || !bytes.subarray(0, MAGIC.length).equals(MAGIC)) {
-    refuse('not-a-change-file')
-  }
-  if (bytes[MAGIC.length] !== FORMAT_VERSION) refuse('unsupported-version')
-
-  const headerLength = bytes.readUInt32BE(MAGIC.length + 1)
-  const headerEnd = PREFIX_BYTES + headerLength
-  const ivEnd = headerEnd + IV_BYTES
-  const ciphertextStart = ivEnd + TAG_BYTES
-  if (ciphertextStart + SIGNATURE_BYTES > bytes.length) refuse('truncated')
-
-  const header = parseHeader(bytes.subarray(PREFIX_BYTES, headerEnd))
-
-  let publicKey: string | null
-  try {
-    publicKey = keys.publicKeyFor(header.memberId)
-  } catch {
-    refuse('unknown-member')
-  }
-  if (!publicKey) refuse('unknown-member')
-
-  const signedEnd = bytes.length - SIGNATURE_BYTES
-  let signatureValid: boolean
-  try {
-    const identity = createPublicKey({
-      key: Buffer.from(publicKey, 'base64'),
-      format: 'der',
-      type: 'spki'
-    })
-    signatureValid = verify(null, bytes.subarray(0, signedEnd), identity, bytes.subarray(signedEnd))
-  } catch {
-    refuse('bad-signature')
-  }
-  if (!signatureValid) refuse('bad-signature')
-
-  let plain: Buffer
-  try {
-    const decipher = createDecipheriv(
-      'aes-256-gcm',
-      keys.projectKey,
-      bytes.subarray(headerEnd, ivEnd)
-    )
-    decipher.setAAD(bytes.subarray(0, headerEnd))
-    decipher.setAuthTag(bytes.subarray(ivEnd, ciphertextStart))
-    plain = Buffer.concat([
-      decipher.update(bytes.subarray(ciphertextStart, signedEnd)),
-      decipher.final()
-    ])
-  } catch {
-    refuse('cannot-decrypt')
-  }
-
-  let changes: unknown
-  try {
-    changes = JSON.parse(
-      gunzipSync(plain, { maxOutputLength: 4 * MAX_CHANGE_FILE_BYTES }).toString('utf8')
-    )
-  } catch {
-    refuse('not-a-change-file')
-  }
+  const { header, payload: changes } = openEnvelope(CHANGE_FILE, bytes, keys, parseHeader)
   if (!Array.isArray(changes)) refuse('not-a-change-file')
 
   return {
@@ -225,15 +134,7 @@ export function decodeChangeFile(
   }
 }
 
-function parseHeader(raw: Buffer): ChangeHeader {
-  let parsed: unknown
-  try {
-    parsed = JSON.parse(raw.toString('utf8'))
-  } catch {
-    refuse('not-a-change-file')
-  }
-  if (typeof parsed !== 'object' || parsed === null) refuse('not-a-change-file')
-  const header = parsed as Record<string, unknown>
+function parseHeader(header: Record<string, unknown>): ChangeHeader {
   if (
     header.formatVersion !== FORMAT_VERSION ||
     typeof header.shareId !== 'string' ||
