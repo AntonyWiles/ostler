@@ -4,12 +4,15 @@ import {
   type AccountCapability,
   type AccountProvider,
   type AddAccountCalendarInput,
+  type CloudFileRead,
   type ConnectAccountInput
 } from '@shared/ostler-api'
 import type { ConnectedAccountsService } from '../services/accounts/connected-accounts-service'
 import { listAccountCalendars } from '../services/accounts/account-calendars'
 import type { OutsideCalendarService } from '../services/outside-calendar-service'
 import { readAccountContacts } from '../services/accounts/account-contacts'
+import { cloudFileName } from '../services/accounts/account-files'
+import { cloudFileOf } from '@shared/cloud-file-link'
 import { AccountCallError } from '../services/accounts/account-fetch'
 import type { ContactsService } from '../services/contacts-service'
 import { Refusal } from '@shared/refusal'
@@ -70,6 +73,28 @@ export function registerAccountHandlers(
       ...choice,
       added: added.has(choice.remoteId)
     }))
+  })
+
+  // Cloud file links (phase 3): the name a Library link's file has now. Each
+  // account that picks files at that provider is tried until one can read it.
+  handleIpc(IPC_CHANNELS.READ_CLOUD_FILE, async (_event, url: unknown): Promise<CloudFileRead | null> => {
+    const link = typeof url === 'string' ? cloudFileOf(url) : null
+    if (!link || typeof url !== 'string') return null
+    const candidates = accounts
+      .accountsWith('files.pick')
+      .filter((account) => account.provider === link.provider)
+    let failure: CloudFileRead['failure'] = 'noAccount'
+    for (const account of candidates) {
+      try {
+        const file = await cloudFileName(accounts, account.id, url)
+        if (file) return { service: link.service, name: file.name, failure: null }
+        failure = 'server'
+      } catch (error) {
+        if (!(error instanceof AccountCallError)) throw error
+        failure = error.reason
+      }
+    }
+    return { service: link.service, name: null, failure }
   })
 
   // Contacts from accounts (phase 2): read in main, previewed and imported like a `.vcf`.

@@ -713,3 +713,12 @@
     grid-column: 2 / -1;
   }
 }
+
+.ostler-library-cloud-file {
+  display: flex;
+  align-items: center;
+  gap: var(--space-200);
+  flex-wrap: wrap;
+  color: var(--color-text-secondary);
+  font-size: var(--text-caption);
+}

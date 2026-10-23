@@ -375,5 +375,18 @@
     "cancel": "Cancel",
     "made_one": "Made {{count}} task from the note",
     "made_other": "Made {{count}} tasks from the note"
+  },
+  "cloudFile": {
+    "service": {
+      "onedrive": "OneDrive",
+      "sharepoint": "SharePoint",
+      "googleDrive": "Google Drive",
+      "dropbox": "Dropbox"
+    },
+    "inService": "A file in {{service}}. {{brand}} keeps only the link.",
+    "named": "In {{service}}, now named “{{name}}”.",
+    "noAccount": "A file in {{service}}. Connect an account that can pick files in Settings › Connections to see its current name.",
+    "unread": "A file in {{service}}. Its current name couldn't be read: {{reason}}.",
+    "useName": "Use this name"
   }
 }

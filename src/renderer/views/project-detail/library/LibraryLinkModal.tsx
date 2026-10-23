@@ -5,6 +5,7 @@ import { Button, Dialog, InlineAlert, SegmentedControl, TextArea, TextField } fr
 import '../../planning/planning-dialogs.css'
 import { ACCESS_OPTIONS, bareHttpUrl } from './libraryUi'
 import { t } from '@shared/i18n'
+import { cloudFileOf } from '@shared/cloud-file-link'
 
 interface LibraryLinkModalProps {
   projectId: string
@@ -67,6 +68,17 @@ export function LibraryLinkModal({
 
   const formId = useId()
 
+  // A cloud file's link: its current name fills an empty title (integrations phase 3).
+  const fillTitle = async () => {
+    const clean = bareHttpUrl(url)
+    if (!clean || title.trim() || !cloudFileOf(clean)) return
+    const result = await window.ostlerAPI.readCloudFile(clean)
+    if (result.ok && result.value?.name) {
+      const name = result.value.name
+      setTitle((current) => (current.trim() ? current : name.slice(0, 200)))
+    }
+  }
+
   return (
     <Dialog
       open
@@ -104,6 +116,7 @@ export function LibraryLinkModal({
           autoFocus
           placeholder={t('library:libraryLinkModal.https')}
           onChange={(event) => setUrl(event.target.value)}
+          onBlur={() => void fillTitle()}
         />
         <TextField
           label={t('library:libraryLinkModal.title')}

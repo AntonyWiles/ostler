@@ -109,7 +109,8 @@ import type {
   AccountProvider,
   AccountProviderInfo,
   ConnectAccountInput,
-  ConnectedAccount
+  ConnectedAccount,
+  CloudFileRead
 } from './account-types'
 import type { RestartToUpdateMode, UpdateState } from './update-types'
 import type { GettingStarted, GettingStartedActivity } from '../getting-started'
@@ -1023,6 +1024,7 @@ export const IPC_CHANNELS = {
   LIST_ACCOUNT_CALENDARS: 'ostler:list-account-calendars',
   ADD_ACCOUNT_CALENDAR: 'ostler:add-account-calendar',
   READ_ACCOUNT_CONTACTS: 'ostler:read-account-contacts',
+  READ_CLOUD_FILE: 'ostler:read-cloud-file',
 
   // Code workspace (embedded file browser/editor/command runner)
   CODE_LIST_DIRECTORY: 'ostler:code-list-directory',
@@ -2851,6 +2853,8 @@ export interface OstlerAPI {
   /** The calendars a connected account has, and which are already added. */
   listAccountCalendars(accountId: string): Promise<Result<AccountCalendarChoice[]>>
   addAccountCalendar(input: AddAccountCalendarInput): Promise<Result<OutsideCalendar>>
+  /** A cloud file link's current name through a connected account; null for other links. */
+  readCloudFile(url: string): Promise<Result<CloudFileRead | null>>
   /** Reads a connected account's contacts for Import contacts, matched like a `.vcf` file. */
   readAccountContacts(accountId: string): Promise<
     Result<{

@@ -78,3 +78,14 @@ export interface AccountAppInput {
   /** Google desktop apps come with one; it is not really secret, but kept sealed. */
   clientSecret?: string
 }
+
+/**
+ * A Library link to a cloud file (integrations phase 3) as a connected
+ * account sees it now. `name` is null when no account could read it:
+ * `noAccount` (none connected that picks files there) or the provider's failure.
+ */
+export interface CloudFileRead {
+  service: 'onedrive' | 'sharepoint' | 'googleDrive' | 'dropbox'
+  name: string | null
+  failure: AccountFailure | 'noAccount' | null
+}

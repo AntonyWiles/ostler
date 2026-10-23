@@ -31,6 +31,7 @@ import {
 import { ATTACHED_BY_LABEL } from '../../planning/useWorkItemAttachments'
 import { NoteActionsButton } from '../../../components/note-actions/NoteActionsDialog'
 import { MarkUpCopyButton } from '../../../components/markup/MarkUpCopyButton'
+import { CloudFileLine } from './CloudFileLine'
 import { ACCESS_OPTIONS, KIND_LABEL, libraryFileUrl, parseTags, relativeTime } from './libraryUi'
 import { t } from '@shared/i18n'
 import { formatFileSize, formatNumber } from '@shared/format'
@@ -182,6 +183,9 @@ export function LibraryDetail({
           <div className="ostler-library-link-url" title={item.url}>
             {item.url}
           </div>
+        )}
+        {item.kind === 'link' && item.url && (
+          <CloudFileLine item={item} onRename={(title) => void run(() => onUpdate({ title }))} />
         )}
         {item.kind !== 'document' && item.body.trim() && (
           <div className="ostler-library-markdown">
