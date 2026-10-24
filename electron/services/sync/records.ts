@@ -219,10 +219,12 @@ export function rowPersonIds(db: Database.Database, projectId: string): Set<stri
  */
 function namedPeople(db: Database.Database, projectId: string): (SharedPerson & { id: string })[] {
   const ids = rowPersonIds(db, projectId)
+  // A member's person from their Me card. One made here for a member with no Me card
+  // (sharing.ts) is made the same on every PC, so it goes out only once work names it.
   const members = db
     .prepare(
       `SELECT DISTINCT person_id AS id FROM sync_members
-       WHERE share_id = @shareId AND person_id IS NOT NULL`
+       WHERE share_id = @shareId AND person_id IS NOT NULL AND me IS NOT NULL`
     )
     .all({ shareId: shareOf(db, projectId).share_id }) as { id: string }[]
   for (const member of members) ids.add(member.id)

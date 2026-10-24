@@ -62,6 +62,8 @@ export function ProjectRemovePanel({
   const [error, setError] = useState<string | null>(null)
   const [confirmText, setConfirmText] = useState('')
   const [guided, setGuided] = useState(false)
+  // Shared with other people: removing here takes it off this PC only, and the others are told.
+  const [sharedWithOthers, setSharedWithOthers] = useState(false)
   const folder = projectFolder(project)
 
   const load = useCallback(async () => {
@@ -76,6 +78,11 @@ export function ProjectRemovePanel({
     if (own.ok) setBackups(own.value)
     setFullBackups(full.ok ? full.value : [])
     if (copies.ok) setCopyStatus(copies.value)
+    const share = await window.ostlerAPI.getShareState(project.id)
+    setSharedWithOthers(
+      share.ok &&
+        (share.value?.members ?? []).some((member) => !member.isMe && member.leftAt === undefined)
+    )
   }, [project.id])
 
   useEffect(() => {
@@ -237,6 +244,12 @@ export function ProjectRemovePanel({
       {error && (
         <InlineAlert tone="danger" onDismiss={() => setError(null)}>
           {error}
+        </InlineAlert>
+      )}
+
+      {sharedWithOthers && (
+        <InlineAlert tone="info" title={t('projects:projectCare.sharedRemoveTitle')}>
+          {t('projects:projectCare.sharedRemoveBody')}
         </InlineAlert>
       )}
 

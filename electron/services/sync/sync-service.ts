@@ -59,6 +59,7 @@ import {
   writeRoleChange
 } from './roles'
 import { latestSnapshot, writeSnapshot } from './snapshots'
+import { refreshLeft, writeLeftNote } from './leaving'
 import { identityKeys, keyGenerationOf, projectKeyFor, projectKeyring } from './sync-keys'
 import { pullChanges, pushChanges, type AssignedToMe } from './sync-runner'
 import { pullSettings, pushSettings, type SettingsStore } from './settings-sync'
@@ -123,6 +124,8 @@ export interface SyncServiceOptions {
   registerJoinedProject?(joined: JoinResult): void
   /** Another device of this person removed the project, so this PC left its share and keeps its copy. */
   onLeftShare?(projectId: string): void
+  /** Someone else left a shared project on their own, with every device they had in it: they are told once. */
+  onMemberLeft?(event: { projectId: string; name: string }): void
   /** The synced roots a share may be found in when its entry has no usable folder (share-folder-finder.ts). */
   syncedRoots?(): string[]
   /** The settings that follow the person (settings-sync.ts): the config store. */
@@ -412,9 +415,25 @@ export class SyncService {
    */
   async leave(projectId: string): Promise<void> {
     if (!this.shareRow(projectId)) return
+    // The others are told this PC left, so it shows as left in their member list.
+    await this.writeLeft(projectId)
     // The person's other devices leave the share too, and keep their copies (prompt 11).
     await this.markRemoved(projectId)
     await this.leaveShare(projectId)
+  }
+
+  /**
+   * Writes this device's left note to the project's shared folder, while it still syncs there.
+   * Best effort: a folder out of reach doesn't stop anyone leaving; the others just aren't told.
+   */
+  private async writeLeft(projectId: string): Promise<void> {
+    const share = this.shareRow(projectId)
+    const running = this.running.get(projectId)
+    const keys = this.keysFor(projectId)
+    if (share?.kind !== 'project' || !running || running.removed || !keys) return
+    await this.enqueue(running, () =>
+      writeLeftNote(running.transport, { shareId: share.share_id, memberId: share.member_id }, keys)
+    )
   }
 
   /** Writes the personal share's removed marker for a project this PC leaves or has deleted. */
@@ -551,6 +570,7 @@ export class SyncService {
       const share = this.shareRow(entry.projectId)
       if (entry.removed) {
         if (share?.kind === 'project') {
+          await this.writeLeft(entry.projectId)
           await this.leaveShare(entry.projectId)
           this.options.onLeftShare?.(entry.projectId)
         }
@@ -879,6 +899,11 @@ export class SyncService {
     }
     // Roles after members (they name the signers) and before changes (they decide what a change may do).
     const roles = await refreshRoles(this.db, running.transport, running.shareId, keys.projectKey)
+    const left = await refreshLeft(this.db, running.transport, running.shareId, keys.projectKey)
+    for (const person of left.newlyLeft) {
+      this.options.onMemberLeft?.({ projectId: running.projectId, name: person.name })
+    }
+    if (left.newlyLeft.length > 0) this.options.onStateChanged(running.projectId)
     // A share from before roles: the first Owner to pull writes its role files (roles.ts).
     await ensureRoleFiles(this.db, running.transport, running.projectId)
     const records = await pullRecords(this.db, running.transport, running.projectId, keys)
@@ -896,6 +921,7 @@ export class SyncService {
     const problems: ShareProblem[] = [
       ...keyChanges.problems.map((problem) => ({ kind: 'key' as const, reason: problem.reason })),
       ...members.problems.map((problem) => ({ kind: 'member' as const, reason: problem.reason })),
+      ...left.problems.map((problem) => ({ kind: 'member' as const, reason: problem.reason })),
       ...roles.problems.map((problem) => ({ kind: 'role' as const, reason: problem.reason })),
       ...records.problems.map((problem) => ({ kind: 'record' as const, reason: problem.reason })),
       ...pulled.problems.map((problem) => ({ kind: 'change' as const, reason: problem.reason })),
@@ -970,7 +996,7 @@ export class SyncService {
   private peopleOf(share: ShareRow): ShareMember[] {
     const rows = this.db
       .prepare(
-        `SELECT member_id, name, joined_at, me, COALESCE(person_public_key, public_key) AS person_key
+        `SELECT member_id, name, joined_at, me, left_at, COALESCE(person_public_key, public_key) AS person_key
          FROM sync_members WHERE share_id = @shareId AND removed_at IS NULL ORDER BY joined_at, name`
       )
       .all({ shareId: share.share_id }) as {
@@ -978,6 +1004,7 @@ export class SyncService {
       name: string
       joined_at: number
       me: string | null
+      left_at: number | null
       person_key: string
     }[]
     const byPerson = new Map<string, typeof rows>()
@@ -1001,10 +1028,20 @@ export class SyncService {
           joinedAt: device.joined_at
         })),
         isMe: devices.some((device) => device.member_id === share.member_id),
-        joinedAt: Math.min(...devices.map((device) => device.joined_at))
+        joinedAt: Math.min(...devices.map((device) => device.joined_at)),
+        // Left only once every device they had here has left; one that joined again counts.
+        ...(devices.every((device) => device.left_at !== null)
+          ? { leftAt: Math.max(...devices.map((device) => device.left_at as number)) }
+          : {})
       }
     })
-    return people.sort((a, b) => a.joinedAt - b.joinedAt || a.name.localeCompare(b.name))
+    // The people still here first, then those who left.
+    return people.sort(
+      (a, b) =>
+        Number(a.leftAt !== undefined) - Number(b.leftAt !== undefined) ||
+        a.joinedAt - b.joinedAt ||
+        a.name.localeCompare(b.name)
+    )
   }
 
   private memberName(): string {

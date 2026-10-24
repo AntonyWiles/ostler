@@ -135,20 +135,67 @@ describe('Project settings › Sharing', () => {
     await waitFor(() => expect(openShareFolder).toHaveBeenCalledWith('p1'))
   })
 
-  it('asks before stopping sharing on this PC', async () => {
+  it('asks before leaving, and warns the only Owner', async () => {
     const leaveShare = vi.fn(async () => ({ ok: true as const, value: undefined }))
     installOstlerApi({
       getShareState: async () => ({ ok: true, value: shared }),
       leaveShare
     })
     renderPanel()
-    fireEvent.click(await screen.findByRole('button', { name: 'Stop sharing' }))
-    const dialog = await screen.findByRole('alertdialog', {
-      name: 'Stop sharing Garden on this PC?'
-    })
+    expect(await screen.findByText(/^Only you leave\./)).toBeInTheDocument()
+    expect(screen.getByText(/^Your copy stays on this PC/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Leave…' }))
+    const dialog = await screen.findByRole('alertdialog', { name: 'Leave Garden?' })
+    expect(within(dialog).getByText(/^You're the only Owner\./)).toBeInTheDocument()
     expect(leaveShare).not.toHaveBeenCalled()
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Stop sharing' }))
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Leave' }))
     await waitFor(() => expect(leaveShare).toHaveBeenCalledWith('p1'))
+    expect(await screen.findByText('You left Garden')).toBeInTheDocument()
+  })
+
+  it('stops sharing, rather than leaving, when nobody else is in it', async () => {
+    installOstlerApi({
+      getShareState: async () => ({
+        ok: true,
+        value: {
+          ...shared,
+          members: [shared.members[0], { ...shared.members[1], leftAt: 1_700_000_000_000 }]
+        }
+      })
+    })
+    renderPanel()
+    expect(await screen.findByRole('button', { name: 'Stop sharing' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Leave…' })).toBeNull()
+  })
+
+  it('shows a joined Editor who it is shared with, and who left', async () => {
+    installOstlerApi({
+      getShareState: async () => ({
+        ok: true,
+        value: {
+          ...shared,
+          myRole: 'editor',
+          members: [
+            { ...shared.members[0], isMe: false, role: 'owner' },
+            { ...shared.members[1], isMe: true, role: 'editor' },
+            {
+              personKey: 'key-cat',
+              name: 'Cat',
+              devices: [{ memberId: 'm3', name: 'Cat', isThisPc: false, joinedAt: 3 }],
+              isMe: false,
+              joinedAt: 3,
+              role: 'editor',
+              leftAt: 1_700_000_000_000
+            }
+          ]
+        }
+      })
+    })
+    renderPanel()
+    expect(await screen.findByText(/Shared with Ann · Your role: Editor/)).toBeInTheDocument()
+    expect(screen.getByText(/^Left /)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Leave…' })).toBeInTheDocument()
+    expect(screen.queryByText(/^You're the only Owner/)).toBeNull()
   })
 
   it('removes another member after asking, and offers no remove for this PC', async () => {

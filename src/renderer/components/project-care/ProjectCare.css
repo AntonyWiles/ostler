@@ -35,8 +35,10 @@
   font-size: var(--text-body-sm);
 }
 
-/* Numbered steps in a row's description, such as how someone joins a shared project. */
-.project-sharing-steps {
+/* Numbered steps in a row's description, such as how someone joins a shared project;
+   and the points of what leaving a shared project does. */
+.project-sharing-steps,
+.project-sharing-leave {
   margin: 0;
   padding-left: var(--space-400);
   display: flex;

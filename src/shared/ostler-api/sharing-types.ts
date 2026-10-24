@@ -21,6 +21,8 @@ export interface ShareMember {
   joinedAt: number
   /** The person's role; absent when this PC does not know it yet. */
   role?: ShareRole
+  /** When they left the project on their own, with every device; absent while they are in it. */
+  leftAt?: number
 }
 
 export interface ShareDevice {

@@ -2166,6 +2166,17 @@ export async function createAppServices(dir: string): Promise<AppServices> {
         { kind: 'task', projectId, taskId }
       )
     },
+    onMemberLeft: ({ projectId, name }) => {
+      const projectName = configStore
+        .getProjects()
+        .find((project) => project.id === projectId)?.name
+      notificationService?.notify(
+        'info',
+        t('desktop:services.memberLeft', { name }),
+        t('desktop:services.memberLeftBody', { name, projectName: projectName ?? '' }),
+        projectId
+      )
+    },
     onStateChanged: (projectId) =>
       sendToRenderer(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
         projectId,

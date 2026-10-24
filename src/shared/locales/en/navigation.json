@@ -365,13 +365,18 @@
     "takeTheTour": "Take the tour"
   },
   "statusBar": {
-    "sharing": {
-      "up-to-date": "Shared · up to date",
-      "catching-up": "Shared · catching up",
-      "cannot-reach-folder": "Shared · can't reach the folder",
-      "problems": "Shared · some files couldn't be read"
+    "sharingSummary": "{{who}} · {{status}}",
+    "sharingStatus": {
+      "up-to-date": "up to date",
+      "catching-up": "catching up",
+      "cannot-reach-folder": "can't reach the folder",
+      "problems": "some files couldn't be read"
     },
-    "sharingDetail": "This project is shared through a synced folder. Project settings › Sharing has the detail.",
+    "sharedWithName": "Shared with {{name}}",
+    "sharedWithCount_one": "Shared with {{count}} person",
+    "sharedWithCount_other": "Shared with {{count}} people",
+    "sharedOnYourPcs": "Shared between your PCs",
+    "sharingDetail": "See who this project is shared with, or leave it",
     "aiBusy": "AI busy",
     "aiStoppedResume": "AI stopped · Resume",
     "aiStoppedNoAgent": "AI is stopped: no agent runs start automatically. Click to resume.",

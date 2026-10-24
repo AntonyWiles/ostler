@@ -36,7 +36,7 @@ describe('the status bar sharing item', () => {
       })
     })
     renderAt('/projects/p1/board')
-    expect(await screen.findByText('Shared · catching up')).toBeInTheDocument()
+    expect(await screen.findByText('Shared between your PCs · catching up')).toBeInTheDocument()
   })
 
   it('shows nothing for a project that is not shared, or outside a project', async () => {

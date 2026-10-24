@@ -16,6 +16,7 @@ import { Badge, Button, InlineAlert, Select, Skeleton, useConfirm, useToast } fr
 import { CareGroup, CareRow } from './project-care/CareRow'
 import { placeOf } from '../devices/place'
 import { PlaceChooser } from '../devices/PlaceChooser'
+import { sharedWith } from './StatusBarSharing'
 
 const STATUS_TONE = {
   'up-to-date': 'success',
@@ -145,16 +146,35 @@ export function ProjectSharingPanel({ project }: { project: RendererProject }) {
     if (done) setState(done.value)
   }
 
-  const leave = async () => {
+  const leave = async (alone: boolean, onlyOwner: boolean) => {
     const ok = await confirm({
-      title: t('projects:projectSharing.stopTitle', { projectName: project.name }),
-      body: t('projects:projectSharing.stopBody'),
-      confirmLabel: t('projects:projectSharing.stopSharing'),
+      title: alone
+        ? t('projects:projectSharing.stopTitle', { projectName: project.name })
+        : t('projects:projectSharing.leaveConfirmTitle', { projectName: project.name }),
+      body: alone ? (
+        t('projects:projectSharing.stopBody')
+      ) : (
+        <>
+          <p>{t('projects:projectSharing.leaveConfirmBody')}</p>
+          {onlyOwner && <p>{t('projects:projectSharing.onlyOwnerWarning')}</p>}
+        </>
+      ),
+      confirmLabel: alone
+        ? t('projects:projectSharing.stopSharing')
+        : t('projects:projectSharing.leaveConfirm'),
       tone: 'danger'
     })
     if (!ok) return
     const done = await run('leave', () => window.ostlerAPI.leaveShare(project.id))
-    if (done) await load()
+    if (!done) return
+    await load()
+    if (!alone) {
+      toast({
+        title: t('projects:projectSharing.leftTitle', { projectName: project.name }),
+        body: t('projects:projectSharing.leftBody'),
+        tone: 'success'
+      })
+    }
   }
 
   const removeMember = async (member: ShareMember) => {
@@ -250,6 +270,11 @@ export function ProjectSharingPanel({ project }: { project: RendererProject }) {
 
   // Only an Owner sees the controls that change the project's people (D1); Editors and Viewers see the roles.
   const isOwner = state.myRole === 'owner'
+  // The other people still in it. With none, leaving is only stopping sharing.
+  const others = state.members.filter((member) => !member.isMe && member.leftAt === undefined)
+  const alone = others.length === 0
+  // The last Owner leaving would leave nobody who can invite or remove people.
+  const onlyOwner = isOwner && !alone && !others.some((member) => member.role === 'owner')
   const onServer = sharePlaceKind(state.folder) === 'server'
   // How someone gets in: share the folder in its sync app, then send the invite (no folder for the server).
   const inviteDescription = state.inPersonalSpace ? (
@@ -274,6 +299,11 @@ export function ProjectSharingPanel({ project }: { project: RendererProject }) {
         title={t('projects:projectSharing.title')}
         description={
           <>
+            <span>
+              {sharedWith(state)}
+              {' · '}
+              {t('projects:projectSharing.youAre', { role: roleLabel(state.myRole) })}
+            </span>{' '}
             <Badge tone={STATUS_TONE[state.status]}>
               {t(`projects:projectSharing.status.${state.status}`)}
             </Badge>{' '}
@@ -423,8 +453,15 @@ export function ProjectSharingPanel({ project }: { project: RendererProject }) {
               <div className="project-care-backup__when">
                 <span>{member.name}</span>
                 {member.isMe && <Badge>{t('projects:projectSharing.thisPc')}</Badge>}
-                {member.role && (!isOwner || member.isMe) && (
-                  <Badge>{roleLabel(member.role)}</Badge>
+                {member.leftAt !== undefined ? (
+                  <Badge>
+                    {t('projects:projectSharing.leftOn', {
+                      when: formatDateTime(new Date(member.leftAt))
+                    })}
+                  </Badge>
+                ) : (
+                  member.role &&
+                  (!isOwner || member.isMe) && <Badge>{roleLabel(member.role)}</Badge>
                 )}
                 {member.devices.length > 1 && (
                   <Badge>
@@ -437,7 +474,7 @@ export function ProjectSharingPanel({ project }: { project: RendererProject }) {
                   })}
                 </span>
               </div>
-              {isOwner && !member.isMe && member.role && (
+              {isOwner && !member.isMe && member.role && member.leftAt === undefined && (
                 <Select
                   label={t('projects:projectSharing.changeRole', { name: member.name })}
                   hideLabel
@@ -451,7 +488,7 @@ export function ProjectSharingPanel({ project }: { project: RendererProject }) {
                   }))}
                 />
               )}
-              {isOwner && !member.isMe && !state.removed && (
+              {isOwner && !member.isMe && !state.removed && member.leftAt === undefined && (
                 <Button
                   size="sm"
                   variant="ghost"
@@ -468,21 +505,49 @@ export function ProjectSharingPanel({ project }: { project: RendererProject }) {
         </ul>
       </CareGroup>
 
-      <CareGroup title={t('projects:projectSharing.stopSharing')}>
+      <CareGroup
+        title={
+          alone ? t('projects:projectSharing.stopSharing') : t('projects:projectSharing.leaveTitle')
+        }
+      >
         <CareRow
-          title={t('projects:projectSharing.stopSharingOnThisPc')}
-          description={t('projects:projectSharing.stopSharingDescription')}
+          title={
+            alone
+              ? t('projects:projectSharing.stopSharingOnThisPc')
+              : t('projects:projectSharing.leaveRow', { projectName: project.name })
+          }
+          description={
+            <ul className="project-sharing-leave">
+              {!alone && <li>{t('projects:projectSharing.leaveOnlyYou')}</li>}
+              <li>{t('projects:projectSharing.leaveKeepCopy')}</li>
+              {!alone && <li>{t('projects:projectSharing.leaveOthersSee')}</li>}
+              {state.inPersonalSpace && <li>{t('projects:projectSharing.leaveOtherPcs')}</li>}
+              {!onServer && (
+                <li>{t('projects:projectSharing.leaveFolder', { brand: BRAND.name })}</li>
+              )}
+              <li>{t('projects:projectSharing.leaveDeleteToo')}</li>
+            </ul>
+          }
           action={
             <Button
               variant="danger"
               loading={busy === 'leave'}
               disabled={busy !== null}
-              onClick={() => void leave()}
+              onClick={() => void leave(alone, onlyOwner)}
             >
-              {t('projects:projectSharing.stopSharing')}
+              {alone
+                ? t('projects:projectSharing.stopSharing')
+                : t('projects:projectSharing.leaveButton')}
             </Button>
           }
         />
+        {onlyOwner && (
+          <div className="project-care-row">
+            <InlineAlert tone="warning">
+              {t('projects:projectSharing.onlyOwnerWarning')}
+            </InlineAlert>
+          </div>
+        )}
       </CareGroup>
     </>
   )

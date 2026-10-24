@@ -19,7 +19,9 @@
  * entry in the config store (name, colour, no folder) is made by the caller from
  * what `joinShare` returns.
  */
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
+import { initialsFromName } from '@shared/people'
+import { paletteColorFor } from '@shared/project-colors'
 import type Database from 'better-sqlite3'
 import { newDeviceId } from '@shared/sync/clock'
 import { INVITE_PREFIX } from '@shared/deep-link'
@@ -393,6 +395,7 @@ export async function refreshMembers(
       db.prepare('SELECT kind FROM sync_shares WHERE share_id = @shareId').get({ shareId }) as
         { kind: string } | undefined
     )?.kind === 'personal'
+  const ownPublicKey = identityKeys(db).publicKey
   // Members named by key changes not read yet; looked up only when an older file needs it.
   let roster: Set<string> | null = null
   const problems: MemberProblem[] = []
@@ -468,8 +471,12 @@ export async function refreshMembers(
         certificate: verified ? JSON.stringify(verified) : null,
         me: verifiedMe ? JSON.stringify(verifiedMe) : null
       })
-      if (verifiedMe) linkMemberPerson(db, shareId, header.memberId, verifiedMe)
       const person = verified ? (personPublicKey as string) : header.publicKey
+      if (verifiedMe) linkMemberPerson(db, shareId, header.memberId, verifiedMe)
+      // This PC's own member is Me here, whatever its file says.
+      else if (!personal && header.publicKey !== ownPublicKey) {
+        ensureMemberPerson(db, shareId, header.memberId, person, name)
+      }
       const first = firstGrants.get(person)
       if (!first || joinedAt < first.joinedAt) {
         firstGrants.set(person, { joinedAt, grant, proof: grantProof })
@@ -844,6 +851,48 @@ function linkMemberPerson(
   db.prepare(
     'UPDATE sync_members SET person_id = @personId WHERE share_id = @shareId AND member_id = @memberId'
   ).run({ personId: me.personId, shareId, memberId })
+}
+
+/**
+ * Gives a member with no Me card (an Ostler from before Me cards, or no person certificate) a
+ * person of their own all the same, so they can be assigned work and show in People. Its id comes
+ * from their person key, so every PC in the share makes the same person, and the work assigned to
+ * it on one PC names the same person on the others. A member already linked keeps their person.
+ */
+function ensureMemberPerson(
+  db: Database.Database,
+  shareId: string,
+  memberId: string,
+  personKey: string,
+  name: string
+): void {
+  const linked = db
+    .prepare(
+      'SELECT person_id FROM sync_members WHERE share_id = @shareId AND member_id = @memberId'
+    )
+    .get({ shareId, memberId }) as { person_id: string | null } | undefined
+  if (linked?.person_id) return
+  const personId = memberPersonId(personKey)
+  const shown = name.trim() || 'Ostler user'
+  linkMemberPerson(db, shareId, memberId, {
+    personId,
+    name: shown,
+    initials: initialsFromName(shown),
+    color: paletteColorFor(personId)
+  })
+}
+
+/** The person id for a member with no Me card: the same on every PC, as a UUID made from their person key. */
+export function memberPersonId(personKey: string): string {
+  const hex = createHash('sha256').update(`ostler-member-person:${personKey}`).digest('hex')
+  // Shaped as a version 8 (custom) UUID, like the other ids in the people table.
+  return [
+    hex.slice(0, 8),
+    hex.slice(8, 12),
+    `8${hex.slice(13, 16)}`,
+    ((parseInt(hex.slice(16, 18), 16) & 0x3f) | 0x80).toString(16) + hex.slice(18, 20),
+    hex.slice(20, 32)
+  ].join('-')
 }
 
 function meOf(value: unknown): MePerson | null {

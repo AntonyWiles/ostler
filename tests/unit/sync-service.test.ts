@@ -27,6 +27,7 @@ describe('the sync service', () => {
     changed: string[]
     states: string[]
     assigned: AssignedToMe[]
+    left: { projectId: string; name: string }[]
   }[]
 
   const openPc = async (name: string, memberName: string, me: MePerson | null = null) => {
@@ -34,6 +35,7 @@ describe('the sync service', () => {
     const changed: string[] = []
     const states: string[] = []
     const assigned: AssignedToMe[] = []
+    const left: { projectId: string; name: string }[] = []
     const service = new SyncService({
       databasePath,
       library: noLibrary,
@@ -41,6 +43,7 @@ describe('the sync service', () => {
       onProjectChanged: (projectId) => changed.push(projectId),
       onStateChanged: (projectId) => states.push(projectId),
       onAssigned: (event) => assigned.push(event),
+      onMemberLeft: (event) => left.push(event),
       memberName: () => memberName,
       me: () => me,
       logError: (message, error) => {
@@ -52,7 +55,7 @@ describe('the sync service', () => {
     // Another connection, as the planning service has: its writes are captured.
     const db = new Database(databasePath)
     attachChangeRecorder(db)
-    const pc = { service, db, changed, states, assigned }
+    const pc = { service, db, changed, states, assigned, left }
     pcs.push(pc)
     return pc
   }
@@ -261,6 +264,67 @@ describe('the sync service', () => {
     expect(titleOf(a.db, 'item-1')).toBe('Paint hall')
     insertItem(a.db, 'item-2', 'Fix door')
     expect(a.db.prepare('SELECT COUNT(*) AS n FROM sync_outbox').get()).toEqual({ n: 0 })
+  })
+
+  it('tells the others once when someone leaves, and lists them as left', async () => {
+    const a = await openPc('pc-a-', 'Ann')
+    const b = await openPc('pc-b-', 'Ben')
+    a.service.start()
+    b.service.start()
+    insertItem(a.db, 'item-1', 'Paint hall')
+    await a.service.share(PROJECT, folder)
+    await b.service.join(a.service.invite(PROJECT)!, folder)
+    b.db
+      .prepare("UPDATE planning_work_items SET title = 'Paint the hall' WHERE id = 'item-1'")
+      .run()
+    await b.service.syncNow(PROJECT)
+    await a.service.syncNow(PROJECT)
+    expect(
+      a.service.stateOf(PROJECT)?.members.find((member) => member.name === 'Ben')?.leftAt
+    ).toBeUndefined()
+
+    await b.service.leave(PROJECT)
+    // Ben keeps his copy, and it no longer syncs.
+    expect(b.service.stateOf(PROJECT)).toBeNull()
+    expect(titleOf(b.db, 'item-1')).toBe('Paint the hall')
+
+    await a.service.syncNow(PROJECT)
+    expect(a.left).toEqual([{ projectId: PROJECT, name: 'Ben' }])
+    const ben = a.service.stateOf(PROJECT)?.members.find((member) => member.name === 'Ben')
+    expect(ben?.leftAt).toEqual(expect.any(Number))
+    // What Ben did stays.
+    expect(titleOf(a.db, 'item-1')).toBe('Paint the hall')
+    expect(a.service.stateOf(PROJECT)?.problems).toEqual([])
+
+    // Said once.
+    await a.service.syncNow(PROJECT)
+    expect(a.left).toHaveLength(1)
+  })
+
+  it('gives a member with no Me card a person, the same one on every PC', async () => {
+    const a = await openPc('pc-a-', 'Ann')
+    const b = await openPc('pc-b-', 'Ben')
+    const c = await openPc('pc-c-', 'Cat')
+    for (const pc of [a, b, c]) pc.service.start()
+    await a.service.share(PROJECT, folder)
+    const invite = a.service.invite(PROJECT)!
+    await b.service.join(invite, folder)
+    await c.service.join(invite, folder)
+    await a.service.syncNow(PROJECT)
+    await c.service.syncNow(PROJECT)
+
+    const personOf = (db: Database.Database, name: string) =>
+      db
+        .prepare(
+          `SELECT p.id, p.name, p.is_me FROM sync_members m JOIN people p ON p.id = m.person_id
+           WHERE m.name = ?`
+        )
+        .get(name) as { id: string; name: string; is_me: number } | undefined
+    const onA = personOf(a.db, 'Ben')
+    expect(onA).toMatchObject({ name: 'Ben', is_me: 0 })
+    expect(personOf(c.db, 'Ben')).toEqual(onA)
+    // A PC gives its own member no second person.
+    expect(personOf(b.db, 'Ben')).toBeUndefined()
   })
 
   it('picks up shares already in the database when it starts', async () => {

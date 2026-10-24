@@ -112,6 +112,8 @@
     "manyFilesChangedOne": "Many files changed in one commit",
     "agentStarted": "Agent started",
     "assignedByPerson": "{{name}} assigned you a task",
+    "memberLeft": "{{name}} left a shared project",
+    "memberLeftBody": "{{name}} is no longer in {{projectName}}. What they did stays, and they keep their own copy.",
     "assignedToYou": "A task was assigned to you",
     "thisDevice": "This device",
     "devicePairingRequest": "A new device wants to join: {{name}}",

@@ -82,6 +82,7 @@ import { personalShare } from './0075-personal-share'
 import { settingsFollowYou } from './0076-settings-follow-you'
 import { everyProjectOnEveryDevice } from './0077-every-project-on-every-device'
 import { projectPeople } from './0078-project-people'
+import { memberLeft } from './0079-member-left'
 
 export type { Migration } from './types'
 export { backupTimestamp } from '../backup-timestamp'
@@ -165,7 +166,8 @@ export const MIGRATIONS: readonly Migration[] = [
   personalShare,
   settingsFollowYou,
   everyProjectOnEveryDevice,
-  projectPeople
+  projectPeople,
+  memberLeft
 ]
 
 /** The schema version this build writes. */

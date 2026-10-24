@@ -81,9 +81,14 @@ describe('people and project settings in a shared folder', () => {
     expect(await pushRecords(dbA, transport(), PROJECT, keysOf(dbA), SETTINGS)).toBe(0)
     const pulled = await pullRecords(dbB, transport(), PROJECT, keysOf(dbB))
     expect(pulled).toMatchObject({ people: 1, project: SETTINGS, problems: [] })
-    expect(dbB.prepare('SELECT id, name, is_me FROM people').all()).toEqual([
-      { id: 'person-cleo', name: 'Cleo', is_me: 0 }
-    ])
+    // Besides the person Ann's member is here (sharing.ts), only Cleo came.
+    expect(
+      dbB
+        .prepare(
+          'SELECT id, name, is_me FROM people WHERE id NOT IN (SELECT person_id FROM sync_members WHERE person_id IS NOT NULL)'
+        )
+        .all()
+    ).toEqual([{ id: 'person-cleo', name: 'Cleo', is_me: 0 }])
     const shareId = (dbB.prepare('SELECT share_id FROM sync_shares').get() as { share_id: string })
       .share_id
     expect(retryWaiting(dbB, shareId).pending).toBe(0)
