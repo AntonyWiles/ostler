@@ -372,6 +372,7 @@
       "record": "A person or project settings file ({{reason}})",
       "key": "A key change ({{reason}})",
       "role": "A role change ({{reason}})",
+      "folder": "A project from your other devices is waiting for its folder to arrive on this PC",
       "notAllowed": "Some changes from a member were left out, because they can't change this project."
     },
     "members_one": "{{count}} member",

@@ -349,6 +349,9 @@ export async function refreshMembers(
         { kind: string } | undefined
     )?.kind === 'personal'
   const problems: MemberProblem[] = []
+  // A person's role comes from the grant on their first device (the one that joined first). A new
+  // device of an existing person carries the grant of the invite it joined with, not the role (D8).
+  const firstGrants = new Map<string, { joinedAt: number; grant: unknown }>()
   let members = 0
   for (const relativePath of await transport.list('members')) {
     const match = MEMBER_PATTERN.exec(relativePath)
@@ -414,12 +417,9 @@ export async function refreshMembers(
         me: verifiedMe ? JSON.stringify(verifiedMe) : null
       })
       if (verifiedMe) linkMemberPerson(db, shareId, header.memberId, verifiedMe)
-      assignGrantedRole(
-        db,
-        shareId,
-        verified ? (personPublicKey as string) : header.publicKey,
-        grant
-      )
+      const person = verified ? (personPublicKey as string) : header.publicKey
+      const first = firstGrants.get(person)
+      if (!first || joinedAt < first.joinedAt) firstGrants.set(person, { joinedAt, grant })
       members++
     } catch (error) {
       if (error instanceof MemberFileError) {
@@ -429,6 +429,7 @@ export async function refreshMembers(
       problems.push({ path: relativePath, reason: 'unreadable' })
     }
   }
+  for (const [person, { grant }] of firstGrants) assignGrantedRole(db, shareId, person, grant)
   return { members, problems }
 }
 

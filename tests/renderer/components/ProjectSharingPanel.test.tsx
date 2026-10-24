@@ -46,7 +46,8 @@ const shared: ShareState = {
   waitingToApply: 0,
   problems: [{ kind: 'change', reason: 'bad-signature' }],
   removed: false,
-  myRole: 'owner'
+  myRole: 'owner',
+  inPersonalSpace: false
 }
 
 const renderPanel = () =>
@@ -198,6 +199,7 @@ describe('Project settings › Sharing', () => {
     const editor: ShareState = {
       ...shared,
       myRole: 'editor',
+      inPersonalSpace: false,
       members: shared.members.map((member) => ({
         ...member,
         role: member.isMe ? 'editor' : 'viewer'
@@ -217,6 +219,7 @@ describe('Project settings › Sharing', () => {
     const owner: ShareState = {
       ...shared,
       myRole: 'owner',
+      inPersonalSpace: false,
       members: shared.members.map((member) => ({ ...member, role: 'editor' as const }))
     }
     installOstlerApi({

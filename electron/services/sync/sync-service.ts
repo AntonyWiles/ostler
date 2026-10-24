@@ -9,8 +9,13 @@
  * runs one step at a time. Its state (`up-to-date`, `catching-up`,
  * `cannot-reach-folder` or `problems`) is kept for the renderer, which never
  * sees keys, invites or file contents.
+ *
+ * With the personal space on (prompt 11, D17), every project is shared into `Ostler/Projects/`,
+ * each share gets an entry in the personal share, and the entries are how the other devices of the
+ * person join the same shares (`followEntries`); a project deleted or left here is marked removed.
  */
 import Database from 'better-sqlite3'
+import * as fs from 'node:fs'
 import * as path from 'node:path'
 import { userInfo } from 'node:os'
 import type {
@@ -49,6 +54,19 @@ import { identityKeys, keyGenerationOf, projectKeyFor, projectKeyring } from './
 import { pullChanges, pushChanges, type AssignedToMe } from './sync-runner'
 import { pullSettings, pushSettings, type SettingsStore } from './settings-sync'
 import { PERSONAL_PROJECT_ID } from './synced-tables'
+import {
+  folderRelativeTo,
+  holdsShare,
+  inviteShareId,
+  pickProjectFolder,
+  PROJECTS_FOLDER,
+  readShareEntries,
+  rememberJoinedInvite,
+  writeShareEntry,
+  type ShareEntry,
+  type ShareToPublish
+} from './personal-shares'
+import { findShareFolder, JOIN_FOLDER_LIMITS } from './share-folder-finder'
 import {
   allowDevice,
   applyRevocations,
@@ -89,6 +107,14 @@ export interface SyncServiceOptions {
   onAssigned?(event: AssignedToMe): void
   /** A device asked to join this PC's personal share: the notice says its name and code. */
   onPairingRequest?(request: PendingRequest): void
+  /** Every project this PC has, by id: each one that has no share yet is shared into the personal space (D17). */
+  projectIds?(): string[]
+  /** A joined share's project is made in the config store (registerJoinedProject), by the caller. */
+  registerJoinedProject?(joined: JoinResult): void
+  /** Another device of this person removed the project, so this PC left its share and keeps its copy. */
+  onLeftShare?(projectId: string): void
+  /** The synced roots a share may be found in when its entry has no usable folder (share-folder-finder.ts). */
+  syncedRoots?(): string[]
   /** The settings that follow the person (settings-sync.ts): the config store. */
   settings?: SettingsStore
   /** The name this PC's member shows to the others. */
@@ -156,6 +182,7 @@ export class SyncService {
   start(): void {
     for (const share of this.shares()) this.open(share)
     this.watchPairingRequests()
+    void this.shareUnsharedProjects()
     this.pushTimer = setInterval(() => this.pushAll(), this.options.pushCheckMs ?? PUSH_CHECK_MS)
     this.pullTimer = setInterval(() => {
       for (const running of this.running.values()) {
@@ -214,7 +241,8 @@ export class SyncService {
       ),
       problems: running?.problems ?? [],
       removed: running?.removed ?? false,
-      myRole: myRoleOf(this.db, projectId) ?? 'owner'
+      myRole: myRoleOf(this.db, projectId) ?? 'owner',
+      inPersonalSpace: this.personalSpaceFolder() !== null
     }
   }
 
@@ -232,6 +260,7 @@ export class SyncService {
     const share = this.shareRow(projectId)
     if (share) this.open(share, transport)
     this.options.onStateChanged(projectId)
+    void this.publishShares()
   }
 
   /**
@@ -273,9 +302,13 @@ export class SyncService {
       memberName: this.memberName(),
       me: this.options.me?.() ?? null
     })
+    // The invite is kept (sealed) so the entry for this share can be written for the other devices.
+    rememberJoinedInvite(this.db, result.projectId, invite)
     const share = this.shareRow(result.projectId)
     if (share) this.open(share, transport)
+    this.options.registerJoinedProject?.(result)
     this.options.onProjectChanged(result.projectId)
+    void this.publishShares()
     return result
   }
 
@@ -352,6 +385,29 @@ export class SyncService {
    * keep the share (S7d rotates the key when someone leaves).
    */
   async leave(projectId: string): Promise<void> {
+    if (!this.shareRow(projectId)) return
+    // The person's other devices leave the share too, and keep their copies (prompt 11).
+    await this.markRemoved(projectId)
+    await this.leaveShare(projectId)
+  }
+
+  /** Writes the personal share's removed marker for a project this PC leaves or has deleted. */
+  private async markRemoved(projectId: string): Promise<void> {
+    const personal = this.running.get(PERSONAL_PROJECT_ID)
+    if (!personal) return
+    await this.enqueue(personal, () =>
+      writeShareEntry(
+        this.db,
+        personal.transport,
+        { projectId, folderRelativeToRoot: null, location: null },
+        undefined,
+        { removed: true }
+      ).then(() => undefined)
+    )
+  }
+
+  /** Stops this PC's share of a project and forgets it; the project itself stays here. */
+  private async leaveShare(projectId: string): Promise<void> {
     const share = this.shareRow(projectId)
     if (!share) return
     const running = this.running.get(projectId)
@@ -385,6 +441,146 @@ export class SyncService {
     if (!running) return
     this.enqueue(running, () => this.pushStep(running))
     await this.enqueue(running, () => this.pullStep(running))
+  }
+
+  // ─── Every project on every device (prompt 11, D17) ─────────────────────
+
+  /**
+   * A project was added, changed or deleted on this PC. A new one is shared into the personal space;
+   * a deleted one is removed from its share, and the others are told (their copy is kept).
+   */
+  projectsChanged(projectId: string): void {
+    if (this.stopped || !this.options.projectIds) return
+    if (this.options.projectIds().includes(projectId)) {
+      void this.shareUnsharedProjects().catch((error) =>
+        this.options.logError('Projects could not be shared:', error)
+      )
+    } else if (this.shareRow(projectId)?.kind === 'project') {
+      void this.leave(projectId).catch((error) =>
+        this.options.logError('A deleted project could not leave its share:', error)
+      )
+    }
+  }
+
+  /**
+   * Shares every project of this PC that has no share yet, into `Ostler/Projects/` (a folder named
+   * after the project and the first eight characters of its id), then writes the entries. Does
+   * nothing without a personal space.
+   */
+  shareUnsharedProjects(): Promise<void> {
+    // One run at a time: two runs would both see a project as unshared and share it twice.
+    this.unsharedRun = this.unsharedRun.then(() => this.shareUnshared())
+    return this.unsharedRun
+  }
+
+  private unsharedRun: Promise<void> = Promise.resolve()
+
+  private async shareUnshared(): Promise<void> {
+    const space = this.personalSpaceFolder()
+    if (!space || !this.options.projectIds || this.stopped) return
+    for (const projectId of this.options.projectIds()) {
+      if (this.shareRow(projectId)) continue
+      const project = this.options.projectSettings(projectId)
+      if (!project) continue
+      const projectsFolder = path.join(space, PROJECTS_FOLDER)
+      try {
+        fs.mkdirSync(projectsFolder, { recursive: true })
+        await this.share(projectId, pickProjectFolder(projectsFolder, project.name, projectId))
+      } catch (error) {
+        this.options.logError('A project could not be shared into the personal space:', error)
+      }
+    }
+    await this.publishShares()
+  }
+
+  /** Writes this PC's entry for each share it has, when the entry is not already the newest (prompt 11). */
+  async publishShares(): Promise<void> {
+    const personal = this.running.get(PERSONAL_PROJECT_ID)
+    if (!personal) return
+    await this.enqueue(personal, () => this.writeEntries(personal.transport))
+  }
+
+  /** The entries of every share on this PC, written to the personal share. Runs inside a personal step. */
+  private async writeEntries(transport: SyncTransport): Promise<void> {
+    const { entries } = await readShareEntries(this.db, transport)
+    for (const share of this.shares()) {
+      if (share.kind !== 'project') continue
+      await writeShareEntry(
+        this.db,
+        transport,
+        this.publishable(share),
+        entries.find((entry) => entry.projectId === share.project_id)
+      )
+    }
+  }
+
+  /** What a share's entry says about it: its folder relative to the space's root, or its server address. */
+  private publishable(share: ShareRow): ShareToPublish {
+    const location = isServerLocation(share.folder) ? share.folder : null
+    const root = this.spaceRoot()
+    return {
+      projectId: share.project_id,
+      folderRelativeToRoot: location || root === null ? null : folderRelativeTo(root, share.folder),
+      location
+    }
+  }
+
+  /**
+   * Reads the personal share's entries: a share that this PC does not have is joined, one that the
+   * person removed (`removed`) is left and its project kept. Returns the problems to show for the
+   * personal share (a folder that has not arrived yet). Runs inside a personal pull.
+   */
+  private async followEntries(running: Running): Promise<ShareProblem[]> {
+    const { entries, problems } = await readShareEntries(this.db, running.transport)
+    for (const problem of problems) {
+      this.options.logError('A shared project entry could not be read:', problem.reason)
+    }
+    const waiting: ShareProblem[] = []
+    for (const entry of entries) {
+      const share = this.shareRow(entry.projectId)
+      if (entry.removed) {
+        if (share?.kind === 'project') {
+          await this.leaveShare(entry.projectId)
+          this.options.onLeftShare?.(entry.projectId)
+        }
+        continue
+      }
+      if (share) continue
+      try {
+        if (!(await this.joinFromEntry(entry))) waiting.push({ kind: 'folder', reason: 'waiting' })
+      } catch (error) {
+        this.options.logError('A shared project could not be joined:', error)
+      }
+    }
+    return waiting
+  }
+
+  /** Joins the share an entry names, from the folder it is in on this PC. False while the folder is not here yet. */
+  private async joinFromEntry(entry: ShareEntry): Promise<boolean> {
+    const shareId = inviteShareId(entry.invite)
+    if (!shareId) return true // A bad entry is reported when it is read; it is not waiting for anything.
+    const folder = await this.findEntryFolder(entry, shareId)
+    if (!folder) return false
+    await this.join(entry.invite, folder)
+    return true
+  }
+
+  /** The share's folder on this PC: its server address, the hinted folder, or one found under the synced roots. */
+  private async findEntryFolder(entry: ShareEntry, shareId: string): Promise<string | null> {
+    if (entry.location) return entry.location
+    const root = this.spaceRoot()
+    if (root && entry.folderRelativeToRoot) {
+      const hint = path.join(root, ...entry.folderRelativeToRoot.split('/'))
+      if (holdsShare(hint, shareId)) return hint
+    }
+    const roots = this.options.syncedRoots?.() ?? (root ? [root] : [])
+    return findShareFolder(shareId, roots, { ...JOIN_FOLDER_LIMITS, fs })
+  }
+
+  /** The root that holds the personal space (`<root>/Ostler`'s parent); null without a personal space. */
+  private spaceRoot(): string | null {
+    const space = this.personalSpaceFolder()
+    return space ? path.dirname(space) : null
   }
 
   // ─── Personal space (prompt 09) ─────────────────────────────────────────
@@ -468,6 +664,7 @@ export class SyncService {
     if (!share) return
     this.open(share)
     this.watchPairingRequests()
+    void this.shareUnsharedProjects()
   }
 
   /** Announces each new pairing request in the personal space, now and as the folder changes. */
@@ -633,6 +830,9 @@ export class SyncService {
     if (running.personal) {
       // A revoked device's member is removed here too, whichever PC wrote the revocation.
       await applyRevocations(this.db, path.dirname(running.folder))
+      // Projects this person has on another device are joined here; one removed there is left (prompt 11).
+      const folderProblems = await this.followEntries(running)
+      await this.writeEntries(running.transport)
       if (this.options.settings) {
         const settings = await pullSettings(this.db, running.transport, keys, this.options.settings)
         for (const problem of settings.problems) {
@@ -648,7 +848,8 @@ export class SyncService {
       const problems: ShareProblem[] = [
         ...keyChanges.problems.map((problem) => ({ kind: 'key' as const, reason: problem.reason })),
         ...members.problems.map((problem) => ({ kind: 'member' as const, reason: problem.reason })),
-        ...pulled.problems.map((problem) => ({ kind: 'change' as const, reason: problem.reason }))
+        ...pulled.problems.map((problem) => ({ kind: 'change' as const, reason: problem.reason })),
+        ...folderProblems
       ]
       this.setStatus(running, problems.length > 0 ? 'problems' : 'up-to-date', problems)
       return

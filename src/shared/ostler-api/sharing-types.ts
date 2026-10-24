@@ -49,10 +49,12 @@ export interface ShareState {
   removed: boolean
   /** This PC's own person's role: an Owner sees the role controls, an Editor or Viewer only the roles. */
   myRole: ShareRole
+  /** The personal space is on, so this share is listed in it: "Invite people…" rather than "Share this project…" (D17). */
+  inPersonalSpace: boolean
 }
 
 export interface ShareProblem {
-  kind: 'member' | 'key' | 'change' | 'library' | 'record' | 'role'
+  kind: 'member' | 'key' | 'change' | 'library' | 'record' | 'role' | 'folder'
   /** A reason code such as `bad-signature`, `unknown-member` or `hash-mismatch`. */
   reason: string
 }

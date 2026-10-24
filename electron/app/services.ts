@@ -1,6 +1,7 @@
 import { app, net, powerMonitor, type BrowserWindow } from 'electron'
 import { join, resolve } from 'path'
 import { existsSync } from 'fs'
+import * as nodeFs from 'node:fs'
 import { userInfo } from 'os'
 import { EMPTY_POLICY, IPC_CHANNELS, type OrgPolicy } from '@shared/ostler-api'
 import { projectReviewBeforeMe } from '@shared/reviewer-runs'
@@ -82,6 +83,8 @@ import { TaskListMirror } from '../services/accounts/task-list-mirror'
 import { registerWebhookHandlers } from '../ipc/webhook-handlers'
 import { openExternalUrl } from './security'
 import { SyncService } from '../services/sync/sync-service'
+import { registerJoinedProject } from '../services/sync/joined-project'
+import { syncedRoots } from '../services/sync/share-folder-finder'
 import { SyncServerSettings } from '../services/sync/sync-server-settings'
 import { readPolicy, systemPolicySources } from '../services/policy'
 import { registerPolicyHandlers } from '../ipc/policy-handlers'
@@ -795,6 +798,8 @@ function notifyPeopleChanged(): void {
 
 /** The project list or a project's config changed: the renderer re-reads its projects. */
 function notifyProjectsChanged(projectId: string): void {
+  // A project added or deleted is shared into, or left from, the personal space (prompt 11).
+  syncService?.projectsChanged(projectId)
   sendToRenderer(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
     projectId,
     field: 'projects',
@@ -2116,6 +2121,22 @@ export async function createAppServices(dir: string): Promise<AppServices> {
         t('desktop:services.devicePairingCode', { code }),
         null
       ),
+    // Every project of this PC: each one without a share is shared into the personal space (D17).
+    projectIds: () => configStore.getProjects().map((project) => project.id),
+    // A project joined from the personal space is listed here as the join by invite lists it.
+    registerJoinedProject: (joined) =>
+      registerJoinedProject(configStore, joined, t('errors:sharing.sharedProjectName')),
+    // Another device removed the project: this PC keeps its copy and says so.
+    onLeftShare: (projectId) => {
+      const name = configStore.getProjects().find((project) => project.id === projectId)?.name ?? ''
+      notificationService?.notify(
+        'info',
+        t('desktop:services.sharedProjectLeft'),
+        t('desktop:services.sharedProjectLeftBody', { name }),
+        projectId
+      )
+    },
+    syncedRoots: () => syncedRoots(process.env, nodeFs),
     // Another PC assigned a task to this PC's Me (D11): a notice that opens the task.
     onAssigned: ({ projectId, taskId, byPersonId }) => {
       let title: string

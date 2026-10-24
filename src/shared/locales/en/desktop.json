@@ -116,6 +116,8 @@
     "thisDevice": "This device",
     "devicePairingRequest": "A new device wants to join: {{name}}",
     "devicePairingCode": "Check that the code {{code}} is the same on the new device.",
+    "sharedProjectLeft": "A project was removed on another device",
+    "sharedProjectLeftBody": "{{name}} is still on this PC, but it is no longer shared.",
     "agentFinished": "Agent finished",
     "agentFinishedState": "{{title}} · {{state}} — {{projectName}}",
     "filesChanged_one": "{{count}} file changed in \"{{message}}\" — {{projectName}}",

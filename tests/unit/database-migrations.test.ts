@@ -1651,6 +1651,32 @@ describe('migrateOstlerDatabase', () => {
     }
   })
 
+  it('adds the invite a joined share was joined with, for the personal share entries (people and devices, D17)', async () => {
+    await migrate(MIGRATIONS.filter((migration) => migration.version <= 76))
+    const before = new Database(dbPath)
+    try {
+      before.exec(`
+        INSERT INTO sync_shares (project_id, share_id, folder, member_id, device_id, format_version, created_at)
+        VALUES ('p-1', 's-1', 'C:/shared', 'm-1', 'dev-1', 1, 1);
+      `)
+    } finally {
+      before.close()
+    }
+
+    const result = await migrate()
+
+    expect(result.from).toBe(76)
+    const db = new Database(dbPath)
+    try {
+      // A share from before the migration has no stored invite; its entry is made from its key instead.
+      expect(db.prepare('SELECT joined_invite FROM sync_shares').get()).toEqual({
+        joined_invite: null
+      })
+    } finally {
+      db.close()
+    }
+  })
+
   it('adds the per-setting record of settings sync and the device that runs each write-back mirror (people and devices, D3, D18)', async () => {
     await migrate(MIGRATIONS.filter((migration) => migration.version <= 75))
     const before = new Database(dbPath)

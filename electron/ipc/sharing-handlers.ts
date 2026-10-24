@@ -98,21 +98,11 @@ export function registerSharingHandlers({
     folder: string,
     pendingId: string | null
   ): Promise<JoinShareResult> => {
+    // The join registers the project in the config store (registerJoinedProject), as the personal share's join does.
     const joined = await syncService.join(invite, folder).catch(refuse)
     if (pendingId) forgetJoinInvite(pendingId)
-    const existing = configStore.getProjects().find((project) => project.id === joined.projectId)
-    if (existing) return { projectId: existing.id, name: existing.name }
-    // A joined project has no folder here (D4); one can be linked later in its settings.
-    const project = configStore.registerProject({
-      id: joined.projectId,
-      name: joined.project?.name ?? t('errors:sharing.sharedProjectName'),
-      folder: null,
-      color: joined.project?.color,
-      notes: joined.project?.notes,
-      tags: joined.project?.tags,
-      taskPrefix: joined.project?.taskPrefix
-    })
-    return { projectId: project.id, name: project.name }
+    const project = configStore.getProjects().find((entry) => entry.id === joined.projectId)
+    return { projectId: joined.projectId, name: project?.name ?? '' }
   }
 
   /** The message a person sends with an invite: the steps and the join link (prompt 07). */

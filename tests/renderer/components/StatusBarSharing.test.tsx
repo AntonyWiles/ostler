@@ -29,7 +29,8 @@ describe('the status bar sharing item', () => {
                 waitingToApply: 0,
                 problems: [],
                 removed: false,
-                myRole: 'owner'
+                myRole: 'owner',
+                inPersonalSpace: false
               }
             : null
       })
