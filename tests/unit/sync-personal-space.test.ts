@@ -366,6 +366,39 @@ describe('the personal space: pairing a device with a code, and removing one', (
     expect(await applyRevocations(dbB, space())).toBe(0)
   })
 
+  it("gives a paired device the person's Me: B's rows that named its own Me name it, and B's old Me is archived (F4)", async () => {
+    const addMe = (db: Database.Database, id: string) =>
+      db
+        .prepare(
+          `INSERT INTO people (id, name, initials, color, is_me, archived_at, created_at, updated_at)
+           VALUES (?, 'Ann', 'A', '#336699', 1, NULL, 1, 1)`
+        )
+        .run(id)
+    addMe(dbA, 'ann-1')
+    addMe(dbB, 'ann-2')
+    shareItem(dbA, dbB)
+    dbB.prepare("UPDATE planning_work_items SET assignee_id = 'ann-2' WHERE id = 'item-1'").run()
+    await createPersonalSpace(dbA, root, 'Ann laptop')
+    await pairB()
+
+    const people = dbB.prepare('SELECT id, is_me, archived_at FROM people ORDER BY id').all() as {
+      id: string
+      is_me: number
+      archived_at: number | null
+    }[]
+    expect(people.map((person) => [person.id, person.is_me, person.archived_at !== null])).toEqual([
+      ['ann-1', 1, false],
+      ['ann-2', 0, true]
+    ])
+    expect(
+      (
+        dbB.prepare("SELECT assignee_id FROM planning_work_items WHERE id = 'item-1'").get() as {
+          assignee_id: string
+        }
+      ).assignee_id
+    ).toBe('ann-1')
+  })
+
   it('gives the same six-digit code for the same two keys, every time', () => {
     const device = newIdentityKeys().publicKey
     const person = newIdentityKeys().publicKey

@@ -14,8 +14,9 @@
  *
  * Pairing: the new device (B) writes a request. Both PCs show the same six-digit code,
  * computed from the device key and the person key. The PC that is already paired (A) allows
- * it: A writes the certificate and the keys file. B reads them, checks them, and joins the
- * personal share as a new member. Removing a device (D20) removes its member from the
+ * it: A writes the certificate and the keys file, which also carries A's Me person. B reads
+ * them, checks them, takes that Me as its own (so the person has one Me id on every device,
+ * overview section 2), and joins the personal share as a new member. Removing a device (D20) removes its member from the
  * personal share and from each project share it is in, then writes the revocation.
  *
  * Plan sections: prompt 09 of docs/plans/people-and-devices. Folder access goes through a
@@ -33,6 +34,8 @@ import * as fs from 'node:fs'
 import * as path from 'node:path'
 import type Database from 'better-sqlite3'
 import { newDeviceId } from '@shared/sync/clock'
+import { quote, tableShape } from '../change-history/recorder'
+import { withSyncApplying } from './capture'
 import { newProjectKey, type IdentityKeys } from './change-file'
 import { FolderTransport, SyncTransportError, type SyncTransport } from './folder-transport'
 import { unwrapWithBoxKey, wrapForBoxKey, refreshKeys, removeMember } from './rotation'
@@ -41,11 +44,13 @@ import {
   refreshMembers,
   SHARE_FORMAT_VERSION,
   writeMember,
-  type Invite
+  type Invite,
+  type MePerson
 } from './sharing'
 import type { FinderFs } from './share-folder-finder'
 import { loadSnapshot, readSnapshotFile, snapshotsNewestFirst, writeSnapshot } from './snapshots'
-import { PERSONAL_PROJECT_ID } from './synced-tables'
+import { PERSON_COLUMN } from './records'
+import { PERSONAL_PROJECT_ID, PERSONAL_TABLES, SYNCED_TABLES } from './synced-tables'
 import {
   boxKeys,
   certifyDevice,
@@ -357,12 +362,16 @@ export async function allowDevice(
     if (!key) throw new PersonalSpaceError('no-key')
     projectKeys.push(key.toString('base64'))
   }
-  const payload = {
+  const me = db
+    .prepare('SELECT id AS personId, name, initials, color FROM people WHERE is_me = 1')
+    .get() as MePerson | undefined
+  const payload: KeysPayload = {
     personPrivateKey: person.privateKey,
     personPublicKey: person.publicKey,
     shareId: personal.share_id,
     generation,
-    projectKeys
+    projectKeys,
+    me: me ?? null
   }
   const wrapped = wrapForBoxKey(
     Buffer.from(JSON.stringify(payload), 'utf8'),
@@ -442,6 +451,8 @@ export async function completePairing(
     generation: payload.generation,
     previousKeys: keys.slice(0, -1)
   }
+  // Before any member file is written, so each one this device writes names the person's one Me.
+  if (payload.me) adoptMe(db, payload.me)
   await writeMember(db, personalTransport, invite, memberId, certificate.deviceName, null)
   await refreshKeys(db, personalTransport, PERSONAL_PROJECT_ID)
   const keyring = projectKeyring(db, PERSONAL_PROJECT_ID)
@@ -670,6 +681,75 @@ async function readCertificateFile(
   }
 }
 
+/**
+ * Makes `me` this PC's Me person (F4 of the people-and-devices sign-off): adds its row if
+ * missing, points every person column of the synced and personal tables from the old Me
+ * to it, and archives the old Me. The rewrites are captured, so the person's other devices
+ * and the people they share with see the one Me; rows of a project where this PC is a
+ * Viewer are rewritten here only (its guard refuses them as local edits). A fresh device
+ * has nothing to rewrite.
+ */
+function adoptMe(db: Database.Database, me: MePerson): void {
+  const old = db.prepare('SELECT id FROM people WHERE is_me = 1').get() as
+    { id: string } | undefined
+  if (old?.id === me.personId) return
+  const now = Date.now()
+  db.transaction(() => {
+    withSyncApplying(() => {
+      db.prepare(
+        `INSERT INTO people (id, name, initials, color, is_me, archived_at, created_at, updated_at)
+         VALUES (@personId, @name, @initials, @color, 0, NULL, @now, @now)
+         ON CONFLICT(id) DO NOTHING`
+      ).run({ ...me, now })
+    })
+    if (old) {
+      for (const [table, entry] of Object.entries(SYNCED_TABLES)) {
+        const shape = tableShape(db, table)
+        if (!shape) continue
+        const project =
+          'column' in entry.project
+            ? quote(entry.project.column)
+            : `(SELECT v.project_id FROM ${quote(entry.project.via.table)} AS v
+                WHERE v.id = ${quote(table)}.${quote(entry.project.via.column)})`
+        for (const column of shape.columns.filter((name) => PERSON_COLUMN.test(name))) {
+          db.prepare(
+            `UPDATE ${quote(table)} SET ${quote(column)} = @to
+             WHERE ${quote(column)} = @from
+               AND ${project} NOT IN (SELECT project_id FROM sync_shares WHERE my_role = 'viewer')`
+          ).run({ from: old.id, to: me.personId })
+          withSyncApplying(() =>
+            db
+              .prepare(
+                `UPDATE ${quote(table)} SET ${quote(column)} = @to WHERE ${quote(column)} = @from`
+              )
+              .run({ from: old.id, to: me.personId })
+          )
+        }
+      }
+      for (const table of Object.keys(PERSONAL_TABLES)) {
+        const shape = tableShape(db, table)
+        if (!shape) continue
+        for (const column of shape.columns.filter((name) => PERSON_COLUMN.test(name))) {
+          db.prepare(
+            `UPDATE ${quote(table)} SET ${quote(column)} = @to WHERE ${quote(column)} = @from`
+          ).run({ from: old.id, to: me.personId })
+        }
+      }
+    }
+    // The Me row never travels (synced-tables.ts), so neither change is captured.
+    withSyncApplying(() => {
+      if (old) {
+        db.prepare(
+          'UPDATE people SET is_me = 0, archived_at = @now, updated_at = @now WHERE id = @id'
+        ).run({ id: old.id, now })
+      }
+      db.prepare('UPDATE people SET is_me = 1, archived_at = NULL WHERE id = @id').run({
+        id: me.personId
+      })
+    })
+  })()
+}
+
 /** What A puts in a device's keys file, before it is wrapped to the device's box key. */
 interface KeysPayload {
   personPrivateKey: string
@@ -678,6 +758,8 @@ interface KeysPayload {
   /** The personal share's current key generation; `projectKeys` holds 0 to this. */
   generation: number
   projectKeys: string[]
+  /** A's Me person, which B takes as its own; absent from a keys file made before 2026-10-25. */
+  me?: MePerson | null
 }
 
 function parseKeysPayload(bytes: Buffer): KeysPayload | null {
@@ -696,6 +778,13 @@ function parseKeysPayload(bytes: Buffer): KeysPayload | null {
     ) {
       return null
     }
+    const me = value.me as Record<string, unknown> | null | undefined
+    const meFits =
+      me === undefined ||
+      me === null ||
+      (typeof me === 'object' &&
+        ['personId', 'name', 'initials', 'color'].every((field) => typeof me[field] === 'string'))
+    if (!meFits) return null
     return value as unknown as KeysPayload
   } catch {
     return null

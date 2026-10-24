@@ -85,7 +85,15 @@ describe('people and devices: the end-to-end scenario (prompt 15)', () => {
       onStateChanged: () => undefined,
       onAssigned: (event) => assigned.push(event),
       memberName: () => name,
-      me: () => ({ personId: meId, name: meName, initials: meName[0], color: '#336699' }),
+      // As the app does (services.ts): this PC's Me row, which pairing may change (F4).
+      me: () => {
+        const me = db
+          .prepare('SELECT id, name, initials, color FROM people WHERE is_me = 1')
+          .get() as { id: string; name: string; initials: string; color: string } | undefined
+        return me
+          ? { personId: me.id, name: me.name, initials: me.initials, color: me.color }
+          : null
+      },
       logError: (message, error) => errors.push(`${message} ${String(error)}`),
       pushCheckMs: 60_000,
       scanIntervalMs: 60_000
@@ -207,20 +215,16 @@ describe('people and devices: the end-to-end scenario (prompt 15)', () => {
     expect(c.assigned).toEqual([])
   })
 
-  // Finding F4 (sign-off.md): each of Ann's devices has its own Me person id, so a task Bob assigns
-  // to "Ann" is Me on one of her PCs only. When F4 is fixed this test fails: make it an `it`.
-  it.fails(
-    "Ann's other PC is told too, because the task is assigned to the same Me there (F4)",
-    async () => {
-      await asPerson(() =>
-        b.db
-          .prepare("UPDATE planning_work_items SET assignee_id = 'ann-1' WHERE id = 'item-1'")
-          .run()
-      )
-      await syncAll(HOUSE, [b, a1, a2])
-      expect(a2.assigned).toEqual([{ projectId: HOUSE, taskId: 'item-1', byPersonId: 'bob' }])
-    }
-  )
+  it("Ann's other PC is told too, because the task is assigned to the same Me there (F4)", async () => {
+    await asPerson(() =>
+      b.db.prepare("UPDATE planning_work_items SET assignee_id = 'ann-1' WHERE id = 'item-1'").run()
+    )
+    await syncAll(HOUSE, [b, a1, a2])
+    expect(a2.assigned).toEqual([{ projectId: HOUSE, taskId: 'item-1', byPersonId: 'bob' }])
+    expect(
+      b.db.prepare("SELECT id FROM people WHERE name = 'Ann' AND archived_at IS NULL").all()
+    ).toEqual([{ id: 'ann-1' }])
+  })
 
   it("Cat's edit is refused at home and left out by the others, while her comment arrives", async () => {
     expect(() =>
