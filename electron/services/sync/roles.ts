@@ -565,11 +565,17 @@ export async function refreshRoles(
  * Keeps `sync_shares.my_role` in step with this PC's own person (D9): the
  * database guard on a Viewer's PC reads it instead of the role rows. Called
  * whenever roles are read, so a promotion or demotion applies after the next pull.
+ *
+ * Owner only when it is on record, the same rule as `isOwner`, so the screen never offers
+ * what `assertOwner` refuses. With no role on record, `roleOf`'s fallback stands, short of
+ * Owner: in a share with no roles at all this PC may still edit.
  */
 export function recordMyRole(db: Database.Database, shareId: string): void {
+  const me = personKeys(db).publicKey
+  const fallback = roleOf(db, shareId, me) === 'owner' ? 'editor' : 'viewer'
   db.prepare('UPDATE sync_shares SET my_role = @role WHERE share_id = @shareId').run({
     shareId,
-    role: roleOf(db, shareId, personKeys(db).publicKey)
+    role: recordedRole(db, shareId, me) ?? fallback
   })
 }
 

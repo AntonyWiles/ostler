@@ -7,8 +7,11 @@ import { attachChangeRecorder } from '../../electron/services/change-history/rec
 import { randomUUID } from 'node:crypto'
 import { newIdentityKeys, type IdentityKeys } from '../../electron/services/sync/change-file'
 import { sealEnvelope } from '../../electron/services/sync/envelope'
-import { FolderTransport } from '../../electron/services/sync/folder-transport'
+import { FolderTransport, type SyncTransport } from '../../electron/services/sync/folder-transport'
+import { isOwner, recordMyRole } from '../../electron/services/sync/roles'
+import { personKeys } from '../../electron/services/sync/sync-keys'
 import {
+  forgetUnfinishedShares,
   inviteFor,
   joinShare,
   MEMBER_FILE,
@@ -117,6 +120,115 @@ describe('sharing a project and joining it', () => {
     await pushChanges(dbA, transport(), PROJECT, keysOf(dbA))
     await pullChanges(dbB, transport(), PROJECT, keysOf(dbB))
     expect(titleOf(dbB, 'item-2')).toBe('Fix door')
+  })
+
+  /** A folder that takes no files under `refused` (a path prefix), the way G:\ refuses them. */
+  const refusing = (refused: string): SyncTransport => {
+    const inner = transport()
+    return {
+      list: (prefix) => inner.list(prefix),
+      read: (file) => inner.read(file),
+      watch: (onChange) => inner.watch(onChange),
+      writeOnce: (file, bytes) =>
+        file.startsWith(refused)
+          ? Promise.reject(new Error('EPERM: operation not permitted'))
+          : inner.writeOnce(file, bytes)
+    }
+  }
+
+  const countIn = (db: Database.Database, table: string): number =>
+    (db.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get() as { n: number }).n
+
+  const myRoleIn = (db: Database.Database): string =>
+    (
+      db.prepare('SELECT my_role FROM sync_shares WHERE project_id = ?').get(PROJECT) as {
+        my_role: string
+      }
+    ).my_role
+
+  it('makes the sharer the Owner on record, in step with the folder', async () => {
+    const invite = await shareProject(dbA, transport(), PROJECT, {
+      folder,
+      memberName: 'Ann',
+      project: SETTINGS
+    })
+    const shareId = parseInvite(invite).shareId
+    expect(isOwner(dbA, shareId, personKeys(dbA).publicKey)).toBe(true)
+    expect(myRoleIn(dbA)).toBe('owner')
+    const share = dbA.prepare('SELECT last_synced_at FROM sync_shares').get() as {
+      last_synced_at: number | null
+    }
+    expect(share.last_synced_at).not.toBeNull()
+  })
+
+  it('keeps nothing when the folder refuses a file, so sharing again works', async () => {
+    for (const refused of ['share.json', 'members/', 'roles/', 'snapshots/']) {
+      await expect(
+        shareProject(dbA, refusing(refused), PROJECT, {
+          folder,
+          memberName: 'Ann',
+          project: SETTINGS
+        })
+      ).rejects.toThrow('EPERM')
+      for (const table of ['sync_shares', 'sync_members', 'sync_keys', 'sync_roles']) {
+        expect({ refused, table, n: countIn(dbA, table) }).toEqual({ refused, table, n: 0 })
+      }
+      // What was written before the refusal stays; a fresh folder for the next try.
+      folder = path.join(tempDir, `shared-${refused.replace(/\W/g, '')}`)
+      fs.mkdirSync(folder)
+    }
+    const invite = await shareProject(dbA, transport(), PROJECT, {
+      folder,
+      memberName: 'Ann',
+      project: SETTINGS
+    })
+    expect(inviteFor(dbA, PROJECT)).toBe(invite)
+  })
+
+  it('keeps nothing when a join stops before the project arrives', async () => {
+    const invite = await shareProject(dbA, transport(), PROJECT, {
+      folder,
+      memberName: 'Ann',
+      project: SETTINGS
+    })
+    fs.rmSync(path.join(folder, 'snapshots'), { recursive: true, force: true })
+    expect(
+      await reasonOf(() => joinShare(dbB, transport(), invite, { folder, memberName: 'Ben' }))
+    ).toBe('no-snapshot')
+    for (const table of ['sync_shares', 'sync_members', 'sync_keys', 'sync_roles']) {
+      expect({ table, n: countIn(dbB, table) }).toEqual({ table, n: 0 })
+    }
+  })
+
+  it('forgets a share that never finished, and only that one', async () => {
+    await shareProject(dbA, transport(), PROJECT, {
+      folder,
+      memberName: 'Ann',
+      project: SETTINGS
+    })
+    expect(forgetUnfinishedShares(dbA)).toEqual([])
+    expect(countIn(dbA, 'sync_shares')).toBe(1)
+
+    // The state a share that stopped before its member was written left behind.
+    dbA.prepare('DELETE FROM sync_members').run()
+    expect(forgetUnfinishedShares(dbA)).toEqual([PROJECT])
+    for (const table of ['sync_shares', 'sync_keys', 'sync_roles', 'sync_role_files']) {
+      expect({ table, n: countIn(dbA, table) }).toEqual({ table, n: 0 })
+    }
+  })
+
+  it('never records a role short of the record as Owner', async () => {
+    const invite = await shareProject(dbA, transport(), PROJECT, {
+      folder,
+      memberName: 'Ann',
+      project: SETTINGS
+    })
+    const shareId = parseInvite(invite).shareId
+    // No roles at all: this PC may edit, but it is no Owner until one is on record.
+    dbA.prepare('DELETE FROM sync_roles').run()
+    recordMyRole(dbA, shareId)
+    expect(myRoleIn(dbA)).toBe('editor')
+    expect(inviteFor(dbA, PROJECT)).toBeNull()
   })
 
   it('refuses a bad invite, a different share folder, and sharing twice', async () => {

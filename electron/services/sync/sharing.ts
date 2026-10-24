@@ -122,6 +122,7 @@ export class SharingError extends Error {
       | 'no-snapshot'
       | 'old-invite'
       | 'no-sync-server'
+      | 'cannot-write-folder'
   ) {
     super(`Sharing refused: ${reason}`)
     this.name = 'SharingError'
@@ -174,35 +175,43 @@ export async function shareProject(
   const memberId = randomUUID()
   insertShare(db, invite, options.folder, memberId)
 
-  await transport.writeOnce(
-    'share.json',
-    Buffer.from(
-      JSON.stringify({
-        formatVersion: SHARE_FORMAT_VERSION,
-        shareId: invite.shareId,
-        projectId
-      }),
-      'utf8'
+  // All or nothing: a share that stops partway is forgotten, so the project is as it was.
+  try {
+    await transport.writeOnce(
+      'share.json',
+      Buffer.from(
+        JSON.stringify({
+          formatVersion: SHARE_FORMAT_VERSION,
+          shareId: invite.shareId,
+          projectId
+        }),
+        'utf8'
+      )
     )
-  )
-  await writeMember(db, transport, invite, memberId, options.memberName, options.me ?? null)
-  // The first Owner: this PC, whose first role change later joiners read (D6).
-  await recordFounder(db, transport, projectId)
-  recordMyRole(db, invite.shareId)
-  await writeSnapshot(
-    db,
-    transport,
-    projectId,
-    { projectKey: invite.projectKey, privateKey: identityKeys(db).privateKey },
-    options.project
-  )
-  // The founder's own invite: an Editor, with the founder named so joiners know the Owner (D6, D8).
-  return formatInvite({
-    ...invite,
-    founder: personKeys(db).publicKey,
-    grant: signGrant(db, invite.shareId, 'editor'),
-    invitePrivateKey: inviteKeyFor(db, invite.shareId, 'editor').privateKey
-  })
+    await writeMember(db, transport, invite, memberId, options.memberName, options.me ?? null)
+    // The first Owner: this PC, whose first role change later joiners read (D6).
+    await recordFounder(db, transport, projectId)
+    recordMyRole(db, invite.shareId)
+    await writeSnapshot(
+      db,
+      transport,
+      projectId,
+      { projectKey: invite.projectKey, privateKey: identityKeys(db).privateKey },
+      options.project
+    )
+    // The whole project is in the folder now: it is in step.
+    markSynced(db, projectId)
+    // The founder's own invite: an Editor, with the founder named so joiners know the Owner (D6, D8).
+    return formatInvite({
+      ...invite,
+      founder: personKeys(db).publicKey,
+      grant: signGrant(db, invite.shareId, 'editor'),
+      invitePrivateKey: inviteKeyFor(db, invite.shareId, 'editor').privateKey
+    })
+  } catch (error) {
+    forgetShare(db, projectId)
+    throw error
+  }
 }
 
 /**
@@ -285,43 +294,51 @@ export async function joinShare(
 
   const memberId = randomUUID()
   insertShare(db, invite, options.folder, memberId)
-  // The founder is an Owner before anything is read, so the grants and the first role change can be checked.
-  if (invite.founder) seedFounder(db, invite.shareId, invite.founder)
-  await writeMember(
-    db,
-    transport,
-    invite,
-    memberId,
-    options.memberName,
-    options.me ?? null,
-    invite.grant
-  )
-  // Key changes first: they name the members from before them, whose own files use an older key.
-  // A key change signed by an Owner made after the founder is read once roles are known, so
-  // keys, members and roles go round twice. A grant can be signed by an Owner who was only
-  // just read: members again at the end.
-  for (let round = 0; round < 2; round++) {
-    await refreshKeys(db, transport, invite.projectId)
-    const keys = projectKeyring(db, invite.projectId)
-    await refreshMembers(db, transport, invite.shareId, keys)
-    await refreshRoles(db, transport, invite.shareId, keys)
-  }
-  const keyring = projectKeyring(db, invite.projectId)
-  await refreshMembers(db, transport, invite.shareId, keyring)
-
-  // The newest one this PC can trust: one from a removed member, or half-synced, is passed over.
+  // All or nothing until the project arrives: a join that stops before then is forgotten.
   let snapshot: Awaited<ReturnType<typeof readSnapshotFile>> | null = null
-  for (const path of await snapshotsNewestFirst(transport)) {
-    try {
-      snapshot = await readSnapshotFile(db, transport, invite.shareId, path, keyring)
-      break
-    } catch {
-      continue
+  let keyring: ReturnType<typeof projectKeyring>
+  try {
+    // The founder is an Owner before anything is read, so the grants and the first role change can be checked.
+    if (invite.founder) seedFounder(db, invite.shareId, invite.founder)
+    await writeMember(
+      db,
+      transport,
+      invite,
+      memberId,
+      options.memberName,
+      options.me ?? null,
+      invite.grant
+    )
+    // Key changes first: they name the members from before them, whose own files use an older key.
+    // A key change signed by an Owner made after the founder is read once roles are known, so
+    // keys, members and roles go round twice. A grant can be signed by an Owner who was only
+    // just read: members again at the end.
+    for (let round = 0; round < 2; round++) {
+      await refreshKeys(db, transport, invite.projectId)
+      const keys = projectKeyring(db, invite.projectId)
+      await refreshMembers(db, transport, invite.shareId, keys)
+      await refreshRoles(db, transport, invite.shareId, keys)
     }
+    keyring = projectKeyring(db, invite.projectId)
+    await refreshMembers(db, transport, invite.shareId, keyring)
+
+    // The newest one this PC can trust: one from a removed member, or half-synced, is passed over.
+    for (const path of await snapshotsNewestFirst(transport)) {
+      try {
+        snapshot = await readSnapshotFile(db, transport, invite.shareId, path, keyring)
+        break
+      } catch {
+        continue
+      }
+    }
+    if (!snapshot) throw new SharingError('no-snapshot')
+  } catch (error) {
+    forgetShare(db, invite.projectId)
+    throw error
   }
-  if (!snapshot) throw new SharingError('no-snapshot')
   loadSnapshot(db, invite.projectId, snapshot)
   const pulled = await pullChanges(db, transport, invite.projectId, { projectKey: keyring })
+  markSynced(db, invite.projectId)
   return { projectId: invite.projectId, project: snapshot.project ?? null, pulled }
 }
 
@@ -654,7 +671,69 @@ function insertShare(
       storeProjectKey(db, invite.projectId, key, generation)
     })
     storeProjectKey(db, invite.projectId, invite.projectKey, invite.generation)
+    // No role is recorded yet, so the share is not this PC's to manage until one is.
+    recordMyRole(db, invite.shareId)
   })()
+}
+
+/** Tables that hold a share's rows by `share_id`, and by `project_id`. */
+const SHARE_TABLES = [
+  'sync_members',
+  'sync_applied',
+  'sync_pending',
+  'sync_records',
+  'sync_keys',
+  'sync_roles',
+  'sync_role_files',
+  'sync_person_link_answers'
+] as const
+const SHARE_PROJECT_TABLES = ['sync_outbox', 'sync_field_stamps', 'sync_shares'] as const
+
+/**
+ * Forgets this PC's share of a project: every row the share kept here. The project itself
+ * stays, and nothing in the shared folder changes. Used to stop sharing, and to undo a
+ * share or join that stopped partway.
+ */
+export function forgetShare(db: Database.Database, projectId: string): void {
+  const share = db
+    .prepare('SELECT share_id FROM sync_shares WHERE project_id = @projectId')
+    .get({ projectId }) as { share_id: string } | undefined
+  if (!share) return
+  db.transaction(() => {
+    for (const table of SHARE_TABLES) {
+      db.prepare(`DELETE FROM ${table} WHERE share_id = @shareId`).run({ shareId: share.share_id })
+    }
+    for (const table of SHARE_PROJECT_TABLES) {
+      db.prepare(`DELETE FROM ${table} WHERE project_id = @projectId`).run({ projectId })
+    }
+  })()
+}
+
+/**
+ * Forgets the shares that never finished: ones with no member row for this PC, which
+ * sharing, joining and the personal space all write before they are done. Such a share
+ * can never sync or be managed. Returns the projects it was for.
+ */
+export function forgetUnfinishedShares(db: Database.Database): string[] {
+  const unfinished = db
+    .prepare(
+      `SELECT s.project_id FROM sync_shares AS s
+       WHERE NOT EXISTS (
+         SELECT 1 FROM sync_members AS m
+         WHERE m.share_id = s.share_id AND m.member_id = s.member_id
+       )`
+    )
+    .all() as { project_id: string }[]
+  for (const { project_id } of unfinished) forgetShare(db, project_id)
+  return unfinished.map((row) => row.project_id)
+}
+
+/** Records that a project's share is in step with its folder now. */
+function markSynced(db: Database.Database, projectId: string): void {
+  db.prepare('UPDATE sync_shares SET last_synced_at = @now WHERE project_id = @projectId').run({
+    now: Date.now(),
+    projectId
+  })
 }
 
 /**

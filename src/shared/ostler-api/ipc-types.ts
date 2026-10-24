@@ -1,5 +1,5 @@
 import type { TryRun } from '../try-it'
-import type { PersonalSpaceState } from './personal-space-types'
+import type { PersonalSpaceState, SyncPlaceView } from './personal-space-types'
 import type {
   ChangeDetail,
   ChangeHistoryClear,
@@ -1029,6 +1029,7 @@ export const IPC_CHANNELS = {
   GET_SHARE_STATE: 'ostler:get-share-state',
   OPEN_SHARE_FOLDER: 'ostler:open-share-folder',
   SHARE_PROJECT: 'ostler:share-project',
+  LIST_SYNC_PLACES: 'ostler:list-sync-places',
   COPY_SHARE_INVITE: 'ostler:copy-share-invite',
   JOIN_SHARE: 'ostler:join-share',
   JOIN_SHARE_CHOOSE_FOLDER: 'ostler:join-share-choose-folder',
@@ -2870,12 +2871,14 @@ export interface OstlerAPI {
   getShareState(projectId: string): Promise<Result<ShareState | null>>
   /** Shows the project's shared folder in Explorer (the folder it is synced through). */
   openShareFolder(projectId: string): Promise<Result<void>>
+  /** The sync apps' folders on this PC that a project can be shared through. */
+  listSyncPlaces(): Promise<Result<SyncPlaceView[]>>
   /**
-   * Asks for the synced folder to share the project through (main's own folder
-   * picker), starts sharing and puts the invite on the clipboard. Null when the
-   * person cancels.
+   * Shares the project through a new folder in `place`, one of `listSyncPlaces`, or,
+   * without one, a folder the person picks in main's picker; then puts the invite on
+   * the clipboard. Null when the person cancels.
    */
-  shareProject(projectId: string): Promise<Result<ShareState | null>>
+  shareProject(projectId: string, place?: string): Promise<Result<ShareState | null>>
   /**
    * Shares the project through the sync server (phase 7) and puts the invite on
    * the clipboard; whoever joins needs no folder.

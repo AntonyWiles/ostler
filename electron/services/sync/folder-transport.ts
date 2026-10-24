@@ -88,6 +88,23 @@ async function exists(file: string): Promise<boolean> {
   }
 }
 
+/**
+ * Whether files can be written in `folder`, made first when it is missing. Some folders a
+ * sync app shows can't hold files, such as the top of a Google Drive letter (only My Drive
+ * can). Writes a hidden file and removes it, so it leaves nothing behind.
+ */
+export async function canWriteIn(folder: string): Promise<boolean> {
+  const probe = path.join(folder, `.ostler-check.${randomBytes(4).toString('hex')}.tmp`)
+  try {
+    if (!(await exists(folder))) await fs.promises.mkdir(folder, { recursive: true })
+    await fs.promises.writeFile(probe, '', { flag: 'wx' })
+  } catch {
+    return false
+  }
+  await fs.promises.rm(probe, { force: true }).catch(() => undefined)
+  return true
+}
+
 function isNotFound(error: unknown): boolean {
   return (error as NodeJS.ErrnoException).code === 'ENOENT'
 }

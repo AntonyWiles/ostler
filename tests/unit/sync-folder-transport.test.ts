@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as fs from 'fs'
 import * as os from 'os'
 import * as path from 'path'
-import { FolderTransport } from '../../electron/services/sync/folder-transport'
+import { canWriteIn, FolderTransport } from '../../electron/services/sync/folder-transport'
 
 describe('sync/folder-transport.ts', () => {
   let root: string
@@ -73,5 +73,17 @@ describe('sync/folder-transport.ts', () => {
     stop()
     vi.advanceTimersByTime(5000)
     expect(onChange).toHaveBeenCalledTimes(1)
+  })
+
+  it('tells whether a folder can hold files, makes it when missing, and leaves nothing', async () => {
+    const fresh = path.join(root, 'Shared', 'House (abcd1234)')
+    expect(await canWriteIn(fresh)).toBe(true)
+    expect(fs.readdirSync(fresh)).toEqual([])
+    expect(await canWriteIn(root)).toBe(true)
+    expect(fs.readdirSync(root)).toEqual(['Shared'])
+
+    // A folder that can't be made: its parent is a file.
+    fs.writeFileSync(path.join(root, 'a-file'), 'x')
+    expect(await canWriteIn(path.join(root, 'a-file', 'inside'))).toBe(false)
   })
 })

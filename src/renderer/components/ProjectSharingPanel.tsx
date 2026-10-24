@@ -5,13 +5,16 @@ import type {
   ShareMember,
   ShareRole,
   ShareState,
+  SyncPlaceView,
   SyncServerState
 } from '@shared/ostler-api'
+import { BRAND } from '@shared/brand'
 import { formatDateTime } from '@shared/format'
 import { t } from '@shared/i18n'
 import { Badge, Button, InlineAlert, Select, Skeleton, useConfirm, useToast } from '../ui'
 import { CareGroup, CareRow } from './project-care/CareRow'
 import { placeOf } from '../devices/place'
+import { PlaceChooser } from '../devices/PlaceChooser'
 
 const STATUS_TONE = {
   'up-to-date': 'success',
@@ -46,10 +49,15 @@ export function ProjectSharingPanel({ project }: { project: RendererProject }) {
   const [server, setServer] = useState<SyncServerState | null>(null)
   // "Is this Bob?" (D12): people here who may be a member's person, not yet answered.
   const [links, setLinks] = useState<PersonLinkCandidate[]>([])
+  // The sync apps' folders on this PC, offered as places to share through.
+  const [places, setPlaces] = useState<SyncPlaceView[]>([])
 
   useEffect(() => {
     void window.ostlerAPI.getSyncServer().then((result) => {
       if (result.ok) setServer(result.value)
+    })
+    void window.ostlerAPI.listSyncPlaces().then((result) => {
+      if (result.ok) setPlaces(result.value)
     })
   }, [])
 
@@ -87,8 +95,8 @@ export function ProjectSharingPanel({ project }: { project: RendererProject }) {
     }
   }
 
-  const share = async () => {
-    const done = await run('share', () => window.ostlerAPI.shareProject(project.id))
+  const share = async (place: string | undefined) => {
+    const done = await run('share', () => window.ostlerAPI.shareProject(project.id, place))
     if (!done?.value) return
     setState(done.value)
     toast({
@@ -204,14 +212,17 @@ export function ProjectSharingPanel({ project }: { project: RendererProject }) {
             title={t('projects:projectSharing.shareThisProject')}
             description={t('projects:projectSharing.shareThisProjectDescription')}
             action={
-              <Button
-                variant="primary"
-                loading={busy === 'share'}
-                disabled={busy !== null}
-                onClick={() => void share()}
-              >
-                {t('projects:projectSharing.shareButton')}
-              </Button>
+              <PlaceChooser
+                places={places}
+                busy={busy === 'share'}
+                startLabel={t('projects:projectSharing.shareButton')}
+                legend={t('projects:projectSharing.whereToShare', { brand: BRAND.name })}
+                anotherLabel={t('projects:projectSharing.anotherFolder')}
+                anotherHint={t('projects:projectSharing.anotherFolderHint')}
+                confirmLabel={t('projects:projectSharing.shareHere')}
+                cancelLabel={t('projects:projectSharing.cancel')}
+                onChoose={(place) => void share(place)}
+              />
             }
           />
           {server?.ready && server.url && (

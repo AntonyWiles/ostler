@@ -25,7 +25,7 @@ import type {
   ShareState,
   ShareStatus
 } from '@shared/ostler-api/sharing-types'
-import { FolderTransport, type SyncTransport } from './folder-transport'
+import { canWriteIn, FolderTransport, type SyncTransport } from './folder-transport'
 import { retryWaiting } from './apply'
 import { pullLibraryFiles, pushLibraryFiles, type LibraryFileStore } from './library-files'
 import { pullRecords, pushRecords } from './records'
@@ -37,6 +37,8 @@ import {
 } from './person-links'
 import { attachSyncCapture } from './capture'
 import {
+  forgetShare,
+  forgetUnfinishedShares,
   inviteFor,
   isServerLocation,
   joinShare,
@@ -190,6 +192,10 @@ export class SyncService {
 
   /** Starts every share this PC has, the pairing watch, and the push check. */
   start(): void {
+    // A share that stopped partway (before this PC's member was written) can never sync.
+    for (const projectId of forgetUnfinishedShares(this.db)) {
+      this.options.logError('Forgot a share that never finished:', projectId)
+    }
     for (const share of this.shares()) this.open(share)
     this.watchPairingRequests()
     void this.shareUnsharedProjects()
@@ -260,6 +266,10 @@ export class SyncService {
   async share(projectId: string, folder: string): Promise<void> {
     const project = this.options.projectSettings(projectId)
     if (!project) throw new Error('Project not found')
+    // Refused before anything is kept: some folders a sync app shows can't hold files.
+    if (!isServerLocation(folder) && !(await canWriteIn(folder))) {
+      throw new SharingError('cannot-write-folder')
+    }
     const transport = this.transportFor(folder)
     await shareProject(this.db, transport, projectId, {
       folder,
@@ -426,22 +436,7 @@ export class SyncService {
       this.running.delete(projectId)
       await running.queue.catch(() => undefined)
     }
-    this.db.transaction(() => {
-      for (const table of [
-        'sync_members',
-        'sync_applied',
-        'sync_pending',
-        'sync_records',
-        'sync_keys'
-      ]) {
-        this.db.prepare(`DELETE FROM ${table} WHERE share_id = @shareId`).run({
-          shareId: share.share_id
-        })
-      }
-      for (const table of ['sync_outbox', 'sync_field_stamps', 'sync_shares']) {
-        this.db.prepare(`DELETE FROM ${table} WHERE project_id = @projectId`).run({ projectId })
-      }
-    })()
+    forgetShare(this.db, projectId)
     this.options.onStateChanged(projectId)
   }
 

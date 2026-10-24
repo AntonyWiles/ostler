@@ -826,6 +826,7 @@
     "chooseShareFolder": "Share this project through",
     "chooseJoinFolder": "The shared folder on this PC",
     "insideDataFolder": "Choose a folder outside {{brand}}'s data folder, such as one in OneDrive, Dropbox or Google Drive.",
+    "cannot-write-folder": "{{brand}} can't save files in that folder. Choose a folder inside it, or another one. In Google Drive, choose a folder in My Drive.",
     "projectNotFound": "That project is no longer in the list.",
     "notShared": "This project isn't shared.",
     "notAnOwner": "Only an owner of this project can do that.",

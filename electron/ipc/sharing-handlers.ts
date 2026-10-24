@@ -15,8 +15,10 @@ import { parseInvite, SharingError } from '../services/sync/sharing'
 import {
   findShareFolder,
   JOIN_FOLDER_LIMITS,
-  syncedRoots
+  syncedRoots,
+  syncPlaces
 } from '../services/sync/share-folder-finder'
+import { pickProjectFolder } from '../services/sync/personal-shares'
 import type { SyncService } from '../services/sync/sync-service'
 import type { SyncServerSettings } from '../services/sync/sync-server-settings'
 import { SyncServerError } from '../services/sync/http-transport'
@@ -149,9 +151,26 @@ export function registerSharingHandlers({
     shell.showItemInFolder(folder)
   })
 
-  handleIpc(IPC_CHANNELS.SHARE_PROJECT, async (_event, projectId: string) => {
-    requireProject(projectId)
-    const folder = await chooseFolder(t('errors:sharing.chooseShareFolder'))
+  handleIpc(IPC_CHANNELS.LIST_SYNC_PLACES, () => syncPlaces(process.env, fs))
+
+  /**
+   * Where a project is shared through: a new folder for it in `place`, which must be one of the
+   * sync apps' folders this PC has now (the renderer only names one main listed), or, without
+   * one, a folder the person picks.
+   */
+  const shareFolderFor = async (place: unknown, projectName: string, projectId: string) => {
+    if (typeof place !== 'string') return chooseFolder(t('errors:sharing.chooseShareFolder'))
+    const wanted = path.resolve(place).toLowerCase()
+    const match = syncPlaces(process.env, fs).find(
+      (candidate) => path.resolve(candidate.folder).toLowerCase() === wanted
+    )
+    if (!match) throw new Error(t('errors:personalSpace.placeGone'))
+    return assertOutsideDataFolder(pickProjectFolder(match.folder, projectName, projectId))
+  }
+
+  handleIpc(IPC_CHANNELS.SHARE_PROJECT, async (_event, projectId: string, place?: unknown) => {
+    const project = requireProject(projectId)
+    const folder = await shareFolderFor(place, project.name, projectId)
     if (!folder) return null
     await syncService.share(projectId, folder).catch(refuse)
     const invite = syncService.invite(projectId)

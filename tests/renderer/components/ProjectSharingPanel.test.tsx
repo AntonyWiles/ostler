@@ -71,7 +71,30 @@ describe('Project settings › Sharing', () => {
     expect(screen.queryByRole('button', { name: 'Copy invite' })).toBeNull()
 
     fireEvent.click(button)
-    await waitFor(() => expect(shareProject).toHaveBeenCalledWith('p1'))
+    await waitFor(() => expect(shareProject).toHaveBeenCalledWith('p1', undefined))
+    expect(await screen.findByRole('button', { name: 'Copy invite' })).toBeInTheDocument()
+  })
+
+  it('asks which sync app to share through, and makes the folder in the one chosen', async () => {
+    const shareProject = vi.fn(async () => ({ ok: true as const, value: shared }))
+    installOstlerApi({
+      getShareState: async () => ({ ok: true, value: null }),
+      listSyncPlaces: async () => ({
+        ok: true,
+        value: [
+          { provider: 'google-drive', folder: 'G:\\My Drive' },
+          { provider: 'onedrive', folder: 'C:\\Users\\Ann\\OneDrive' }
+        ]
+      }),
+      shareProject
+    })
+    renderPanel()
+    fireEvent.click(await screen.findByRole('button', { name: 'Share this project…' }))
+    expect(screen.getByRole('radio', { name: /Google Drive/ })).toBeChecked()
+    fireEvent.click(screen.getByRole('radio', { name: /OneDrive/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Share it here' }))
+    await waitFor(() => expect(shareProject).toHaveBeenCalledWith('p1', 'C:\\Users\\Ann\\OneDrive'))
+
     expect(await screen.findByRole('button', { name: 'Copy invite' })).toBeInTheDocument()
   })
 
