@@ -121,6 +121,7 @@ export class SharingError extends Error {
       | 'not-a-share-folder'
       | 'no-snapshot'
       | 'old-invite'
+      | 'invite-does-not-fit'
       | 'no-sync-server'
       | 'cannot-write-folder'
   ) {
@@ -300,15 +301,6 @@ export async function joinShare(
   try {
     // The founder is an Owner before anything is read, so the grants and the first role change can be checked.
     if (invite.founder) seedFounder(db, invite.shareId, invite.founder)
-    await writeMember(
-      db,
-      transport,
-      invite,
-      memberId,
-      options.memberName,
-      options.me ?? null,
-      invite.grant
-    )
     // Key changes first: they name the members from before them, whose own files use an older key.
     // A key change signed by an Owner made after the founder is read once roles are known, so
     // keys, members and roles go round twice. A grant can be signed by an Owner who was only
@@ -320,7 +312,14 @@ export async function joinShare(
       await refreshRoles(db, transport, invite.shareId, keys)
     }
     keyring = projectKeyring(db, invite.projectId)
-    await refreshMembers(db, transport, invite.shareId, keyring)
+    const members = await refreshMembers(db, transport, invite.shareId, keyring)
+    // Member files are here but the invite's key opens none: no amount of waiting will help.
+    if (
+      members.members === 0 &&
+      members.problems.some((problem) => problem.reason === 'cannot-decrypt')
+    ) {
+      throw new SharingError('invite-does-not-fit')
+    }
 
     // The newest one this PC can trust: one from a removed member, or half-synced, is passed over.
     for (const path of await snapshotsNewestFirst(transport)) {
@@ -332,6 +331,21 @@ export async function joinShare(
       }
     }
     if (!snapshot) throw new SharingError('no-snapshot')
+
+    // Only now, with the project read, does this PC add itself to the folder: a join refused
+    // above (a wrong key, or a folder still syncing) leaves no member file for the others to
+    // trip over. Members and roles once more, so this PC's own grant gives it its role.
+    await writeMember(
+      db,
+      transport,
+      invite,
+      memberId,
+      options.memberName,
+      options.me ?? null,
+      invite.grant
+    )
+    await refreshMembers(db, transport, invite.shareId, keyring)
+    await refreshRoles(db, transport, invite.shareId, keyring)
   } catch (error) {
     forgetShare(db, invite.projectId)
     throw error
