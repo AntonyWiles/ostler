@@ -28,7 +28,7 @@ const project: RendererProject = {
   aiProfile: 'auto'
 }
 
-function renderDialog(ai: boolean) {
+function renderDialog(ai: boolean, myRole: 'owner' | 'editor' | 'viewer' | null = null) {
   let settings: ProjectAiSettings = {
     projectId: 'p1',
     profileSetting: 'auto',
@@ -45,6 +45,24 @@ function renderDialog(ai: boolean) {
     getProjectAutoDispatchConfig: async () => ({ ok: false, error: 'not needed' }),
     getProjectAISettings: async () => ({ ok: true, value: settings }),
     getPlanningLabels: async () => ({ ok: true, value: [] }),
+    getShareState: async () => ({
+      ok: true,
+      value: myRole
+        ? {
+            projectId: 'p1',
+            status: 'up-to-date' as const,
+            folder: 'C:/Users/ann/OneDrive/Garden',
+            members: [],
+            lastSyncedAt: null,
+            waitingToSend: 0,
+            waitingToApply: 0,
+            problems: [],
+            removed: false,
+            myRole,
+            inPersonalSpace: false
+          }
+        : null
+    }),
     updateProjectAISettings
   })
   render(
@@ -91,6 +109,21 @@ describe('ProjectSettingsDialog › sections', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'Folder and GitHub' }))
     expect(screen.getByRole('button', { name: 'Link a folder…' })).toBeInTheDocument()
     expect(screen.queryByRole('textbox', { name: 'Project name' })).toBeNull()
+  })
+})
+
+describe('ProjectSettingsDialog › a shared project', () => {
+  it('lets a Viewer see the name and icon but not change them, and says who can', async () => {
+    renderDialog(false, 'viewer')
+    expect(await screen.findByText(/only an owner or editor can change them/)).toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: 'Project name' })).toBeDisabled()
+    expect(screen.getByRole('radio', { name: 'None' })).toBeDisabled()
+  })
+
+  it('lets an Owner or Editor change them', async () => {
+    renderDialog(false, 'editor')
+    expect(await screen.findByRole('textbox', { name: 'Project name' })).toBeEnabled()
+    expect(screen.queryByText(/only an owner or editor can change them/)).toBeNull()
   })
 })
 

@@ -14,6 +14,10 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { t } from '@shared/i18n'
 import { HttpTransport } from '../../electron/services/sync/http-transport'
 import { inviteMessage } from '../../electron/services/sync/invite-message'
+import {
+  receivedProjectUpdate,
+  sharedProjectSettings
+} from '../../electron/services/sync/shared-project-settings'
 import { findShareFolder } from '../../electron/services/sync/share-folder-finder'
 import { formatInvite, parseInvite, SharingError } from '../../electron/services/sync/sharing'
 import { findInvite } from '../../src/shared/deep-link'
@@ -96,9 +100,9 @@ describe('a network share: one folder everyone uses', () => {
     ben = await world.pc('Ben', network)
     cat = await world.pc('Cat', network)
     addTask(ann, 'task-1', 'Dig beds')
-    await ann.service.share(PROJECT, share)
-    await ben.service.join(ann.service.invite(PROJECT, 'editor')!, share)
-    await cat.service.join(ann.service.invite(PROJECT, 'viewer')!, share)
+    await ann.share(share)
+    await ben.join(ann.service.invite(PROJECT, 'editor')!, share)
+    await cat.join(ann.service.invite(PROJECT, 'viewer')!, share)
     await syncEveryone([ann, ben, cat])
   })
 
@@ -170,10 +174,10 @@ describe('a network share: one folder everyone uses', () => {
     expect(tasksOf(cat)['task-1']).toBe('Dig beds')
 
     const dan = await world.pc('Dan', path.dirname(share))
-    expect(await refusalOf(dan.service.join(oldInvite, share))).toBe('old-invite')
+    expect(await refusalOf(dan.join(oldInvite, share))).toBe('old-invite')
     expect(dan.service.stateOf(PROJECT)).toBeNull()
 
-    await dan.service.join(ann.service.invite(PROJECT, 'editor')!, share)
+    await dan.join(ann.service.invite(PROJECT, 'editor')!, share)
     renameTask(ann, 'task-1', 'Dig beds again')
     await syncEveryone([ann, cat, dan])
     expectInStep([ann, cat, dan])
@@ -202,7 +206,7 @@ describe('no invite, or the wrong one', () => {
     eve = await world.pc('Eve', network)
     addTask(ann, 'task-1', 'Plant the secret orchard')
     addComment(ann, 'comment-1', 'task-1', 'Gate code 4471')
-    await ann.service.share(PROJECT, share)
+    await ann.share(share)
   })
 
   it('keeps every file in the folder unreadable to someone with the folder but no invite', () => {
@@ -223,7 +227,7 @@ describe('no invite, or the wrong one', () => {
       invitePrivateKey: undefined
     })
     const before = filesUnder(share)
-    expect(await refusalOf(eve.service.join(forged, share))).toBe('invite-does-not-fit')
+    expect(await refusalOf(eve.join(forged, share))).toBe('invite-does-not-fit')
     expect(eve.service.stateOf(PROJECT)).toBeNull()
     expect(tasksOf(eve)).toEqual({})
     expect(filesUnder(share), 'files the refused join left in the shared folder').toEqual(before)
@@ -240,28 +244,26 @@ describe('no invite, or the wrong one', () => {
       path.join(other, 'share.json'),
       JSON.stringify({ ...json, shareId: 'someone-elses-share' })
     )
-    expect(await refusalOf(eve.service.join(ann.service.invite(PROJECT)!, other))).toBe(
-      'wrong-folder'
-    )
+    expect(await refusalOf(eve.join(ann.service.invite(PROJECT)!, other))).toBe('wrong-folder')
   })
 
   it('refuses a folder with no project in it', async () => {
     const empty = path.join(world.dir, 'empty')
     fs.mkdirSync(empty)
-    await refusalOf(eve.service.join(ann.service.invite(PROJECT)!, empty))
+    await refusalOf(eve.join(ann.service.invite(PROJECT)!, empty))
     expect(eve.service.stateOf(PROJECT)).toBeNull()
   })
 
   it('refuses text that is not an invite, and an invite cut short', async () => {
-    expect(await refusalOf(eve.service.join('hello', share))).toBe('not-an-invite')
+    expect(await refusalOf(eve.join('hello', share))).toBe('not-an-invite')
     const invite = ann.service.invite(PROJECT)!
-    await refusalOf(eve.service.join(invite.slice(0, invite.length / 2), share))
+    await refusalOf(eve.join(invite.slice(0, invite.length / 2), share))
     expect(eve.service.stateOf(PROJECT)).toBeNull()
   })
 
   it('ignores a change file an outsider drops into the folder, and keeps applying the real ones', async () => {
     const bob = await world.pc('Bob', path.dirname(share))
-    await bob.service.join(ann.service.invite(PROJECT)!, share)
+    await bob.join(ann.service.invite(PROJECT)!, share)
     const changes = path.join(share, 'changes', 'outsider-device')
     fs.mkdirSync(changes, { recursive: true })
     fs.writeFileSync(path.join(changes, '000001.ostlerchanges'), randomBytes(300))
@@ -276,7 +278,7 @@ describe('no invite, or the wrong one', () => {
     const message = inviteMessage('Garden', ann.service.invite(PROJECT)!, share)
     const invite = findInvite(message, 'ostler')
     expect(invite).not.toBeNull()
-    await eve.service.join(invite!, share)
+    await eve.join(invite!, share)
     expect(tasksOf(eve)).toEqual({ 'task-1': 'Plant the secret orchard' })
   })
 })
@@ -294,21 +296,21 @@ describe('a Google Drive-like sync app: each PC its own copy, synced late', () =
     ben = await world.pc('Ben')
     cat = await world.pc('Cat')
     addTask(ann, 'task-1', 'Dig beds')
-    await ann.service.share(PROJECT, shareIn(ann))
+    await ann.share(shareIn(ann))
   })
 
   const joinAll = async () => {
     drive.syncAll([ann, ben, cat])
-    await ben.service.join(ann.service.invite(PROJECT, 'editor')!, shareIn(ben))
-    await cat.service.join(ann.service.invite(PROJECT, 'viewer')!, shareIn(cat))
+    await ben.join(ann.service.invite(PROJECT, 'editor')!, shareIn(ben))
+    await cat.join(ann.service.invite(PROJECT, 'viewer')!, shareIn(cat))
     await syncEveryone([ann, ben, cat], drive)
   }
 
   it('refuses a join before the folder has arrived, keeps nothing, and joins once it has', async () => {
-    await refusalOf(ben.service.join(ann.service.invite(PROJECT)!, shareIn(ben)))
+    await refusalOf(ben.join(ann.service.invite(PROJECT)!, shareIn(ben)))
     expect(ben.service.stateOf(PROJECT)).toBeNull()
     drive.syncAll([ann, ben])
-    await ben.service.join(ann.service.invite(PROJECT)!, shareIn(ben))
+    await ben.join(ann.service.invite(PROJECT)!, shareIn(ben))
     expect(tasksOf(ben)).toEqual({ 'task-1': 'Dig beds' })
   })
 
@@ -316,12 +318,12 @@ describe('a Google Drive-like sync app: each PC its own copy, synced late', () =
     drive.sync(ann)
     // Only the share file and the member files have arrived on Ben's PC so far.
     drive.sync(ben, { only: (file) => file === 'Garden/share.json' || file.includes('/members/') })
-    expect(await refusalOf(ben.service.join(ann.service.invite(PROJECT)!, shareIn(ben)))).toBe(
+    expect(await refusalOf(ben.join(ann.service.invite(PROJECT)!, shareIn(ben)))).toBe(
       'no-snapshot'
     )
     expect(filesUnder(shareIn(ben)).filter((file) => file.startsWith('members/'))).toHaveLength(1)
     drive.syncAll([ann, ben])
-    await ben.service.join(ann.service.invite(PROJECT)!, shareIn(ben))
+    await ben.join(ann.service.invite(PROJECT)!, shareIn(ben))
     await syncEveryone([ann, ben], drive)
     expectInStep([ann, ben])
   })
@@ -391,13 +393,12 @@ describe('a Google Drive-like sync app: each PC its own copy, synced late', () =
     const dan = await world.pc('Dan')
     drive.sync(dan, { order: 'reverse', only: (file) => !file.includes('/members/') })
     try {
-      await dan.service.join(ann.service.invite(PROJECT)!, shareIn(dan))
+      await dan.join(ann.service.invite(PROJECT)!, shareIn(dan))
     } catch {
       // Refusing until the member files are here is fine; what matters is how it ends.
     }
     drive.sync(dan)
-    if (!dan.service.stateOf(PROJECT))
-      await dan.service.join(ann.service.invite(PROJECT)!, shareIn(dan))
+    if (!dan.service.stateOf(PROJECT)) await dan.join(ann.service.invite(PROJECT)!, shareIn(dan))
     await syncEveryone([ann, ben, cat, dan], drive)
     expectInStep([ann, ben, cat, dan])
   })
@@ -421,7 +422,7 @@ describe('a Google Drive-like sync app: each PC its own copy, synced late', () =
 
   it('recovers when the member file of someone new arrives half written', async () => {
     drive.syncAll([ann, ben])
-    await ben.service.join(ann.service.invite(PROJECT)!, shareIn(ben))
+    await ben.join(ann.service.invite(PROJECT)!, shareIn(ben))
     addTask(ben, 'task-2', 'Buy seeds')
     await ben.service.syncNow(PROJECT)
     drive.sync(ben)
@@ -496,12 +497,12 @@ describe('a sync server', () => {
     const cat = await world.pc('Cat')
     addTask(ann, 'task-1', 'Dig beds')
     const location = `${base}/spaces/0f8fad5b-d9cb-469f-a165-70867728950e`
-    await ann.service.share(PROJECT, location)
+    await ann.share(location)
     const editorInvite = ann.service.invite(PROJECT, 'editor')!
     const viewerInvite = ann.service.invite(PROJECT, 'viewer')!
     expect(parseInvite(editorInvite).location).toBe(location)
-    await ben.service.join(editorInvite, parseInvite(editorInvite).location!)
-    await cat.service.join(viewerInvite, parseInvite(viewerInvite).location!)
+    await ben.join(editorInvite, parseInvite(editorInvite).location!)
+    await cat.join(viewerInvite, parseInvite(viewerInvite).location!)
 
     renameTask(ben, 'task-1', 'Dig the beds')
     addComment(cat, 'comment-1', 'task-1', 'Mind the roses')
@@ -514,9 +515,144 @@ describe('a sync server', () => {
   it('gives the person invited the server’s own steps, not a folder’s', async () => {
     const ann = await world.pc('Ann')
     const location = `${base}/spaces/1b4e28ba-2fa1-11d2-883f-0016d3cca427`
-    await ann.service.share(PROJECT, location)
+    await ann.share(location)
     const message = inviteMessage(SETTINGS.name, ann.service.invite(PROJECT)!, location)
     expect(message).toContain('127.0.0.1')
     expect(message).not.toMatch(/Google Drive|OneDrive|Dropbox/)
+  })
+})
+
+describe('the project icon, and who may change the shared settings', () => {
+  let share: string
+  let ann: SimPc
+  let ben: SimPc
+  let cat: SimPc
+
+  const iconOf = (pc: SimPc) => pc.store.getProjects().find((p) => p.id === PROJECT)?.icon ?? null
+  const nameOf = (pc: SimPc) => pc.store.getProjects().find((p) => p.id === PROJECT)?.name
+
+  beforeEach(async () => {
+    world = new SimWorld()
+    const network = path.join(world.dir, 'nas')
+    share = path.join(network, 'Garden')
+    ann = await world.pc('Ann', network)
+    ben = await world.pc('Ben', network)
+    cat = await world.pc('Cat', network)
+    addTask(ann, 'task-1', 'Dig beds')
+    await ann.share(share)
+    ann.store.updateProject(PROJECT, { icon: 'flower' })
+    await ann.service.syncNow(PROJECT)
+    await ben.join(ann.service.invite(PROJECT, 'editor')!, share)
+    await cat.join(ann.service.invite(PROJECT, 'viewer')!, share)
+    await syncEveryone([ann, ben, cat])
+  })
+
+  it('gives everyone who joins the icon the Owner set', () => {
+    expect([ann, ben, cat].map(iconOf)).toEqual(['flower', 'flower', 'flower'])
+  })
+
+  it('carries the Owner’s new icon, and an Editor’s, to everyone, and clearing it too', async () => {
+    ann.store.updateProject(PROJECT, { icon: 'tree' })
+    await syncEveryone([ann, ben, cat])
+    expect([ann, ben, cat].map(iconOf)).toEqual(['tree', 'tree', 'tree'])
+    ben.store.updateProject(PROJECT, { icon: 'sprout' })
+    await syncEveryone([ann, ben, cat])
+    expect([ann, ben, cat].map(iconOf)).toEqual(['sprout', 'sprout', 'sprout'])
+    ann.store.updateProject(PROJECT, { icon: null })
+    await syncEveryone([ann, ben, cat])
+    expect([ann, ben, cat].map(iconOf)).toEqual([null, null, null])
+  })
+
+  it('gives someone who joins later the icon as it is now', async () => {
+    ben.store.updateProject(PROJECT, { icon: 'sun' })
+    await syncEveryone([ann, ben, cat])
+    const dan = await world.pc('Dan', path.dirname(share))
+    await dan.join(ann.service.invite(PROJECT)!, share)
+    await syncEveryone([ann, ben, cat, dan])
+    expect(iconOf(dan)).toBe('sun')
+  })
+
+  it('refuses a Viewer changing the name or icon, from settings or the automation API, but lets them choose an area', () => {
+    expect(() => cat.store.updateProject(PROJECT, { icon: 'car' })).toThrow(/view this project/)
+    expect(() => cat.store.updateProject(PROJECT, { name: 'Car park' })).toThrow(
+      /view this project/
+    )
+    // Saving what it already is, and settings that stay on this PC, are fine.
+    cat.store.updateProject(PROJECT, { icon: 'flower', stage: 'active' })
+    expect(iconOf(cat)).toBe('flower')
+  })
+
+  it('leaves out settings from a Viewer whose PC is tampered with, says so once, and keeps the Owner’s', async () => {
+    cat.db.prepare("UPDATE sync_shares SET my_role = 'owner'").run()
+    cat.store.updateProject(PROJECT, { icon: 'car', name: 'Car park' })
+    await cat.service.syncNow(PROJECT)
+    await ann.service.syncNow(PROJECT)
+    await ben.service.syncNow(PROJECT)
+    expect([iconOf(ann), nameOf(ann)]).toEqual(['flower', 'Garden'])
+    expect([iconOf(ben), nameOf(ben)]).toEqual(['flower', 'Garden'])
+    expect(ann.service.stateOf(PROJECT)!.problems).toEqual([
+      { kind: 'record', reason: 'not-allowed' }
+    ])
+    await ann.service.syncNow(PROJECT)
+    expect(ann.service.stateOf(PROJECT)!.problems).toEqual([])
+
+    // The Owner's next change still reaches everyone, the tampered PC too.
+    ann.store.updateProject(PROJECT, { icon: 'leaf' })
+    await syncEveryone([ann, ben, cat])
+    expect([ann, ben, cat].map(iconOf)).toEqual(['leaf', 'leaf', 'leaf'])
+  })
+
+  it('keeps the icon when settings arrive from an Ostler from before icons were shared', async () => {
+    const { icon: _icon, ...old } = sharedProjectSettings(ann.store.getProjects()[0])
+    ben.store.updateProject(PROJECT, receivedProjectUpdate({ ...old, name: 'Garden plot' }), {
+      received: true
+    })
+    expect(iconOf(ben)).toBe('flower')
+    ben.store.updateProject(PROJECT, receivedProjectUpdate({ ...old, icon: 'hovercraft' }), {
+      received: true
+    })
+    expect(iconOf(ben)).toBe('flower')
+  })
+})
+
+describe('the project icon through a sync server', () => {
+  const KEY = 'a-long-random-access-key'
+  let server: http.Server
+
+  afterEach(async () => {
+    server.closeAllConnections()
+    await new Promise((resolve) => server.close(resolve))
+  })
+
+  it('reaches whoever joins, and a change reaches everyone', async () => {
+    world = new SimWorld({
+      openServer: (location) =>
+        new HttpTransport(location, {
+          fetch: (url, init) => fetch(url, init),
+          authorization: async () => `Bearer ${KEY}`,
+          pollMs: 3_600_000
+        })
+    })
+    server = http.createServer(
+      createSyncServer({
+        dataDir: path.join(world.dir, 'server'),
+        keys: [KEY],
+        log: () => undefined
+      })
+    )
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+    const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
+    const ann = await world.pc('Ann')
+    const ben = await world.pc('Ben')
+    const location = `${base}/spaces/6ba7b810-9dad-11d1-80b4-00c04fd430c8`
+    await ann.share(location)
+    ann.store.updateProject(PROJECT, { icon: 'music' })
+    await ann.service.syncNow(PROJECT)
+    await ben.join(ann.service.invite(PROJECT)!, location)
+    await syncEveryone([ann, ben])
+    expect(ben.store.getProjects()[0].icon).toBe('music')
+    ben.store.updateProject(PROJECT, { icon: 'film' })
+    await syncEveryone([ann, ben])
+    expect(ann.store.getProjects()[0].icon).toBe('film')
   })
 })

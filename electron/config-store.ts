@@ -59,6 +59,7 @@ import { AI_PROFILE_SETTINGS, type AiProfileSetting } from '@shared/ai-profile'
 import { PROJECT_COLORS } from '@shared/project-colors'
 import { normalizeAreaName, normalizeAreas, type ProjectArea } from '@shared/project-areas'
 import { normalizeProjectIcon } from '@shared/project-icons'
+import { SHARED_PROJECT_FIELDS } from '@shared/sync/shared-project-fields'
 import {
   DEFAULT_PROJECT_STAGE,
   normalizeProjectStage,
@@ -86,6 +87,7 @@ import { projectAgentsPlanFirst } from '@shared/plan-first'
 import { projectReviewBeforeMe } from '@shared/reviewer-runs'
 import { parseTaskPrefix, prefixFromName } from '@shared/task-key'
 import { t } from '@shared/i18n'
+import { Refusal } from '@shared/refusal'
 
 /**
  * Deeply merges source into target.
@@ -1394,10 +1396,32 @@ export class ConfigStore {
    * @param updates The fields to update on the project.
    * @returns The updated WatchedProject.
    */
-  public updateProject(id: string, updates: Partial<WatchedProject>): WatchedProject {
+  /**
+   * Whether this PC is a Viewer of a shared project (set by the sync service). A Viewer's PC
+   * refuses changes to the settings the project's members share (SHARED_PROJECT_FIELDS).
+   */
+  public isViewerOf: ((projectId: string) => boolean) | null = null
+
+  /**
+   * Changes a project's settings. `received` is for settings that arrived from another member
+   * of a shared project, which apply even on a Viewer's PC.
+   */
+  public updateProject(
+    id: string,
+    updates: Partial<WatchedProject>,
+    options: { received?: boolean } = {}
+  ): WatchedProject {
     const project = this.config.projects.find((p) => p.id === id)
     if (!project) {
       throw new Error(`Project with ID ${id} not found`)
+    }
+    if (!options.received && this.isViewerOf?.(id)) {
+      const changes = SHARED_PROJECT_FIELDS.some(
+        (field) =>
+          updates[field] !== undefined &&
+          JSON.stringify(updates[field]) !== JSON.stringify(project[field] ?? null)
+      )
+      if (changes) throw new Refusal(t('errors:sharing.viewerSettings'))
     }
 
     if (

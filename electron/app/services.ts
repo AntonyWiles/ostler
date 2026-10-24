@@ -82,6 +82,10 @@ import { TimeBlockMirror } from '../services/accounts/time-block-mirror'
 import { TaskListMirror } from '../services/accounts/task-list-mirror'
 import { registerWebhookHandlers } from '../ipc/webhook-handlers'
 import { openExternalUrl } from './security'
+import {
+  receivedProjectUpdate,
+  sharedProjectSettings
+} from '../services/sync/shared-project-settings'
 import { SyncService } from '../services/sync/sync-service'
 import { registerJoinedProject } from '../services/sync/joined-project'
 import { syncedRoots } from '../services/sync/share-folder-finder'
@@ -1624,6 +1628,8 @@ export async function createAppServices(dir: string): Promise<AppServices> {
   dataDir = dir
   const databasePath = join(dataDir, 'ostler.db')
   configStore = new ConfigStore(join(dataDir, 'config.json'))
+  // A Viewer of a shared project can't change the settings its members share, from any surface.
+  configStore.isViewerOf = (projectId) => syncService?.myRole(projectId) === 'viewer'
   orgPolicy = await readPolicy(systemPolicySources((message) => console.warn(message)))
   configStore.setPolicy(orgPolicy)
   configStore.setProjectsChangedListener(notifyProjectsChanged)
@@ -2089,32 +2095,21 @@ export async function createAppServices(dir: string): Promise<AppServices> {
     library: libraryService,
     projectSettings: (projectId) => {
       const project = configStore.getProjects().find((entry) => entry.id === projectId)
-      if (!project) return null
-      return {
-        name: project.name,
-        color: project.color,
-        notes: project.notes,
-        tags: project.tags,
-        ...(project.taskPrefix ? { taskPrefix: project.taskPrefix } : {})
-      }
+      return project ? sharedProjectSettings(project) : null
     },
     applyProjectSettings: (projectId, settings) => {
       if (!configStore.getProjects().some((entry) => entry.id === projectId)) return
-      const shared = {
-        name: settings.name,
-        color: settings.color,
-        notes: settings.notes,
-        tags: settings.tags
-      }
+      const shared = receivedProjectUpdate(settings)
       try {
-        configStore.updateProject(projectId, {
-          ...shared,
-          ...(settings.taskPrefix ? { taskPrefix: settings.taskPrefix } : {})
-        })
+        configStore.updateProject(
+          projectId,
+          { ...shared, ...(settings.taskPrefix ? { taskPrefix: settings.taskPrefix } : {}) },
+          { received: true }
+        )
       } catch (error) {
         // A task prefix another project here already uses: the rest still applies.
         console.error('A shared project setting could not be applied:', error)
-        configStore.updateProject(projectId, shared)
+        configStore.updateProject(projectId, shared, { received: true })
       }
     },
     onProjectChanged: (projectId) => {

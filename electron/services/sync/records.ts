@@ -27,7 +27,9 @@ import {
   type KeySource
 } from './envelope'
 import { SyncTransportError, type SyncTransport } from './folder-transport'
-import { type SnapshotProject } from './snapshot-file'
+import { isSnapshotProject, type SnapshotProject } from './snapshot-file'
+import { roleOf } from './roles'
+import { senderOf } from './sync-runner'
 import { SYNCED_TABLES } from './synced-tables'
 
 export interface SharedPerson {
@@ -39,7 +41,7 @@ export interface SharedPerson {
 
 export interface RecordProblem {
   path: string
-  reason: SyncFileRefusal | 'unreadable' | 'mismatch'
+  reason: SyncFileRefusal | 'unreadable' | 'mismatch' | 'not-allowed'
 }
 
 export interface RecordsResult {
@@ -73,6 +75,8 @@ interface ShareRow {
   share_id: string
   member_id: string
   device_id: string
+  kind: string
+  my_role: string
 }
 
 /** Writes every named person and the project's settings that changed since they were last sent. */
@@ -95,8 +99,10 @@ export async function pushRecords(
       written++
     }
   }
+  // A Viewer can't change the project's settings (D1): its PC sends none, and the others would refuse them.
   if (
     project &&
+    mayChangeSettings(share) &&
     (await writeRecord(db, transport, share, keys, 'project', projectId, project, (stamp) => {
       return `project/${stamp}.ostlerproject`
     }))
@@ -137,28 +143,54 @@ export async function pullRecords(
     remember(db, share, 'person', personId, file.stamp, hashOf(content.payload))
   }
 
-  let newestProject: { stamp: string; path: string } | null = null
-  for (const relativePath of await transport.list('project')) {
-    const match = PROJECT_FILE.exec(relativePath)
-    if (match && (!newestProject || match[1] > newestProject.stamp)) {
-      newestProject = { stamp: match[1], path: relativePath }
+  // The newest settings from someone who may change them (an Owner or an Editor, D1). A newer
+  // file from a Viewer is left out and reported, and the one before it counts.
+  const projectFiles = (await transport.list('project'))
+    .map((relativePath) => ({ path: relativePath, stamp: PROJECT_FILE.exec(relativePath)?.[1] }))
+    .filter((file): file is { path: string; stamp: string } => file.stamp !== undefined)
+    .filter((file) => isNewer(db, share, 'project', projectId, file.stamp))
+    .sort((a, b) => (a.stamp < b.stamp ? 1 : -1))
+  let refusedNewest = false
+  for (const [index, file] of projectFiles.entries()) {
+    const content = await readRecord(db, transport, share, keys, file.path, result.problems)
+    if (!content || content.recordId !== projectId || !isProject(content.payload)) continue
+    if (!writerMayChangeSettings(db, share, content.memberId)) {
+      result.problems.push({ path: file.path, reason: 'not-allowed' })
+      if (index === 0) refusedNewest = true
+      continue
     }
+    remember(db, share, 'project', projectId, file.stamp, hashOf(content.payload))
+    result.project = content.payload
+    break
   }
-  if (newestProject && isNewer(db, share, 'project', projectId, newestProject.stamp)) {
-    const content = await readRecord(
-      db,
-      transport,
-      share,
-      keys,
-      newestProject.path,
-      result.problems
-    )
-    if (content && content.recordId === projectId && isProject(content.payload)) {
-      remember(db, share, 'project', projectId, newestProject.stamp, hashOf(content.payload))
-      result.project = content.payload
-    }
+  // Said once: the refused file counts as seen, with what this PC holds now, so the next pull
+  // doesn't report it again.
+  if (refusedNewest) {
+    const held = db
+      .prepare(
+        "SELECT hash FROM sync_records WHERE share_id = @shareId AND kind = 'project' AND record_id = @projectId"
+      )
+      .get({ shareId: share.share_id, projectId }) as { hash: string } | undefined
+    const hash = result.project ? hashOf(result.project) : (held?.hash ?? '')
+    remember(db, share, 'project', projectId, projectFiles[0].stamp, hash)
   }
   return result
+}
+
+/** Whether this PC may change the project's shared settings: anyone in a personal share, else an Owner or Editor. */
+function mayChangeSettings(share: ShareRow): boolean {
+  return share.kind === 'personal' || share.my_role !== 'viewer'
+}
+
+/** Whether the member who wrote a settings file may change them, as this PC knows their role now. */
+function writerMayChangeSettings(
+  db: Database.Database,
+  share: ShareRow,
+  memberId: string
+): boolean {
+  if (share.kind === 'personal') return true
+  const sender = senderOf(db, share.share_id, memberId)
+  return sender !== null && roleOf(db, share.share_id, sender.personKey) !== 'viewer'
 }
 
 /** The ids of the people the project's shared rows name (tasks, milestones and so on). */
@@ -265,7 +297,7 @@ async function readRecord(
   keys: { projectKey: KeySource },
   path: string,
   problems: RecordProblem[]
-): Promise<{ recordId: string; payload: unknown } | null> {
+): Promise<{ recordId: string; memberId: string; payload: unknown } | null> {
   const memberKey = db.prepare(
     'SELECT public_key, removed_at FROM sync_members WHERE share_id = @shareId AND member_id = @memberId'
   )
@@ -291,7 +323,7 @@ async function readRecord(
       return null
     }
     observeRemoteStamp(header.stamp)
-    return { recordId: header.recordId, payload }
+    return { recordId: header.recordId, memberId: header.memberId, payload }
   } catch (error) {
     if (!removedWriter) {
       problems.push({
@@ -395,18 +427,9 @@ function isPerson(value: unknown): value is SharedPerson {
   )
 }
 
+/** Project settings, as a snapshot carries them, with a name. */
 function isProject(value: unknown): value is SnapshotProject {
-  if (typeof value !== 'object' || value === null) return false
-  const { name, color, notes, tags, taskPrefix } = value as Record<string, unknown>
-  return (
-    typeof name === 'string' &&
-    name.trim().length > 0 &&
-    typeof color === 'string' &&
-    typeof notes === 'string' &&
-    Array.isArray(tags) &&
-    tags.every((tag) => typeof tag === 'string') &&
-    (taskPrefix === undefined || typeof taskPrefix === 'string')
-  )
+  return isSnapshotProject(value) && value.name.trim().length > 0
 }
 
 function parseHeader(header: Record<string, unknown>): {
@@ -434,7 +457,9 @@ function parseHeader(header: Record<string, unknown>): {
 
 function shareOf(db: Database.Database, projectId: string): ShareRow {
   const share = db
-    .prepare('SELECT share_id, member_id, device_id FROM sync_shares WHERE project_id = @projectId')
+    .prepare(
+      'SELECT share_id, member_id, device_id, kind, my_role FROM sync_shares WHERE project_id = @projectId'
+    )
     .get({ projectId }) as ShareRow | undefined
   if (!share) throw new Error('Project is not shared')
   return share

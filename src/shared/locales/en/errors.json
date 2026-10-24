@@ -839,6 +839,7 @@
     "wrong-folder": "This folder is for a different shared project. Choose the folder the invite belongs to.",
     "not-a-share-folder": "This folder has no shared project in it yet. Choose the folder that was shared with you, and wait until it has finished syncing.",
     "no-snapshot": "The shared project hasn't finished arriving in this folder. Wait for it to sync, then try again.",
+    "viewerSettings": "You can view this project. Ask an owner to change its name, colour, icon, notes or tags.",
     "invite-does-not-fit": "This invite doesn't open the project in this folder. Ask the person who shared it for a new invite.",
     "old-invite": "Someone was removed from this project after this invite was made, so it no longer works. Ask a member for a new invite.",
     "no-sync-server": "This project is shared through a sync server that isn't set up on this PC. Set it up in Settings › Connections › Sync server, then try again.",

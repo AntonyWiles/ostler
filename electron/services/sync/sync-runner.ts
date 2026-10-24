@@ -275,7 +275,7 @@ export async function pullChanges(
 }
 
 /** The person a member's device belongs to, and that person's Me (null when this PC does not know it). */
-function senderOf(
+export function senderOf(
   db: Database.Database,
   shareId: string,
   memberId: string

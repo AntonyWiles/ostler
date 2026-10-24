@@ -226,6 +226,7 @@
     "wroteFile": "Wrote <code>{{file}}</code>"
   },
   "projectSettingsDialog": {
+    "viewerSharedSettings": "You can view this shared project. Its name, colour and icon are the same for everyone in it, and only an owner or editor can change them.",
     "settings": "{{currentName}} settings",
     "saved": "Saved",
     "close": "Close",

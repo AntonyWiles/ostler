@@ -151,6 +151,8 @@ export function ProjectSettingsDialog({
   const [visited, setVisited] = useState<ReadonlySet<ProjectSettingsSection>>(
     () => new Set([section])
   )
+  // A Viewer of a shared project can't change what its members share (name, colour, icon).
+  const [viewer, setViewer] = useState(false)
   const [removed, setRemoved] = useState<{
     purge: ProjectRemovalPurge
     backup: ProjectBackupEntry | null
@@ -165,6 +167,9 @@ export function ProjectSettingsDialog({
     })
     void window.ostlerAPI.getProjectAISettings(project.id).then((result) => {
       if (result.ok) setAiSettings(result.value)
+    })
+    void window.ostlerAPI.getShareState(project.id).then((result) => {
+      setViewer(result.ok && result.value?.myRole === 'viewer')
     })
   }, [project.id])
 
@@ -295,35 +300,42 @@ export function ProjectSettingsDialog({
         return (
           <>
             <Group title={t('projects:projectSettingsDialog.nameColour')}>
-              <TextField
-                label={t('projects:projectSettingsDialog.projectName')}
-                value={name}
-                maxLength={80}
-                error={nameError ?? undefined}
-                hint={projectNameHint(name, projects, { exceptId: project.id })}
-                onChange={(event) => {
-                  setName(event.target.value)
-                  setNameError(null)
-                }}
-                onBlur={() => void saveName()}
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter') void saveName()
-                }}
-              />
-              {colors.length > 0 && (
-                <ProjectColorPicker
-                  colors={colors}
-                  value={current.color}
-                  onChange={(color) => void saveColour(color)}
-                  name={`project-settings-colour-${current.id}`}
-                />
+              {viewer && (
+                <InlineAlert tone="info">
+                  {t('projects:projectSettingsDialog.viewerSharedSettings')}
+                </InlineAlert>
               )}
-              <ProjectIconPicker
-                value={current.icon ?? null}
-                onChange={(icon) => void saveAppearance({ icon })}
-                name={`project-settings-icon-${current.id}`}
-                color={current.color}
-              />
+              <fieldset className="project-settings-shared" disabled={viewer}>
+                <TextField
+                  label={t('projects:projectSettingsDialog.projectName')}
+                  value={name}
+                  maxLength={80}
+                  error={nameError ?? undefined}
+                  hint={projectNameHint(name, projects, { exceptId: project.id })}
+                  onChange={(event) => {
+                    setName(event.target.value)
+                    setNameError(null)
+                  }}
+                  onBlur={() => void saveName()}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter') void saveName()
+                  }}
+                />
+                {colors.length > 0 && (
+                  <ProjectColorPicker
+                    colors={colors}
+                    value={current.color}
+                    onChange={(color) => void saveColour(color)}
+                    name={`project-settings-colour-${current.id}`}
+                  />
+                )}
+                <ProjectIconPicker
+                  value={current.icon ?? null}
+                  onChange={(icon) => void saveAppearance({ icon })}
+                  name={`project-settings-icon-${current.id}`}
+                  color={current.color}
+                />
+              </fieldset>
               {(areas ?? []).length > 0 && (
                 <Select
                   label={t('projects:areas.area')}

@@ -5,18 +5,30 @@
  * a file at a time, with "conflicted copy" files, and not at all while a PC is offline.
  * A network share is the simple case: every PC uses one folder.
  *
- * Each PC runs the real SyncService over the real folder transport; only the sync app
- * is pretend. Tests drive time by hand: nothing syncs until they say so.
+ * Each PC runs the real SyncService over the real folder transport, with a real config
+ * store for the project's own settings, wired as the app wires them (electron/app/services.ts);
+ * only the sync app is pretend. Tests drive time by hand: nothing syncs until they say so.
  */
 import Database from 'better-sqlite3'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { attachChangeRecorder } from '../../electron/services/change-history/recorder'
+import { ConfigStore } from '../../electron/config-store'
+import { registerJoinedProject } from '../../electron/services/sync/joined-project'
+import {
+  receivedProjectUpdate,
+  sharedProjectSettings
+} from '../../electron/services/sync/shared-project-settings'
 import { FolderTransport, isHiddenOrTemp } from '../../electron/services/sync/folder-transport'
 import type { SyncTransport } from '../../electron/services/sync/folder-transport'
 import type { LibraryFileStore } from '../../electron/services/sync/library-files'
-import { isServerLocation, SharingError, type MePerson } from '../../electron/services/sync/sharing'
+import {
+  isServerLocation,
+  SharingError,
+  type JoinResult,
+  type MePerson
+} from '../../electron/services/sync/sharing'
 import { SyncService } from '../../electron/services/sync/sync-service'
 import { createMigratedDatabase } from './database'
 
@@ -38,6 +50,12 @@ export interface SimPc {
   /** Where this PC's copy of the synced files is (its "My Drive", or the network share). */
   root: string
   me: MePerson
+  /** This PC's config store: the project's name, colour, icon and so on, as the app keeps them. */
+  store: ConfigStore
+  /** Shares the project from this PC (registered here first, as the app has it). */
+  share(folder: string): Promise<void>
+  /** Joins with an invite and lists the project here, as the Join step does. */
+  join(invite: string, folder: string): Promise<JoinResult>
 }
 
 export interface WorldOptions {
@@ -92,10 +110,29 @@ export class SimWorld {
       initials: name[0],
       color: '#336699'
     }
+    const store = new ConfigStore(path.join(this.dir, `${name}-config.json`))
+    const projectOf = (projectId: string) =>
+      store.getProjects().find((project) => project.id === projectId)
     const service = new SyncService({
       databasePath,
       library: noLibrary,
-      projectSettings: () => SETTINGS,
+      projectSettings: (projectId) => {
+        const project = projectOf(projectId)
+        return project ? sharedProjectSettings(project) : null
+      },
+      applyProjectSettings: (projectId, settings) => {
+        if (!projectOf(projectId)) return
+        const shared = receivedProjectUpdate(settings)
+        try {
+          store.updateProject(
+            projectId,
+            { ...shared, ...(settings.taskPrefix ? { taskPrefix: settings.taskPrefix } : {}) },
+            { received: true }
+          )
+        } catch {
+          store.updateProject(projectId, shared, { received: true })
+        }
+      },
       onProjectChanged: () => undefined,
       onStateChanged: () => undefined,
       memberName: () => name,
@@ -117,8 +154,28 @@ export class SimWorld {
       `INSERT INTO people (id, name, initials, color, is_me, archived_at, created_at, updated_at)
        VALUES (?, ?, ?, ?, 1, NULL, 1, 1)`
     ).run(me.personId, me.name, me.initials, me.color)
+    store.isViewerOf = (projectId) => service.myRole(projectId) === 'viewer'
     service.start()
-    const pc: SimPc = { name, service, db, errors, root, me }
+    const pc: SimPc = {
+      name,
+      service,
+      db,
+      errors,
+      root,
+      me,
+      store,
+      share: async (folder) => {
+        if (!projectOf(PROJECT)) {
+          store.registerProject({ id: PROJECT, folder: null, ...SETTINGS })
+        }
+        await service.share(PROJECT, folder)
+      },
+      join: async (invite, folder) => {
+        const joined = await service.join(invite, folder)
+        registerJoinedProject(store, joined, SETTINGS.name)
+        return joined
+      }
+    }
     this.pcs.push(pc)
     return pc
   }

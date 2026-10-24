@@ -100,3 +100,8 @@
 .ostler-project-columns__row > :last-child {
   padding-bottom: var(--space-200);
 }
+
+/* Name, colour and icon: one group a Viewer of a shared project sees but can't change. */
+.project-settings-shared {
+  display: contents;
+}

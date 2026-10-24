@@ -43,6 +43,12 @@ export interface SnapshotProject {
   tags: string[]
   /** The prefix of the project's task numbers, so they read the same on every PC. */
   taskPrefix?: string
+  /**
+   * The project's icon from the curated set (project-icons.ts), or null for none; left out by
+   * Ostler from before icons were shared. Any text is accepted here, so an icon a newer Ostler
+   * added doesn't lose the rest; the PC applying it keeps only icons it knows.
+   */
+  icon?: string | null
 }
 
 export interface Snapshot {
@@ -113,7 +119,7 @@ export function decodeSnapshot(
         entry.length === 4 &&
         entry.every((part) => typeof part === 'string')
     ) ||
-    (project !== undefined && project !== null && !validProject(project))
+    (project !== undefined && project !== null && !isSnapshotProject(project))
   ) {
     refuse('not-a-change-file')
   }
@@ -127,11 +133,13 @@ export function decodeSnapshot(
   return snapshot
 }
 
-function validProject(project: unknown): project is SnapshotProject {
+/** Whether a snapshot or a settings record carries project settings this PC can read. */
+export function isSnapshotProject(project: unknown): project is SnapshotProject {
   if (typeof project !== 'object' || project === null) return false
-  const { name, color, notes, tags, taskPrefix } = project as Record<string, unknown>
+  const { name, color, notes, tags, taskPrefix, icon } = project as Record<string, unknown>
   return (
     (taskPrefix === undefined || typeof taskPrefix === 'string') &&
+    (icon === undefined || icon === null || typeof icon === 'string') &&
     typeof name === 'string' &&
     typeof color === 'string' &&
     typeof notes === 'string' &&

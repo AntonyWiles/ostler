@@ -5,6 +5,7 @@
  * (`SyncService`). Both go through here, so the entry is the same whichever way it was made. The
  * project has no folder here (D4); one can be linked later in its settings.
  */
+import { isProjectIcon } from '@shared/project-icons'
 import type { ConfigStore } from '../../config-store'
 import type { JoinResult } from './sharing'
 
@@ -23,7 +24,8 @@ export function registerJoinedProject(
     color: joined.project?.color,
     notes: joined.project?.notes,
     tags: joined.project?.tags,
-    taskPrefix: joined.project?.taskPrefix
+    taskPrefix: joined.project?.taskPrefix,
+    icon: isProjectIcon(joined.project?.icon) ? joined.project.icon : null
   })
   return { id: project.id, name: project.name }
 }

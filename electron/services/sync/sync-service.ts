@@ -229,6 +229,12 @@ export class SyncService {
     return this.shareRow(projectId) !== null
   }
 
+  /** This PC's role in a shared project; null when it isn't shared. */
+  myRole(projectId: string): ShareRole | null {
+    if (!this.shareRow(projectId)) return null
+    return myRoleOf(this.db, projectId) ?? 'owner'
+  }
+
   /** The state the renderer shows; null for a project that isn't shared. */
   stateOf(projectId: string): ShareState | null {
     const share = this.shareRow(projectId)
