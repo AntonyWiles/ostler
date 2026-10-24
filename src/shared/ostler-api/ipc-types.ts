@@ -1,4 +1,5 @@
 import type { TryRun } from '../try-it'
+import type { PersonalSpaceState } from './personal-space-types'
 import type {
   ChangeDetail,
   ChangeHistoryClear,
@@ -1033,6 +1034,12 @@ export const IPC_CHANNELS = {
   SET_SHARE_ROLE: 'ostler:set-share-role',
   GET_PERSON_LINKS: 'ostler:get-person-links',
   ANSWER_PERSON_LINK: 'ostler:answer-person-link',
+  // The personal space: this person's devices (people and devices, D13, D16, D20)
+  GET_PERSONAL_SPACE: 'ostler:get-personal-space',
+  CREATE_PERSONAL_SPACE: 'ostler:create-personal-space',
+  REQUEST_PAIRING: 'ostler:request-pairing',
+  ALLOW_DEVICE: 'ostler:allow-device',
+  REMOVE_DEVICE: 'ostler:remove-device',
   LIST_ACCOUNTS: 'ostler:list-accounts',
   LIST_ACCOUNT_PROVIDERS: 'ostler:list-account-providers',
   CONNECT_ACCOUNT: 'ostler:connect-account',
@@ -2904,6 +2911,21 @@ export interface OstlerAPI {
     candidatePersonId: string,
     answer: 'yes' | 'no'
   ): Promise<Result<PersonLinkCandidate[]>>
+
+  // --- The personal space: this person's devices (people and devices, D13, D16, D20) ---
+  /** This PC's personal space: its devices, and the devices asking to join with their codes. */
+  getPersonalSpace(): Promise<Result<PersonalSpaceState>>
+  /**
+   * Makes this PC's personal space in the synced folder: Google Drive's My Drive when found,
+   * else a folder the person picks. Null when the person cancels.
+   */
+  createPersonalSpace(deviceName?: string): Promise<Result<PersonalSpaceState | null>>
+  /** Asks the personal space to let this PC join. The same code shows on both screens. */
+  requestPairing(deviceName?: string): Promise<Result<PersonalSpaceState>>
+  /** Lets a device that asked to join in, once its code matches on both screens. */
+  allowDevice(deviceId: string): Promise<Result<PersonalSpaceState>>
+  /** Removes one of this person's devices from the personal space and from the shared projects. */
+  removeDevice(deviceId: string): Promise<Result<PersonalSpaceState>>
 
   // --- Connected accounts ---
   listAccounts(): Promise<Result<ConnectedAccount[]>>

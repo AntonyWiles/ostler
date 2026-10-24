@@ -37,6 +37,7 @@ import {
   boxKeys,
   identityKeys,
   keyGenerationOf,
+  personKeys,
   projectKeyFor,
   projectKeyring,
   storeProjectKey
@@ -112,6 +113,7 @@ interface ShareRow {
   share_id: string
   member_id: string
   rotations_read: number
+  kind: 'project' | 'personal'
 }
 
 interface MemberRow {
@@ -270,9 +272,14 @@ export async function refreshKeys(
     }
     // Only an Owner may remove someone (D1). A signer this PC has not read yet is let through:
     // the file's roster is how a new PC learns the members, and their roles come with their
-    // member files (roles.ts). Known signers are checked.
+    // member files (roles.ts). Known signers are checked. The personal share has no roles:
+    // every device there is one person's, so its signer must be this person's (D13).
     const signer = personOfMember(db, share.share_id, header.memberId)
-    if (signer && !isOwner(db, share.share_id, signer)) {
+    const signerAllowed =
+      share.kind === 'personal'
+        ? signer === null || signer === personKeys(db).publicKey
+        : signer === null || isOwner(db, share.share_id, signer)
+    if (!signerAllowed) {
       result.problems.push({ generation, reason: 'not-an-owner' })
       break
     }
@@ -400,15 +407,81 @@ function unwrapKey(
 }
 
 function wrappingKey(shared: Buffer, shareId: string, generation: number): Buffer {
+  return deriveWrappingKey(shared, shareId, `ostler-project-key:${generation}`)
+}
+
+function deriveWrappingKey(shared: Buffer, salt: string, info: string): Buffer {
   return Buffer.from(
-    hkdfSync(
-      'sha256',
-      shared,
-      Buffer.from(shareId, 'utf8'),
-      Buffer.from(`ostler-project-key:${generation}`, 'utf8'),
-      32
-    )
+    hkdfSync('sha256', shared, Buffer.from(salt, 'utf8'), Buffer.from(info, 'utf8'), 32)
   )
+}
+
+/** An X25519 public key in SPKI DER is always this long. */
+const X25519_SPKI_BYTES = 44
+const WRAP_IV_BYTES = 12
+const WRAP_TAG_BYTES = 16
+
+/**
+ * Encrypts `plaintext` to one recipient's box public key (X25519, SPKI DER, base64): the
+ * same wrapping a removed-member key uses (above), with `context` as its label. Packed as
+ * the ephemeral public key, the IV, the GCM tag, then the ciphertext. Used for the pairing
+ * keys a new device gets (sync-keys, personal-space.ts).
+ */
+export function wrapForBoxKey(
+  plaintext: Buffer,
+  recipientBoxPublicKey: string,
+  context: string
+): Buffer {
+  const ephemeral = generateKeyPairSync('x25519')
+  const shared = diffieHellman({
+    privateKey: ephemeral.privateKey,
+    publicKey: createPublicKey({
+      key: Buffer.from(recipientBoxPublicKey, 'base64'),
+      format: 'der',
+      type: 'spki'
+    })
+  })
+  const ephemeralPublicKey = ephemeral.publicKey.export({ type: 'spki', format: 'der' })
+  const iv = randomBytes(WRAP_IV_BYTES)
+  const cipher = createCipheriv('aes-256-gcm', deriveWrappingKey(shared, 'ostler-box', context), iv)
+  cipher.setAAD(ephemeralPublicKey)
+  const ciphertext = Buffer.concat([cipher.update(plaintext), cipher.final()])
+  return Buffer.concat([ephemeralPublicKey, iv, cipher.getAuthTag(), ciphertext])
+}
+
+/**
+ * Opens a `wrapForBoxKey` result with this PC's box private key (PKCS8 DER, base64). Null
+ * for anything that does not open under that key and `context`; never throws.
+ */
+export function unwrapWithBoxKey(
+  wrapped: Buffer,
+  boxPrivateKey: string,
+  context: string
+): Buffer | null {
+  const headerBytes = X25519_SPKI_BYTES + WRAP_IV_BYTES + WRAP_TAG_BYTES
+  if (wrapped.length < headerBytes) return null
+  try {
+    const ephemeralPublicKey = wrapped.subarray(0, X25519_SPKI_BYTES)
+    const ivEnd = X25519_SPKI_BYTES + WRAP_IV_BYTES
+    const shared = diffieHellman({
+      privateKey: createPrivateKey({
+        key: Buffer.from(boxPrivateKey, 'base64'),
+        format: 'der',
+        type: 'pkcs8'
+      }),
+      publicKey: createPublicKey({ key: ephemeralPublicKey, format: 'der', type: 'spki' })
+    })
+    const decipher = createDecipheriv(
+      'aes-256-gcm',
+      deriveWrappingKey(shared, 'ostler-box', context),
+      wrapped.subarray(X25519_SPKI_BYTES, ivEnd)
+    )
+    decipher.setAAD(ephemeralPublicKey)
+    decipher.setAuthTag(wrapped.subarray(ivEnd, headerBytes))
+    return Buffer.concat([decipher.update(wrapped.subarray(headerBytes)), decipher.final()])
+  } catch {
+    return null
+  }
 }
 
 async function rotationFiles(
@@ -430,7 +503,7 @@ function shareOf(db: Database.Database, projectId: string): ShareRow | null {
   return (
     (db
       .prepare(
-        'SELECT share_id, member_id, rotations_read FROM sync_shares WHERE project_id = @projectId'
+        'SELECT share_id, member_id, rotations_read, kind FROM sync_shares WHERE project_id = @projectId'
       )
       .get({ projectId }) as ShareRow | undefined) ?? null
   )

@@ -71,6 +71,7 @@ import { mcpStdioLaunch } from './mcp-stdio'
 import { registerDiagnosticsHandlers } from '../ipc/diagnostics-handlers'
 import { registerBackupHandlers } from '../ipc/backup-handlers'
 import { registerSharingHandlers } from '../ipc/sharing-handlers'
+import { registerDevicesHandlers } from '../ipc/devices-handlers'
 import { registerAccountHandlers } from '../ipc/account-handlers'
 import { ConnectedAccountsService } from '../services/accounts/connected-accounts-service'
 import { accountCalendarIcs } from '../services/accounts/account-calendars'
@@ -1255,6 +1256,7 @@ function registerHandlers(): void {
       dataDir,
       getMainWindow: dialogParent
     })
+    registerDevicesHandlers({ syncService, dataDir, getMainWindow: dialogParent })
   }
   if (accountsService) {
     registerAccountHandlers(accountsService, {
@@ -2102,6 +2104,14 @@ export async function createAppServices(dir: string): Promise<AppServices> {
       }
       notifyHomeChanged()
     },
+    // A new device asked to join this person's personal space (D16): the code is checked on both.
+    onPairingRequest: ({ deviceName, code }) =>
+      notificationService?.notify(
+        'device_pairing_request',
+        t('desktop:services.devicePairingRequest', { name: deviceName }),
+        t('desktop:services.devicePairingCode', { code }),
+        null
+      ),
     // Another PC assigned a task to this PC's Me (D11): a notice that opens the task.
     onAssigned: ({ projectId, taskId, byPersonId }) => {
       let title: string

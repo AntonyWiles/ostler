@@ -315,6 +315,8 @@ export type NotificationType =
   | 'focus'
   /** Another person assigned you a task on a shared project (people and devices, D11). */
   | 'assigned_by_someone'
+  /** A new device asked to join this person's personal space; its code is in the body (D16). */
+  | 'device_pairing_request'
 
 export interface OstlerNotification {
   id: string

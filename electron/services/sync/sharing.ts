@@ -343,6 +343,11 @@ export async function refreshMembers(
         shareId
       }) as { key_generation: number } | undefined
     )?.key_generation ?? 0
+  const personal =
+    (
+      db.prepare('SELECT kind FROM sync_shares WHERE share_id = @shareId').get({ shareId }) as
+        { kind: string } | undefined
+    )?.kind === 'personal'
   const problems: MemberProblem[] = []
   let members = 0
   for (const relativePath of await transport.list('members')) {
@@ -388,6 +393,11 @@ export async function refreshMembers(
       const verified = hasPersonFields
         ? certificateFor(header.publicKey, personPublicKey, certificate)
         : null
+      // The personal share holds only this person's devices (D13): anything else is not one.
+      if (personal && verified?.personPublicKey !== personKeys(db).publicKey) {
+        problems.push({ path: relativePath, reason: 'not-this-person' })
+        continue
+      }
       if (hasPersonFields && !verified) {
         problems.push({ path: relativePath, reason: 'bad-certificate' })
       }
@@ -566,7 +576,11 @@ function insertShare(
   })()
 }
 
-async function writeMember(
+/**
+ * Writes this PC's member file into a share and records the member here. Shared by
+ * sharing a project, joining one and the personal share (personal-space.ts).
+ */
+export async function writeMember(
   db: Database.Database,
   transport: SyncTransport,
   invite: Invite,

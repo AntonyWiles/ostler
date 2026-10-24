@@ -159,6 +159,7 @@ export class NotificationService {
       case 'info':
       case 'rule':
       case 'focus':
+      case 'device_pairing_request':
         return true
       case 'weekly_review':
         return settings.weeklyReviewDay !== null

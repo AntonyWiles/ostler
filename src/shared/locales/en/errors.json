@@ -798,6 +798,18 @@
       "bad-answer": "The sync server sent back something {{brand}} couldn't read. Ask its owner to check it."
     }
   },
+  "personalSpace": {
+    "already-personal": "This PC already has a personal space.",
+    "no-personal-space": "Set up your personal space first.",
+    "wrong-folder": "That folder already holds a personal space. Choose another folder.",
+    "bad-name": "Give this device a name.",
+    "no-such-request": "That device is no longer asking to join.",
+    "no-such-device": "That device is not one of yours.",
+    "this-device": "This PC cannot remove itself.",
+    "bad-keys": "The keys for joining could not be checked. Ask for the device to be allowed again.",
+    "no-key": "This PC does not have the keys it needs yet.",
+    "chooseFolder": "Choose the folder for your personal space"
+  },
   "sharing": {
     "chooseShareFolder": "Share this project through",
     "chooseJoinFolder": "The shared folder on this PC",

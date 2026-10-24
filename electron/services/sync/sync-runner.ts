@@ -63,6 +63,7 @@ interface ShareRow {
   share_id: string
   member_id: string
   device_id: string
+  kind: 'project' | 'personal'
 }
 
 interface OutboxRow {
@@ -225,10 +226,14 @@ export async function pullChanges(
 
       // What a file may change depends on its sender's role when it was written (D1, D7).
       // Owners and Editors change anything; a Viewer only its own comments.
+      // The personal share has no roles: every device in it is one person's (D13).
       const sender = senderOf(db, share.share_id, batch.memberId)
-      const role = sender
-        ? roleAtSequence(db, share.share_id, sender.personKey, deviceId, file.sequence)
-        : 'viewer'
+      const role =
+        share.kind === 'personal'
+          ? 'owner'
+          : sender
+            ? roleAtSequence(db, share.share_id, sender.personKey, deviceId, file.sequence)
+            : 'viewer'
       const allowed =
         role === 'owner' || role === 'editor'
           ? batch.changes
@@ -334,7 +339,9 @@ function removedCutoffs(
 
 function shareOf(db: Database.Database, projectId: string): ShareRow {
   const share = db
-    .prepare('SELECT share_id, member_id, device_id FROM sync_shares WHERE project_id = @projectId')
+    .prepare(
+      'SELECT share_id, member_id, device_id, kind FROM sync_shares WHERE project_id = @projectId'
+    )
     .get({ projectId }) as ShareRow | undefined
   if (!share) throw new Error('Project is not shared')
   return share

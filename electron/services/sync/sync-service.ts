@@ -11,6 +11,7 @@
  * sees keys, invites or file contents.
  */
 import Database from 'better-sqlite3'
+import * as path from 'node:path'
 import { userInfo } from 'node:os'
 import type {
   ShareMember,
@@ -46,6 +47,20 @@ import { assertOwner, myRoleOf, refreshRoles, roleOf, writeRoleChange } from './
 import { latestSnapshot, writeSnapshot } from './snapshots'
 import { identityKeys, keyGenerationOf, projectKeyFor, projectKeyring } from './sync-keys'
 import { pullChanges, pushChanges, type AssignedToMe } from './sync-runner'
+import { PERSONAL_PROJECT_ID } from './synced-tables'
+import {
+  allowDevice,
+  applyRevocations,
+  completePairing,
+  createPersonalSpace,
+  devicesOf,
+  DEVICES_FOLDER,
+  pendingRequests,
+  removeDevice,
+  requestPairing,
+  type PendingRequest,
+  type PersonalDevice
+} from './personal-space'
 
 /** How often each share checks its outbox. */
 const PUSH_CHECK_MS = 3_000
@@ -69,6 +84,8 @@ export interface SyncServiceOptions {
   onStateChanged(projectId: string): void
   /** Another PC assigned a task to this PC's Me: the person is told once per assignment (D11). */
   onAssigned?(event: AssignedToMe): void
+  /** A device asked to join this PC's personal share: the notice says its name and code. */
+  onPairingRequest?(request: PendingRequest): void
   /** The name this PC's member shows to the others. */
   memberName?(): string
   /** This PC's Me person, sent with its member file; null when there is none. */
@@ -87,6 +104,7 @@ interface ShareRow {
   share_id: string
   folder: string
   member_id: string
+  kind: 'project' | 'personal'
 }
 
 interface Running {
@@ -103,6 +121,8 @@ interface Running {
   lastSnapshotAt: number
   /** Another member removed this PC: it stops sending. */
   removed: boolean
+  /** The personal share: no records, library files or project notices. */
+  personal: boolean
 }
 
 export class SyncService {
@@ -110,6 +130,9 @@ export class SyncService {
   private readonly running = new Map<string, Running>()
   private pushTimer: ReturnType<typeof setInterval> | null = null
   private pullTimer: ReturnType<typeof setInterval> | null = null
+  private stopPairingWatch: () => void = () => undefined
+  /** Pairing requests already announced, by device id, so each is announced once. */
+  private readonly announcedRequests = new Set<string>()
   private stopped = false
 
   constructor(private readonly options: SyncServiceOptions) {
@@ -121,9 +144,10 @@ export class SyncService {
     attachSyncCapture(this.db)
   }
 
-  /** Starts every share this PC has, and the push check. */
+  /** Starts every share this PC has, the pairing watch, and the push check. */
   start(): void {
     for (const share of this.shares()) this.open(share)
+    this.watchPairingRequests()
     this.pushTimer = setInterval(() => this.pushAll(), this.options.pushCheckMs ?? PUSH_CHECK_MS)
     this.pullTimer = setInterval(() => {
       for (const running of this.running.values()) {
@@ -139,6 +163,7 @@ export class SyncService {
     this.stopped = true
     if (this.pushTimer) clearInterval(this.pushTimer)
     if (this.pullTimer) clearInterval(this.pullTimer)
+    this.stopPairingWatch()
     const pending = [...this.running.values()].map((running) => {
       running.stopWatch()
       return running.queue
@@ -353,6 +378,101 @@ export class SyncService {
     await this.enqueue(running, () => this.pullStep(running))
   }
 
+  // ─── Personal space (prompt 09) ─────────────────────────────────────────
+
+  /** The space folder (the Ostler folder) of this PC's personal share; null when it has none. */
+  personalSpaceFolder(): string | null {
+    const row = this.shareRow(PERSONAL_PROJECT_ID)
+    return row ? path.dirname(row.folder) : null
+  }
+
+  /** Makes this PC's personal share in `root` and starts running it. */
+  async createPersonalSpace(root: string, deviceName: string): Promise<void> {
+    await createPersonalSpace(this.db, root, deviceName)
+    this.openPersonal()
+  }
+
+  /** Asks the personal share in `spaceFolder` to let this PC join; returns the device id. */
+  requestPairing(spaceFolder: string, deviceName: string): Promise<string> {
+    return requestPairing(this.db, spaceFolder, deviceName)
+  }
+
+  /** The devices asking to join, with their codes (this PC must already be paired). */
+  pendingPairingRequests(spaceFolder: string): Promise<PendingRequest[]> {
+    return pendingRequests(this.db, spaceFolder)
+  }
+
+  /** Lets a requesting device in (this PC must already be paired). */
+  allowDevice(spaceFolder: string, deviceId: string): Promise<void> {
+    return allowDevice(this.db, spaceFolder, deviceId)
+  }
+
+  /** This PC's side of pairing: `'paired'` once it has joined the personal share. */
+  async completePairing(spaceFolder: string): Promise<'waiting' | 'paired'> {
+    const result = await completePairing(this.db, spaceFolder)
+    if (result === 'paired') this.openPersonal()
+    return result
+  }
+
+  /** The devices of this person, as the personal share knows them. */
+  personalDevices(): PersonalDevice[] {
+    return devicesOf(this.db)
+  }
+
+  /**
+   * Removes one of this person's devices from the personal share and every project share
+   * it is in (D20), then writes a snapshot of the personal share for the PCs that join later.
+   */
+  async removePersonalDevice(spaceFolder: string, deviceId: string): Promise<void> {
+    const running = this.running.get(PERSONAL_PROJECT_ID)
+    if (!running) throw new Error('The personal space is not running')
+    let failure: unknown = null
+    await this.enqueue(running, async () => {
+      try {
+        await removeDevice(this.db, spaceFolder, deviceId, (folder) => this.transportFor(folder))
+        const keys = this.keysFor(PERSONAL_PROJECT_ID)
+        if (keys) await writeSnapshot(this.db, running.transport, PERSONAL_PROJECT_ID, keys)
+      } catch (error) {
+        failure = error
+      }
+    })
+    if (failure) throw failure
+  }
+
+  /** Starts the personal share, once this PC has one (after creating or pairing). */
+  openPersonal(): void {
+    const share = this.shareRow(PERSONAL_PROJECT_ID)
+    if (!share) return
+    this.open(share)
+    this.watchPairingRequests()
+  }
+
+  /** Announces each new pairing request in the personal space, now and as the folder changes. */
+  private watchPairingRequests(): void {
+    this.stopPairingWatch()
+    this.stopPairingWatch = () => undefined
+    const space = this.personalSpaceFolder()
+    if (!space || this.stopped) return
+    const devices = this.transportFor(path.join(space, DEVICES_FOLDER))
+    const check = (): void => {
+      void pendingRequests(this.db, space)
+        .then((requests) => {
+          for (const request of requests) {
+            if (this.announcedRequests.has(request.deviceId)) continue
+            this.announcedRequests.add(request.deviceId)
+            this.options.onPairingRequest?.(request)
+          }
+        })
+        .catch((error) => this.options.logError('Pairing requests could not be read:', error))
+    }
+    try {
+      this.stopPairingWatch = devices.watch(check)
+    } catch (error) {
+      this.options.logError('Could not watch the pairing folder:', error)
+    }
+    check()
+  }
+
   // ─── Running shares ─────────────────────────────────────────────────────
 
   private open(share: ShareRow, transport = this.transportFor(share.folder)): void {
@@ -368,7 +488,8 @@ export class SyncService {
       stopWatch: () => undefined,
       pushedSinceSnapshot: 0,
       lastSnapshotAt: 0,
-      removed: false
+      removed: false,
+      personal: share.kind === 'personal'
     }
     this.running.set(share.project_id, running)
     try {
@@ -414,27 +535,32 @@ export class SyncService {
   private async pushStep(running: Running): Promise<void> {
     const keys = this.keysFor(running.projectId)
     if (!keys || running.removed) return
-    // People and settings first, so the changes that name them find them.
-    await pushRecords(
-      this.db,
-      running.transport,
-      running.projectId,
-      keys,
-      this.options.projectSettings(running.projectId)
-    )
+    // People and settings first, so the changes that name them find them. The personal share has
+    // no records and no library files: its rows are its changes.
+    if (!running.personal) {
+      await pushRecords(
+        this.db,
+        running.transport,
+        running.projectId,
+        keys,
+        this.options.projectSettings(running.projectId)
+      )
+    }
     let pushed = 0
     for (;;) {
       const result = await pushChanges(this.db, running.transport, running.projectId, keys)
       pushed += result.written
       if (result.written === 0) break
     }
-    const files = await pushLibraryFiles(
-      this.db,
-      running.transport,
-      running.projectId,
-      keys,
-      this.options.library
-    )
+    const files = running.personal
+      ? null
+      : await pushLibraryFiles(
+          this.db,
+          running.transport,
+          running.projectId,
+          keys,
+          this.options.library
+        )
     running.pushedSinceSnapshot += pushed
     const now = Date.now()
     if (
@@ -451,14 +577,14 @@ export class SyncService {
       running.pushedSinceSnapshot = 0
       running.lastSnapshotAt = now
     }
-    if (files.problems.length > 0) {
+    if (files && files.problems.length > 0) {
       const problems = files.problems.map((problem): ShareProblem => ({
         kind: 'library',
         reason: problem.reason
       }))
       this.setStatus(running, 'problems', [...running.problems, ...problems])
     }
-    if (pushed > 0) this.options.onStateChanged(running.projectId)
+    if (pushed > 0 && !running.personal) this.options.onStateChanged(running.projectId)
   }
 
   private async pullStep(running: Running): Promise<void> {
@@ -478,6 +604,18 @@ export class SyncService {
       running.shareId,
       keys.projectKey
     )
+    if (running.personal) {
+      // A revoked device's member is removed here too, whichever PC wrote the revocation.
+      await applyRevocations(this.db, path.dirname(running.folder))
+      const pulled = await pullChanges(this.db, running.transport, running.projectId, keys)
+      const problems: ShareProblem[] = [
+        ...keyChanges.problems.map((problem) => ({ kind: 'key' as const, reason: problem.reason })),
+        ...members.problems.map((problem) => ({ kind: 'member' as const, reason: problem.reason })),
+        ...pulled.problems.map((problem) => ({ kind: 'change' as const, reason: problem.reason }))
+      ]
+      this.setStatus(running, problems.length > 0 ? 'problems' : 'up-to-date', problems)
+      return
+    }
     // Roles after members (they name the signers) and before changes (they decide what a change may do).
     const roles = await refreshRoles(this.db, running.transport, running.shareId, keys.projectKey)
     const records = await pullRecords(this.db, running.transport, running.projectId, keys)
@@ -512,7 +650,7 @@ export class SyncService {
       running.status !== status || JSON.stringify(problems) !== JSON.stringify(running.problems)
     running.status = status
     running.problems = problems
-    if (changed) this.options.onStateChanged(running.projectId)
+    if (changed && !running.personal) this.options.onStateChanged(running.projectId)
   }
 
   private async lastOwnSnapshotAt(running: Running): Promise<number> {
@@ -537,7 +675,7 @@ export class SyncService {
 
   private shares(): ShareRow[] {
     return this.db
-      .prepare('SELECT project_id, share_id, folder, member_id FROM sync_shares')
+      .prepare('SELECT project_id, share_id, folder, member_id, kind FROM sync_shares')
       .all() as ShareRow[]
   }
 
@@ -545,7 +683,7 @@ export class SyncService {
     return (
       (this.db
         .prepare(
-          'SELECT project_id, share_id, folder, member_id FROM sync_shares WHERE project_id = @projectId'
+          'SELECT project_id, share_id, folder, member_id, kind FROM sync_shares WHERE project_id = @projectId'
         )
         .get({ projectId }) as ShareRow | undefined) ?? null
     )

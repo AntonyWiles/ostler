@@ -1,0 +1,37 @@
+/**
+ * The personal space: this person's devices, and the code a new device shows (people and
+ * devices, D13, D16, D20). Keys, certificates and the folder's files stay in the main process;
+ * the renderer only sees the state below.
+ */
+
+/** One of this person's devices, as the personal space shows it. */
+export interface PersonalDeviceView {
+  /** The device's id in the space's files (its pairing id). */
+  deviceId: string
+  name: string
+  /** This PC. */
+  isThisDevice: boolean
+  /** Removed: it no longer receives this person's personal data. */
+  revoked: boolean
+}
+
+/** A device asking to join the personal space, with the code both screens show. */
+export interface PairingRequestView {
+  deviceId: string
+  deviceName: string
+  /** Six digits. The person checks it is the same on the new device before allowing it. */
+  code: string
+}
+
+export interface PersonalSpaceState {
+  /** This PC has a personal space. */
+  on: boolean
+  /** The space's folder on this PC (its `Ostler` folder), when one is found; else null. */
+  folder: string | null
+  /** This PC asked to join and is waiting for a device that is already in the space to allow it. */
+  waitingForApproval: boolean
+  /** This person's devices, when the space is on this PC. */
+  devices: PersonalDeviceView[]
+  /** Devices asking to join, when the space is on this PC. */
+  requests: PairingRequestView[]
+}
