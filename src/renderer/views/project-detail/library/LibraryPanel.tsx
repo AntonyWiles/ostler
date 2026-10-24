@@ -21,7 +21,8 @@ import { useLibrarySelection } from './useLibrarySelection'
 import { bareHttpUrl, filesToImportInput, isWrittenKind, type LibrarySection } from './libraryUi'
 import { useFeatures } from '../../../navigation/features'
 import { Button, EmptyState, InlineAlert, Menu, SearchField, Tabs } from '../../../ui'
-import { Icon, Library, Plus, Sparkles, Upload } from '../../../ui/icons'
+import { ChevronDown, Icon, Library, Plus, Sparkles, Upload } from '../../../ui/icons'
+import { useTabsThatFit } from '../../../hooks/useTabsThatFit'
 import { LIBRARY_SECTIONS } from './libraryUi'
 import './LibraryPanel.css'
 import { t } from '@shared/i18n'
@@ -76,6 +77,7 @@ export function LibraryPanel({ projectId, initialItemId, initialNewKind }: Libra
 
   const selection = useLibrarySelection()
   const rootRef = useRef<HTMLDivElement>(null)
+  const sectionBar = useRef<HTMLDivElement>(null)
   const searchRef = useRef<HTMLInputElement>(null)
   const summaryRef = useRef<HTMLTextAreaElement>(null)
   // Set when the editor closes: the item it had open ('' for none), which
@@ -435,6 +437,23 @@ export function LibraryPanel({ projectId, initialItemId, initialNewKind }: Libra
       badge: allItems.length - live.length
     }
   ]
+  const sectionValue = archived ? 'archived' : section
+  const onSectionChange = (value: LibrarySection | 'archived') => {
+    if (value === 'archived') {
+      setArchived(true)
+      return
+    }
+    setArchived(false)
+    setSection(value)
+  }
+  // Sections that don't fit the centre pane go in More, rather than off the
+  // end of a row that scrolls.
+  const fits = useTabsThatFit(
+    sectionBar,
+    sectionTabs.map((tab) => tab.value),
+    sectionValue
+  )
+  const overflowSections = sectionTabs.filter((tab) => !fits.includes(tab.value))
 
   return (
     <div
@@ -547,16 +566,37 @@ export function LibraryPanel({ projectId, initialItemId, initialNewKind }: Libra
             <Tabs
               label={t('library:libraryPanel.librarySections')}
               className="ostler-library-sections"
-              items={sectionTabs}
-              value={archived ? 'archived' : section}
-              onChange={(value) => {
-                if (value === 'archived') {
-                  setArchived(true)
-                  return
-                }
-                setArchived(false)
-                setSection(value)
-              }}
+              ref={sectionBar}
+              items={sectionTabs.filter((tab) => fits.includes(tab.value))}
+              value={sectionValue}
+              onChange={onSectionChange}
+              trailing={
+                overflowSections.length > 0 && (
+                  <Menu
+                    label={t('library:libraryPanel.moreSectionsMenu')}
+                    placement="bottom-end"
+                    items={overflowSections.map((tab) => ({
+                      label: tab.label,
+                      shortcut: String(tab.badge),
+                      onSelect: () => onSectionChange(tab.value)
+                    }))}
+                    renderTrigger={(props) => (
+                      <button {...props} type="button" className="ui-tabs__tab">
+                        {t('library:libraryPanel.moreSections')}
+                        <span
+                          className="ui-tabs__badge"
+                          aria-label={t('library:libraryPanel.sectionsInMore', {
+                            count: overflowSections.length
+                          })}
+                        >
+                          +{overflowSections.length}
+                        </span>
+                        <Icon icon={ChevronDown} />
+                      </button>
+                    )}
+                  />
+                )
+              }
             />
 
             {notice && (

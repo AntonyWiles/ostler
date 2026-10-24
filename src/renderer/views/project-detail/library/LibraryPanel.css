@@ -653,10 +653,16 @@
 }
 
 .ostler-library-sections .ui-tabs__list {
-  /* Eight sections outgrow the centre pane: scroll sideways without a bar.
-     Arrow keys move the focus, and the focused tab scrolls into view. */
-  overflow-x: auto;
-  scrollbar-width: none;
+  /* Sections that don't fit move into More (useTabsThatFit), so the row never
+     scrolls. Clipped, not scrolled: for the frame between a resize and the
+     next measure the last tab can overhang. */
+  overflow-x: hidden;
+}
+
+/* More: set off from the row by a line. */
+.ostler-library-sections .ui-tabs__trailing {
+  margin-left: var(--space-100);
+  box-shadow: inset var(--border-width) 0 0 var(--color-border);
 }
 
 .ostler-library-chips {
