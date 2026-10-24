@@ -225,6 +225,17 @@ describe('activity for received changes (people and devices, D10, D11)', () => {
     await push(dbB, keysB)
     const toCarol = await pull(dbA)
     expect(toCarol.assignedToMe).toEqual([])
+
+    // Ann assigns herself on her other device: no "Ann assigned you" notice here.
+    dbB.prepare('UPDATE people SET is_me = 0 WHERE id = ?').run(BOB)
+    dbB.prepare('UPDATE people SET is_me = 1 WHERE id = ?').run(ANN)
+    await asPerson(() =>
+      dbB.prepare("UPDATE planning_work_items SET assignee_id = ? WHERE id = 'item-1'").run(ANN)
+    )
+    await push(dbB, keysB)
+    const bySelf = await pull(dbA)
+    expect(bySelf.applied).toBe(1)
+    expect(bySelf.assignedToMe).toEqual([])
   })
 })
 

@@ -247,7 +247,8 @@ export async function pullChanges(
       result.skipped += counts.skipped
       result.pending = counts.pending
       for (const task of counts.assigned) {
-        if (me && task.to === me.id && task.from !== me.id) {
+        // Not when Me made it, on another of this person's devices: no one else assigned it.
+        if (me && task.to === me.id && task.from !== me.id && task.byPersonId !== me.id) {
           result.assignedToMe.push({
             projectId: task.projectId,
             taskId: task.taskId,
