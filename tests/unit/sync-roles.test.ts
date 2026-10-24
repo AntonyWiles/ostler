@@ -7,16 +7,19 @@ import { attachChangeRecorder } from '../../electron/services/change-history/rec
 import { MIGRATIONS } from '../../electron/services/database/migrations'
 import { FolderTransport } from '../../electron/services/sync/folder-transport'
 import { refreshKeys, removeMember } from '../../electron/services/sync/rotation'
+import { openEnvelope } from '../../electron/services/sync/envelope'
 import {
   formatInvite,
   inviteFor,
   joinShare,
+  MEMBER_FILE,
   parseInvite,
   refreshMembers,
   shareProject
 } from '../../electron/services/sync/sharing'
 import {
   assertOwner,
+  assignGrantedRole,
   refreshRoles,
   roleAtSequence,
   roleOf,
@@ -350,6 +353,54 @@ describe('roles in a shared project (people and devices, D1, D6 to D8)', () => {
     expect(removedAt(dbD, memberOf(dbC))).not.toBeNull()
     expect(roleIn(dbD, personOf(dbB))).toBe('owner')
     expect(roleIn(dbD, personOf(dbD))).toBe('editor')
+  })
+
+  it("keeps a Viewer who copies the Editor's grant from their member file a Viewer (F2 i)", async () => {
+    // What Cat, a Viewer, can read: Ben's member file, with his grant and his proof.
+    const bytes = fs.readFileSync(path.join(folder, 'members', `${memberOf(dbB)}.ostlermember`))
+    let named: { memberId: string; publicKey: string } | null = null
+    const { payload } = openEnvelope(
+      MEMBER_FILE,
+      bytes,
+      { projectKey: projectKeyring(dbC, PROJECT), publicKeyFor: () => named?.publicKey ?? null },
+      (raw) => (named = raw as { memberId: string; publicKey: string })
+    )
+    const { grant, grantProof } = payload as { grant: { role: string }; grantProof: string }
+    expect(grant.role).toBe('editor')
+
+    // Joining with the Viewer invite, its grant swapped for Ben's.
+    const viewerInvite = parseInvite(inviteFor(dbA, PROJECT, 'viewer')!)
+    const copied = formatInvite({ ...viewerInvite, grant: grant as never })
+    const dbD = await openPc('pc-d-')
+    await joinShare(dbD, transport(), copied, { folder, memberName: 'Dan' })
+    await pull(dbA)
+    expect(roleIn(dbA, personOf(dbD))).toBe('viewer')
+
+    // Ben's proof copied too: it names Ben's person, so it proves nothing for anyone else.
+    const dbE = await openPc('pc-e-')
+    assignGrantedRole(dbA, shareId, personOf(dbE), grant, grantProof)
+    expect(roleIn(dbA, personOf(dbE))).toBe('viewer')
+
+    // The invite private keys never reach the folder.
+    const secrets = ['editor', 'viewer'].map(
+      (role) => parseInvite(inviteFor(dbA, PROJECT, role as 'editor' | 'viewer')!).invitePrivateKey!
+    )
+    const files = fs.readdirSync(folder, { recursive: true, withFileTypes: true })
+    for (const file of files.filter((entry) => entry.isFile())) {
+      const text = fs.readFileSync(path.join(file.parentPath, file.name)).toString('latin1')
+      for (const secret of secrets) expect(text).not.toContain(secret)
+    }
+  })
+
+  it('makes two people who join with the same Editor invite both Editors (F2 ii)', async () => {
+    const invite = inviteFor(dbA, PROJECT, 'editor')!
+    const dbD = await openPc('pc-d-')
+    const dbE = await openPc('pc-e-')
+    await joinShare(dbD, transport(), invite, { folder, memberName: 'Dan' })
+    await joinShare(dbE, transport(), invite, { folder, memberName: 'Eve' })
+    await pull(dbA)
+    expect(roleIn(dbA, personOf(dbD))).toBe('editor')
+    expect(roleIn(dbA, personOf(dbE))).toBe('editor')
   })
 
   it('still joins from an invite from before roles, with no founder and no grant (h)', async () => {

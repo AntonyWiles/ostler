@@ -52,12 +52,14 @@ import { pullChanges, type PullResult } from './sync-runner'
 import {
   assignGrantedRole,
   grantOf,
+  inviteKeyFor,
   isOwner,
   recordFounder,
   recordMyRole,
   refreshRoles,
   seedFounder,
   signGrant,
+  signGrantProof,
   type Grant
 } from './roles'
 
@@ -78,6 +80,11 @@ export interface Invite {
   founder?: string
   /** The role the joiner gets, signed by an Owner (D8); absent for an invite from before roles. */
   grant?: Grant
+  /**
+   * The grant's invite private key (PKCS8 DER, base64): the joiner signs its person key with it
+   * to prove the grant is its own (roles.ts). A secret, like `projectKey`.
+   */
+  invitePrivateKey?: string
 }
 
 /** A share kept on a sync server: its `folder` is the space's https address. */
@@ -193,7 +200,8 @@ export async function shareProject(
   return formatInvite({
     ...invite,
     founder: personKeys(db).publicKey,
-    grant: signGrant(db, invite.shareId, 'editor')
+    grant: signGrant(db, invite.shareId, 'editor'),
+    invitePrivateKey: inviteKeyFor(db, invite.shareId, 'editor').privateKey
   })
 }
 
@@ -229,7 +237,8 @@ export function inviteFor(
     previousKeys,
     ...(isServerLocation(share.folder) ? { location: share.folder } : {}),
     ...founderField(db, share.share_id),
-    grant: signGrant(db, share.share_id, role)
+    grant: signGrant(db, share.share_id, role),
+    invitePrivateKey: inviteKeyFor(db, share.share_id, role).privateKey
   })
 }
 
@@ -358,7 +367,7 @@ export async function refreshMembers(
   const problems: MemberProblem[] = []
   // A person's role comes from the grant on their first device (the one that joined first). A new
   // device of an existing person carries the grant of the invite it joined with, not the role (D8).
-  const firstGrants = new Map<string, { joinedAt: number; grant: unknown }>()
+  const firstGrants = new Map<string, { joinedAt: number; grant: unknown; proof: unknown }>()
   let members = 0
   for (const relativePath of await transport.list('members')) {
     const match = MEMBER_PATTERN.exec(relativePath)
@@ -376,15 +385,17 @@ export async function refreshMembers(
         problems.push({ path: relativePath, reason: 'mismatch' })
         continue
       }
-      const { name, joinedAt, boxPublicKey, personPublicKey, certificate, me, grant } = payload as {
-        name?: unknown
-        joinedAt?: unknown
-        boxPublicKey?: unknown
-        personPublicKey?: unknown
-        certificate?: unknown
-        me?: unknown
-        grant?: unknown
-      }
+      const { name, joinedAt, boxPublicKey, personPublicKey, certificate, me, grant, grantProof } =
+        payload as {
+          name?: unknown
+          joinedAt?: unknown
+          boxPublicKey?: unknown
+          personPublicKey?: unknown
+          certificate?: unknown
+          me?: unknown
+          grant?: unknown
+          grantProof?: unknown
+        }
       if (
         typeof name !== 'string' ||
         typeof joinedAt !== 'number' ||
@@ -429,7 +440,9 @@ export async function refreshMembers(
       if (verifiedMe) linkMemberPerson(db, shareId, header.memberId, verifiedMe)
       const person = verified ? (personPublicKey as string) : header.publicKey
       const first = firstGrants.get(person)
-      if (!first || joinedAt < first.joinedAt) firstGrants.set(person, { joinedAt, grant })
+      if (!first || joinedAt < first.joinedAt) {
+        firstGrants.set(person, { joinedAt, grant, proof: grantProof })
+      }
       members++
     } catch (error) {
       if (error instanceof MemberFileError) {
@@ -439,7 +452,9 @@ export async function refreshMembers(
       problems.push({ path: relativePath, reason: 'unreadable' })
     }
   }
-  for (const [person, { grant }] of firstGrants) assignGrantedRole(db, shareId, person, grant)
+  for (const [person, { grant, proof }] of firstGrants) {
+    assignGrantedRole(db, shareId, person, grant, proof)
+  }
   return { members, problems }
 }
 
@@ -502,7 +517,8 @@ export function formatInvite(invite: Invite): string {
           : {}),
         ...(invite.location ? { location: invite.location } : {}),
         ...(invite.founder ? { founder: invite.founder } : {}),
-        ...(invite.grant ? { grant: invite.grant } : {})
+        ...(invite.grant ? { grant: invite.grant } : {}),
+        ...(invite.invitePrivateKey ? { invitePrivateKey: invite.invitePrivateKey } : {})
       }),
       'utf8'
     ).toString('base64url')
@@ -520,8 +536,17 @@ export function parseInvite(text: string): Invite {
   } catch {
     throw new SharingError('not-an-invite')
   }
-  const { shareId, projectId, projectKey, generation, previousKeys, location, founder, grant } =
-    (parsed ?? {}) as Record<string, unknown>
+  const {
+    shareId,
+    projectId,
+    projectKey,
+    generation,
+    previousKeys,
+    location,
+    founder,
+    grant,
+    invitePrivateKey
+  } = (parsed ?? {}) as Record<string, unknown>
   const olderKeys = previousKeys ?? []
   const keyGeneration = generation ?? 0
   if (
@@ -534,7 +559,8 @@ export function parseInvite(text: string): Invite {
     !Array.isArray(olderKeys) ||
     olderKeys.length !== keyGeneration ||
     !olderKeys.every((key) => typeof key === 'string') ||
-    (location !== undefined && !serverLocationFits(location))
+    (location !== undefined && !serverLocationFits(location)) ||
+    (invitePrivateKey !== undefined && typeof invitePrivateKey !== 'string')
   ) {
     throw new SharingError('not-an-invite')
   }
@@ -550,7 +576,8 @@ export function parseInvite(text: string): Invite {
     previousKeys: keys.slice(0, -1),
     ...(typeof location === 'string' ? { location } : {}),
     ...(typeof founder === 'string' ? { founder } : {}),
-    ...(validGrant ? { grant: validGrant } : {})
+    ...(validGrant ? { grant: validGrant } : {}),
+    ...(typeof invitePrivateKey === 'string' ? { invitePrivateKey } : {})
   }
 }
 
@@ -648,10 +675,15 @@ export async function writeMember(
   const joinedAt = Date.now()
   const certificate = thisDeviceCertificate(db, name)
   const personPublicKey = personKeys(db).publicKey
+  // Proves the grant was given to this person (roles.ts); the invite private key itself stays here.
+  const grantProof =
+    grant && invite.invitePrivateKey
+      ? signGrantProof(invite.shareId, grant.inviteId, personPublicKey, invite.invitePrivateKey)
+      : undefined
   const bytes = sealEnvelope(
     MEMBER_FILE,
     { formatVersion: 1, shareId: invite.shareId, memberId, publicKey: identity.publicKey },
-    { name, joinedAt, boxPublicKey, personPublicKey, certificate, me, grant },
+    { name, joinedAt, boxPublicKey, personPublicKey, certificate, me, grant, grantProof },
     {
       projectKey: invite.projectKey,
       keyGeneration: invite.generation,

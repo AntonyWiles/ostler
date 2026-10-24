@@ -14,13 +14,18 @@
  * before a demotion still apply and later ones do not.
  *
  * An invite may carry a grant (D8): the role a joiner gets, signed with an
- * Owner's person key over `{ v, shareId, role, inviteId }`. A grant that does
- * not verify gives Viewer; so does a new person with no grant.
+ * Owner's person key over `{ v: 2, shareId, role, inviteId, invitePublicKey }`.
+ * The invite also carries the matching invite private key (derived from the
+ * Owner's person key, the share and the role, so it never changes), and the
+ * joiner's member file proves it holds it by signing its own person key with
+ * it. A grant copied out of someone else's member file has no proof for the
+ * copier's person, so it counts for nothing. A grant that does not verify, or
+ * has no proof, gives Viewer; so does a new person with no grant.
  *
  * `refreshRoles` runs after the member files and before the change files
  * (sync-service.ts), so the signers and people it names are already known.
  */
-import { createHash, createPrivateKey, sign, verify } from 'node:crypto'
+import { createHash, createPrivateKey, createPublicKey, hkdfSync, sign, verify } from 'node:crypto'
 import type Database from 'better-sqlite3'
 import type { ShareRole } from '@shared/ostler-api/sharing-types'
 import { Refusal } from '@shared/refusal'
@@ -53,9 +58,14 @@ export interface Grant {
   inviteId: string
   /** The Owner's person public key that signed the grant. */
   signedBy: string
-  /** Ed25519 signature over the canonical JSON of `{ v, shareId, role, inviteId }`, base64. */
+  /** The invite's public key (SPKI DER, base64); absent in a grant from before 2026-10-25. */
+  invitePublicKey?: string
+  /** Ed25519 signature over the canonical JSON of `{ v, shareId, role, inviteId, invitePublicKey }`, base64. */
   signature: string
 }
+
+/** PKCS8 DER prefix of an Ed25519 private key; the 32-byte seed follows. */
+const ED25519_PKCS8_PREFIX = Buffer.from('302e020100300506032b657004220420', 'hex')
 
 export interface RoleProblem {
   path: string
@@ -231,18 +241,21 @@ export function seedFounder(db: Database.Database, shareId: string, personKey: s
 
 /**
  * Gives a person their role from the grant in their member file, the first
- * time it is read (D8). A grant that does not verify, or none, gives Viewer.
- * A grant whose signer is not yet an Owner here is left for a later read.
+ * time it is read (D8). The grant counts only with a proof, signed with the
+ * invite's private key, naming this person. A grant that does not verify, has
+ * no such proof, or none, gives Viewer. A grant whose signer is not yet an
+ * Owner here is left for a later read.
  */
 export function assignGrantedRole(
   db: Database.Database,
   shareId: string,
   personKey: string,
-  grant: unknown
+  grant: unknown,
+  proof: unknown
 ): void {
   if (recordedRole(db, shareId, personKey)) return
   const verified = verifyGrant(grant, shareId)
-  if (!verified) {
+  if (!verified || !verifyGrantProof(verified, shareId, personKey, proof)) {
     insertRole(db, shareId, personKey, 'viewer', '0', null)
   } else if (isOwner(db, shareId, verified.signedBy)) {
     insertRole(db, shareId, personKey, verified.role, '0', verified.signedBy)
@@ -258,17 +271,91 @@ export function signGrant(db: Database.Database, shareId: string, role: Grant['r
     .update(`${shareId}:${role}`)
     .digest('base64url')
     .slice(0, 22)
+  const invitePublicKey = inviteKeyFor(db, shareId, role).publicKey
   const key = createPrivateKey({
     key: Buffer.from(person.privateKey, 'base64'),
     format: 'der',
     type: 'pkcs8'
   })
-  const signature = sign(null, Buffer.from(grantBody(shareId, role, inviteId)), key)
+  const signature = sign(
+    null,
+    Buffer.from(grantBody(shareId, role, inviteId, invitePublicKey)),
+    key
+  )
   return {
     role,
     inviteId,
     signedBy: person.publicKey,
+    invitePublicKey,
     signature: signature.toString('base64')
+  }
+}
+
+/**
+ * The invite key pair of a share and role (Ed25519, DER base64): derived from this PC's
+ * person private key, so the same invite always carries the same pair. The private key is
+ * a secret of the invite: it is never written to the folder, the database or a log.
+ */
+export function inviteKeyFor(
+  db: Database.Database,
+  shareId: string,
+  role: ShareRole
+): { privateKey: string; publicKey: string } {
+  const seed = Buffer.from(
+    hkdfSync(
+      'sha256',
+      Buffer.from(personKeys(db).privateKey, 'base64'),
+      shareId,
+      `ostler-invite-key:${role}`,
+      32
+    )
+  )
+  const privateKey = createPrivateKey({
+    key: Buffer.concat([ED25519_PKCS8_PREFIX, seed]),
+    format: 'der',
+    type: 'pkcs8'
+  })
+  return {
+    privateKey: privateKey.export({ type: 'pkcs8', format: 'der' }).toString('base64'),
+    publicKey: createPublicKey(privateKey)
+      .export({ type: 'spki', format: 'der' })
+      .toString('base64')
+  }
+}
+
+/** A joiner's proof that it holds the invite's private key: its person key, signed with it, base64. */
+export function signGrantProof(
+  shareId: string,
+  inviteId: string,
+  personPublicKey: string,
+  invitePrivateKey: string
+): string {
+  const key = createPrivateKey({
+    key: Buffer.from(invitePrivateKey, 'base64'),
+    format: 'der',
+    type: 'pkcs8'
+  })
+  return sign(null, Buffer.from(proofBody(shareId, inviteId, personPublicKey)), key).toString(
+    'base64'
+  )
+}
+
+function verifyGrantProof(
+  grant: Grant,
+  shareId: string,
+  personKey: string,
+  proof: unknown
+): boolean {
+  if (!grant.invitePublicKey || typeof proof !== 'string') return false
+  try {
+    return verify(
+      null,
+      Buffer.from(proofBody(shareId, grant.inviteId, personKey)),
+      ed25519PublicKey(grant.invitePublicKey),
+      Buffer.from(proof, 'base64')
+    )
+  } catch {
+    return false
   }
 }
 
@@ -280,7 +367,7 @@ export function verifyGrant(value: unknown, shareId: string): Grant | null {
   try {
     const valid = verify(
       null,
-      Buffer.from(grantBody(shareId, grant.role, grant.inviteId)),
+      Buffer.from(grantBody(shareId, grant.role, grant.inviteId, grant.invitePublicKey)),
       ed25519PublicKey(grant.signedBy),
       Buffer.from(grant.signature, 'base64')
     )
@@ -299,7 +386,8 @@ export function grantOf(value: unknown): Grant | null {
     !ROLES.includes(grant.role as ShareRole) ||
     typeof grant.inviteId !== 'string' ||
     typeof grant.signedBy !== 'string' ||
-    typeof grant.signature !== 'string'
+    typeof grant.signature !== 'string' ||
+    (grant.invitePublicKey !== undefined && typeof grant.invitePublicKey !== 'string')
   ) {
     return null
   }
@@ -307,6 +395,9 @@ export function grantOf(value: unknown): Grant | null {
     role: grant.role as ShareRole,
     inviteId: grant.inviteId,
     signedBy: grant.signedBy,
+    ...(typeof grant.invitePublicKey === 'string'
+      ? { invitePublicKey: grant.invitePublicKey }
+      : {}),
     signature: grant.signature
   }
 }
@@ -691,8 +782,20 @@ function cutoffsOf(text: string | null): Record<string, number> {
   }
 }
 
-function grantBody(shareId: string, role: ShareRole, inviteId: string): string {
-  return JSON.stringify({ v: 1, shareId, role, inviteId })
+function grantBody(
+  shareId: string,
+  role: ShareRole,
+  inviteId: string,
+  invitePublicKey: string | undefined
+): string {
+  // Version 1 (no invite key) still verifies, but has no proof, so it gives Viewer.
+  return invitePublicKey === undefined
+    ? JSON.stringify({ v: 1, shareId, role, inviteId })
+    : JSON.stringify({ v: 2, shareId, role, inviteId, invitePublicKey })
+}
+
+function proofBody(shareId: string, inviteId: string, personPublicKey: string): string {
+  return JSON.stringify({ v: 1, shareId, inviteId, personPublicKey })
 }
 
 function parseRoleHeader(header: Record<string, unknown>): RoleHeader {
