@@ -191,6 +191,10 @@
       "label": "高级",
       "keywords": "文件活动，监视器，Git，端口，开发者"
     },
+    "git": {
+      "label": "Git",
+      "keywords": "提交，仓库，历史，轮询"
+    },
     "about": {
       "label": "关于",
       "keywords": "版本，更新，诊断"

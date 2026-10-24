@@ -681,7 +681,8 @@ export const PROJECT_VIEWS = [
 /**
  * Settings sections. SettingsView
  * renders each section's content; this list decides which exist and in what
- * order.
+ * order. A section with a `parent` sits under it in the settings menu, which
+ * folds open to show it.
  */
 export const SETTINGS_SECTIONS = [
   section('general', 10),
@@ -694,16 +695,18 @@ export const SETTINGS_SECTIONS = [
   section('devices', 66),
   section('data', 70),
   section('advanced', 80),
+  section('git', 81, { parent: 'advanced' }),
   section('about', 90)
 ] as const
 
-function section<Id extends string>(
+function section<Id extends string, Parent extends string | null = null>(
   id: Id,
   order: number,
-  isAvailable: (ctx: ViewContext) => boolean = always
+  options: { parent?: Parent; isAvailable?: (ctx: ViewContext) => boolean } = {}
 ) {
   return {
     id,
+    parent: (options.parent ?? null) as Parent,
     scope: 'global',
     get label() {
       return t(`navigation:settings.${id}.label`)
@@ -714,8 +717,8 @@ function section<Id extends string>(
     get keywords() {
       return keywordList(`navigation:settings.${id}.keywords`)
     },
-    isAvailable
-  } as const satisfies ViewDefinition
+    isAvailable: options.isAvailable ?? always
+  } as const satisfies ViewDefinition & { parent: string | null }
 }
 
 export type GlobalViewId = (typeof GLOBAL_VIEWS)[number]['id']
@@ -813,6 +816,16 @@ export function globalViews(
 /** The settings sections available in `ctx`, in order. */
 export function settingsSections(ctx: ViewContext): (typeof SETTINGS_SECTIONS)[number][] {
   return byOrder(SETTINGS_SECTIONS).filter((entry) => entry.isAvailable(ctx))
+}
+
+export type SettingsSectionDefinition = (typeof SETTINGS_SECTIONS)[number]
+
+/** The sections under `parent` in the settings menu, from a list `settingsSections` gave. */
+export function settingsSubsections(
+  sections: readonly SettingsSectionDefinition[],
+  parent: SettingsSectionId
+): SettingsSectionDefinition[] {
+  return sections.filter((entry) => entry.parent === parent)
 }
 
 export function findProjectView(id: string | null | undefined): ProjectViewDefinition | undefined {

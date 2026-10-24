@@ -40,7 +40,9 @@
 }
 
 .ostler-settings-nav-link {
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: var(--space-200);
   padding: var(--space-150) var(--space-200);
   border-radius: var(--radius-control);
   color: var(--color-text-secondary);
@@ -62,6 +64,24 @@
 .ostler-settings-nav-link:focus-visible {
   outline: var(--focus-ring-width) solid var(--color-focus);
   outline-offset: var(--focus-ring-offset);
+}
+
+/* A section with sections under it: its chevron sits at the link's end, muted. */
+.ostler-settings-nav-label {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.ostler-settings-nav-link > .ui-chevron {
+  flex: 0 0 auto;
+  color: var(--color-text-muted);
+}
+
+/* The open sections under it: indented, on a thin line from their parent. */
+.ostler-settings-nav ul.ostler-settings-nav-sub {
+  margin: var(--space-050) 0 0 var(--space-300);
+  padding-left: var(--space-200);
+  border-left: var(--border-width) solid var(--color-border);
 }
 
 .ostler-settings-main {

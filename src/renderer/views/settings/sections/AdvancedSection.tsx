@@ -9,9 +9,10 @@ import { formatRelativeTime } from '@shared/format'
 import { Trans } from '../../../i18n/Trans'
 
 /**
- * Settings › Advanced: file activity (the watcher), Git polling, Ostler AI's
- * context size, version history and developer notes. Technical words are
- * allowed here; an API's port sits beside its own switch (Agents, Connections).
+ * Settings › Advanced: file activity (the watcher), Ostler AI's context size,
+ * version history and developer notes; Git has its own section under it.
+ * Technical words are allowed here; an API's port sits beside its own switch
+ * (Agents, Connections).
  */
 export function AdvancedSection() {
   const { config, saveConfig } = useSettings()
@@ -21,36 +22,6 @@ export function AdvancedSection() {
     <>
       <FileActivityStatus />
       <FileActivitySettings />
-
-      <SettingsGroup
-        title={t('settings:advancedSection.git')}
-        description={t('settings:advancedSection.projectsWhoseFolderGit')}
-      >
-        <Switch
-          label={t('settings:advancedSection.readGitHistory')}
-          checked={config.git.enabled}
-          onChange={(event) => void saveConfig({ git: { enabled: event.target.checked } })}
-        />
-        <CommittedNumberField
-          label={t('settings:advancedSection.checkNewCommitsEvery')}
-          unit={t('common:unit.seconds')}
-          min={5}
-          max={120}
-          step={5}
-          value={Math.round(config.git.pollIntervalMs / 1000)}
-          disabled={!config.git.enabled}
-          onCommit={(seconds) => void saveConfig({ git: { pollIntervalMs: seconds * 1000 } })}
-        />
-        <CommittedNumberField
-          label={t('settings:advancedSection.commitsReadTime')}
-          min={10}
-          max={200}
-          step={10}
-          value={config.git.maxCommitsToFetch}
-          disabled={!config.git.enabled}
-          onCommit={(maxCommitsToFetch) => void saveConfig({ git: { maxCommitsToFetch } })}
-        />
-      </SettingsGroup>
 
       {features.ai && (
         <SettingsGroup

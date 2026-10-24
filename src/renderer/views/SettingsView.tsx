@@ -4,13 +4,15 @@ import {
   DEFAULT_SETTINGS_SECTION,
   isSettingsSectionId,
   settingsSections,
+  settingsSubsections,
+  type SettingsSectionDefinition,
   type SettingsSectionId
 } from '../navigation/registry'
 import { settingsPath } from '../navigation/paths'
 import { useFeatures, viewContext } from '../navigation/features'
 import type { RendererConfig, RendererConfigUpdate } from '@shared/ostler-api'
 import { Icon, InlineAlert, Spinner } from '../ui'
-import { CircleCheck } from '../ui/icons'
+import { ChevronRight, CircleCheck, chevronClass } from '../ui/icons'
 import { SettingsProvider, type SettingsApi } from './settings/settings-form'
 import { GeneralSection } from './settings/sections/GeneralSection'
 import { ProjectsSection } from './settings/sections/ProjectsSection'
@@ -22,6 +24,7 @@ import { ConnectionsSection } from './settings/sections/ConnectionsSection'
 import { DevicesSection } from './settings/sections/DevicesSection'
 import { DataSection } from './settings/sections/DataSection'
 import { AdvancedSection } from './settings/sections/AdvancedSection'
+import { GitSection } from './settings/sections/GitSection'
 import { AboutSection } from './settings/sections/AboutSection'
 import { recordGettingStarted } from '../help/record-getting-started'
 import './SettingsView.css'
@@ -38,6 +41,7 @@ const SECTION_CONTENT: Record<SettingsSectionId, () => ReactNode> = {
   devices: () => <DevicesSection />,
   data: () => <DataSection />,
   advanced: () => <AdvancedSection />,
+  git: () => <GitSection />,
   about: () => <AboutSection />
 }
 
@@ -55,6 +59,10 @@ export function SettingsView() {
     resolved && sections.some((entry) => entry.id === resolved)
       ? resolved
       : DEFAULT_SETTINGS_SECTION
+
+  // A section with sections under it is open in the menu while it or one of
+  // them is on show.
+  const activeParent = sections.find((entry) => entry.id === active)?.parent ?? null
 
   // "See where your backups are" on Home's getting-started checklist (P8.1).
   useEffect(() => {
@@ -130,27 +138,45 @@ export function SettingsView() {
 
   const api: SettingsApi = { config, saveConfig, setConfig, markSaved, setError }
   const activeEntry = sections.find((entry) => entry.id === active)
+  /** A section's link; one with sections under it carries a chevron that turns as it opens. */
+  const navLink = (entry: SettingsSectionDefinition, open?: boolean) => (
+    <a
+      href={`#${settingsPath(entry.id)}`}
+      className="ostler-settings-nav-link"
+      aria-current={entry.id === active ? 'page' : undefined}
+      onClick={(event) => {
+        event.preventDefault()
+        navigate(settingsPath(entry.id))
+      }}
+    >
+      <span className="ostler-settings-nav-label">{entry.label}</span>
+      {open !== undefined && <Icon icon={ChevronRight} className={chevronClass(open)} />}
+    </a>
+  )
 
   return (
     <div className="ostler-settings">
       <nav className="ostler-settings-nav" aria-label={t('settings:settingsView.settingsSections')}>
         <h1 className="ostler-settings-nav-title">{t('settings:settingsView.settings')}</h1>
         <ul>
-          {sections.map((entry) => (
-            <li key={entry.id}>
-              <a
-                href={`#${settingsPath(entry.id)}`}
-                className="ostler-settings-nav-link"
-                aria-current={entry.id === active ? 'page' : undefined}
-                onClick={(event) => {
-                  event.preventDefault()
-                  navigate(settingsPath(entry.id))
-                }}
-              >
-                {entry.label}
-              </a>
-            </li>
-          ))}
+          {sections
+            .filter((entry) => entry.parent === null)
+            .map((entry) => {
+              const children = settingsSubsections(sections, entry.id)
+              const open = active === entry.id || activeParent === entry.id
+              return (
+                <li key={entry.id}>
+                  {navLink(entry, children.length > 0 ? open : undefined)}
+                  {children.length > 0 && open && (
+                    <ul className="ostler-settings-nav-sub">
+                      {children.map((child) => (
+                        <li key={child.id}>{navLink(child)}</li>
+                      ))}
+                    </ul>
+                  )}
+                </li>
+              )
+            })}
         </ul>
       </nav>
 

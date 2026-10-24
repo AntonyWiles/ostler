@@ -10,6 +10,7 @@ import {
   projectViews,
   SETTINGS_SECTIONS,
   settingsSections,
+  settingsSubsections,
   type ViewContext
 } from '@renderer/navigation/registry'
 
@@ -179,8 +180,15 @@ describe('navigation registry', () => {
       'devices',
       'data',
       'advanced',
+      'git',
       'about'
     ])
+  })
+
+  it('puts Git under Advanced in the settings menu', () => {
+    const sections = settingsSections({ hasFolder: false, agents: false, ai: false })
+    expect(settingsSubsections(sections, 'advanced').map((section) => section.id)).toEqual(['git'])
+    expect(settingsSubsections(sections, 'general')).toEqual([])
   })
 
   it('gives every project view a lazy element', () => {

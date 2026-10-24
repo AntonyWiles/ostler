@@ -195,6 +195,10 @@
       "label": "Advanced",
       "keywords": "file activity, watcher, git, ports, developer"
     },
+    "git": {
+      "label": "Git",
+      "keywords": "commits, repository, history, polling"
+    },
     "about": {
       "label": "About",
       "keywords": "version, updates, diagnostics"

@@ -376,9 +376,20 @@ describe('SettingsView', () => {
     expect(screen.queryByRole('alert')).toBeNull()
   })
 
-  it('Advanced saves a number when the field loses focus', async () => {
-    renderSettings('advanced')
+  it('shows Git in the menu only while Advanced or Git is on show', async () => {
+    renderSettings('general')
+    await heading('General')
+    expect(screen.queryByRole('link', { name: 'Git' })).toBeNull()
+    fireEvent.click(screen.getByRole('link', { name: 'Advanced' }))
     await heading('Advanced')
+    expect(screen.getByRole('link', { name: 'Git' })).toBeInTheDocument()
+    expect(screen.queryByRole('spinbutton', { name: 'Commits to read at a time' })).toBeNull()
+  })
+
+  it('Git saves a number when the field loses focus', async () => {
+    renderSettings('git')
+    await heading('Git')
+    expect(screen.getByRole('link', { name: 'Git' })).toHaveAttribute('aria-current', 'page')
     const field = screen.getByRole('spinbutton', { name: 'Commits to read at a time' })
     fireEvent.change(field, { target: { value: '80' } })
     fireEvent.blur(field)

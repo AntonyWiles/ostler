@@ -191,6 +191,10 @@
       "label": "Avanzate",
       "keywords": "attività sui file, osservatore, git, porte, sviluppatore"
     },
+    "git": {
+      "label": "Git",
+      "keywords": "commit, repository, cronologia, controllo"
+    },
     "about": {
       "label": "Info su",
       "keywords": "versione, aggiornamenti, diagnostica"

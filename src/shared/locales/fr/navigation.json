@@ -191,6 +191,10 @@
       "label": "Avancé",
       "keywords": "activité des fichiers, surveillance, git, ports, développeur"
     },
+    "git": {
+      "label": "Git",
+      "keywords": "commits, dépôt, historique, interrogation"
+    },
     "about": {
       "label": "À propos",
       "keywords": "version, mises à jour, diagnostic"

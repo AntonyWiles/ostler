@@ -191,6 +191,10 @@
       "label": "Avanzado",
       "keywords": "actividad de archivos, observador, git, puertos, desarrollador"
     },
+    "git": {
+      "label": "Git",
+      "keywords": "commits, repositorio, historial, sondeo"
+    },
     "about": {
       "label": "Acerca de",
       "keywords": "versión, actualizaciones, diagnóstico"

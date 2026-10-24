@@ -191,6 +191,10 @@
       "label": "Erweitert",
       "keywords": "Dateiaktivität, Überwachung, Git, Ports, Entwickler"
     },
+    "git": {
+      "label": "Git",
+      "keywords": "Commits, Repository, Verlauf, Abfrage"
+    },
     "about": {
       "label": "Info",
       "keywords": "Version, Updates, Diagnosedaten"
