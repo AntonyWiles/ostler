@@ -5,9 +5,12 @@ import { DEFAULT_WORKING_DAYS } from '@shared/ostler-api'
 import { PeopleRepository } from './database/people-repository'
 
 /**
- * Finds the person a package or an import names, or creates them (people
- * are global, D5). Archived people count, so an import never makes a second
- * "Alex Chen". Packages match names exactly; imports ignore case, since
+ * Finds the person a package or an import names, or creates them. It knows
+ * the people the project can be given work to: the address book and the
+ * project's own (D5, migration 78), never another project's. Archived people
+ * count, so an import never makes a second "Alex Chen". New people go in the
+ * address book, or with `ownPeople` (a demo) in the project itself, so they
+ * leave with it. Packages match names exactly; imports ignore case, since
  * other tools write names however they like. `created` lists the people
  * added, so a failed project creation can take them away again.
  */
@@ -18,10 +21,19 @@ export class PersonMatcher {
 
   constructor(
     db: Database.Database,
-    private readonly ignoreCase: boolean
+    private readonly ignoreCase: boolean,
+    private readonly projectId: string,
+    private readonly ownPeople = false
   ) {
     this.repository = new PeopleRepository(db)
-    this.known = this.repository.list(true).map(({ id, name }) => ({ id, name }))
+    this.known = this.repository
+      .list(true)
+      .filter((person) =>
+        ownPeople
+          ? person.projectId === projectId
+          : person.projectId === null || person.projectId === projectId
+      )
+      .map(({ id, name }) => ({ id, name }))
   }
 
   private same(a: string, b: string): boolean {
@@ -40,6 +52,7 @@ export class PersonMatcher {
       isMe: false,
       weeklyCapacityHours: null,
       workingDays: [...DEFAULT_WORKING_DAYS],
+      projectId: this.ownPeople ? this.projectId : null,
       at: Date.now()
     })
     this.known.push({ id, name })

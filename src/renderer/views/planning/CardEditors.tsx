@@ -87,6 +87,7 @@ export function CardEditor({
           onClose={onClose}
         >
           <AssigneeField
+            projectId={item.projectId}
             value={item.assigneeId}
             onChange={(assigneeId) => {
               if (assigneeId !== item.assigneeId) save({ assigneeId })

@@ -450,7 +450,10 @@
     "hoursUnit": "h",
     "workingDays": "工作日",
     "chooseWorkingDay": "请至少选择一个工作日。",
-    "hoursAWeek": "每周 {{hours}} h"
+    "hoursAWeek": "每周 {{hours}} h",
+    "delete": "删除…",
+    "delete2": "删除{{personName}}",
+    "deleted": "已删除{{personName}}"
   },
   "projectsSection": {
     "projects": "你的项目",
@@ -542,5 +545,25 @@
     "viewCount_other": "{{count}} 个视图",
     "views": "所有项目的视图",
     "customiseIn": "在 {{projectName}} 中自定义看板"
+  },
+  "deletePersonDialog": {
+    "title": "删除{{personName}}？",
+    "checking": "正在查看{{personName}}在哪里被用到",
+    "isMe": "你不能删除自己。",
+    "sharedMember": "{{personName}}是共享项目的成员。请先在该项目的共享设置中移除。",
+    "tasksIn_other": "{{personName}}在{{projects}}中有 {{count}} 个任务。",
+    "rulesNameThem_other": "有 {{count}} 条规则指定了此人。",
+    "whatHappens": "此人的工作怎么处理？",
+    "giveTo": "交给其他人",
+    "personToGiveTo": "接手工作的人",
+    "you": "{{personName}}（你）",
+    "leaveUnassigned": "不分配给任何人",
+    "rulesTurnedOff": "指定此人的规则会被关闭。",
+    "nobodyElse": "没有其他人可以接手。",
+    "cantBeUndone": "此操作无法撤销。评论、活动和记录的时间会保留，但不显示姓名。",
+    "removedProject": "已移除的项目",
+    "delete": "删除",
+    "cancel": "取消",
+    "close": "关闭"
   }
 }

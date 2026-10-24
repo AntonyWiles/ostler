@@ -2,8 +2,9 @@
 
 /**
  * Someone work can be assigned to. Ostler is single-user (D5): a person is a
- * record, not an account, and people are global, shared by every project.
- * At most one person is Me.
+ * record, not an account. People live in one of two places: the address book,
+ * offered in every project, or one project's own people, offered only there
+ * and removed with it. At most one person is Me, always in the address book.
  */
 export interface Person {
   id: string
@@ -22,6 +23,8 @@ export interface Person {
   weeklyCapacityHours: number | null
   /** Working days as ISO weekdays, 1 Monday to 7 Sunday, ascending; Monday to Friday by default. */
   workingDays: number[]
+  /** The project whose own person this is; null for the address book. */
+  projectId: string | null
   createdAt: number
   updatedAt: number
 }
@@ -36,6 +39,8 @@ export interface CreatePersonInput {
   weeklyCapacityHours?: number | null
   /** Leave out for Monday to Friday. */
   workingDays?: number[]
+  /** A project's own person; leave out or null for the address book. */
+  projectId?: string | null
 }
 
 export interface UpdatePersonInput {
@@ -46,6 +51,22 @@ export interface UpdatePersonInput {
   /** null clears it. */
   weeklyCapacityHours?: number | null
   workingDays?: number[]
+}
+
+/** Where a person is used, for the warning before deleting them. */
+export interface PersonUsage {
+  /** Tasks that are theirs (assigned, a checklist item, a turn in a repeat), live or archived, by project. */
+  projects: { projectId: string; tasks: number }[]
+  /** Rules that name them: handed on with their tasks, or turned off. */
+  rules: number
+  isMe: boolean
+  /** A member of a shared project: removed there first, not deleted here. */
+  sharedMember: boolean
+}
+
+export interface DeletePersonOptions {
+  /** Who takes their tasks; null leaves them unassigned. */
+  giveTasksTo: string | null
 }
 
 /** The most hours a week can hold. */

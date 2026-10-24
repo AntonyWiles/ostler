@@ -16,6 +16,7 @@ const sam: Person = {
   archivedAt: null,
   weeklyCapacityHours: null,
   workingDays: [1, 2, 3, 4, 5],
+  projectId: null,
   createdAt: 0,
   updatedAt: 0
 }

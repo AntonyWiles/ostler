@@ -131,7 +131,7 @@ export function DaysOffGroup() {
     editing === day.id ? (
       <li key={day.id} className="ostler-settings-person is-editing">
         <DayOffForm
-          people={people.active}
+          people={people.offered(null)}
           initial={day}
           submitLabel={t('settings:daysOff.save')}
           onCancel={() => setEditing(null)}
@@ -235,7 +235,7 @@ export function DaysOffGroup() {
         </section>
       )}
       <DayOffForm
-        people={people.active}
+        people={people.offered(null)}
         legend={t('settings:daysOff.addHeading')}
         submitLabel={t('settings:daysOff.add')}
         resetOnSubmit
@@ -246,7 +246,7 @@ export function DaysOffGroup() {
       {file && (
         <ImportDialog
           file={file}
-          people={people.active}
+          people={people.offered(null)}
           onClose={() => setFile(null)}
           onImported={async (fileName, personId, added, replaced) => {
             setFile(null)

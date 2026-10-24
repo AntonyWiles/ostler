@@ -501,7 +501,10 @@
     "hoursUnit": "h",
     "workingDays": "Working days",
     "chooseWorkingDay": "Choose at least one working day.",
-    "hoursAWeek": "{{hours}} h a week"
+    "hoursAWeek": "{{hours}} h a week",
+    "delete": "Delete…",
+    "delete2": "Delete {{personName}}",
+    "deleted": "Deleted {{personName}}"
   },
   "projectsSection": {
     "projects": "Your projects",
@@ -777,5 +780,27 @@
     "itemNotes": "From {{brand}}, project {{project}}.",
     "picker": "List",
     "privacy": "Each item holds the task's title, its project's name and its due date, nothing else."
+  },
+  "deletePersonDialog": {
+    "title": "Delete {{personName}}?",
+    "checking": "Checking where {{personName}} is used",
+    "isMe": "You can't delete yourself.",
+    "sharedMember": "{{personName}} is a member of a shared project. Remove them in that project's Sharing settings first.",
+    "tasksIn_one": "{{personName}} has {{count}} task in {{projects}}.",
+    "tasksIn_other": "{{personName}} has {{count}} tasks in {{projects}}.",
+    "rulesNameThem_one": "{{count}} rule names them.",
+    "rulesNameThem_other": "{{count}} rules name them.",
+    "whatHappens": "What happens to their work?",
+    "giveTo": "Give it to someone else",
+    "personToGiveTo": "Who takes their work",
+    "you": "{{personName}} (you)",
+    "leaveUnassigned": "Leave it unassigned",
+    "rulesTurnedOff": "Rules that name them are turned off.",
+    "nobodyElse": "Nobody else can take it.",
+    "cantBeUndone": "This can't be undone. Comments, activity and time they logged stay, without their name.",
+    "removedProject": "a removed project",
+    "delete": "Delete",
+    "cancel": "Cancel",
+    "close": "Close"
   }
 }

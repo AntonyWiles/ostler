@@ -308,8 +308,11 @@
       "backup": "Copia de seguridad",
       "check": "Comprobar y reparar",
       "exportImport": "Exportar e importar",
-      "remove": "Quitar"
-    }
+      "remove": "Quitar",
+      "people": "Personas"
+    },
+    "projectPeople": "Personas de este proyecto",
+    "projectPeopleDescription": "Personas que solo trabajan en este proyecto. Solo se ofrecen aquí y se van cuando se quita el proyecto. Todas las de Configuración › Personas pueden recibir trabajo en cualquier proyecto."
   },
   "projectActions": {
     "rename": "Cambiar el nombre de {{projectName}}",

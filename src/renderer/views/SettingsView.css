@@ -614,3 +614,10 @@
   font-family: var(--font-mono);
   font-size: var(--text-body-sm);
 }
+
+/* Deleting a person: what they have, then what happens to it. */
+.ostler-settings-delete-person {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-300);
+}

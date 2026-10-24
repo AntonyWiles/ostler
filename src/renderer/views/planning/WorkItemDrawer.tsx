@@ -554,6 +554,7 @@ function DrawerBody({
       <div className="task-drawer__fields">
         <AssigneeField
           className="task-drawer__field-wide"
+          projectId={item.projectId}
           value={ws.editAssigneeId}
           onChange={ws.setEditAssigneeId}
         />
@@ -751,6 +752,7 @@ function DrawerBody({
           onCheck={(text, checked) => void ws.setChecklistItemChecked(text, checked)}
           details={item.checklistDetails}
           onDetails={(text, input) => void ws.setChecklistItemDetails(text, input)}
+          projectId={item.projectId}
           onTextFocus={() => ws.beginEdit('acceptanceCriteria')}
           onTextBlur={() => ws.endEdit('acceptanceCriteria')}
         />

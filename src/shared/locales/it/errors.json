@@ -132,7 +132,8 @@
     "estimateMustNumber": "La stima deve essere un numero",
     "estimateMust0": "La stima deve essere compresa tra 0 e {{MAX_ESTIMATE}}",
     "impactMustScore": "L’impatto deve essere un numero intero da 1 a 5, oppure vuoto",
-    "effortMustScore": "Lo sforzo deve essere un numero intero da 1 a 5, oppure vuoto"
+    "effortMustScore": "Lo sforzo deve essere un numero intero da 1 a 5, oppure vuoto",
+    "personFromOtherProject": "Questa persona appartiene a un altro progetto"
   },
   "libraryService": {
     "onlyBriefsGuidesNotes": "Si possono creare direttamente solo brief, guide, note e link",
@@ -348,7 +349,13 @@
     "initialsCanMostLetters": "Le iniziali possono essere al massimo {{MAX_INITIALS}} lettere",
     "colourMustLookLike": "Un colore deve essere scritto come #3b82f6",
     "capacityBetween": "La capacità settimanale deve essere un numero di ore da 0 a {{max}}",
-    "workingDaysNeeded": "Scegli almeno un giorno lavorativo, da lunedì (1) a domenica (7)"
+    "workingDaysNeeded": "Scegli almeno un giorno lavorativo, da lunedì (1) a domenica (7)",
+    "cantDeleteMe": "Non puoi eliminare te stesso",
+    "removeFromShareFirst": "Questa persona è membro di un progetto condiviso. Rimuovila prima da lì.",
+    "chooseSomeoneElseToTake": "Scegli qualcun altro che prenda il suo lavoro",
+    "cannotTakeTasks": "{{personName}} non può prendere questo lavoro: una parte è in un altro progetto",
+    "meInAddressBook": "Solo qualcuno in Impostazioni › Persone può essere te",
+    "projectNotFound": "Progetto non trovato"
   },
   "savedViewsService": {
     "defaultViewKeepsName": "La vista predefinita mantiene il suo nome",

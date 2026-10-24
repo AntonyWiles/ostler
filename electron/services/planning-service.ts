@@ -471,7 +471,7 @@ export class PlanningService {
       archiveWorkItem: (workItemId, actor) => void this.archiveWorkItem(workItemId, actor),
       unarchiveWorkItem: (workItemId, actor) => void this.unarchiveWorkItem(workItemId, actor),
       withoutRules: (operation) => this.withoutRules(operation),
-      personExists: (personId) => this.people.get(personId) !== null,
+      personExists: (personId, projectId) => this.canBeGivenWork(personId, projectId),
       milestoneInProject: (milestoneId, projectId) =>
         this.db
           .prepare('SELECT 1 FROM planning_milestones WHERE id = ? AND project_id = ?')
@@ -490,7 +490,7 @@ export class PlanningService {
       runInTransaction: (operation) => this.runInTransaction(operation),
       setChecklistItemDetails: (workItemId, text, input, actor) =>
         this.setChecklistItemDetails(workItemId, text, input, actor),
-      personExists: (personId) => this.people.get(personId) !== null,
+      personExists: (personId, projectId) => this.canBeGivenWork(personId, projectId),
       listFields: (projectId) => this.fields.list(projectId),
       fieldTakes: (projectId, fieldId, value) => {
         try {
@@ -1417,7 +1417,7 @@ export class PlanningService {
       effort: this.score(input.effort, 'effort') ?? null,
       inTriage,
       capturedBy: inTriage ? (options.triage ?? capture) : null,
-      assigneeId: this.assigneeId(input.assigneeId),
+      assigneeId: this.assigneeId(input.assigneeId, projectId),
       estimate: this.estimate(input.estimate),
       checkedCriteria: [],
       checklistDetails: [],
@@ -1797,7 +1797,9 @@ export class PlanningService {
           ? (current.effort ?? null)
           : this.score(updates.effort, 'effort'),
       assigneeId:
-        updates.assigneeId === undefined ? current.assigneeId : this.assigneeId(updates.assigneeId),
+        updates.assigneeId === undefined
+          ? current.assigneeId
+          : this.assigneeId(updates.assigneeId, current.projectId),
       estimate: updates.estimate === undefined ? current.estimate : this.estimate(updates.estimate),
       autoQueue: updates.autoQueue === undefined ? current.autoQueue : Boolean(updates.autoQueue),
       planFirst: this.planFirstChoice(updates.planFirst) ?? current.planFirst ?? 'default',
@@ -2703,7 +2705,7 @@ export class PlanningService {
     const assigneeId =
       input.assigneeId === undefined
         ? (before?.assigneeId ?? null)
-        : this.assigneeId(input.assigneeId)
+        : this.assigneeId(input.assigneeId, current.projectId)
     if (dueDate === (before?.dueDate ?? null) && assigneeId === (before?.assigneeId ?? null))
       return current
     this.checklistDetails.set(workItemId, current.projectId, criterionText, dueDate, assigneeId)
@@ -3347,7 +3349,7 @@ export class PlanningService {
     const item = this.getWorkItem(workItemId)
     const who = this.activity.requireActor(actor)
     const before = this.getRecurrence(workItemId)
-    const settings = input === null ? null : this.recurrenceFromInput(input, before)
+    const settings = input === null ? null : this.recurrenceFromInput(input, before, item.projectId)
     // Go to agents (N9.7): left out, it stays as it was.
     const given = input?.goToAgents
     if (given !== undefined && typeof given !== 'boolean')
@@ -3382,11 +3384,13 @@ export class PlanningService {
 
   /**
    * A repeat as a caller sent it, checked (N2.3): every person in the rotation
-   * exists. With no nextIndex, the person who was next stays next.
+   * exists and can be given work in the task's project. With no nextIndex,
+   * the person who was next stays next.
    */
   private recurrenceFromInput(
     input: PlanningRecurrenceInput,
-    before: PlanningRecurrence | null
+    before: PlanningRecurrence | null,
+    projectId: string
   ): RecurrenceSettings {
     const { nextIndex, ...rest } = input
     const settings = normalizeRecurrence(
@@ -3396,6 +3400,9 @@ export class PlanningService {
     // are passed over until unarchived. The drawer never offers one as new.
     for (const personId of settings.rotation ?? []) {
       if (!this.people.get(personId)) throw new Error(`Person ${personId} not found`)
+      if (!this.canBeGivenWork(personId, projectId)) {
+        throw new Refusal(t('errors:planningService.personFromOtherProject'))
+      }
     }
     if (nextIndex === undefined)
       settings.nextIndex = rotationIndexAfterEdit(
@@ -4325,13 +4332,24 @@ export class PlanningService {
     }
   }
 
-  /** An assignee must be a person who exists (archived people keep their tasks). */
-  private assigneeId(value: unknown): string | null {
+  /** Whether a person exists and can be given work in a project: the address book, or its own. */
+  private canBeGivenWork(personId: string, projectId: string): boolean {
+    const person = this.people.get(personId)
+    return person !== null && (person.projectId === null || person.projectId === projectId)
+  }
+
+  /**
+   * An assignee must be a person who exists (archived people keep their
+   * tasks), from the address book or the task's own project's people.
+   */
+  private assigneeId(value: unknown, projectId: string): string | null {
     if (value === undefined || value === null || value === '') return null
-    if (typeof value !== 'string' || !this.people.get(value)) {
-      throw new Refusal(t('errors:planningService.personDoesNotExist'))
+    const person = typeof value === 'string' ? this.people.get(value) : null
+    if (!person) throw new Refusal(t('errors:planningService.personDoesNotExist'))
+    if (person.projectId !== null && person.projectId !== projectId) {
+      throw new Refusal(t('errors:planningService.personFromOtherProject'))
     }
-    return value
+    return person.id
   }
 
   private estimate(value: unknown): number | null {

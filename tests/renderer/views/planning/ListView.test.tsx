@@ -26,6 +26,7 @@ const PEOPLE: Person[] = [
     archivedAt: null,
     weeklyCapacityHours: null,
     workingDays: [1, 2, 3, 4, 5],
+    projectId: null,
     createdAt: 1,
     updatedAt: 1
   },
@@ -38,6 +39,7 @@ const PEOPLE: Person[] = [
     archivedAt: null,
     weeklyCapacityHours: null,
     workingDays: [1, 2, 3, 4, 5],
+    projectId: null,
     createdAt: 1,
     updatedAt: 1
   }

@@ -117,8 +117,13 @@ export const PERSONAL_TABLES: Readonly<Record<string, PersonalTable>> = {
   },
   contacts: {},
   task_contacts: {},
-  // Each PC keeps exactly one Me: a Me row never travels, and `is_me` is never sent.
-  people: { skipRow: 'ROW.is_me = 1', omitColumns: ['is_me'] },
+  // Each PC keeps exactly one Me: a Me row never travels, and `is_me` is never sent. Only the
+  // address book travels: a project's own people stay with it (migration 78), and `project_id`
+  // is never sent, so a PC from before them takes the row as it always did.
+  people: {
+    skipRow: 'ROW.is_me = 1 OR ROW.project_id IS NOT NULL',
+    omitColumns: ['is_me', 'project_id']
+  },
   shopping_items: {},
   item_links: {},
   connected_accounts: { sealed: ['secret'] },

@@ -465,7 +465,9 @@ function TriageRow({
           onChange={(event) => onDraft({ assigneeId: event.target.value })}
           options={[
             { value: '', label: t('tasks:triage.nobody') },
-            ...people.active.map((person) => ({ value: person.id, label: person.name }))
+            ...people
+              .offered(item.projectId)
+              .map((person) => ({ value: person.id, label: person.name }))
           ]}
         />
         <TextField

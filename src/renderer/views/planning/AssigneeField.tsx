@@ -14,15 +14,19 @@ export function PersonAvatar({ person, size = 'sm' }: { person: Person; size?: '
 /**
  * Who is doing a task (P5.1): a Combobox of people with their avatars, with
  * "Assign to me" one click away and "Add person" for a name that is not on
- * the list. Archived people are not offered, but a task already assigned to
- * one keeps showing them.
+ * the list. It offers the address book and the task's project's own people
+ * (`offered`). Archived people are not offered, but a task already assigned
+ * to one keeps showing them.
  */
 export function AssigneeField({
+  projectId,
   value,
   onChange,
   label = t('tasks:assigneeField.assignee'),
   className
 }: {
+  /** The task's project: its own people are offered with the address book. */
+  projectId: string | null
   value: string | null
   onChange: (personId: string | null) => void
   label?: string
@@ -31,7 +35,9 @@ export function AssigneeField({
   const people = usePeople()
   const [error, setError] = useState<string | null>(null)
   const current = value ? people.byId.get(value) : undefined
-  const offered = current?.archivedAt ? [...people.active, current] : people.active
+  const offered = current?.archivedAt
+    ? [...people.offered(projectId), current]
+    : people.offered(projectId)
 
   const options: ComboboxOption[] = [
     { value: UNASSIGNED, label: t('tasks:assigneeField.unassigned') },

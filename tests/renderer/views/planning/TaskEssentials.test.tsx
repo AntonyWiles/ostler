@@ -27,6 +27,7 @@ function person(id: string, name: string, overrides: Partial<Person> = {}): Pers
     archivedAt: null,
     weeklyCapacityHours: null,
     workingDays: [1, 2, 3, 4, 5],
+    projectId: null,
     createdAt: 1,
     updatedAt: 1,
     ...overrides
@@ -43,7 +44,7 @@ function AssigneeHarness({ initial = null }: { initial?: string | null }) {
   const [value, setValue] = useState<string | null>(initial)
   return (
     <StaticPeopleProvider people={PEOPLE}>
-      <AssigneeField value={value} onChange={setValue} />
+      <AssigneeField projectId={null} value={value} onChange={setValue} />
       <output>{value ?? 'nobody'}</output>
     </StaticPeopleProvider>
   )

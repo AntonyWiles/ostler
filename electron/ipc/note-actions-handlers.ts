@@ -125,7 +125,7 @@ export function registerNoteActionsHandlers({
         project.id,
         typeof request?.itemId === 'string' ? request.itemId : '',
         { today, weekStart },
-        peopleService.list().map((person) => ({
+        peopleService.offeredIn(project.id).map((person) => ({
           id: person.id,
           name: person.name,
           initials: person.initials,

@@ -319,8 +319,11 @@
       "backup": "Backup",
       "check": "Check and repair",
       "exportImport": "Export and import",
-      "remove": "Remove"
-    }
+      "remove": "Remove",
+      "people": "People"
+    },
+    "projectPeople": "This project's people",
+    "projectPeopleDescription": "People who only work on this project. They're offered only here, and go when the project is removed. Everyone in Settings › People can be given work in every project."
   },
   "projectSharing": {
     "title": "Sharing",

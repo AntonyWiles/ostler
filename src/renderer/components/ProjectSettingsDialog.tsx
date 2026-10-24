@@ -32,6 +32,7 @@ import {
 } from '../ui'
 import { CircleCheck } from '../ui/icons'
 import { ProjectColorPicker } from './ProjectColorPicker'
+import { PeopleList } from '../views/settings/sections/PeopleList'
 import { ProjectIconPicker } from './ProjectIconPicker'
 import { ProjectLessonsGroup } from './ProjectLessonsGroup'
 import type { ProjectIcon } from '@shared/project-icons'
@@ -95,6 +96,7 @@ interface ProjectSettingsDialogProps {
 export type ProjectSettingsSection =
   | 'general'
   | 'tasks'
+  | 'people'
   | 'board'
   | 'budget'
   | 'folder'
@@ -277,6 +279,7 @@ export function ProjectSettingsDialog({
   const sections: ProjectSettingsSection[] = [
     'general',
     'tasks',
+    'people',
     'board',
     'budget',
     'folder',
@@ -485,6 +488,21 @@ export function ProjectSettingsDialog({
               </Group>
             )}
           </>
+        )
+      case 'people':
+        // The project's own people (migration 78): offered only here, and gone with the project.
+        return (
+          <Group
+            title={t('projects:projectSettingsDialog.projectPeople')}
+            description={t('projects:projectSettingsDialog.projectPeopleDescription')}
+          >
+            <PeopleList
+              projectId={current.id}
+              label={t('projects:projectSettingsDialog.projectPeople')}
+              onSaved={() => done()}
+              onError={setError}
+            />
+          </Group>
         )
       case 'budget':
         return (

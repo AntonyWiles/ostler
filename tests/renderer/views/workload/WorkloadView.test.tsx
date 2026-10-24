@@ -18,6 +18,7 @@ const person = (id: string, name: string, extra: Partial<Person> = {}): Person =
   archivedAt: null,
   weeklyCapacityHours: null,
   workingDays: [1, 2, 3, 4, 5],
+  projectId: null,
   createdAt: 1,
   updatedAt: 1,
   ...extra

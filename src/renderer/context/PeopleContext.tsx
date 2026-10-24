@@ -5,16 +5,21 @@ import { PROJECT_COLORS } from '@shared/project-colors'
 import { unwrapResult } from '../utils/unwrap-result'
 
 /**
- * People you assign work to (P5.1), read once for the whole app: they are
- * global, so every project's drawer, cards and filters share one list. Main
- * pushes `people` whenever the list changes, from the app or the automation
- * API, and the list is read again.
+ * People you assign work to (P5.1), read once for the whole app: the address
+ * book and every project's own people, in one list that every project's
+ * drawer, cards and filters share. Main pushes `people` whenever the list
+ * changes, from the app or the automation API, and the list is read again.
  */
 export interface PeopleState {
   /** Everyone, archived people included: a task keeps showing its archived assignee. */
   all: Person[]
-  /** People to offer in pickers: not archived. Me first. */
+  /** Everyone not archived, every project's own people included. Me first. */
   active: Person[]
+  /**
+   * People to offer in a project's pickers: the address book and that
+   * project's own, not archived. Me first. With null, the address book only.
+   */
+  offered: (projectId: string | null) => Person[]
   me: Person | null
   byId: Map<string, Person>
   loaded: boolean
@@ -26,6 +31,7 @@ export interface PeopleState {
 const EMPTY: PeopleState = {
   all: [],
   active: [],
+  offered: () => [],
   me: null,
   byId: new Map(),
   loaded: false,
@@ -68,6 +74,7 @@ export function PeopleProvider({ children }: { children: ReactNode }) {
     return {
       all,
       active,
+      offered: (projectId) => offeredIn(active, projectId),
       me: all.find((person) => person.isMe) ?? null,
       byId: new Map(all.map((person) => [person.id, person])),
       loaded,
@@ -92,6 +99,11 @@ export function StaticPeopleProvider({
       ...EMPTY,
       all: people,
       active: people.filter((person) => person.archivedAt === null),
+      offered: (projectId) =>
+        offeredIn(
+          people.filter((person) => person.archivedAt === null),
+          projectId
+        ),
       me: people.find((person) => person.isMe) ?? null,
       byId: new Map(people.map((person) => [person.id, person])),
       loaded: true,
@@ -104,6 +116,7 @@ export function StaticPeopleProvider({
         archivedAt: null,
         weeklyCapacityHours: null,
         workingDays: [1, 2, 3, 4, 5],
+        projectId: input.projectId ?? null,
         createdAt: 0,
         updatedAt: 0
       })
@@ -111,6 +124,11 @@ export function StaticPeopleProvider({
     [people]
   )
   return <PeopleContext.Provider value={value}>{children}</PeopleContext.Provider>
+}
+
+/** The address book and `projectId`'s own people: one rule for every project picker. */
+export function offeredIn(people: readonly Person[], projectId: string | null): Person[] {
+  return people.filter((person) => person.projectId === null || person.projectId === projectId)
 }
 
 export function usePeople(): PeopleState {

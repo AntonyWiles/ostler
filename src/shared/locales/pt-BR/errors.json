@@ -132,7 +132,8 @@
     "estimateMustNumber": "A estimativa precisa ser um número",
     "estimateMust0": "A estimativa precisa estar entre 0 e {{MAX_ESTIMATE}}",
     "impactMustScore": "O impacto precisa ser um número inteiro de 1 a 5, ou ficar vazio",
-    "effortMustScore": "O esforço precisa ser um número inteiro de 1 a 5, ou ficar vazio"
+    "effortMustScore": "O esforço precisa ser um número inteiro de 1 a 5, ou ficar vazio",
+    "personFromOtherProject": "Essa pessoa pertence a outro projeto"
   },
   "libraryService": {
     "onlyBriefsGuidesNotes": "Só briefings, guias, notas e links podem ser criados diretamente",
@@ -348,7 +349,13 @@
     "initialsCanMostLetters": "As iniciais podem ter no máximo {{MAX_INITIALS}} letras",
     "colourMustLookLike": "A cor precisa ter a forma #3b82f6",
     "capacityBetween": "A capacidade semanal precisa ser um número de horas de 0 a {{max}}",
-    "workingDaysNeeded": "Escolha pelo menos um dia útil, de segunda (1) a domingo (7)"
+    "workingDaysNeeded": "Escolha pelo menos um dia útil, de segunda (1) a domingo (7)",
+    "cantDeleteMe": "Você não pode excluir a si mesmo",
+    "removeFromShareFirst": "Essa pessoa é membro de um projeto compartilhado. Remova-a de lá primeiro.",
+    "chooseSomeoneElseToTake": "Escolha outra pessoa para ficar com o trabalho",
+    "cannotTakeTasks": "{{personName}} não pode ficar com esse trabalho: parte dele está em outro projeto",
+    "meInAddressBook": "Só alguém em Configurações › Pessoas pode ser você",
+    "projectNotFound": "Projeto não encontrado"
   },
   "savedViewsService": {
     "defaultViewKeepsName": "A exibição padrão mantém o nome",

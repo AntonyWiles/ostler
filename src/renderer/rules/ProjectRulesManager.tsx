@@ -58,7 +58,7 @@ export function ProjectRulesManager({
 
   const names: RuleNames = {
     ...records,
-    people: people.active.map((person) => ({ id: person.id, name: person.name }))
+    people: people.offered(projectId).map((person) => ({ id: person.id, name: person.name }))
   }
 
   const saved = async () => {

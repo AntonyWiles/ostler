@@ -130,7 +130,7 @@ export function QuickAddForm({
       parseQuickAdd(text, {
         today: todayIsoDate(),
         locale: navigator.language,
-        people: people.active.map((person) => ({
+        people: people.offered(chosenProjectId || null).map((person) => ({
           id: person.id,
           name: person.name,
           isMe: person.isMe
@@ -139,7 +139,13 @@ export function QuickAddForm({
         projects: open.map((project) => ({ id: project.id, name: project.name })),
         ignore: liveIgnored.map((entry) => entry.start)
       }),
-    [text, people.active, labels, open.length, liveIgnored.map((entry) => entry.start).join(',')]
+    [
+      text,
+      people.offered(chosenProjectId || null),
+      labels,
+      open.length,
+      liveIgnored.map((entry) => entry.start).join(',')
+    ]
   )
   const projectId = parsed.projectId ?? chosenProjectId
   // A task template (N2.1) the line is made from, if any; the project's own or every project's.

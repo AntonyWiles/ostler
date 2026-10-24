@@ -1115,7 +1115,16 @@ function registerHandlers(): void {
         data: null
       })
   })
-  registerPeopleHandlers({ peopleService, notifyPeopleChanged })
+  registerPeopleHandlers({
+    peopleService,
+    notifyPeopleChanged,
+    notifyPlanningChanged: (projectId) =>
+      sendToRenderer(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
+        projectId,
+        field: 'planning',
+        data: null
+      })
+  })
   registerTimeBlockHandlers({ timeBlockService, blockMoveService, notifyHomeChanged })
   registerDaysOffHandlers({
     daysOffService,
@@ -1924,7 +1933,9 @@ export async function createAppServices(dir: string): Promise<AppServices> {
     onDelivered: () => notifyHomeChanged(),
     getQuietHours: () => configStore.get().notifications
   })
-  peopleService = new PeopleService(databasePath)
+  peopleService = new PeopleService(databasePath, (projectId) =>
+    configStore.getProjects().some((project) => project.id === projectId)
+  )
   // Undo history: every change made in a window, kept history.keepChangesDays.
   changeHistory = new ChangeHistoryService(databasePath, {
     getProjectIds: () => configStore.getProjects().map((project) => project.id),
@@ -1933,7 +1944,8 @@ export async function createAppServices(dir: string): Promise<AppServices> {
     changed: notifyChangeHistory
   })
   daysOffService = new DaysOffService(databasePath, {
-    personExists: (id) => peopleService.exists(id)
+    // Days off travel to your other PCs; a project's own people do not (migration 78).
+    personExists: (id) => peopleService.inAddressBook(id)
   })
   // A countdown's words (N5.2b): the local date and my own working days, read when worded.
   planningService.pins.setCountdownContext(() => ({
@@ -2522,7 +2534,16 @@ export async function createAppServices(dir: string): Promise<AppServices> {
         field: 'planning',
         data: null
       }),
-    { service: peopleService, notify: notifyPeopleChanged },
+    {
+      service: peopleService,
+      notify: notifyPeopleChanged,
+      notifyPlanning: (projectId) =>
+        sendToRenderer(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
+          projectId,
+          field: 'planning',
+          data: null
+        })
+    },
     {
       service: projectPackageService,
       projectCreated: (project) => projectRuntimeController.start(project)

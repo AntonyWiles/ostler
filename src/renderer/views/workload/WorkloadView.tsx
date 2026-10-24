@@ -483,6 +483,7 @@ export function WorkloadView() {
                   </div>
                   <div className="workload__task-fields">
                     <AssigneeField
+                      projectId={task.projectId}
                       value={task.assigneeId}
                       onChange={(assigneeId) => {
                         if (assigneeId !== task.assigneeId) void save(task, { assigneeId })

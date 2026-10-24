@@ -450,7 +450,10 @@
     "hoursUnit": "時間",
     "workingDays": "稼働日",
     "chooseWorkingDay": "稼働日を少なくとも1日選んでください。",
-    "hoursAWeek": "週に{{hours}}時間"
+    "hoursAWeek": "週に{{hours}}時間",
+    "delete": "削除…",
+    "delete2": "{{personName}}を削除",
+    "deleted": "{{personName}}を削除しました"
   },
   "projectsSection": {
     "projects": "プロジェクト",
@@ -542,5 +545,25 @@
     "viewCount_other": "{{count}}件のビュー",
     "views": "すべてのプロジェクトのビュー",
     "customiseIn": "{{projectName}}でボードをカスタマイズ"
+  },
+  "deletePersonDialog": {
+    "title": "{{personName}}を削除しますか？",
+    "checking": "{{personName}}が使われている場所を確認しています",
+    "isMe": "自分自身は削除できません。",
+    "sharedMember": "{{personName}}は共有プロジェクトのメンバーです。先にそのプロジェクトの共有設定で外してください。",
+    "tasksIn_other": "{{personName}}には{{projects}}に{{count}}件のタスクがあります。",
+    "rulesNameThem_other": "{{count}}件のルールがこの人を指定しています。",
+    "whatHappens": "この人の作業はどうしますか？",
+    "giveTo": "ほかの人に引き継ぐ",
+    "personToGiveTo": "作業を引き継ぐ人",
+    "you": "{{personName}}（あなた）",
+    "leaveUnassigned": "担当者なしにする",
+    "rulesTurnedOff": "この人を指定しているルールはオフになります。",
+    "nobodyElse": "ほかに引き継げる人がいません。",
+    "cantBeUndone": "元に戻せません。コメント、アクティビティ、記録した時間は名前なしで残ります。",
+    "removedProject": "削除されたプロジェクト",
+    "delete": "削除",
+    "cancel": "キャンセル",
+    "close": "閉じる"
   }
 }

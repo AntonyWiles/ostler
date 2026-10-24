@@ -130,7 +130,8 @@
     "estimateMustNumber": "見積もりは数値で指定してください",
     "estimateMust0": "見積もりは0から{{MAX_ESTIMATE}}の範囲で指定してください",
     "impactMustScore": "影響度は1から5の整数、または空欄にしてください",
-    "effortMustScore": "労力は1から5の整数、または空欄にしてください"
+    "effortMustScore": "労力は1から5の整数、または空欄にしてください",
+    "personFromOtherProject": "その人は別のプロジェクトに属しています"
   },
   "libraryService": {
     "onlyBriefsGuidesNotes": "直接作成できるのは、ブリーフ、ガイド、メモ、リンクだけです",
@@ -336,7 +337,13 @@
     "initialsCanMostLetters": "イニシャルは{{MAX_INITIALS}}文字までです",
     "colourMustLookLike": "色は #3b82f6 の形式で指定してください",
     "capacityBetween": "週の作業量は、0から{{max}}時間の数値で指定してください",
-    "workingDaysNeeded": "稼働日を1日以上選んでください。月曜（1）から日曜（7）までです"
+    "workingDaysNeeded": "稼働日を1日以上選んでください。月曜（1）から日曜（7）までです",
+    "cantDeleteMe": "自分自身は削除できません",
+    "removeFromShareFirst": "この人は共有プロジェクトのメンバーです。先にそこから外してください。",
+    "chooseSomeoneElseToTake": "作業を引き継ぐ別の人を選んでください",
+    "cannotTakeTasks": "{{personName}}はこの作業を引き継げません。一部が別のプロジェクトにあります",
+    "meInAddressBook": "自分にできるのは 設定 › 人 にいる人だけです",
+    "projectNotFound": "プロジェクトが見つかりません"
   },
   "savedViewsService": {
     "defaultViewKeepsName": "既定のビューの名前は変更できません",

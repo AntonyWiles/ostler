@@ -278,6 +278,7 @@ export function NoteActionsDialog({
                           />
                           <AssigneeField
                             label={t('tasks:tasksFromText.person')}
+                            projectId={projectId}
                             value={row.assigneeId}
                             onChange={(assigneeId) => updateTask(index, { assigneeId })}
                           />

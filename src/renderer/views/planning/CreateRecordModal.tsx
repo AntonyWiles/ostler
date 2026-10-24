@@ -341,6 +341,7 @@ export function CreateRecordModal({
             />
             <MoreDetails>
               <AssigneeField
+                projectId={ws.projectId}
                 value={ws.itemAssigneeId}
                 onChange={ws.setItemAssigneeId}
                 className="create-task__assignee"

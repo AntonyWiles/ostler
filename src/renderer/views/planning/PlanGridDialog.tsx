@@ -300,7 +300,7 @@ export function PlanGridDialog({
     const context: QuickAddContext = {
       today: todayIsoDate(),
       locale: navigator.language,
-      people: people.active.map((person) => ({
+      people: people.offered(project.id).map((person) => ({
         id: person.id,
         name: person.name,
         isMe: person.isMe
@@ -383,7 +383,7 @@ export function PlanGridDialog({
 
   const personOptions: SelectOption[] = [
     { value: '', label: t('tasks:planGrid.noAssignee') },
-    ...people.active.map((person) => ({ value: person.id, label: person.name }))
+    ...people.offered(project.id).map((person) => ({ value: person.id, label: person.name }))
   ]
   const milestoneOptions: SelectOption[] = [
     { value: '', label: t('tasks:createRecordModal.noMilestone') },

@@ -30,6 +30,7 @@ import type {
   WorkItemAttachment,
   WorkItemSource,
   CreatePersonInput,
+  Person,
   UpdatePersonInput,
   CreatePlanningMilestoneInput,
   CreatePlanningIterationInput,
@@ -2218,17 +2219,17 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'GET',
     path: '/people',
     description:
-      'List the people work can be assigned to. People are shared by every project; isMe marks the person Ostler treats as you. Archived people (their tasks stay assigned) are left out unless ?includeArchived=true. weeklyCapacityHours is the hours a week the person plans to work (null when not set) and workingDays their working days as ISO weekdays (1 Monday to 7 Sunday); the Workload view compares planned work with them.',
+      "List the people work can be assigned to in this project: the address book (projectId null), shared by every project, and this project's own people (projectId this project's id), who are offered only here and go when the project is removed. Another project's own people are not listed, and cannot be given work here. isMe marks the person Ostler treats as you. Archived people (their tasks stay assigned) are left out unless ?includeArchived=true. weeklyCapacityHours is the hours a week the person plans to work (null when not set) and workingDays their working days as ISO weekdays (1 Monday to 7 Sunday); the Workload view compares planned work with them.",
     response:
-      '{ ok: true, value: Array<{ id, name, initials, color, isMe, archivedAt, weeklyCapacityHours: number | null, workingDays: number[] }> }'
+      '{ ok: true, value: Array<{ id, name, initials, color, isMe, archivedAt, weeklyCapacityHours: number | null, workingDays: number[], projectId: string | null }> }'
   },
   {
     method: 'POST',
     path: '/people',
     description:
-      'Add a person. Initials follow the name and the colour comes from the project palette unless you set them.',
+      "Add a person, to the address book or (projectId: this project's id) to this project's own people. Initials follow the name and the colour comes from the project palette unless you set them.",
     request:
-      'JSON body: { name: string, initials?: string (up to 3 letters), color?: "#rrggbb", weeklyCapacityHours?: number (0 to 168) | null, workingDays?: number[] (ISO weekdays 1 to 7, at least one; Monday to Friday when left out) }.',
+      'JSON body: { name: string, initials?: string (up to 3 letters), color?: "#rrggbb", weeklyCapacityHours?: number (0 to 168) | null, workingDays?: number[] (ISO weekdays 1 to 7, at least one; Monday to Friday when left out), projectId?: string | null (this project, or null for the address book) }.',
     response: '{ ok: true, value: Person }',
     exampleBody: { name: 'Alex Chen' }
   },
@@ -2241,6 +2242,23 @@ export const HELP_ROUTES: AutomationRoute[] = [
       'JSON body: { name?, initials?, color?, weeklyCapacityHours?: number (0 to 168) | null, workingDays?: number[] (ISO weekdays 1 to 7, at least one), archived?: boolean, isMe?: true }.',
     response: '{ ok: true, value: Person }',
     exampleBody: { archived: true }
+  },
+  {
+    method: 'GET',
+    path: '/people/:personId/usage',
+    description:
+      "Where a person's work is, before deleting them: tasks by project (assigned to them, a checklist item theirs, or a turn in a repeat; live or archived, not in the recycle bin), the rules that name them, whether they are you, and whether they are a member of a shared project. Neither of the last two can be deleted.",
+    response:
+      '{ ok: true, value: { projects: Array<{ projectId, tasks: number }>, rules: number, isMe: boolean, sharedMember: boolean } }'
+  },
+  {
+    method: 'DELETE',
+    path: '/people/:personId',
+    description:
+      "Delete a person for good, in one transaction. Irreversible. giveTasksTo hands their tasks, checklist items, turns in repeats, and the rules and task templates that name them to another person, who must be able to take every one (the address book, or the same project's own people); null leaves their tasks unassigned, takes them out of repeats and turns off the rules that name them. Their days off go. Comments, activity and time they logged keep their id. You (isMe) and members of a shared project are refused.",
+    request: 'JSON body: { giveTasksTo: string | null }.',
+    response: '{ ok: true, value: null }',
+    exampleBody: { giveTasksTo: null }
   },
   {
     method: 'GET',
@@ -2944,6 +2962,8 @@ export class AutomationHttpServer {
       service: PeopleService
       /** Pushes ON_PROJECT_STATE_CHANGE with field 'people'. */
       notify(): void
+      /** Pushes ON_PROJECT_STATE_CHANGE with field 'planning': a deleted person's tasks moved. */
+      notifyPlanning?(projectId: string): void
     },
     private readonly templates?: {
       service: ProjectPackageService
@@ -5775,9 +5795,10 @@ export class AutomationHttpServer {
   }
 
   /**
-   * People (P5.1): global records you assign work to, shared by every
-   * project. Any project's token may read and change them, since the token
-   * acts for the human, who owns them all.
+   * People (P5.1): records you assign work to, in the address book (every
+   * project) or one project's own (migration 78). Any project's token may
+   * read and change the address book, since the token acts for the human,
+   * who owns it; of the projects' own people it sees only its project's.
    */
   private async handlePeople(
     req: IncomingMessage,
@@ -5789,15 +5810,36 @@ export class AutomationHttpServer {
     if (!this.people) throw new Error('People API unavailable')
     const people = this.people.service
     const [, , , id, action] = parts
+    const ours = (person: Person) => person.projectId === null || person.projectId === project.id
+    // Another project's own person is not this token's to see: as if there were no such person.
+    if (id && !ours(people.get(id))) throw new Refusal('Person not found')
+    if (req.method === 'GET' && id && action === 'usage') {
+      return respondJson(res, 200, { ok: true, value: people.usage(id) })
+    }
     if (action) return respondJson(res, 404, { ok: false, error: 'Unknown route' })
     if (req.method === 'GET' && !id) {
       const includeArchived =
         new URL(req.url ?? '/', 'http://127.0.0.1').searchParams.get('includeArchived') === 'true'
-      return respondJson(res, 200, { ok: true, value: people.list({ includeArchived }) })
+      return respondJson(res, 200, {
+        ok: true,
+        value: people.list({ includeArchived }).filter(ours)
+      })
     }
     let value: unknown
     if (req.method === 'POST' && !id) {
+      if (body.projectId !== undefined && body.projectId !== null && body.projectId !== project.id)
+        throw new Refusal('projectId can only be this project, or null for the address book')
       value = people.create(body as unknown as CreatePersonInput)
+    } else if (req.method === 'DELETE' && id) {
+      const giveTasksTo = body.giveTasksTo ?? null
+      if (giveTasksTo !== null && typeof giveTasksTo !== 'string')
+        throw new Refusal(
+          'giveTasksTo must be a person id, or null to leave their tasks unassigned'
+        )
+      const touched = people.usage(id).projects.map((entry) => entry.projectId)
+      people.delete(id, { giveTasksTo })
+      for (const projectId of touched) this.people.notifyPlanning?.(projectId)
+      value = null
     } else if (req.method === 'PATCH' && id) {
       const { name, initials, color, weeklyCapacityHours, workingDays, archived, isMe } = body
       const edits = { name, initials, color, weeklyCapacityHours, workingDays }

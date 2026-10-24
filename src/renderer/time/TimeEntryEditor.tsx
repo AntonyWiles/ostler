@@ -159,6 +159,7 @@ export function TimeEntryEditor({ entry, task, onClose, onSaved }: TimeEntryEdit
         <AssigneeField
           className="time-entry-editor__wide"
           label={t('tasks:time.person')}
+          projectId={task.projectId}
           value={personId}
           onChange={setPersonId}
         />

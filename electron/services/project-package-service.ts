@@ -205,7 +205,8 @@ export class ProjectPackageService {
             today,
             options.importBatch,
             options.keepHistory ?? !options.templateName,
-            (this.deps.agentsOn?.() ?? false) && (options.folder ?? null) !== null
+            (this.deps.agentsOn?.() ?? false) && (options.folder ?? null) !== null,
+            options.demo !== undefined
           )
         ),
       {
@@ -279,7 +280,9 @@ export class ProjectPackageService {
     /** Time entries come with an exported project, never with a template (R2.3). */
     withTimeEntries = true,
     /** Agents are on and the new project has a folder: Ready and In review stay (D34). */
-    agentsLocked = false
+    agentsLocked = false,
+    /** A demo: its people are the project's own, and leave with it. */
+    ownPeople = false
   ): string[] {
     const planning = this.deps.planning
     const day = (value: PackageDate | null) => resolvePackageDate(value, today)
@@ -296,8 +299,8 @@ export class ProjectPackageService {
       })
     }
 
-    // People are matched to existing people by exact name, else created.
-    const people = new PersonMatcher(planning.database, false)
+    // People are matched to existing people by exact name, else created. A demo's are its own.
+    const people = new PersonMatcher(planning.database, false, projectId, ownPeople)
     const personIds = new Map<string, string>()
     for (const person of pkg.people) {
       personIds.set(person.ref, people.resolve(person.name, person.initials, person.color))

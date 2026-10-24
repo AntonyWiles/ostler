@@ -225,6 +225,7 @@ describe("Home's countdown cards (N5.2b)", () => {
       weeklyCapacityHours: null,
       // A four-day week: Fridays are not working days.
       workingDays: [1, 2, 3, 4],
+      projectId: null,
       createdAt: 0,
       updatedAt: 0
     }

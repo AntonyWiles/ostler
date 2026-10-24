@@ -83,7 +83,8 @@ export interface PlanningRulesHost {
   unarchiveWorkItem(workItemId: string, actor: PlanningActor): void
   /** Runs `operation` with rules off: an undo is not a change of its own. */
   withoutRules<T>(operation: () => T): T
-  personExists(personId: string): boolean
+  /** The person exists and can be given work in the project: the address book or its own. */
+  personExists(personId: string, projectId: string): boolean
   milestoneInProject(milestoneId: string, projectId: string): boolean
   fieldInProject(fieldId: string, projectId: string): boolean
 }
@@ -499,7 +500,7 @@ export class PlanningRules {
     actions: PlanningRuleAction[]
   ): void {
     const person = (id: string | null) => {
-      if (id !== null && !this.host.personExists(id))
+      if (id !== null && !this.host.personExists(id, projectId))
         throw new Refusal(t('errors:planningRules.personInvalid'))
     }
     const milestone = (id: string | null) => {

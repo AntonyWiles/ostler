@@ -482,7 +482,10 @@
     "hoursUnit": "h",
     "workingDays": "Dias úteis",
     "chooseWorkingDay": "Escolha pelo menos um dia útil.",
-    "hoursAWeek": "{{hours}} h por semana"
+    "hoursAWeek": "{{hours}} h por semana",
+    "delete": "Excluir…",
+    "delete2": "Excluir {{personName}}",
+    "deleted": "{{personName}} excluído"
   },
   "projectsSection": {
     "projects": "Seus projetos",
@@ -576,5 +579,29 @@
     "viewCount_other": "{{count}} exibições",
     "views": "Exibições para todos os projetos",
     "customiseIn": "Personalizar quadro em {{projectName}}"
+  },
+  "deletePersonDialog": {
+    "title": "Excluir {{personName}}?",
+    "checking": "Verificando onde {{personName}} aparece",
+    "isMe": "Você não pode excluir a si mesmo.",
+    "sharedMember": "{{personName}} é membro de um projeto compartilhado. Remova essa pessoa primeiro nas configurações de compartilhamento desse projeto.",
+    "tasksIn_one": "{{personName}} tem {{count}} tarefa em {{projects}}.",
+    "tasksIn_many": "{{personName}} tem {{count}} tarefas em {{projects}}.",
+    "tasksIn_other": "{{personName}} tem {{count}} tarefas em {{projects}}.",
+    "rulesNameThem_one": "{{count}} regra cita essa pessoa.",
+    "rulesNameThem_many": "{{count}} regras citam essa pessoa.",
+    "rulesNameThem_other": "{{count}} regras citam essa pessoa.",
+    "whatHappens": "O que acontece com o trabalho?",
+    "giveTo": "Passar para outra pessoa",
+    "personToGiveTo": "Quem fica com o trabalho",
+    "you": "{{personName}} (você)",
+    "leaveUnassigned": "Deixar sem responsável",
+    "rulesTurnedOff": "As regras que citam essa pessoa são desativadas.",
+    "nobodyElse": "Ninguém mais pode ficar com ele.",
+    "cantBeUndone": "Isso não pode ser desfeito. Comentários, atividade e tempo registrado ficam, sem o nome.",
+    "removedProject": "um projeto removido",
+    "delete": "Excluir",
+    "cancel": "Cancelar",
+    "close": "Fechar"
   }
 }

@@ -34,7 +34,8 @@ export function TaskChecklistEditor({
   onTextFocus,
   onTextBlur,
   details = [],
-  onDetails
+  onDetails,
+  projectId
 }: {
   items: string[]
   /** `typed` is true when the change is a row's text being typed. */
@@ -51,6 +52,8 @@ export function TaskChecklistEditor({
   details?: PlanningChecklistDetail[]
   /** Sets one saved item's date or person; without it, no controls show. */
   onDetails?: (text: string, input: PlanningChecklistDetailInput) => void
+  /** The task's project, for the people its items' details offer. */
+  projectId?: string | null
 }) {
   const inputs = useRef<Array<HTMLInputElement | null>>([])
   const focusNext = useRef<number | null>(null)
@@ -157,6 +160,7 @@ export function TaskChecklistEditor({
                 />
                 {detailed && (
                   <ChecklistItemDetails
+                    projectId={projectId ?? null}
                     text={text}
                     number={index + 1}
                     detail={detail}

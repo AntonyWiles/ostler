@@ -51,7 +51,7 @@ export function filterVocabulary(
     types: planningService.taskTypes
       .list(projectId)
       .map((type) => ({ id: type.id, name: type.name })),
-    people: peopleService.list().map((person) => ({
+    people: peopleService.offeredIn(projectId).map((person) => ({
       id: person.id,
       name: person.name,
       initials: person.initials,

@@ -764,6 +764,7 @@ const GALLERY_PEOPLE = [
     archivedAt: null,
     weeklyCapacityHours: null,
     workingDays: [1, 2, 3, 4, 5],
+    projectId: null,
     createdAt: 0,
     updatedAt: 0
   },
@@ -776,6 +777,7 @@ const GALLERY_PEOPLE = [
     archivedAt: null,
     weeklyCapacityHours: null,
     workingDays: [1, 2, 3, 4, 5],
+    projectId: null,
     createdAt: 0,
     updatedAt: 0
   }
@@ -837,7 +839,7 @@ function TaskEssentialsSpecimen() {
   return (
     <StaticPeopleProvider people={GALLERY_PEOPLE}>
       <div className="ui-gallery__stack ui-gallery__wide">
-        <AssigneeField value={assignee} onChange={setAssignee} />
+        <AssigneeField projectId={null} value={assignee} onChange={setAssignee} />
         <TaskChecklistEditor
           items={items}
           onChange={setItems}

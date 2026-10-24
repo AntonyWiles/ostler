@@ -59,7 +59,8 @@ export interface TaskTemplatesHost {
     input: { dueDate: string | null; assigneeId: string | null },
     actor: PlanningActor
   ): PlanningWorkItem
-  personExists(personId: string): boolean
+  /** The person exists and can be given work in the project: the address book or its own. */
+  personExists(personId: string, projectId: string): boolean
   listFields(projectId: string): PlanningFieldDefinition[]
   /** Whether the field takes this value (a choice's option still exists, say). */
   fieldTakes(projectId: string, fieldId: string, value: PlanningFieldValue): boolean
@@ -304,7 +305,7 @@ export class TaskTemplates {
     if (
       given.assigneeId === undefined &&
       input.assigneeId &&
-      !this.host.personExists(input.assigneeId)
+      !this.host.personExists(input.assigneeId, projectId)
     ) {
       input.assigneeId = null
       dropped.assignee = true
@@ -329,7 +330,9 @@ export class TaskTemplates {
       if (!(input.acceptanceCriteria ?? []).includes(detail.text)) return []
       const dueDate = resolvePackageDate(detail.dueDate, today)
       const assigneeId =
-        detail.assigneeId && this.host.personExists(detail.assigneeId) ? detail.assigneeId : null
+        detail.assigneeId && this.host.personExists(detail.assigneeId, projectId)
+          ? detail.assigneeId
+          : null
       return dueDate === null && assigneeId === null
         ? []
         : [{ text: detail.text, dueDate, assigneeId }]

@@ -10,6 +10,7 @@ import { LibraryService } from '../../electron/services/library-service'
 import { ProjectScaffoldService } from '../../electron/services/project-scaffold-service'
 import { ProjectPackageService } from '../../electron/services/project-package-service'
 import {
+  deleteProjectRows,
   ProjectRemovalService,
   projectScopedTables
 } from '../../electron/services/project-removal-service'
@@ -265,6 +266,50 @@ describe('createProjectFromPackage', () => {
       service.exportProjectAsPackage(simple.project.id, { kind: 'export', relativeDates: false })
     )
     expect(copy.project.demo).toBeUndefined()
+  })
+
+  it('gives each demo its own people, who leave with it', async () => {
+    const before = people.list({ includeArchived: true }).map((person) => person.id)
+    const simple = await service.createProjectFromTemplate('sample', {}, TODAY)
+    const advanced = await service.createProjectFromTemplate('demo-advanced', {}, TODAY)
+    const own = (projectId: string) =>
+      people.list({ includeArchived: true }).filter((person) => person.projectId === projectId)
+    expect(own(simple.project.id).length).toBeGreaterThan(0)
+    expect(own(advanced.project.id).length).toBeGreaterThan(0)
+    // The address book is as it was: nobody new in it.
+    expect(
+      people
+        .list({ includeArchived: true })
+        .filter((person) => person.projectId === null)
+        .map((person) => person.id)
+    ).toEqual(before)
+    // The demo's tasks are assigned to its own people.
+    const ids = new Set(own(simple.project.id).map((person) => person.id))
+    const assigned = planning
+      .listWorkItems(simple.project.id)
+      .map((item) => item.assigneeId)
+      .filter((id): id is string => id !== null)
+    expect(assigned.length).toBeGreaterThan(0)
+    expect(assigned.every((id) => ids.has(id))).toBe(true)
+
+    // Removing one demo takes its people, and leaves the other demo's.
+    const db = new Database(databasePath)
+    try {
+      deleteProjectRows(db, simple.project.id)
+    } finally {
+      db.close()
+    }
+    expect(own(simple.project.id)).toEqual([])
+    expect(own(advanced.project.id).length).toBeGreaterThan(0)
+  })
+
+  it('makes a template that is not a demo with people in the address book', async () => {
+    const { project } = await service.createProjectFromPackage(PARTY)
+    const sam = people.list().find((person) => person.name === 'Sam Rivera')
+    expect(sam?.projectId).toBeNull()
+    expect(planning.listWorkItems(project.id).some((item) => item.assigneeId === sam?.id)).toBe(
+      true
+    )
   })
 
   it('makes the demos in the language shown, untouched until someone works in them', async () => {

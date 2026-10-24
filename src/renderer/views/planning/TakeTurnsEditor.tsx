@@ -44,9 +44,12 @@ export function takeTurnsSummary(
  * Alt+Up and Alt+Down on the row).
  */
 export function TakeTurnsEditor({
+  projectId,
   rotation,
   onChange
 }: {
+  /** The task's project: its own people are offered with the address book. */
+  projectId: string
   rotation: string[] | null
   onChange: (next: string[] | null) => void
 }) {
@@ -63,7 +66,7 @@ export function TakeTurnsEditor({
     onChange(next)
   }
 
-  const offered = people.active.filter((person) => !list.includes(person.id))
+  const offered = people.offered(projectId).filter((person) => !list.includes(person.id))
   const name = (id: string) => people.byId.get(id)?.name ?? t('tasks:takeTurns.unknownPerson')
 
   return (

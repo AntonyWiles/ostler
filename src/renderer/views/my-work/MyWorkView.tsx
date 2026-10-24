@@ -437,6 +437,7 @@ export function MyWorkView() {
                 className="list-editor"
               >
                 <AssigneeField
+                  projectId={task.projectId}
                   value={task.assigneeId}
                   onChange={(assigneeId) => {
                     if (assigneeId !== task.assigneeId) void save(task, { assigneeId })

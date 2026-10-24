@@ -347,6 +347,7 @@ export function TasksFromTextDialog({
                         />
                         <AssigneeField
                           label={t('tasks:tasksFromText.person')}
+                          projectId={projectId}
                           value={review.assigneeId}
                           onChange={(assigneeId) => update(index, { assigneeId })}
                         />

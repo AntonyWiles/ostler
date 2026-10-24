@@ -399,7 +399,9 @@ function RepeatDialog({
             )}
           </RadioGroup>
         )}
-        {preset !== 'none' && <TakeTurnsEditor rotation={rotation} onChange={setRotation} />}
+        {preset !== 'none' && (
+          <TakeTurnsEditor projectId={item.projectId} rotation={rotation} onChange={setRotation} />
+        )}
         {preset !== 'none' && canGoToAgents && (
           <Switch
             label={t('tasks:taskRepeatSection.goToAgents')}

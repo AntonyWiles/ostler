@@ -482,7 +482,10 @@
     "hoursUnit": "h",
     "workingDays": "Giorni lavorativi",
     "chooseWorkingDay": "Scegli almeno un giorno lavorativo.",
-    "hoursAWeek": "{{hours}} h a settimana"
+    "hoursAWeek": "{{hours}} h a settimana",
+    "delete": "Elimina…",
+    "delete2": "Elimina {{personName}}",
+    "deleted": "{{personName}} eliminato"
   },
   "projectsSection": {
     "projects": "I tuoi progetti",
@@ -576,5 +579,29 @@
     "viewCount_other": "{{count}} viste",
     "views": "Viste per tutti i progetti",
     "customiseIn": "Personalizza board in {{projectName}}"
+  },
+  "deletePersonDialog": {
+    "title": "Eliminare {{personName}}?",
+    "checking": "Controllo dove compare {{personName}}",
+    "isMe": "Non puoi eliminare te stesso.",
+    "sharedMember": "{{personName}} è membro di un progetto condiviso. Rimuovilo prima nelle impostazioni di condivisione di quel progetto.",
+    "tasksIn_one": "{{personName}} ha {{count}} attività in {{projects}}.",
+    "tasksIn_many": "{{personName}} ha {{count}} attività in {{projects}}.",
+    "tasksIn_other": "{{personName}} ha {{count}} attività in {{projects}}.",
+    "rulesNameThem_one": "{{count}} regola lo nomina.",
+    "rulesNameThem_many": "{{count}} regole lo nominano.",
+    "rulesNameThem_other": "{{count}} regole lo nominano.",
+    "whatHappens": "Cosa succede al suo lavoro?",
+    "giveTo": "Affidalo a qualcun altro",
+    "personToGiveTo": "Chi prende il suo lavoro",
+    "you": "{{personName}} (tu)",
+    "leaveUnassigned": "Lascialo senza assegnatario",
+    "rulesTurnedOff": "Le regole che lo nominano vengono disattivate.",
+    "nobodyElse": "Nessun altro può prenderlo.",
+    "cantBeUndone": "Non si può annullare. Commenti, attività e tempo registrato restano, senza il suo nome.",
+    "removedProject": "un progetto rimosso",
+    "delete": "Elimina",
+    "cancel": "Annulla",
+    "close": "Chiudi"
   }
 }

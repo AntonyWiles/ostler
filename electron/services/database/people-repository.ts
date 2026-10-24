@@ -11,12 +11,14 @@ interface PersonRow {
   archived_at: number | null
   weekly_capacity_hours: number | null
   working_days: number
+  project_id: string | null
   created_at: number
   updated_at: number
 }
 
 /**
- * The `people` table (global, not project-scoped: D5). Plain reads and
+ * The `people` table: the address book (`project_id` null) and each project's own
+ * people (D5, migration 78). Plain reads and
  * writes; the rules (names, initials, colours, the single Me) are
  * `PeopleService`'s. Stored initials are empty when they follow the name.
  */
@@ -60,13 +62,14 @@ export class PeopleRepository {
     isMe: boolean
     weeklyCapacityHours: number | null
     workingDays: number[]
+    projectId?: string | null
     at: number
   }): void {
     this.db
       .prepare(
         `INSERT INTO people (id, name, initials, color, is_me, archived_at, weekly_capacity_hours,
-           working_days, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, NULL, ?, ?, ?, ?)`
+           working_days, project_id, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?)`
       )
       .run(
         person.id,
@@ -76,11 +79,11 @@ export class PeopleRepository {
         person.isMe ? 1 : 0,
         person.weeklyCapacityHours,
         workingDaysMask(person.workingDays),
+        person.projectId ?? null,
         person.at,
         person.at
       )
   }
-
   update(
     id: string,
     fields: {
@@ -144,6 +147,7 @@ function toPerson(row: PersonRow): Person {
     archivedAt: row.archived_at,
     weeklyCapacityHours: row.weekly_capacity_hours,
     workingDays: workingDaysFromMask(row.working_days),
+    projectId: row.project_id ?? null,
     createdAt: row.created_at,
     updatedAt: row.updated_at
   }

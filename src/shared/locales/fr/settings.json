@@ -482,7 +482,10 @@
     "hoursUnit": "h",
     "workingDays": "Jours ouvrés",
     "chooseWorkingDay": "Choisissez au moins un jour ouvré.",
-    "hoursAWeek": "{{hours}} h par semaine"
+    "hoursAWeek": "{{hours}} h par semaine",
+    "delete": "Supprimer…",
+    "delete2": "Supprimer {{personName}}",
+    "deleted": "{{personName}} supprimé"
   },
   "projectsSection": {
     "projects": "Vos projets",
@@ -576,5 +579,29 @@
     "viewCount_other": "{{count}} vues",
     "views": "Vues pour tous les projets",
     "customiseIn": "Personnaliser le kanban dans {{projectName}}"
+  },
+  "deletePersonDialog": {
+    "title": "Supprimer {{personName}} ?",
+    "checking": "Recherche de l'endroit où {{personName}} est utilisé",
+    "isMe": "Vous ne pouvez pas vous supprimer vous-même.",
+    "sharedMember": "{{personName}} est membre d'un projet partagé. Retirez cette personne d'abord dans les paramètres de partage de ce projet.",
+    "tasksIn_one": "{{personName}} a {{count}} tâche dans {{projects}}.",
+    "tasksIn_many": "{{personName}} a {{count}} tâches dans {{projects}}.",
+    "tasksIn_other": "{{personName}} a {{count}} tâches dans {{projects}}.",
+    "rulesNameThem_one": "{{count}} règle nomme cette personne.",
+    "rulesNameThem_many": "{{count}} règles nomment cette personne.",
+    "rulesNameThem_other": "{{count}} règles nomment cette personne.",
+    "whatHappens": "Que devient son travail ?",
+    "giveTo": "Le confier à quelqu'un d'autre",
+    "personToGiveTo": "Qui reprend son travail",
+    "you": "{{personName}} (vous)",
+    "leaveUnassigned": "Le laisser sans responsable",
+    "rulesTurnedOff": "Les règles qui la nomment sont désactivées.",
+    "nobodyElse": "Personne d'autre ne peut le reprendre.",
+    "cantBeUndone": "Cette action est définitive. Les commentaires, l'activité et le temps saisi restent, sans son nom.",
+    "removedProject": "un projet retiré",
+    "delete": "Supprimer",
+    "cancel": "Annuler",
+    "close": "Fermer"
   }
 }

@@ -466,7 +466,10 @@
     "hoursUnit": "Std.",
     "workingDays": "Arbeitstage",
     "chooseWorkingDay": "Wählen Sie mindestens einen Arbeitstag.",
-    "hoursAWeek": "{{hours}} h pro Woche"
+    "hoursAWeek": "{{hours}} h pro Woche",
+    "delete": "Löschen…",
+    "delete2": "{{personName}} löschen",
+    "deleted": "{{personName}} gelöscht"
   },
   "projectsSection": {
     "projects": "Ihre Projekte",
@@ -559,5 +562,27 @@
     "viewCount_other": "{{count}} Ansichten",
     "views": "Ansichten für alle Projekte",
     "customiseIn": "Board anpassen in {{projectName}}"
+  },
+  "deletePersonDialog": {
+    "title": "{{personName}} löschen?",
+    "checking": "Prüfe, wo {{personName}} vorkommt",
+    "isMe": "Du kannst dich nicht selbst löschen.",
+    "sharedMember": "{{personName}} ist Mitglied eines geteilten Projekts. Entferne die Person zuerst in den Freigabe-Einstellungen dieses Projekts.",
+    "tasksIn_one": "{{personName}} hat {{count}} Aufgabe in {{projects}}.",
+    "tasksIn_other": "{{personName}} hat {{count}} Aufgaben in {{projects}}.",
+    "rulesNameThem_one": "{{count}} Regel nennt die Person.",
+    "rulesNameThem_other": "{{count}} Regeln nennen die Person.",
+    "whatHappens": "Was passiert mit der Arbeit?",
+    "giveTo": "Jemand anderem geben",
+    "personToGiveTo": "Wer die Arbeit übernimmt",
+    "you": "{{personName}} (du)",
+    "leaveUnassigned": "Niemandem zuweisen",
+    "rulesTurnedOff": "Regeln, die die Person nennen, werden ausgeschaltet.",
+    "nobodyElse": "Niemand sonst kann sie übernehmen.",
+    "cantBeUndone": "Das lässt sich nicht rückgängig machen. Kommentare, Aktivität und erfasste Zeit bleiben, ohne Namen.",
+    "removedProject": "ein entferntes Projekt",
+    "delete": "Löschen",
+    "cancel": "Abbrechen",
+    "close": "Schließen"
   }
 }

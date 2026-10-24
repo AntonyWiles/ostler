@@ -33,6 +33,7 @@ vi.mock('@renderer/context/PeopleContext', () => ({
   usePeople: () => ({
     me: me && { ...me, name: 'Jordan', isMe: true },
     active: me ? [{ ...me, name: 'Jordan', isMe: true }] : [],
+    offered: () => (me ? [{ ...me, name: 'Jordan', isMe: true }] : []),
     byId: new Map()
   })
 }))

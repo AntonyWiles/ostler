@@ -75,6 +75,7 @@ describe('ProjectSettingsDialog › sections', () => {
     ).toEqual([
       'General',
       'Tasks',
+      'People',
       'Board',
       'Budget',
       'Folder and GitHub',

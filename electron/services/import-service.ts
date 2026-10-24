@@ -672,7 +672,7 @@ export class ImportService {
       itemCount: 0,
       undoneAt: null
     })
-    const people = new PersonMatcher(planning.database, true)
+    const people = new PersonMatcher(planning.database, true, projectId)
     for (const name of plan.people) people.resolve(name)
     const milestones = new Map(
       planning

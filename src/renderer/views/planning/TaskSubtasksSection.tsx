@@ -297,6 +297,7 @@ export function TaskSubtasksSection({
           )}
           <MoreDetails>
             <AssigneeField
+              projectId={item.projectId}
               value={details.assigneeId}
               onChange={(assigneeId) => updateDetails({ assigneeId })}
             />

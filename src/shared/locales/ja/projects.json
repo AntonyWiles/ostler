@@ -308,8 +308,11 @@
       "backup": "バックアップ",
       "check": "確認と修復",
       "exportImport": "エクスポートとインポート",
-      "remove": "削除"
-    }
+      "remove": "削除",
+      "people": "人"
+    },
+    "projectPeople": "このプロジェクトの人",
+    "projectPeopleDescription": "このプロジェクトだけで作業する人です。ここでだけ候補に出て、プロジェクトを削除すると一緒に消えます。設定 › 人 にいる人は、どのプロジェクトでも作業を割り当てられます。"
   },
   "projectActions": {
     "rename": "{{projectName}}の名前を変更",

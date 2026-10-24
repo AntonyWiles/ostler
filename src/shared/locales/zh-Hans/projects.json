@@ -308,8 +308,11 @@
       "backup": "备份",
       "check": "检查和修复",
       "exportImport": "导出和导入",
-      "remove": "移除"
-    }
+      "remove": "移除",
+      "people": "人员"
+    },
+    "projectPeople": "此项目的人员",
+    "projectPeopleDescription": "只在此项目中工作的人员。他们只在这里可选，项目移除时一并移除。设置 › 人员 中的每个人都可以在任何项目中分配工作。"
   },
   "projectActions": {
     "rename": "重命名 {{projectName}}",

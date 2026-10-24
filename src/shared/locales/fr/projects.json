@@ -308,8 +308,11 @@
       "backup": "Sauvegarde",
       "check": "Vérification et réparation",
       "exportImport": "Export et import",
-      "remove": "Supprimer"
-    }
+      "remove": "Supprimer",
+      "people": "Personnes"
+    },
+    "projectPeople": "Personnes de ce projet",
+    "projectPeopleDescription": "Les personnes qui ne travaillent que sur ce projet. Elles ne sont proposées qu'ici et partent quand le projet est retiré. Tout le monde dans Paramètres › Personnes peut recevoir du travail dans chaque projet."
   },
   "projectActions": {
     "rename": "Renommer {{projectName}}",

@@ -1,5 +1,10 @@
 import { IPC_CHANNELS } from '@shared/ostler-api'
-import type { CreatePersonInput, Person, UpdatePersonInput } from '@shared/ostler-api'
+import type {
+  CreatePersonInput,
+  DeletePersonOptions,
+  Person,
+  UpdatePersonInput
+} from '@shared/ostler-api'
 import type { PeopleService } from '../services/people-service'
 import { handleIpc } from './handle-ipc'
 
@@ -7,15 +12,19 @@ export interface PeopleHandlerDependencies {
   peopleService: PeopleService
   /** Pushes ON_PROJECT_STATE_CHANGE with field 'people'. */
   notifyPeopleChanged(): void
+  /** Pushes ON_PROJECT_STATE_CHANGE with field 'planning' for one project. */
+  notifyPlanningChanged(projectId: string): void
 }
 
 /**
- * People (P5.1). Global, so no project is resolved; the service validates
- * every id and field, the same as for the automation API.
+ * People (P5.1): the address book and each project's own. No project is
+ * resolved here; the service validates every id and field, the same as for
+ * the automation API.
  */
 export function registerPeopleHandlers({
   peopleService,
-  notifyPeopleChanged
+  notifyPeopleChanged,
+  notifyPlanningChanged
 }: PeopleHandlerDependencies): void {
   const mutating = <TArgs extends unknown[]>(
     channel: string,
@@ -37,4 +46,17 @@ export function registerPeopleHandlers({
   mutating(IPC_CHANNELS.ARCHIVE_PERSON, (personId: string) => peopleService.archive(personId))
   mutating(IPC_CHANNELS.UNARCHIVE_PERSON, (personId: string) => peopleService.unarchive(personId))
   mutating(IPC_CHANNELS.SET_ME, (personId: string) => peopleService.setMe(personId))
+  handleIpc(IPC_CHANNELS.GET_PERSON_USAGE, async (_event, personId: string) =>
+    peopleService.usage(personId)
+  )
+  handleIpc(
+    IPC_CHANNELS.DELETE_PERSON,
+    async (_event, personId: string, options: DeletePersonOptions) => {
+      // The projects whose tasks change, read before the person goes.
+      const usage = peopleService.usage(personId)
+      peopleService.delete(personId, options)
+      notifyPeopleChanged()
+      for (const { projectId } of usage.projects) notifyPlanningChanged(projectId)
+    }
+  )
 }

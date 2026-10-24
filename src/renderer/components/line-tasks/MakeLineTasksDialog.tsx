@@ -64,7 +64,7 @@ export function MakeLineTasksDialog({
       lineTaskDrafts(request.body, request.from, request.to, mode, {
         today: todayIsoDate(),
         locale: navigator.language,
-        people: people.active.map((person) => ({
+        people: people.offered(item.projectId).map((person) => ({
           id: person.id,
           name: person.name,
           isMe: person.isMe
@@ -72,10 +72,10 @@ export function MakeLineTasksDialog({
         labels,
         projects: []
       }),
-    [request, mode, people.active, labels]
+    [request, mode, people.offered(item.projectId), labels]
   )
   const personName = (id: string | null) =>
-    id ? (people.active.find((person) => person.id === id)?.name ?? null) : null
+    id ? (people.offered(item.projectId).find((person) => person.id === id)?.name ?? null) : null
 
   const make = async () => {
     if (busy || drafts.length === 0) return

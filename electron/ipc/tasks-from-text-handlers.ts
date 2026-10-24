@@ -63,7 +63,7 @@ export function registerTasksFromTextHandlers({
       return aiPlanningService.findTasksFromText(
         project.id,
         { text, photo, today, weekStart },
-        peopleService.list().map((person) => ({
+        peopleService.offeredIn(project.id).map((person) => ({
           id: person.id,
           name: person.name,
           initials: person.initials,

@@ -130,7 +130,8 @@
     "estimateMustNumber": "预估必须是数字",
     "estimateMust0": "预估必须在 0 到 {{MAX_ESTIMATE}} 之间",
     "impactMustScore": "影响必须是 1 到 5 之间的整数，或留空",
-    "effortMustScore": "投入必须是 1 到 5 之间的整数，或留空"
+    "effortMustScore": "投入必须是 1 到 5 之间的整数，或留空",
+    "personFromOtherProject": "此人属于其他项目"
   },
   "libraryService": {
     "onlyBriefsGuidesNotes": "只能直接新建简报、指南、笔记和链接",
@@ -336,7 +337,13 @@
     "initialsCanMostLetters": "缩写最多 {{MAX_INITIALS}} 个字母",
     "colourMustLookLike": "颜色格式须类似 #3b82f6",
     "capacityBetween": "每周容量必须是 0 到 {{max}} 小时之间的小时数",
-    "workingDaysNeeded": "请至少选择一个工作日，从周一（1）到周日（7）"
+    "workingDaysNeeded": "请至少选择一个工作日，从周一（1）到周日（7）",
+    "cantDeleteMe": "你不能删除自己",
+    "removeFromShareFirst": "此人是共享项目的成员。请先从该项目中移除。",
+    "chooseSomeoneElseToTake": "请选择其他人接手工作",
+    "cannotTakeTasks": "{{personName}}无法接手这些工作：其中一部分在其他项目中",
+    "meInAddressBook": "只有 设置 › 人员 中的人才能是你",
+    "projectNotFound": "找不到项目"
   },
   "savedViewsService": {
     "defaultViewKeepsName": "默认视图保留其名称",

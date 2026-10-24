@@ -215,7 +215,9 @@ import type {
 } from './history-types'
 import type {
   CreatePersonInput,
+  DeletePersonOptions,
   Person,
+  PersonUsage,
   PlanningLabel,
   PlanningLabelDeletion,
   UpdatePersonInput
@@ -733,6 +735,8 @@ export const IPC_CHANNELS = {
   UPDATE_PERSON: 'ostler:update-person',
   ARCHIVE_PERSON: 'ostler:archive-person',
   UNARCHIVE_PERSON: 'ostler:unarchive-person',
+  GET_PERSON_USAGE: 'ostler:get-person-usage',
+  DELETE_PERSON: 'ostler:delete-person',
   SET_ME: 'ostler:set-me',
   GET_DAYS_OFF: 'ostler:get-days-off',
   CREATE_DAY_OFF: 'ostler:create-day-off',
@@ -2010,12 +2014,19 @@ export interface OstlerAPI {
   /** Soft delete; `restorePlanningComment` is the undo. */
   deletePlanningComment(commentId: string): Promise<Result<PlanningComment>>
   restorePlanningComment(commentId: string): Promise<Result<PlanningComment>>
-  /** People to assign work to (global). Archived people only with `includeArchived`. */
+  /**
+   * People to assign work to: the address book and every project's own people
+   * (`projectId`). Archived people only with `includeArchived`.
+   */
   getPeople(options?: { includeArchived?: boolean }): Promise<Result<Person[]>>
   createPerson(input: CreatePersonInput): Promise<Result<Person>>
   updatePerson(personId: string, updates: UpdatePersonInput): Promise<Result<Person>>
   archivePerson(personId: string): Promise<Result<Person>>
   unarchivePerson(personId: string): Promise<Result<Person>>
+  /** Where a person's work is, for the warning before deleting them. */
+  getPersonUsage(personId: string): Promise<Result<PersonUsage>>
+  /** Irreversible: deletes a person, handing their tasks on or leaving them unassigned. */
+  deletePerson(personId: string, options: DeletePersonOptions): Promise<Result<void>>
   /** Makes this person Me; whoever was Me before no longer is. */
   setMe(personId: string): Promise<Result<Person>>
   /** Days off (N3.2, global): bank holidays for everyone and people's leave. */

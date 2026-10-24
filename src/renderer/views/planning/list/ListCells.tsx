@@ -474,6 +474,7 @@ export function listColumns(
                 className="list-editor"
               >
                 <AssigneeField
+                  projectId={row.item.projectId}
                   value={row.item.assigneeId}
                   onChange={(assigneeId) => {
                     if (assigneeId !== row.item.assigneeId) save(row, { assigneeId })

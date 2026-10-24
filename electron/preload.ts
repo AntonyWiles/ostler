@@ -557,6 +557,9 @@ const api: OstlerAPI = {
     ipcRenderer.invoke(IPC_CHANNELS.UPDATE_PERSON, personId, updates),
   archivePerson: (personId) => ipcRenderer.invoke(IPC_CHANNELS.ARCHIVE_PERSON, personId),
   unarchivePerson: (personId) => ipcRenderer.invoke(IPC_CHANNELS.UNARCHIVE_PERSON, personId),
+  getPersonUsage: (personId) => ipcRenderer.invoke(IPC_CHANNELS.GET_PERSON_USAGE, personId),
+  deletePerson: (personId, options) =>
+    ipcRenderer.invoke(IPC_CHANNELS.DELETE_PERSON, personId, options),
   getDaysOff: (query) => ipcRenderer.invoke(IPC_CHANNELS.GET_DAYS_OFF, query),
   createDayOff: (input) => ipcRenderer.invoke(IPC_CHANNELS.CREATE_DAY_OFF, input),
   updateDayOff: (dayOffId, updates) =>

@@ -13,11 +13,14 @@ import { t } from '@shared/i18n'
  * small panel with a date and a person; each change saves at once.
  */
 export function ChecklistItemDetails({
+  projectId,
   text,
   number,
   detail,
   onChange
 }: {
+  /** The task's project: its own people are offered with the address book. */
+  projectId: string | null
   text: string
   number: number
   detail: PlanningChecklistDetail | undefined
@@ -76,6 +79,7 @@ export function ChecklistItemDetails({
         />
         <AssigneeField
           label={t('tasks:checklistItemDetails.person')}
+          projectId={projectId}
           value={detail?.assigneeId ?? null}
           onChange={(assigneeId) => onChange({ assigneeId })}
         />
