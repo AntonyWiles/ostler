@@ -1,6 +1,7 @@
 import { test } from '@playwright/test'
 import * as path from 'path'
-import type { OstlerAPI } from '../../src/shared/ostler-api'
+import { ADVANCED_DEMO_TEMPLATE_ID, type OstlerAPI } from '../../src/shared/ostler-api'
+import { BRAND } from '../../src/shared/brand'
 import { closeAudit, createSampleProject, launchForAudit, openPath } from './a11y-app'
 
 /**
@@ -52,3 +53,52 @@ test('README screenshots', async () => {
     await closeAudit(target)
   }
 })
+
+const SITE_OUT = path.resolve(__dirname, '../../site/images')
+
+// The landing page's pictures (site/): the advanced demo, which has a full plan, in both themes.
+for (const theme of ['light', 'dark'] as const) {
+  test(`Site screenshots, ${theme}`, async () => {
+    test.setTimeout(180_000)
+    const target = await launchForAudit({ theme, viewport: { width: 1440, height: 900 } })
+    try {
+      const { page } = target
+      // Made the way "Open the advanced demo" makes it, under the demo's own name.
+      const projectId = await page.evaluate(
+        async ([templateId, name]) => {
+          const api = (globalThis as unknown as { ostlerAPI: OstlerAPI }).ostlerAPI
+          const created = await api.createProject({
+            name,
+            color: '',
+            tags: [],
+            notes: '',
+            folder: null,
+            templateId
+          })
+          if (!created.ok) throw new Error(created.error)
+          const people = await api.getPeople()
+          const me = people.ok ? people.value.find((person) => person.isMe) : undefined
+          if (me) await api.updatePerson(me.id, { name: 'Alex' })
+          return created.value.project.id
+        },
+        [ADVANCED_DEMO_TEMPLATE_ID, BRAND.advancedDemoProjectName] as const
+      )
+      const shots: Array<[string, string]> = [
+        ['board', `/projects/${projectId}/board`],
+        ['timeline', `/projects/${projectId}/timeline`],
+        ['overview', `/projects/${projectId}/overview`],
+        ['list', `/projects/${projectId}/list`],
+        ['calendar', `/projects/${projectId}/calendar`],
+        ['home', '/home'],
+        ['my-work', '/my-work']
+      ]
+      for (const [name, route] of shots) {
+        await openPath(page, route)
+        await page.waitForTimeout(800)
+        await page.screenshot({ path: path.join(SITE_OUT, `${name}-${theme}.png`) })
+      }
+    } finally {
+      await closeAudit(target)
+    }
+  })
+}
