@@ -164,6 +164,12 @@ describe('"Is this Bob?": linking a member to a person added before they joined'
     ).toEqual({
       assignee_id: 'person-bob-b'
     })
+    // The merged-away person is archived on the other PC too, so it shows one Bob.
+    expect(
+      dbB
+        .prepare("SELECT archived_at IS NOT NULL AS archived FROM people WHERE id = 'person-bob-a'")
+        .get()
+    ).toEqual({ archived: 1 })
   })
 
   it('No hides the candidate on this PC, and it does not come back after another pull (c)', async () => {

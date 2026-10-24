@@ -194,6 +194,15 @@ function namedPeople(db: Database.Database, projectId: string): (SharedPerson & 
     )
     .all({ shareId: shareOf(db, projectId).share_id }) as { id: string }[]
   for (const member of members) ids.add(member.id)
+  // A person merged away ("Is this Bob?", D12) is named by nothing now, but is still sent once
+  // more, so the other PCs archive it too.
+  const merged = db
+    .prepare(
+      `SELECT candidate_person_id AS id FROM sync_person_link_answers
+       WHERE share_id = @shareId AND answer = 'yes'`
+    )
+    .all({ shareId: shareOf(db, projectId).share_id }) as { id: string }[]
+  for (const person of merged) ids.add(person.id)
   if (ids.size === 0) return []
   const read = db.prepare(
     'SELECT id, name, initials, color, archived_at FROM people WHERE id = @id'
