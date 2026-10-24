@@ -1,12 +1,14 @@
 import type { Page } from 'playwright'
 import { normalise } from './checks'
 import type { FindingInput } from './recorder'
+import { readNeedlessScroll } from '../../helpers/needless-scroll'
 
 /**
  * What a person notices by looking, checked once on every new screen: a
  * control something else lies over, text cut off with no way to read the
  * rest, a control with no name, a broken image, an empty screen, a screen
- * still loading long after it opened. Cheap DOM heuristics, so they are
+ * still loading long after it opened, a box that scrolls by a little with
+ * room in the window to show all of it. Cheap DOM heuristics, so they are
  * leads (S3, S4), each with the screenshot taken right after.
  */
 
@@ -256,6 +258,17 @@ export async function lookFindings(page: Page, screen: string): Promise<FindingI
       details: 'The main area has no text at all after five seconds.',
       where: screen,
       key: `blank|${screen}`
+    })
+  }
+  const needless = await page.evaluate(readNeedlessScroll).catch(() => [])
+  for (const entry of needless) {
+    findings.push({
+      kind: 'visual',
+      severity: 'S4',
+      title: `A needless scrollbar: ${entry.element.slice(0, 80)}`,
+      details: `It hides ${entry.hidden}px behind a scrollbar while there is room for ${entry.room}px more, so it could show everything. Let it grow, or let its dialog or page scroll instead.`,
+      where: screen,
+      key: `needless-scroll|${screen}|${normalise(entry.element)}`
     })
   }
   for (const busy of state.busy) {

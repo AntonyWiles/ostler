@@ -22,12 +22,11 @@
   font-size: var(--text-caption);
 }
 
+/* Shown in full, never a scrolling box of its own: the dialog it is in scrolls when the window is short. */
 .project-icon-picker__grid {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-100);
-  max-height: calc(var(--space-800) * 3);
-  overflow-y: auto;
   padding: var(--space-050);
 }
 

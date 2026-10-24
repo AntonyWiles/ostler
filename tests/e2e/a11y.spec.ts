@@ -31,6 +31,13 @@ import {
 type Mode = 'light' | 'dark' | 'forced' | 'compact'
 const MODES: Mode[] = ['light', 'dark', 'forced', 'compact']
 
+/**
+ * Light runs in a full-HD window, the others in the usual 1280 × 800: a box
+ * that scrolls by a little while a big window has room to show all of it
+ * (audit's needless-scroll) only shows in a big window.
+ */
+const BIG_WINDOW = { width: 1920, height: 1080 }
+
 let target: A11yApp | null = null
 
 test.afterEach(async () => {
@@ -42,6 +49,7 @@ async function start(mode: Mode, options: { fresh?: boolean; agents?: boolean } 
   target = await launchForAudit({
     theme: mode === 'dark' ? 'dark' : 'light',
     density: mode === 'compact' ? 'compact' : 'comfortable',
+    ...(mode === 'light' ? { viewport: BIG_WINDOW } : {}),
     ...options
   })
   if (mode === 'forced') await target.page.emulateMedia({ forcedColors: 'active' })
@@ -178,6 +186,18 @@ for (const mode of MODES) {
         await page.getByRole('button', { name: 'Set up AI' }).click()
       }))
     )
+    // The New project wizard's last step, with the icon grid.
+    findings.push(
+      ...(await auditDialog(page, 'New project', 'new project › name and colour', async () => {
+        await page.getByRole('button', { name: 'New project', exact: true }).click()
+        const wizard = page.getByRole('dialog', { name: 'New project' })
+        await wizard.getByRole('radio', { name: /^Blank/ }).check()
+        await wizard.getByRole('button', { name: 'Next' }).click()
+        await wizard.getByRole('radio', { name: /^Just in/ }).check()
+        await wizard.getByRole('button', { name: 'Next' }).click()
+        await expect(wizard.getByRole('textbox', { name: 'Project name' })).toBeVisible()
+      }))
+    )
 
     expect(findings, describeFindings(findings)).toEqual([])
   })
@@ -217,7 +237,8 @@ for (const mode of MODES) {
       density: mode === 'compact' ? 'compact' : 'comfortable',
       agents: true,
       projects: [tokenProject(token)],
-      ui: { showProgress: true }
+      ui: { showProgress: true },
+      ...(mode === 'light' ? { viewport: BIG_WINDOW } : {})
     })
     if (mode === 'forced') await target.page.emulateMedia({ forcedColors: 'active' })
     const page = target.page

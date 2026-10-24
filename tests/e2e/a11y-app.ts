@@ -15,6 +15,7 @@ import {
   type WatchedProject
 } from '../../src/shared/ostler-api'
 import { electronArgs } from './electron-args'
+import { readNeedlessScroll } from '../helpers/needless-scroll'
 
 /**
  * Launching Ostler for the accessibility suite (P9.2): a throwaway data folder,
@@ -193,8 +194,23 @@ export interface Finding {
   targets: string[]
 }
 
-/** Serious and critical axe violations on the page as it is now (WCAG 2.2 A and AA). */
+/**
+ * Serious and critical axe violations on the page as it is now (WCAG 2.2 A and
+ * AA), and any box that scrolls by a little while the window has room to show
+ * all of it (tests/helpers/needless-scroll.ts).
+ */
 export async function audit(page: Page, where: string): Promise<Finding[]> {
+  const needless = (await page.evaluate(readNeedlessScroll)).map((entry) => ({
+    where,
+    id: 'needless-scroll',
+    impact: 'layout',
+    help: 'A box scrolls although the window has room to show all of it',
+    targets: [`${entry.element} -- hides ${entry.hidden}px, room for ${entry.room}px`]
+  }))
+  return [...needless, ...(await axeFindings(page, where))]
+}
+
+async function axeFindings(page: Page, where: string): Promise<Finding[]> {
   const results = await new AxeBuilder({ page })
     // Electron cannot open the blank page axe's default mode uses for iframes.
     .setLegacyMode(true)

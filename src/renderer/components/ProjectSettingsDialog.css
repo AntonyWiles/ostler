@@ -30,12 +30,6 @@
   visibility: hidden;
 }
 
-/* The dialog has room, so the icons show in full. */
-.ostler-project-settings .project-icon-picker__grid {
-  max-height: none;
-  overflow: visible;
-}
-
 .ostler-project-settings-rows {
   display: flex;
   flex-direction: column;
