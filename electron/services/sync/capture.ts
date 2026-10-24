@@ -17,7 +17,6 @@
  */
 import type Database from 'better-sqlite3'
 import { HybridClock, type ClockStamp } from '@shared/sync/clock'
-import { openSecret } from '../../safe-storage'
 import { openChangeContext } from '../change-history/context'
 import { NOW_MS, quote, rowKey, tableShape, type TableShape } from '../change-history/recorder'
 import {
@@ -74,16 +73,6 @@ export function attachSyncCapture(db: Database.Database): void {
     if (typeof device !== 'string') return null
     return clockFor(device).tick()
   })
-  // A sealed secret as plain text for the change file. Never logged; an unreadable one is null.
-  db.function('ostler_sync_open', { deterministic: false }, (stored: unknown) => {
-    if (typeof stored !== 'string' || stored === '') return stored ?? null
-    try {
-      return openSecret(stored)
-    } catch {
-      return null
-    }
-  })
-
   for (const table of Object.keys(SYNCED_TABLES)) {
     const shape = tableShape(db, table)
     if (!shape) continue
@@ -151,7 +140,7 @@ interface Capture {
   device(prefix: 'OLD.' | 'NEW.'): string
   /** The columns sent; empty means every column of the table. */
   columns: readonly string[]
-  /** The SQL value of one sent column of a row (a sealed column is opened first). */
+  /** The SQL value of one sent column of a row, as stored (a sealed column stays sealed). */
   value(column: string, prefix: 'OLD.' | 'NEW.'): string
 }
 
@@ -172,7 +161,6 @@ function projectCapture(entry: SyncedTable): Capture {
 
 function personalCapture(shape: TableShape, entry: PersonalTable): Capture {
   const omitted = new Set(entry.omitColumns ?? [])
-  const sealed = new Set(entry.sealed ?? [])
   const shared = "EXISTS (SELECT 1 FROM sync_shares WHERE kind = 'personal')"
   return {
     key: entry.keyColumns,
@@ -181,10 +169,8 @@ function personalCapture(shape: TableShape, entry: PersonalTable): Capture {
     shared: () => shared,
     device: () => "(SELECT device_id FROM sync_shares WHERE kind = 'personal')",
     columns: shape.columns.filter((column) => !omitted.has(column)),
-    value: (column, prefix) =>
-      sealed.has(column)
-        ? `ostler_sync_open(${prefix}${quote(column)})`
-        : `${prefix}${quote(column)}`
+    // A sealed column stays sealed in the outbox; push opens it into the encrypted file (sync-runner.ts).
+    value: (column, prefix) => `${prefix}${quote(column)}`
   }
 }
 
@@ -240,7 +226,7 @@ function triggersFor(shape: TableShape, capture: Capture): string {
      SELECT o.table_name, o.row_key, '*', o.stamp, o.project_id FROM sync_outbox AS o WHERE o.id = last_insert_rowid();`
     return `${insert} ${stamps}`
   }
-  // A row's image: every sent column with its value (sealed columns opened).
+  // A row's image: every sent column with its value.
   const image = (prefix: 'OLD.' | 'NEW.') =>
     `json_object(${columns.map((column) => `'${column}', ${capture.value(column, prefix)}`).join(', ')})`
   // The columns that changed, as a JSON object of their new values.

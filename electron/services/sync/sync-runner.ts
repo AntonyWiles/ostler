@@ -21,6 +21,8 @@ import {
 import { SyncTransportError, type SyncTransport } from './folder-transport'
 import { type SealKeys, type KeySource } from './envelope'
 import { roleAtSequence } from './roles'
+import { PERSONAL_TABLES } from './synced-tables'
+import { openSecret } from '../../safe-storage'
 
 export interface PushResult {
   /** Changes written; 0 when the outbox was empty. */
@@ -351,11 +353,23 @@ function shareOf(db: Database.Database, projectId: string): ShareRow {
 function toChange(row: OutboxRow): SyncChange {
   const actor: SyncChange['actor'] = { kind: row.actor_kind }
   if (row.actor_person_id !== null) actor.personId = row.actor_person_id
+  const columns = JSON.parse(row.columns) as Record<string, unknown>
+  // A personal secret waits sealed in the outbox and travels opened, inside the encrypted file (D19).
+  // Never logged; one this PC cannot open travels as null.
+  for (const column of PERSONAL_TABLES[row.table_name]?.sealed ?? []) {
+    const value = columns[column]
+    if (typeof value !== 'string' || value === '') continue
+    try {
+      columns[column] = openSecret(value)
+    } catch {
+      columns[column] = null
+    }
+  }
   return {
     table: row.table_name,
     rowKey: row.row_key,
     op: row.op,
-    columns: JSON.parse(row.columns) as Record<string, unknown>,
+    columns,
     stamp: row.stamp,
     actor
   }

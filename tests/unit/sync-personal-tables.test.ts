@@ -216,6 +216,13 @@ describe('personal tables travel in the personal share', () => {
          VALUES ('google', 'client-1', ?, 1)`
       )
       .run(sealSecret('app-SECRET-456'))
+    // Waiting to be sent, the tokens stay sealed in the database (AGENTS.md rule 5).
+    const waiting = dbA.prepare('SELECT columns FROM sync_outbox').all() as { columns: string }[]
+    expect(waiting.length).toBeGreaterThan(0)
+    for (const row of waiting) {
+      expect(row.columns).not.toContain(token)
+      expect(row.columns).not.toContain('app-SECRET-456')
+    }
 
     await personalPush(dbA, keysA)
     await personalPull(dbB)
