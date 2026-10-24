@@ -171,7 +171,7 @@ export function InboxView() {
   const navigate = useNavigate()
   const { projects } = useOstler()
   const { toast, toastUndo } = useToast()
-  const feed = useHomeFeed(() => window.ostlerAPI.getInbox())
+  const feed = useHomeFeed(() => window.ostlerAPI.getInbox(), [], 'inbox')
   const undoImport = useUndoImport()
   const [show, setShow] = useState<'all' | 'unread'>('all')
   // A plan waiting for approval opens in its dialog, here (N9.3b).

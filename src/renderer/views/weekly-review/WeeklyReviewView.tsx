@@ -68,7 +68,7 @@ export function WeeklyReviewView() {
   const navigate = useNavigate()
   const today = useToday()
   const { toast, toastUndo } = useToast()
-  const feed = useHomeFeed(() => window.ostlerAPI.getWeeklyReview(today), [today])
+  const feed = useHomeFeed(() => window.ostlerAPI.getWeeklyReview(today), [today], 'weekly-review')
   const [progress, setProgressState] = useState<ReviewProgress>(() => readProgress())
   const [rescheduling, setRescheduling] = useState(false)
   const [finishing, setFinishing] = useState(false)

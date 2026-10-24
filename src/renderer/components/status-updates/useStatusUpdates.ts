@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { StatusUpdate } from '@shared/ostler-api'
+import { shownCache } from '../../lib/shown-cache'
+
+/** Each project's updates as last shown: its Overview opens with them, not a placeholder. */
+const shownUpdates = shownCache<StatusUpdate[]>()
 
 /**
  * A project's status updates (N5.5), newest first, in one call. Reloads when
@@ -11,24 +15,27 @@ export function useStatusUpdates(projectId: string): {
   error: string | null
   reload: () => Promise<void>
 } {
-  const [updates, setUpdates] = useState<StatusUpdate[] | null>(null)
+  const [updates, setUpdates] = useState<StatusUpdate[] | null>(
+    () => shownUpdates.get(projectId) ?? null
+  )
   const [error, setError] = useState<string | null>(null)
 
   const reload = useCallback(async () => {
     const result = await window.ostlerAPI.listStatusUpdates(projectId)
     if (result.ok) {
+      shownUpdates.set(projectId, result.value)
       setUpdates(result.value)
       setError(null)
     } else setError(result.error)
   }, [projectId])
 
   useEffect(() => {
-    setUpdates(null)
+    setUpdates(shownUpdates.get(projectId) ?? null)
     void reload()
     return window.ostlerAPI.onProjectStateChange((update) => {
       if (update.field === 'home') void reload()
     })
-  }, [reload])
+  }, [projectId, reload])
 
   return { updates, error, reload }
 }

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { assertResult } from '../../utils/unwrap-result'
+import { shownCache } from '../../lib/shown-cache'
 import { paletteColorFor } from '@shared/project-colors'
 import { inManualOrder } from '@shared/planning/board'
 import type {
@@ -47,6 +48,31 @@ export function harnessOutpacesBoard(
   )
 }
 
+/** What a project's views last showed: going back to it shows this at once. */
+interface ShownRecords {
+  goals: PlanningGoal[]
+  milestones: PlanningMilestone[]
+  workItems: PlanningWorkItem[]
+  lastStatusChangeAt: Map<string, number>
+  projectMetrics: PlanningAggregateMetrics | null
+  decisions: PlanningDecision[]
+  wipLimits: PlanningWipLimits
+  harnessState: HarnessProjectState | null
+  openBlockers: PlanningBlockerWithWorkItem[]
+  changedSourceWorkItemIds: Set<string>
+  attachmentCounts: Record<string, number>
+  commentCounts: Record<string, number>
+  taskContacts: TaskContactMarks
+  labelColors: Map<string, string>
+  fields: PlanningFieldDefinition[]
+  iterations: PlanningIteration[]
+  taskTypes: PlanningTaskType[]
+  timeTotals: Record<string, number>
+}
+
+/** The records last shown for each recently opened project. */
+const shownRecords = shownCache<ShownRecords>()
+
 /**
  * Loads and refreshes everything the planning workspace reads from main:
  * goals, milestones, work items, decisions, WIP limits, metrics,
@@ -55,7 +81,11 @@ export function harnessOutpacesBoard(
  * Refreshes are targeted: a push for another project is ignored, a push
  * reloads only the records its field affects, pushes arriving together are
  * coalesced into one load, and the data on screen stays there until the new
- * data replaces it. Depends on nothing but the runner's error setter.
+ * data replaces it. A project opened again shows what it showed last at once
+ * and refreshes behind it, as a push does: reloading it from nothing put a
+ * spinner in place of the whole view on every project switch, and the app
+ * flickered as the person moved between projects. Depends on nothing but the
+ * runner's error setter.
  */
 export function usePlanningRecords(
   projectId: string,
@@ -110,6 +140,41 @@ export function usePlanningRecords(
   const inFlightProjectId = useRef<string | null>(null)
   const loadedProjectId = useRef<string | null>(null)
 
+  // Time logged per task (R2.3), for the cards: loaded with the other markers below.
+  const [timeTotals, setTimeTotals] = useState<Record<string, number>>({})
+
+  // A project opened (first render, or a switch): what it showed last, before
+  // anything paints, so its view never empties to a spinner on the way.
+  const [shownFor, setShownFor] = useState<string | null>(null)
+  if (shownFor !== projectId) {
+    const switching = shownFor !== null
+    setShownFor(projectId)
+    const shown = shownRecords.get(projectId)
+    if (shown) {
+      setGoals(shown.goals)
+      setMilestones(shown.milestones)
+      setWorkItems(shown.workItems)
+      setLastStatusChangeAt(shown.lastStatusChangeAt)
+      setProjectMetrics(shown.projectMetrics)
+      setDecisions(shown.decisions)
+      setWipLimits(shown.wipLimits)
+      setHarnessState(shown.harnessState)
+      setOpenBlockers(shown.openBlockers)
+      setChangedSourceWorkItemIds(shown.changedSourceWorkItemIds)
+      setAttachmentCounts(shown.attachmentCounts)
+      setCommentCounts(shown.commentCounts)
+      setTaskContacts(shown.taskContacts)
+      setLabelColors(shown.labelColors)
+      setFields(shown.fields)
+      setIterations(shown.iterations)
+      setTaskTypes(shown.taskTypes)
+      setTimeTotals(shown.timeTotals)
+      setLoadedFor(projectId)
+    } else if (switching) {
+      setTimeTotals({})
+    }
+  }
+
   /**
    * Loads the planning records and, unless `harness` is false, the harness
    * state with them. A `'planning'` push has nothing to say about the
@@ -138,8 +203,9 @@ export function usePlanningRecords(
       const isCurrent = (): boolean => epoch === loadEpoch.current
       // Only the first load of a project is "loading". The board hides its empty
       // column placeholders while loading, so flagging every background load made
-      // empty columns blink out and back.
-      if (loadedProjectId.current !== projectId) setLoading(true)
+      // empty columns blink out and back. A project shown from what it showed
+      // last is not loading either.
+      if (loadedProjectId.current !== projectId && !shownRecords.has(projectId)) setLoading(true)
       setError(null)
       try {
         const [
@@ -321,11 +387,9 @@ export function usePlanningRecords(
     }
   }, [projectId])
 
-  // Time logged per task (R2.3), for the cards: one call per project, again
-  // whenever main says time changed in this project.
-  const [timeTotals, setTimeTotals] = useState<Record<string, number>>({})
+  // Time logged per task (R2.3): one call per project, again whenever main
+  // says time changed in this project.
   useEffect(() => {
-    setTimeTotals({})
     if (!projectId || typeof window.ostlerAPI.getTimeTotals !== 'function') return
     let cancelled = false
     const load = () =>
@@ -344,6 +408,52 @@ export function usePlanningRecords(
       unsubscribe()
     }
   }, [projectId])
+
+  // What this project shows now, kept for going back to it.
+  useEffect(() => {
+    if (!projectId || loadedFor !== projectId) return
+    shownRecords.set(projectId, {
+      goals,
+      milestones,
+      workItems: storedWorkItems,
+      lastStatusChangeAt,
+      projectMetrics,
+      decisions,
+      wipLimits,
+      harnessState,
+      openBlockers,
+      changedSourceWorkItemIds,
+      attachmentCounts,
+      commentCounts,
+      taskContacts,
+      labelColors,
+      fields,
+      iterations,
+      taskTypes,
+      timeTotals
+    })
+  }, [
+    projectId,
+    loadedFor,
+    goals,
+    milestones,
+    storedWorkItems,
+    lastStatusChangeAt,
+    projectMetrics,
+    decisions,
+    wipLimits,
+    harnessState,
+    openBlockers,
+    changedSourceWorkItemIds,
+    attachmentCounts,
+    commentCounts,
+    taskContacts,
+    labelColors,
+    fields,
+    iterations,
+    taskTypes,
+    timeTotals
+  ])
 
   /** Each type by id, built once per load: a card looks its type up, never searches (N2.7a). */
   const taskTypeById = useMemo(() => new Map(taskTypes.map((type) => [type.id, type])), [taskTypes])

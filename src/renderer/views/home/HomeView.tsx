@@ -108,13 +108,17 @@ export function HomeView() {
   const openInNewWindow = useOpenInNewWindow()
   // Show my progress (N3.6): while it is off, Home asks for nothing more.
   const showProgress = useShowProgress()
-  const work = useHomeFeed(() => window.ostlerAPI.getMyWork(today), [today])
-  const needs = useHomeFeed(() => window.ostlerAPI.getNeedsYou())
+  const work = useHomeFeed(() => window.ostlerAPI.getMyWork(today), [today], 'home:my-work')
+  const needs = useHomeFeed(() => window.ostlerAPI.getNeedsYou(), [], 'home:needs-you')
   // Wrapped, so "not read yet" (null) differs from "no review yet" (record: null).
-  const lastReview = useHomeFeed(async () => {
-    const result = await window.ostlerAPI.getLastWeeklyReview()
-    return result.ok ? { ok: true as const, value: { record: result.value } } : result
-  })
+  const lastReview = useHomeFeed(
+    async () => {
+      const result = await window.ostlerAPI.getLastWeeklyReview()
+      return result.ok ? { ok: true as const, value: { record: result.value } } : result
+    },
+    [],
+    'home:last-review'
+  )
   const name = people.me?.name.split(/\s+/)[0]
   const hasOverdueTask = work.value?.today.some((task) => task.reason === 'overdue') ?? false
   const myDay = work.value?.myDay ?? []

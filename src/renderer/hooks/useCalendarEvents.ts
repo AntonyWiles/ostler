@@ -1,8 +1,12 @@
 import { useEffect, useState } from 'react'
 import type { CalendarOccurrence } from '@shared/ostler-api'
 import { useCalendars } from '../context/CalendarsContext'
+import { shownCache } from '../lib/shown-cache'
 
 const NONE: CalendarOccurrence[] = []
+
+/** Each range's events as last read, by `from|to`. */
+const shownEvents = shownCache<CalendarOccurrence[]>(16)
 
 /**
  * The shown calendars' events between two dates (N3.3a): one call for the
@@ -12,7 +16,10 @@ const NONE: CalendarOccurrence[] = []
  */
 export function useCalendarEvents(from: string, to: string, enabled = true): CalendarOccurrence[] {
   const { calendars, loaded, version } = useCalendars()
-  const [events, setEvents] = useState<CalendarOccurrence[]>(NONE)
+  // A range read before shows its events at once, rather than none until the read lands.
+  const [events, setEvents] = useState<CalendarOccurrence[]>(
+    () => shownEvents.get(`${from}|${to}`) ?? NONE
+  )
   const anyShown = calendars.some((calendar) => !calendar.hidden)
   const ask = enabled && loaded && anyShown
 
@@ -23,7 +30,9 @@ export function useCalendarEvents(from: string, to: string, enabled = true): Cal
     }
     let live = true
     void window.ostlerAPI.getCalendarEvents({ from, to }).then((result) => {
-      if (live) setEvents(result.ok ? result.value : [])
+      if (!live) return
+      if (result.ok) shownEvents.set(`${from}|${to}`, result.value)
+      setEvents(result.ok ? result.value : [])
     })
     return () => {
       live = false

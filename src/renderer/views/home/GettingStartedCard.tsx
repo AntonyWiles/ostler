@@ -26,7 +26,7 @@ import { Trans } from '../../i18n/Trans'
  * hides when every step is done or when it is dismissed.
  */
 export function GettingStartedCard() {
-  const feed = useHomeFeed(() => window.ostlerAPI.getGettingStarted())
+  const feed = useHomeFeed(() => window.ostlerAPI.getGettingStarted(), [], 'home:getting-started')
   const { toast } = useToast()
 
   // Steps also tick from settings and activity, which main reports as `config`.

@@ -42,7 +42,8 @@ export function ProgressCard({ today }: { today: string }) {
   const [choosing, setChoosing] = useState(false)
   const progress = useHomeFeed(
     () => window.ostlerAPI.getHomeProgress({ today, weekStart: localeWeekStart() }),
-    [today]
+    [today],
+    'home:progress'
   )
   return (
     <Section

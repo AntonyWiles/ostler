@@ -145,6 +145,39 @@ describe('usePlanningRecords refresh routing', () => {
   })
 })
 
+describe('usePlanningRecords going back to a project', () => {
+  it('shows what a project showed last at once, and refreshes it behind', async () => {
+    const env = setup()
+    const view = renderHook(({ projectId }) => usePlanningRecords(projectId, () => {}), {
+      initialProps: { projectId: 'p1' }
+    })
+    await waitFor(() => expect(view.result.current.loaded).toBe(true))
+    view.rerender({ projectId: 'p2' })
+    // Never shown before: loading, with nothing kept for it.
+    expect(view.result.current.loaded).toBe(false)
+    await waitFor(() => expect(view.result.current.loaded).toBe(true))
+
+    // Back to p1: loaded on the very first render, before any read lands.
+    env.reads.getPlanningWorkItems.mockClear()
+    view.rerender({ projectId: 'p1' })
+    expect(view.result.current.loaded).toBe(true)
+    expect(view.result.current.loading).toBe(false)
+    expect(view.result.current.workItems.map((item) => item.id)).toEqual(['w1'])
+    await waitFor(() => expect(env.reads.getPlanningWorkItems).toHaveBeenCalledWith('p1'))
+    expect(view.result.current.loading).toBe(false)
+  })
+
+  it('keeps it for a newly mounted workspace too, as when coming back from Home', async () => {
+    setup()
+    const first = renderHook(() => usePlanningRecords('p1', () => {}))
+    await waitFor(() => expect(first.result.current.loaded).toBe(true))
+    first.unmount()
+    const second = renderHook(() => usePlanningRecords('p1', () => {}))
+    expect(second.result.current.loaded).toBe(true)
+    expect(second.result.current.workItems).toHaveLength(1)
+  })
+})
+
 describe('harnessOutpacesBoard', () => {
   const links = new Map<string, string | null>([
     ['w1', 't1'],

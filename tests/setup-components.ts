@@ -7,6 +7,7 @@ import { tmpdir } from 'os'
 import { join } from 'path'
 import { applyLocale } from '@shared/i18n'
 import { loadLazyComponents } from '@renderer/lib/lazy-named'
+import { forgetShown } from '@renderer/lib/shown-cache'
 
 // Make every test independent of the machine it runs on. Lists, dates and
 // numbers follow the OS locale, so pin the one the expectations were written
@@ -39,4 +40,6 @@ beforeAll(() => loadLazyComponents(), 60_000)
 
 afterEach(() => {
   cleanup()
+  // Views keep what they showed for going back to them: no test sees another's.
+  forgetShown()
 })

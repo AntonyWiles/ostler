@@ -19,6 +19,10 @@ import { projectSelectOptions } from '../areas/project-options'
 import { TaskTypeField } from '../../task-types/TaskTypeField'
 import type { PlanningTaskType } from '@shared/ostler-api'
 import type { SnipPreview } from '@shared/snip'
+import { shownCache } from '../../lib/shown-cache'
+
+/** Each project's task types as last read: the Type field is there at once, not after a read. */
+const shownTaskTypes = shownCache<PlanningTaskType[]>()
 
 const TOKEN_WORDS: Record<QuickAddToken['kind'], string> = {
   get date() {
@@ -108,7 +112,9 @@ export function QuickAddForm({
   })
   const [labels, setLabels] = useState<string[]>([])
   /** The chosen project's task types (N2.7a), and the one picked in the preview. */
-  const [taskTypes, setTaskTypes] = useState<PlanningTaskType[]>([])
+  const [taskTypes, setTaskTypes] = useState<PlanningTaskType[]>(
+    () => shownTaskTypes.get(chosenProjectId) ?? []
+  )
   const [typeId, setTypeId] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -178,10 +184,12 @@ export function QuickAddForm({
     // A type belongs to its project: another project starts with none picked.
     setTypeId('')
     setTemplateFromType(false)
-    setTaskTypes([])
+    setTaskTypes(shownTaskTypes.get(projectId) ?? [])
     if (typeof window.ostlerAPI.getPlanningTaskTypes === 'function')
       void window.ostlerAPI.getPlanningTaskTypes(projectId).then((result) => {
-        if (!cancelled && result.ok) setTaskTypes(result.value)
+        if (!result.ok) return
+        shownTaskTypes.set(projectId, result.value)
+        if (!cancelled) setTaskTypes(result.value)
       })
     return () => {
       cancelled = true
