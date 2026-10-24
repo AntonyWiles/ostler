@@ -81,25 +81,28 @@ describe('parseJoinLink', () => {
 })
 
 describe('findInvite', () => {
-  // The message Ostler copies for a person to send: steps, the join link, and the invite.
-  const message = t('projects:projectSharing.inviteMessage', {
-    project: 'Make Ostler Public',
-    link: joinLinkFor(INVITE, SCHEME),
-    invite: INVITE
-  })
+  // The message Ostler copies for a person to send: steps, then the join link.
+  const messageWith = (invite: string) =>
+    t('projects:projectSharing.inviteMessage', {
+      project: 'Make Ostler Public',
+      folderStep: 'Open the folder.',
+      link: joinLinkFor(invite, SCHEME)
+    })
 
   it('finds the invite in the invite message Ostler copies', () => {
+    const message = messageWith(INVITE)
     expect(message).not.toMatch(/^ostler-invite/)
     expect(findInvite(message, SCHEME)).toBe(INVITE)
   })
 
-  it('finds it in a message whose invite is long, once the message is past the invite limit', () => {
-    const long = `${INVITE_PREFIX}${'a'.repeat(3000)}`
-    const text = t('projects:projectSharing.inviteMessage', {
-      project: 'P',
-      link: joinLinkFor(long, SCHEME),
-      invite: long
-    })
+  it('finds it in a message Ostler copied before, with the link and then the invite', () => {
+    const before = `Join "Make Ostler Public" in Ostler.\n\n1. Open the Google Drive folder I shared with you.\n2. Click this link: ${joinLinkFor(INVITE, SCHEME)}\n   Or paste this invite: ${INVITE}`
+    expect(findInvite(before, SCHEME)).toBe(INVITE)
+  })
+
+  it('finds it in a message past the invite limit, when the invite is long', () => {
+    const long = `${INVITE_PREFIX}${'a'.repeat(MAX_INVITE_LENGTH)}`
+    const text = messageWith(long)
     expect(text.length).toBeGreaterThan(MAX_INVITE_LENGTH)
     expect(findInvite(text, SCHEME)).toBe(long)
   })

@@ -96,6 +96,11 @@ describe('Project settings › Sharing', () => {
     await waitFor(() => expect(shareProject).toHaveBeenCalledWith('p1', 'C:\\Users\\Ann\\OneDrive'))
 
     expect(await screen.findByRole('button', { name: 'Copy invite' })).toBeInTheDocument()
+    expect(
+      screen.getByText(
+        'Next, share the folder "Garden" with them in OneDrive. Then send them the invite message on your clipboard.'
+      )
+    ).toBeInTheDocument()
   })
 
   it('shows members, waiting changes and problems once shared, and copies the invite in main', async () => {
@@ -114,7 +119,20 @@ describe('Project settings › Sharing', () => {
     expect(screen.getByText('A change file (bad-signature)')).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: 'Copy invite' }))
-    await waitFor(() => expect(copyShareInvite).toHaveBeenCalledWith('p1', 'editor', 'message'))
+    await waitFor(() => expect(copyShareInvite).toHaveBeenCalledWith('p1', 'editor'))
+  })
+
+  it('tells the Owner to share the folder in its sync app, then send the invite', async () => {
+    const openShareFolder = vi.fn(async () => ({ ok: true as const, value: undefined }))
+    installOstlerApi({ getShareState: async () => ({ ok: true, value: shared }), openShareFolder })
+    renderPanel()
+    expect(
+      await screen.findByText('First, share the folder "Garden" with them in OneDrive.')
+    ).toBeInTheDocument()
+    expect(screen.getByText(/^Then copy the invite and send it to them/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Copy invite text only' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Open the folder' }))
+    await waitFor(() => expect(openShareFolder).toHaveBeenCalledWith('p1'))
   })
 
   it('asks before stopping sharing on this PC', async () => {

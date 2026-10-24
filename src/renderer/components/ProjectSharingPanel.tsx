@@ -11,6 +11,7 @@ import type {
 import { BRAND } from '@shared/brand'
 import { formatDateTime } from '@shared/format'
 import { t } from '@shared/i18n'
+import { shareFolderName, sharePlaceKind } from '@shared/sync-place'
 import { Badge, Button, InlineAlert, Select, Skeleton, useConfirm, useToast } from '../ui'
 import { CareGroup, CareRow } from './project-care/CareRow'
 import { placeOf } from '../devices/place'
@@ -28,6 +29,14 @@ function roleLabel(role: ShareRole): string {
   if (role === 'owner') return t('projects:projectSharing.roleOwner')
   if (role === 'editor') return t('projects:projectSharing.roleEditor')
   return t('projects:projectSharing.roleViewer')
+}
+
+/** What the sharer does with the folder for someone to join, in the sync app it is in ("share the folder … in Google Drive."). */
+function shareFolderStep(folder: string): string {
+  const kind = sharePlaceKind(folder)
+  return t(`projects:projectSharing.shareFolderStep.${kind === 'server' ? 'folder' : kind}`, {
+    folder: shareFolderName(folder)
+  })
 }
 
 /**
@@ -101,7 +110,9 @@ export function ProjectSharingPanel({ project }: { project: RendererProject }) {
     setState(done.value)
     toast({
       title: t('projects:projectSharing.sharedTitle', { projectName: project.name }),
-      body: t('projects:projectSharing.sharedBody'),
+      body: t('projects:projectSharing.sharedBody', {
+        folderStep: shareFolderStep(done.value.folder)
+      }),
       tone: 'success'
     })
   }
@@ -117,19 +128,9 @@ export function ProjectSharingPanel({ project }: { project: RendererProject }) {
     })
   }
 
-  const copyInvite = async (form: 'message' | 'invite') => {
-    const done = await run(`invite-${form}`, () =>
-      window.ostlerAPI.copyShareInvite(project.id, inviteRole, form)
-    )
-    if (done)
-      toast({
-        title: t(
-          form === 'message'
-            ? 'projects:projectSharing.inviteCopied'
-            : 'projects:projectSharing.inviteTextCopied'
-        ),
-        tone: 'success'
-      })
+  const copyInvite = async () => {
+    const done = await run('invite', () => window.ostlerAPI.copyShareInvite(project.id, inviteRole))
+    if (done) toast({ title: t('projects:projectSharing.inviteCopied'), tone: 'success' })
   }
 
   const changeRole = async (member: ShareMember, role: ShareRole) => {
@@ -249,6 +250,22 @@ export function ProjectSharingPanel({ project }: { project: RendererProject }) {
 
   // Only an Owner sees the controls that change the project's people (D1); Editors and Viewers see the roles.
   const isOwner = state.myRole === 'owner'
+  const onServer = sharePlaceKind(state.folder) === 'server'
+  // How someone gets in: share the folder in its sync app, then send the invite (no folder for the server).
+  const inviteDescription = state.inPersonalSpace ? (
+    t('projects:projectSharing.inPersonalSpaceDescription', { place: placeOf(state.folder) })
+  ) : onServer ? (
+    t('projects:projectSharing.inviteServerDescription', { server: hostOf(state.folder) })
+  ) : (
+    <ol className="project-sharing-steps">
+      <li>
+        {t('projects:projectSharing.inviteStepFolder', {
+          folderStep: shareFolderStep(state.folder)
+        })}
+      </li>
+      <li>{t('projects:projectSharing.inviteStepSend')}</li>
+    </ol>
+  )
 
   return (
     <>
@@ -273,7 +290,7 @@ export function ProjectSharingPanel({ project }: { project: RendererProject }) {
           </Button>
         }
       >
-        {/^https?:\/\//i.test(state.folder) ? (
+        {onServer ? (
           <CareRow
             title={t('projects:projectSharing.server')}
             description={hostOf(state.folder)}
@@ -293,16 +310,10 @@ export function ProjectSharingPanel({ project }: { project: RendererProject }) {
                 ? t('projects:projectSharing.invitePeople')
                 : t('projects:projectSharing.invite')
             }
-            description={
-              state.inPersonalSpace
-                ? t('projects:projectSharing.inPersonalSpaceDescription', {
-                    place: placeOf(state.folder)
-                  })
-                : t('projects:projectSharing.inviteDescription')
-            }
+            description={inviteDescription}
             action={
               <>
-                {state.inPersonalSpace && (
+                {!onServer && (
                   <Button
                     variant="ghost"
                     loading={busy === 'open-folder'}
@@ -326,19 +337,11 @@ export function ProjectSharingPanel({ project }: { project: RendererProject }) {
                   ]}
                 />
                 <Button
-                  loading={busy === 'invite-message'}
+                  loading={busy === 'invite'}
                   disabled={busy !== null}
-                  onClick={() => void copyInvite('message')}
+                  onClick={() => void copyInvite()}
                 >
                   {t('projects:projectSharing.copyInvite')}
-                </Button>
-                <Button
-                  variant="ghost"
-                  loading={busy === 'invite-invite'}
-                  disabled={busy !== null}
-                  onClick={() => void copyInvite('invite')}
-                >
-                  {t('projects:projectSharing.copyInviteTextOnly')}
                 </Button>
               </>
             }

@@ -1051,8 +1051,8 @@ const api: OstlerAPI = {
     ipcRenderer.invoke(IPC_CHANNELS.SHARE_PROJECT, projectId, place),
   shareProjectOnServer: (projectId) =>
     ipcRenderer.invoke(IPC_CHANNELS.SHARE_PROJECT_ON_SERVER, projectId),
-  copyShareInvite: (projectId, role, form) =>
-    ipcRenderer.invoke(IPC_CHANNELS.COPY_SHARE_INVITE, projectId, role, form),
+  copyShareInvite: (projectId, role) =>
+    ipcRenderer.invoke(IPC_CHANNELS.COPY_SHARE_INVITE, projectId, role),
   joinShare: (invite) => ipcRenderer.invoke(IPC_CHANNELS.JOIN_SHARE, invite),
   joinShareChooseFolder: (invite) =>
     ipcRenderer.invoke(IPC_CHANNELS.JOIN_SHARE_CHOOSE_FOLDER, invite),

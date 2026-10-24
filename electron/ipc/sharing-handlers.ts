@@ -4,13 +4,14 @@ import { forgetJoinInvite, peekJoinInvite } from '../app/join-links'
 import * as fs from 'node:fs'
 import * as path from 'path'
 import { BRAND } from '@shared/brand'
-import { findInvite, isEntityId, joinLinkFor } from '@shared/deep-link'
-import { IPC_CHANNELS, type JoinShareResult, type ShareInviteForm } from '@shared/ostler-api'
+import { findInvite, isEntityId } from '@shared/deep-link'
+import { IPC_CHANNELS, type JoinShareResult } from '@shared/ostler-api'
 import { t } from '@shared/i18n'
 import { isRefusal } from '@shared/refusal'
 import type { ConfigStore } from '../config-store'
 import { RemoveMemberError } from '../services/sync/rotation'
 import { PersonLinkError } from '../services/sync/person-links'
+import { inviteMessage } from '../services/sync/invite-message'
 import { parseInvite, SharingError } from '../services/sync/sharing'
 import {
   findShareFolder,
@@ -109,13 +110,11 @@ export function registerSharingHandlers({
     return { projectId: joined.projectId, name: project?.name ?? '' }
   }
 
-  /** The message a person sends with an invite: the steps and the join link (prompt 07). */
-  const inviteMessage = (projectName: string, invite: string): string =>
-    t('projects:projectSharing.inviteMessage', {
-      project: projectName,
-      link: joinLinkFor(invite, BRAND.urlScheme),
-      invite
-    })
+  /** The invite message for a shared project, as Share and Copy invite put it on the clipboard. */
+  const copyInviteMessage = (projectId: string, projectName: string, invite: string | null) => {
+    const folder = syncService.stateOf(projectId)?.folder
+    if (invite && folder) copyText(inviteMessage(projectName, invite, folder))
+  }
 
   const refuse = (error: unknown): never => {
     if (error instanceof SharingError) throw new Error(t(`errors:sharing.${error.reason}`))
@@ -175,37 +174,31 @@ export function registerSharingHandlers({
     const folder = await shareFolderFor(place, project.name, projectId)
     if (!folder) return null
     await syncService.share(projectId, folder).catch(refuse)
-    const invite = syncService.invite(projectId)
-    if (invite) copyText(invite)
+    copyInviteMessage(projectId, project.name, syncService.invite(projectId))
     return syncService.stateOf(projectId)
   })
 
   // Through the sync server (phase 7): a new space for the project, no folder.
   handleIpc(IPC_CHANNELS.SHARE_PROJECT_ON_SERVER, async (_event, projectId: string) => {
-    requireProject(projectId)
+    const project = requireProject(projectId)
     if (!syncServer) throw new Error(t('errors:syncServer.notReady'))
     const location = syncServer.newSpace(randomUUID())
     await syncService.share(projectId, location).catch(refuse)
-    const invite = syncService.invite(projectId)
-    if (invite) copyText(invite)
+    copyInviteMessage(projectId, project.name, syncService.invite(projectId))
     return syncService.stateOf(projectId)
   })
 
-  handleIpc(
-    IPC_CHANNELS.COPY_SHARE_INVITE,
-    (_event, projectId: string, role?: unknown, form?: unknown) => {
-      const project = requireProject(projectId)
-      let invite: string | null
-      try {
-        invite = syncService.invite(projectId, role === 'viewer' ? 'viewer' : 'editor')
-      } catch (error) {
-        return refuse(error)
-      }
-      if (!invite) throw new Error(t('errors:sharing.notShared'))
-      const shareForm: ShareInviteForm = form === 'invite' ? 'invite' : 'message'
-      copyText(shareForm === 'invite' ? invite : inviteMessage(project.name, invite))
+  handleIpc(IPC_CHANNELS.COPY_SHARE_INVITE, (_event, projectId: string, role?: unknown) => {
+    const project = requireProject(projectId)
+    let invite: string | null
+    try {
+      invite = syncService.invite(projectId, role === 'viewer' ? 'viewer' : 'editor')
+    } catch (error) {
+      return refuse(error)
     }
-  )
+    if (!invite) throw new Error(t('errors:sharing.notShared'))
+    copyInviteMessage(projectId, project.name, invite)
+  })
 
   /** Where an invite's project is kept, if the invite says (a sync server space). */
   const inviteLocation = (invite: string): { shareId: string; location?: string } => {
@@ -310,3 +303,4 @@ export function registerSharingHandlers({
     }
   )
 }
+

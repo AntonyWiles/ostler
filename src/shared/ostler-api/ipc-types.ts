@@ -107,7 +107,6 @@ import type {
   JoinShareResult,
   PersonLinkCandidate,
   SetSyncServerInput,
-  ShareInviteForm,
   ShareRole,
   ShareState,
   SyncServerState
@@ -2885,15 +2884,11 @@ export interface OstlerAPI {
    */
   shareProjectOnServer(projectId: string): Promise<Result<ShareState>>
   /**
-   * Puts the project's invite on the clipboard, giving the joiner `role` (an Editor
-   * by default). Only an Owner may. `form` picks the message with its link (the
-   * default) or the bare invite. The invite never comes back to the renderer.
+   * Puts the project's invite message on the clipboard, giving the joiner `role` (an
+   * Editor by default): the steps to get the shared folder and the join link. Only an
+   * Owner may. The invite never comes back to the renderer.
    */
-  copyShareInvite(
-    projectId: string,
-    role?: ShareRole,
-    form?: ShareInviteForm
-  ): Promise<Result<void>>
+  copyShareInvite(projectId: string, role?: ShareRole): Promise<Result<void>>
   /**
    * Joins a shared project from a pasted invite, or from the invite a join link
    * left in main (`inviteId`): finds the shared folder on this PC by itself, adds the

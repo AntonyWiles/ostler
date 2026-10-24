@@ -18,7 +18,7 @@ export function CareRow({
     <div className="project-care-row">
       <div className="project-care-row__text">
         <span className="project-care-row__title">{title}</span>
-        {description && <span className="project-care-row__description">{description}</span>}
+        {description && <div className="project-care-row__description">{description}</div>}
       </div>
       <div className="project-care-row__action">{action}</div>
       {children && <div className="project-care-row__result">{children}</div>}

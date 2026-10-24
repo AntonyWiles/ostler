@@ -77,13 +77,6 @@ export interface PersonLinkCandidate {
 export type JoinShareResult = { projectId: string; name: string } | { waiting: true }
 
 /**
- * What COPY_SHARE_INVITE puts on the clipboard: `message` is the invite with the
- * link and the steps for the person who receives it (the default); `invite` is
- * only the bare invite, for pasting straight into Ostler.
- */
-export type ShareInviteForm = 'message' | 'invite'
-
-/**
  * The sync server (integrations phase 7): where projects can be shared in
  * place of a folder. The access key never leaves main.
  */
