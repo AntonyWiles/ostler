@@ -32,7 +32,8 @@ import type Database from 'better-sqlite3'
 import { newProjectKey } from './change-file'
 import { openEnvelope, sealEnvelope, type EnvelopeKind, type SyncFileRefusal } from './envelope'
 import { SyncTransportError, type SyncTransport } from './folder-transport'
-import { isOwner, personOfMember } from './roles'
+import { signerOf, wasOwner } from './roles'
+import { personOfMemberFile } from './sharing'
 import {
   boxKeys,
   identityKeys,
@@ -47,7 +48,7 @@ const ROTATION_PATTERN = /^keys\/(\d{1,9})\.ostlerrotation$/
 
 export interface KeyProblem {
   generation: number
-  reason: SyncFileRefusal | 'unreadable' | 'mismatch' | 'no-key' | 'not-an-owner'
+  reason: SyncFileRefusal | 'unreadable' | 'mismatch' | 'no-key' | 'not-an-owner' | 'unknown-signer'
 }
 
 export interface KeysResult {
@@ -270,15 +271,27 @@ export async function refreshKeys(
       result.problems.push({ generation, reason: 'mismatch' })
       break
     }
-    // Only an Owner may remove someone (D1). A signer this PC has not read yet is let through:
-    // the file's roster is how a new PC learns the members, and their roles come with their
-    // member files (roles.ts). Known signers are checked. The personal share has no roles:
-    // every device there is one person's, so its signer must be this person's (D13).
-    const signer = personOfMember(db, share.share_id, header.memberId)
+    // Only an Owner, or one who was, may remove someone (D1). The signer's person comes from
+    // their member file: recorded here, or read from the folder when this PC joined after it
+    // (sealed with a key older than the invite's). A signer with no member file is refused
+    // until it arrives. The personal share has no roles: its signer must be this person (D13).
+    const signer =
+      signerOf(db, share.share_id, header.memberId, header.publicKey) ??
+      (await personOfMemberFile(
+        transport,
+        share.share_id,
+        header.memberId,
+        header.publicKey,
+        keyring
+      ))
+    if (signer === null) {
+      result.problems.push({ generation, reason: 'unknown-signer' })
+      break
+    }
     const signerAllowed =
       share.kind === 'personal'
-        ? signer === null || signer === personKeys(db).publicKey
-        : signer === null || isOwner(db, share.share_id, signer)
+        ? signer === personKeys(db).publicKey
+        : wasOwner(db, share.share_id, signer)
     if (!signerAllowed) {
       result.problems.push({ generation, reason: 'not-an-owner' })
       break
@@ -316,6 +329,41 @@ export async function refreshKeys(
         { removed_at: number | null } | undefined
     )?.removed_at != null
   return result
+}
+
+/**
+ * The members (`<member id> <public key>`) that the key changes this PC has not read
+ * yet say remain. A PC that joined after a key change reads their member files, sealed
+ * with an older key, before it can check who signed the change (sharing.ts): only
+ * these are taken, so a removed member's old invite still adds no one.
+ */
+export async function unreadRoster(
+  db: Database.Database,
+  transport: SyncTransport,
+  projectId: string
+): Promise<Set<string>> {
+  const roster = new Set<string>()
+  const share = shareOf(db, projectId)
+  if (!share) return roster
+  const keyring = projectKeyring(db, projectId)
+  for (const file of await rotationFiles(transport)) {
+    if (file.generation <= share.rotations_read) continue
+    try {
+      let named: RotationHeader | null = null
+      const { header, payload } = openEnvelope(
+        ROTATION_FILE,
+        await transport.read(file.path),
+        { projectKey: keyring, publicKeyFor: () => named?.publicKey ?? null },
+        (raw) => (named = parseHeader(raw))
+      )
+      const rotation = parsePayload(payload)
+      if (!rotation || header.shareId !== share.share_id) continue
+      for (const member of rotation.members) roster.add(`${member.memberId} ${member.publicKey}`)
+    } catch {
+      continue
+    }
+  }
+  return roster
 }
 
 function applyRotation(db: Database.Database, shareId: string, rotation: RotationPayload): void {

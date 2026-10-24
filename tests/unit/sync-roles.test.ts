@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { attachChangeRecorder } from '../../electron/services/change-history/recorder'
 import { MIGRATIONS } from '../../electron/services/database/migrations'
 import { FolderTransport } from '../../electron/services/sync/folder-transport'
-import { refreshKeys } from '../../electron/services/sync/rotation'
+import { refreshKeys, removeMember } from '../../electron/services/sync/rotation'
 import {
   formatInvite,
   inviteFor,
@@ -23,6 +23,7 @@ import {
   writeRoleChange
 } from '../../electron/services/sync/roles'
 import { pullChanges, pushChanges } from '../../electron/services/sync/sync-runner'
+import { writeSnapshot } from '../../electron/services/sync/snapshots'
 import {
   identityKeys,
   keyGenerationOf,
@@ -115,6 +116,16 @@ describe('roles in a shared project (people and devices, D1, D6 to D8)', () => {
   }
 
   const roleIn = (db: Database.Database, person: string) => roleOf(db, shareId, person)
+
+  const memberOf = (db: Database.Database): string =>
+    (db.prepare('SELECT member_id FROM sync_shares').get() as { member_id: string }).member_id
+
+  const removedAt = (db: Database.Database, memberId: string): number | null =>
+    (
+      db
+        .prepare('SELECT removed_at FROM sync_members WHERE share_id = ? AND member_id = ?')
+        .get(shareId, memberId) as { removed_at: number | null }
+    ).removed_at
 
   beforeEach(async () => {
     tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-sync-roles-'))
@@ -271,6 +282,74 @@ describe('roles in a shared project (people and devices, D1, D6 to D8)', () => {
     } finally {
       legacy.close()
     }
+  })
+
+  it('refuses a key change from a member no one has read, and the Owner stays (F1 i)', async () => {
+    const dbD = await openPc('pc-d-')
+    await joinShare(dbD, transport(), inviteFor(dbA, PROJECT, 'viewer')!, {
+      folder,
+      memberName: 'Dan'
+    })
+    // The Viewer hides who they are, then signs a key change removing the Owner.
+    fs.rmSync(path.join(folder, 'members', `${memberOf(dbD)}.ostlermember`))
+    await removeMember(dbD, transport(), PROJECT, memberOf(dbA))
+
+    const atB = await refreshKeys(dbB, transport(), PROJECT)
+    expect(atB.read).toBe(0)
+    expect(atB.problems).toEqual([expect.objectContaining({ reason: 'unknown-signer' })])
+    expect(removedAt(dbB, memberOf(dbA))).toBeNull()
+    expect(keyGenerationOf(dbB, PROJECT)).toBe(0)
+  })
+
+  it('refuses a key change from a known Viewer (F1)', async () => {
+    await removeMember(dbC, transport(), PROJECT, memberOf(dbA))
+    const atB = await refreshKeys(dbB, transport(), PROJECT)
+    expect(atB.problems).toEqual([expect.objectContaining({ reason: 'not-an-owner' })])
+    expect(removedAt(dbB, memberOf(dbA))).toBeNull()
+  })
+
+  it("applies the Owner's removal on a PC that reads it in the normal order (F1 ii)", async () => {
+    const dbE = await openPc('pc-e-')
+    await joinShare(dbE, transport(), inviteFor(dbA, PROJECT, 'editor')!, {
+      folder,
+      memberName: 'Eve'
+    })
+    // A reads E's member file first, so E is given the new key.
+    await pull(dbA)
+    await removeMember(dbA, transport(), PROJECT, memberOf(dbC))
+    await pull(dbE)
+    expect(removedAt(dbE, memberOf(dbC))).not.toBeNull()
+    expect(keyGenerationOf(dbE, PROJECT)).toBe(1)
+  })
+
+  it('lets a PC that joins later read a removal by an Owner made after the founder (F1)', async () => {
+    await writeRoleChange(dbA, transport(), PROJECT, personOf(dbB), 'owner')
+    await pull(dbB)
+    await removeMember(dbB, transport(), PROJECT, memberOf(dbC))
+    // As the service does after a removal: a snapshot with the new key.
+    await writeSnapshot(
+      dbB,
+      transport(),
+      PROJECT,
+      {
+        projectKey: projectKeyFor(dbB, PROJECT)!,
+        keyGeneration: keyGenerationOf(dbB, PROJECT),
+        privateKey: identityKeys(dbB).privateKey
+      },
+      SETTINGS
+    )
+    await pull(dbA)
+    expect(removedAt(dbA, memberOf(dbC))).not.toBeNull()
+
+    const dbD = await openPc('pc-d-')
+    await joinShare(dbD, transport(), inviteFor(dbA, PROJECT, 'editor')!, {
+      folder,
+      memberName: 'Dan'
+    })
+    expect(keyGenerationOf(dbD, PROJECT)).toBe(1)
+    expect(removedAt(dbD, memberOf(dbC))).not.toBeNull()
+    expect(roleIn(dbD, personOf(dbB))).toBe('owner')
+    expect(roleIn(dbD, personOf(dbD))).toBe('editor')
   })
 
   it('still joins from an invite from before roles, with no founder and no grant (h)', async () => {

@@ -35,7 +35,7 @@ import {
 import { SyncTransportError, type SyncTransport } from './folder-transport'
 import { type SnapshotProject } from './snapshot-file'
 import { loadSnapshot, readSnapshotFile, snapshotsNewestFirst, writeSnapshot } from './snapshots'
-import { newerGeneration, refreshKeys } from './rotation'
+import { newerGeneration, refreshKeys, unreadRoster } from './rotation'
 import {
   boxKeys,
   identityKeys,
@@ -288,11 +288,16 @@ export async function joinShare(
     invite.grant
   )
   // Key changes first: they name the members from before them, whose own files use an older key.
-  await refreshKeys(db, transport, invite.projectId)
+  // A key change signed by an Owner made after the founder is read once roles are known, so
+  // keys, members and roles go round twice. A grant can be signed by an Owner who was only
+  // just read: members again at the end.
+  for (let round = 0; round < 2; round++) {
+    await refreshKeys(db, transport, invite.projectId)
+    const keys = projectKeyring(db, invite.projectId)
+    await refreshMembers(db, transport, invite.shareId, keys)
+    await refreshRoles(db, transport, invite.shareId, keys)
+  }
   const keyring = projectKeyring(db, invite.projectId)
-  await refreshMembers(db, transport, invite.shareId, keyring)
-  await refreshRoles(db, transport, invite.shareId, keyring)
-  // A grant can be signed by an Owner who was only just read: members again, once roles are known.
   await refreshMembers(db, transport, invite.shareId, keyring)
 
   // The newest one this PC can trust: one from a removed member, or half-synced, is passed over.
@@ -348,6 +353,8 @@ export async function refreshMembers(
       db.prepare('SELECT kind FROM sync_shares WHERE share_id = @shareId').get({ shareId }) as
         { kind: string } | undefined
     )?.kind === 'personal'
+  // Members named by key changes not read yet; looked up only when an older file needs it.
+  let roster: Set<string> | null = null
   const problems: MemberProblem[] = []
   // A person's role comes from the grant on their first device (the one that joined first). A new
   // device of an existing person carries the grant of the invite it joined with, not the role (D8).
@@ -387,8 +394,11 @@ export async function refreshMembers(
         continue
       }
       if (keyGeneration < current && !known.get({ shareId, memberId: header.memberId })) {
-        problems.push({ path: relativePath, reason: 'old-invite' })
-        continue
+        roster ??= await rosterOf(db, transport, shareId)
+        if (!roster.has(`${header.memberId} ${header.publicKey}`)) {
+          problems.push({ path: relativePath, reason: 'old-invite' })
+          continue
+        }
       }
       // A device counts as one person's only with a certificate from that person's key
       // that names this device's key. Otherwise it is a person of its own (D5).
@@ -431,6 +441,49 @@ export async function refreshMembers(
   }
   for (const [person, { grant }] of firstGrants) assignGrantedRole(db, shareId, person, grant)
   return { members, problems }
+}
+
+/**
+ * The person of one member file, read straight from the folder: for a key change
+ * signed by a member this PC has not recorded, such as one from before the key a
+ * new PC joined with (rotation.ts). Null when the file is missing, is not that
+ * member's with that device key, or its certificate does not verify.
+ */
+export async function personOfMemberFile(
+  transport: SyncTransport,
+  shareId: string,
+  memberId: string,
+  publicKey: string,
+  projectKey: KeySource
+): Promise<string | null> {
+  if (!/^[A-Za-z0-9-]+$/.test(memberId)) return null
+  try {
+    let named: MemberHeader | null = null
+    const { header, payload } = openEnvelope(
+      MEMBER_FILE,
+      await transport.read(`members/${memberId}.ostlermember`),
+      { projectKey, publicKeyFor: () => named?.publicKey ?? null },
+      (raw) => (named = parseMemberHeader(raw))
+    )
+    if (header.shareId !== shareId || header.memberId !== memberId) return null
+    if (header.publicKey !== publicKey) return null
+    const { personPublicKey, certificate } = payload as Record<string, unknown>
+    if (personPublicKey === undefined && certificate === undefined) return header.publicKey
+    return certificateFor(header.publicKey, personPublicKey, certificate)?.personPublicKey ?? null
+  } catch {
+    return null
+  }
+}
+
+async function rosterOf(
+  db: Database.Database,
+  transport: SyncTransport,
+  shareId: string
+): Promise<Set<string>> {
+  const share = db
+    .prepare('SELECT project_id FROM sync_shares WHERE share_id = @shareId')
+    .get({ shareId }) as { project_id: string } | undefined
+  return share ? unreadRoster(db, transport, share.project_id) : new Set()
 }
 
 export function formatInvite(invite: Invite): string {

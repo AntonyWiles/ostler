@@ -33,6 +33,7 @@ import {
   type SyncFileRefusal
 } from './envelope'
 import type { SyncTransport } from './folder-transport'
+import { personOfMemberFile } from './sharing'
 import {
   ed25519PublicKey,
   identityKeys,
@@ -382,8 +383,19 @@ export async function refreshRoles(
       })
       break
     }
+    // A signer this PC has no record of (its member file is sealed with a key older than the
+    // invite's, so it arrives with a key change) is read from its member file instead.
+    const fileSigner = memberRecorded(db, shareId, opened.header.memberId)
+      ? null
+      : await personOfMemberFile(
+          transport,
+          shareId,
+          opened.header.memberId,
+          opened.header.publicKey,
+          keys
+        )
     const record = db.transaction(() => {
-      const outcome = acceptRoleFile(db, shareId, stamp, opened.header, opened.payload)
+      const outcome = acceptRoleFile(db, shareId, stamp, opened.header, opened.payload, fileSigner)
       db.prepare(
         `INSERT INTO sync_role_files (share_id, path, stamp, person_public_key, role, previous_role, cutoffs, applied)
          VALUES (@shareId, @path, @stamp, @person, @role, @previousRole, @cutoffs, @applied)`
@@ -432,12 +444,19 @@ function acceptRoleFile(
   shareId: string,
   stamp: string,
   header: RoleHeader,
-  payload: unknown
+  payload: unknown,
+  fileSigner: string | null
 ): RoleRecord {
   const refuse = (reason: string): RoleRecord => ({ reason })
   if (header.shareId !== shareId) return refuse('mismatch')
-  const signer = memberOf(db, shareId, header.memberId)
-  if (!signer || signer.public_key !== header.publicKey) return refuse('not-a-member')
+  const member = memberOf(db, shareId, header.memberId)
+  const signer =
+    member && member.public_key === header.publicKey
+      ? member
+      : fileSigner
+        ? { person: fileSigner, public_key: header.publicKey }
+        : null
+  if (!signer) return refuse('not-a-member')
   if (!isOwner(db, shareId, signer.person)) return refuse('not-an-owner')
   const change = parseRolePayload(payload)
   if (!change) return refuse('bad-role')
@@ -598,6 +617,15 @@ function isCurrentPerson(db: Database.Database, shareId: string, personKey: stri
   )
 }
 
+/** Whether this PC has recorded the member at all, removed or not. */
+function memberRecorded(db: Database.Database, shareId: string, memberId: string): boolean {
+  return (
+    db
+      .prepare('SELECT 1 FROM sync_members WHERE share_id = @shareId AND member_id = @memberId')
+      .get({ shareId, memberId }) !== undefined
+  )
+}
+
 function memberOf(db: Database.Database, shareId: string, memberId: string): MemberRow | null {
   const row = db
     .prepare(
@@ -608,13 +636,40 @@ function memberOf(db: Database.Database, shareId: string, memberId: string): Mem
   return row ? { person: row.person, public_key: row.public_key } : null
 }
 
-/** The person a current member belongs to, or null when this PC does not know the member (yet). */
-export function personOfMember(
+/**
+ * The person of a member this PC has read with that device key, removed later or not;
+ * null when it has not read one. Used to check who signed a key change (rotation.ts).
+ */
+export function signerOf(
   db: Database.Database,
   shareId: string,
-  memberId: string
+  memberId: string,
+  publicKey: string
 ): string | null {
-  return memberOf(db, shareId, memberId)?.person ?? null
+  const row = db
+    .prepare(
+      `SELECT COALESCE(person_public_key, public_key) AS person FROM sync_members
+       WHERE share_id = @shareId AND member_id = @memberId AND public_key = @publicKey`
+    )
+    .get({ shareId, memberId, publicKey }) as { person: string } | undefined
+  return row?.person ?? null
+}
+
+/**
+ * Whether a person is or was an Owner of the share: a key change read late may be
+ * signed by an Owner who has been demoted since (D1).
+ */
+export function wasOwner(db: Database.Database, shareId: string, personKey: string): boolean {
+  if (isOwner(db, shareId, personKey)) return true
+  return (
+    db
+      .prepare(
+        `SELECT 1 FROM sync_role_files
+         WHERE share_id = @shareId AND person_public_key = @personKey AND applied = 1
+           AND (role = 'owner' OR previous_role = 'owner')`
+      )
+      .get({ shareId, personKey }) !== undefined
+  )
 }
 
 function shareRowOf(db: Database.Database, projectId: string): ShareRow | null {
