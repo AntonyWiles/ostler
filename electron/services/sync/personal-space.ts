@@ -167,6 +167,35 @@ export function findPersonalSpace(
   return null
 }
 
+/** What a folder the person chose holds: a personal space, one made by a newer Ostler, or none. */
+export type SpaceInFolder = { kind: 'found'; folder: string } | { kind: 'newer' } | { kind: 'none' }
+
+/**
+ * The personal space in a folder the person chose: the space's own folder (whatever it is called),
+ * its `Personal` folder, or a folder it is somewhere below. A space whose `share.json` has a
+ * newer format version is `newer`, so the person is asked to update rather than told it's missing.
+ */
+export function personalSpaceIn(chosen: string, fsImpl: FinderFs = fs): SpaceInFolder {
+  const holds = (folder: string) =>
+    fsImpl.existsSync(path.join(folder, PERSONAL_FOLDER, 'share.json'))
+  let space: string | null
+  if (holds(chosen)) space = chosen
+  else if (path.basename(chosen) === PERSONAL_FOLDER && holds(path.dirname(chosen))) {
+    space = path.dirname(chosen)
+  } else space = findPersonalSpace([chosen], fsImpl)
+  if (!space) return { kind: 'none' }
+  try {
+    const text = fsImpl.readFileSync(path.join(space, PERSONAL_FOLDER, 'share.json'), 'utf8')
+    const { formatVersion } = JSON.parse(text) as { formatVersion?: unknown }
+    if (typeof formatVersion === 'number' && formatVersion > SHARE_FORMAT_VERSION) {
+      return { kind: 'newer' }
+    }
+  } catch {
+    // Not readable yet (still syncing): pairing reads it again and reports what it finds.
+  }
+  return { kind: 'found', folder: space }
+}
+
 /**
  * Makes this PC's personal share in `root`: a new person key if there is none, the share
  * with its key, this PC's member file and a first snapshot. Returns the space folder.

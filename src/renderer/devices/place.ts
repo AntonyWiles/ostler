@@ -1,3 +1,12 @@
+import type { SyncProvider } from '@shared/ostler-api'
+
+/** The sync apps' own names, as they write them in every language. */
+export const SYNC_PROVIDER_NAMES: Record<SyncProvider, string> = {
+  onedrive: 'OneDrive',
+  'google-drive': 'Google Drive',
+  dropbox: 'Dropbox'
+}
+
 /**
  * Where a synced folder is, for a person to find it: "Google Drive › My Drive › Ostler"
  * rather than a drive-letter path. A folder in no known sync service is shown as it is.

@@ -894,5 +894,12 @@
     "writeChecksumButton": "Scrivi checksum",
     "chooseFileToCheck": "Scegli un file da verificare con il suo file di checksum",
     "checkButton": "Verifica"
+  },
+  "personalSpace": {
+    "noFolderFound": "{{brand}} non ha trovato il tuo spazio personale su questo PC. Scegli la cartella che lo contiene, oppure attendi che OneDrive, Google Drive o Dropbox finisca di sincronizzarlo qui.",
+    "chooseSpaceFolder": "Scegli la cartella che contiene il tuo spazio {{brand}}",
+    "noSpaceInFolder": "In quella cartella non c’è nessuno spazio {{brand}}. Se l’altro PC l’ha appena configurato, attendi che finisca di sincronizzarsi qui, poi riprova.",
+    "newerSpace": "Quello spazio è stato creato da una versione più recente di {{brand}}. Aggiorna {{brand}} su questo PC, poi riprova.",
+    "placeGone": "Quella cartella non è più su questo PC. Scegli un altro posto."
   }
 }

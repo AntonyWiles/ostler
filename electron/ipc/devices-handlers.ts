@@ -5,8 +5,12 @@ import * as path from 'node:path'
 import { IPC_CHANNELS, type PersonalSpaceState } from '@shared/ostler-api'
 import { t } from '@shared/i18n'
 import { RemoveMemberError } from '../services/sync/rotation'
-import { findPersonalSpace, PersonalSpaceError } from '../services/sync/personal-space'
-import { syncedRoots } from '../services/sync/share-folder-finder'
+import {
+  findPersonalSpace,
+  personalSpaceIn,
+  PersonalSpaceError
+} from '../services/sync/personal-space'
+import { syncedRoots, syncPlaces } from '../services/sync/share-folder-finder'
 import type { SyncService } from '../services/sync/sync-service'
 import { handleIpc } from './handle-ipc'
 
@@ -32,6 +36,8 @@ export function registerDevicesHandlers({
 }: DevicesHandlerDependencies): void {
   // Set when this PC asked to join; cleared once it has joined.
   let requested = false
+  // The space the person chose by hand to join, which the search under the synced roots may not find.
+  let chosenSpace: string | null = null
 
   // The data folder is this PC's own; a personal space there would mix the two.
   const assertOutsideDataFolder = (folder: string): string => {
@@ -47,14 +53,10 @@ export function registerDevicesHandlers({
     return name || os.hostname() || t('desktop:services.thisDevice')
   }
 
-  /** The Google Drive "My Drive" on this PC, the first place a personal space goes; else the person picks. */
-  const chooseRoot = async (): Promise<string | null> => {
-    const drive = syncedRoots(process.env, fs).find(
-      (root) => path.basename(root).toLowerCase() === 'my drive'
-    )
-    if (drive) return assertOutsideDataFolder(drive)
+  /** A folder the person picks in main's picker; null when they cancel. */
+  const pickFolder = async (title: string): Promise<string | null> => {
     const options: Electron.OpenDialogOptions = {
-      title: t('errors:personalSpace.chooseFolder'),
+      title,
       properties: ['openDirectory', 'createDirectory']
     }
     const window = getMainWindow()
@@ -66,9 +68,27 @@ export function registerDevicesHandlers({
     return assertOutsideDataFolder(path.resolve(chosen))
   }
 
-  /** The personal space's folder: this PC's own, or one a synced root holds (after the other PC made it). */
+  /**
+   * Where a new personal space goes: `place`, which must be one of the sync apps' folders this PC
+   * has now (the renderer only names one main listed), or, without one, a folder the person picks.
+   */
+  const chooseRoot = async (place: unknown): Promise<string | null> => {
+    if (typeof place === 'string') {
+      const wanted = path.resolve(place).toLowerCase()
+      const match = syncPlaces(process.env, fs).find(
+        (candidate) => path.resolve(candidate.folder).toLowerCase() === wanted
+      )
+      if (!match) throw new Error(t('errors:personalSpace.placeGone'))
+      return assertOutsideDataFolder(match.folder)
+    }
+    return pickFolder(t('errors:personalSpace.chooseFolder'))
+  }
+
+  /** The personal space's folder: this PC's own, the one the person chose, or one a synced root holds. */
   const spaceFolder = (): string | null =>
-    syncService.personalSpaceFolder() ?? findPersonalSpace(syncedRoots(process.env, fs), fs)
+    syncService.personalSpaceFolder() ??
+    chosenSpace ??
+    findPersonalSpace(syncedRoots(process.env, fs), fs)
 
   const refuse = (error: unknown): never => {
     if (error instanceof PersonalSpaceError) {
@@ -98,7 +118,8 @@ export function registerDevicesHandlers({
         joinCode: null,
         pulled: syncService.personalPulled(),
         devices,
-        requests: await syncService.pendingPairingRequests(own).catch(() => [])
+        requests: await syncService.pendingPairingRequests(own).catch(() => []),
+        places: []
       }
     }
     const folder = spaceFolder()
@@ -107,6 +128,7 @@ export function registerDevicesHandlers({
       const result = await syncService.completePairing(folder).catch(() => 'waiting' as const)
       if (result === 'paired') {
         requested = false
+        chosenSpace = null
         return stateOf()
       }
     }
@@ -121,7 +143,8 @@ export function registerDevicesHandlers({
           : null,
       pulled: false,
       devices: [],
-      requests: []
+      requests: [],
+      places: syncPlaces(process.env, fs)
     }
   }
 
@@ -142,8 +165,8 @@ export function registerDevicesHandlers({
 
   handleIpc(
     IPC_CHANNELS.CREATE_PERSONAL_SPACE,
-    async (_event, name?: unknown): Promise<PersonalSpaceState | null> => {
-      const root = await chooseRoot()
+    async (_event, name?: unknown, place?: unknown): Promise<PersonalSpaceState | null> => {
+      const root = await chooseRoot(place)
       if (!root) return null
       await syncService.createPersonalSpace(root, deviceName(name)).catch(refuse)
       return stateOf()
@@ -156,6 +179,22 @@ export function registerDevicesHandlers({
       const folder = spaceFolder()
       if (!folder) throw new Error(t('errors:personalSpace.noFolderFound'))
       await syncService.requestPairing(folder, deviceName(name)).catch(refuse)
+      requested = true
+      return stateOf()
+    }
+  )
+
+  handleIpc(
+    IPC_CHANNELS.CHOOSE_PERSONAL_SPACE,
+    async (_event, name?: unknown): Promise<PersonalSpaceState | null> => {
+      const chosen = await pickFolder(t('errors:personalSpace.chooseSpaceFolder'))
+      if (!chosen) return null
+      const found = personalSpaceIn(chosen, fs)
+      if (found.kind === 'newer') throw new Error(t('errors:personalSpace.newerSpace'))
+      if (found.kind === 'none') throw new Error(t('errors:personalSpace.noSpaceInFolder'))
+      const folder = assertOutsideDataFolder(found.folder)
+      await syncService.requestPairing(folder, deviceName(name)).catch(refuse)
+      chosenSpace = folder
       requested = true
       return stateOf()
     }

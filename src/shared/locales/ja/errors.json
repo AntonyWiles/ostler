@@ -880,5 +880,12 @@
     "writeChecksumButton": "チェックサムを書き込む",
     "chooseFileToCheck": "チェックサムファイルと照合するファイルを選んでください",
     "checkButton": "確認"
+  },
+  "personalSpace": {
+    "noFolderFound": "{{brand}} はこの PC で個人スペースを見つけられませんでした。スペースがあるフォルダーを選ぶか、OneDrive、Google Drive、Dropbox がここに同期し終わるまでお待ちください。",
+    "chooseSpaceFolder": "{{brand}} のスペースがあるフォルダーを選択",
+    "noSpaceInFolder": "そのフォルダーには {{brand}} のスペースがありません。別の PC で設定したばかりの場合は、ここへの同期が終わるのを待ってから、もう一度お試しください。",
+    "newerSpace": "このスペースは新しいバージョンの {{brand}} で作成されました。この PC の {{brand}} を更新してから、もう一度お試しください。",
+    "placeGone": "そのフォルダーはこの PC にもうありません。別の場所を選んでください。"
   }
 }

@@ -10,6 +10,7 @@ import { t } from '@shared/i18n'
 import { Badge, Button, InlineAlert, Skeleton, useConfirm } from '../../../ui'
 import { SettingsGroup } from '../settings-form'
 import { JoinFromOtherDevice } from '../../../devices/JoinFromOtherDevice'
+import { KeepInStep } from '../../../devices/KeepInStep'
 import { usePersonalSpace } from '../../../devices/usePersonalSpace'
 import { placeOf } from '../../../devices/place'
 
@@ -67,14 +68,13 @@ export function DevicesSection() {
           description={t('settings:devicesSection.keepInStep')}
         >
           {state.folder === null && (
-            <Button
-              variant="primary"
-              loading={busy === 'create'}
-              disabled={busy !== null}
-              onClick={() => void run('create', () => window.ostlerAPI.createPersonalSpace())}
-            >
-              {t('settings:devicesSection.keepButton')}
-            </Button>
+            <KeepInStep
+              places={state.places}
+              busy={busy !== null}
+              onCreate={(place) =>
+                void run('create', () => window.ostlerAPI.createPersonalSpace(undefined, place))
+              }
+            />
           )}
           <JoinFromOtherDevice state={state} onState={setState} />
         </SettingsGroup>

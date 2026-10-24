@@ -170,7 +170,7 @@
     "loading": "Loading…"
   },
   "devicesSection": {
-    "keepInStep": "Keep your projects, personal data and settings the same on all your PCs, through Google Drive, OneDrive or Dropbox.",
+    "keepInStep": "Keep your projects, personal data and settings the same on all your PCs, through OneDrive, Google Drive, Dropbox or another folder your PCs share.",
     "keepButton": "Keep my devices in step…",
     "where": "In {{place}}",
     "yourPcs": "Your PCs",
@@ -188,7 +188,15 @@
     "waitingApproval": "On your other PC, open Settings › Devices and allow {{name}}. It shows {{code}}.",
     "waitingForOther": "Waiting for your other PC to allow this one…",
     "gettingProjects": "Getting your projects…",
-    "lookAgain": "Look again"
+    "whereToKeep": "Where should {{brand}} keep them?",
+    "anotherFolder": "Another folder…",
+    "anotherFolderHint": "Any folder your PCs share, such as one on a network drive.",
+    "keepHere": "Keep them here",
+    "cancel": "Cancel",
+    "foundIn": "Found your space in {{place}}.",
+    "notFoundYet": "Already set up on another PC? {{brand}} looks for it in OneDrive, Google Drive and Dropbox. If it's in another folder, or hasn't finished syncing to this PC, choose its folder.",
+    "chooseSpaceFolder": "Choose the folder…",
+    "chooseOtherSpaceFolder": "Choose a different folder…"
   },
   "connectionsSection": {
     "automationApi": "Automation API",

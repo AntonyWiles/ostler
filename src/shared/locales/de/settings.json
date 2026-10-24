@@ -584,5 +584,17 @@
     "delete": "Löschen",
     "cancel": "Abbrechen",
     "close": "Schließen"
+  },
+  "devicesSection": {
+    "keepInStep": "Halten Sie Ihre Projekte, persönlichen Daten und Einstellungen auf allen Ihren PCs gleich, über OneDrive, Google Drive, Dropbox oder einen anderen Ordner, den Ihre PCs teilen.",
+    "whereToKeep": "Wo soll {{brand}} sie aufbewahren?",
+    "anotherFolder": "Anderer Ordner…",
+    "anotherFolderHint": "Jeder Ordner, den Ihre PCs teilen, etwa einer auf einem Netzlaufwerk.",
+    "keepHere": "Hier aufbewahren",
+    "cancel": "Abbrechen",
+    "foundIn": "Ihr Bereich wurde in {{place}} gefunden.",
+    "notFoundYet": "Schon auf einem anderen PC eingerichtet? {{brand}} sucht ihn in OneDrive, Google Drive und Dropbox. Liegt er in einem anderen Ordner oder ist er noch nicht fertig auf diesen PC synchronisiert, wählen Sie seinen Ordner.",
+    "chooseSpaceFolder": "Ordner wählen…",
+    "chooseOtherSpaceFolder": "Anderen Ordner wählen…"
   }
 }

@@ -894,5 +894,12 @@
     "writeChecksumButton": "Écrire la somme de contrôle",
     "chooseFileToCheck": "Choisissez un fichier à vérifier avec son fichier de somme de contrôle",
     "checkButton": "Vérifier"
+  },
+  "personalSpace": {
+    "noFolderFound": "{{brand}} n’a pas trouvé votre espace personnel sur ce PC. Choisissez le dossier qui le contient, ou attendez que OneDrive, Google Drive ou Dropbox ait fini de le synchroniser ici.",
+    "chooseSpaceFolder": "Choisissez le dossier qui contient votre espace {{brand}}",
+    "noSpaceInFolder": "Ce dossier ne contient aucun espace {{brand}}. Si votre autre PC vient de le configurer, attendez qu’il ait fini de se synchroniser ici, puis réessayez.",
+    "newerSpace": "Cet espace a été créé par une version plus récente de {{brand}}. Mettez à jour {{brand}} sur ce PC, puis réessayez.",
+    "placeGone": "Ce dossier n’est plus sur ce PC. Choisissez un autre emplacement."
   }
 }

@@ -1043,6 +1043,7 @@ export const IPC_CHANNELS = {
   GET_PERSONAL_SPACE: 'ostler:get-personal-space',
   CREATE_PERSONAL_SPACE: 'ostler:create-personal-space',
   REQUEST_PAIRING: 'ostler:request-pairing',
+  CHOOSE_PERSONAL_SPACE: 'ostler:choose-personal-space',
   ALLOW_DEVICE: 'ostler:allow-device',
   REMOVE_DEVICE: 'ostler:remove-device',
   LIST_ACCOUNTS: 'ostler:list-accounts',
@@ -2930,12 +2931,20 @@ export interface OstlerAPI {
   /** This PC's personal space: its devices, and the devices asking to join with their codes. */
   getPersonalSpace(): Promise<Result<PersonalSpaceState>>
   /**
-   * Makes this PC's personal space in the synced folder: Google Drive's My Drive when found,
-   * else a folder the person picks. Null when the person cancels.
+   * Makes this PC's personal space in `place`, one of the state's `places`, or, without one, in a
+   * folder the person picks in main's picker. Null when the person cancels.
    */
-  createPersonalSpace(deviceName?: string): Promise<Result<PersonalSpaceState | null>>
-  /** Asks the personal space to let this PC join. The same code shows on both screens. */
+  createPersonalSpace(
+    deviceName?: string,
+    place?: string
+  ): Promise<Result<PersonalSpaceState | null>>
+  /** Asks the personal space found on this PC to let this PC join. The same code shows on both screens. */
   requestPairing(deviceName?: string): Promise<Result<PersonalSpaceState>>
+  /**
+   * Asks to join the personal space in a folder the person picks in main's picker (the space's
+   * folder, or one it is somewhere inside). Null when the person cancels.
+   */
+  choosePersonalSpace(deviceName?: string): Promise<Result<PersonalSpaceState | null>>
   /** Lets a device that asked to join in, once its code matches on both screens. */
   allowDevice(deviceId: string): Promise<Result<PersonalSpaceState>>
   /** Removes one of this person's devices from the personal space and from the shared projects. */

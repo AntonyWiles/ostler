@@ -565,5 +565,17 @@
     "delete": "删除",
     "cancel": "取消",
     "close": "关闭"
+  },
+  "devicesSection": {
+    "keepInStep": "通过 OneDrive、Google Drive、Dropbox 或你的电脑共享的其他文件夹，让项目、个人数据和设置在你的所有电脑上保持一致。",
+    "whereToKeep": "{{brand}} 应该把它们保存在哪里？",
+    "anotherFolder": "其他文件夹…",
+    "anotherFolderHint": "你的电脑共享的任何文件夹，例如网络驱动器上的文件夹。",
+    "keepHere": "保存在这里",
+    "cancel": "取消",
+    "foundIn": "已在 {{place}} 中找到你的空间。",
+    "notFoundYet": "已在另一台电脑上设置？{{brand}} 会在 OneDrive、Google Drive 和 Dropbox 中查找。如果它在其他文件夹中，或尚未同步到这台电脑，请选择它的文件夹。",
+    "chooseSpaceFolder": "选择文件夹…",
+    "chooseOtherSpaceFolder": "选择其他文件夹…"
   }
 }

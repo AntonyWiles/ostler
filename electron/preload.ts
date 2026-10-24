@@ -1073,9 +1073,11 @@ const api: OstlerAPI = {
     ),
   // --- The personal space: this person's devices ---
   getPersonalSpace: () => ipcRenderer.invoke(IPC_CHANNELS.GET_PERSONAL_SPACE),
-  createPersonalSpace: (deviceName) =>
-    ipcRenderer.invoke(IPC_CHANNELS.CREATE_PERSONAL_SPACE, deviceName),
+  createPersonalSpace: (deviceName, place) =>
+    ipcRenderer.invoke(IPC_CHANNELS.CREATE_PERSONAL_SPACE, deviceName, place),
   requestPairing: (deviceName) => ipcRenderer.invoke(IPC_CHANNELS.REQUEST_PAIRING, deviceName),
+  choosePersonalSpace: (deviceName) =>
+    ipcRenderer.invoke(IPC_CHANNELS.CHOOSE_PERSONAL_SPACE, deviceName),
   allowDevice: (deviceId) => ipcRenderer.invoke(IPC_CHANNELS.ALLOW_DEVICE, deviceId),
   removeDevice: (deviceId) => ipcRenderer.invoke(IPC_CHANNELS.REMOVE_DEVICE, deviceId),
   listAccounts: () => ipcRenderer.invoke(IPC_CHANNELS.LIST_ACCOUNTS),

@@ -887,5 +887,12 @@
     "writeChecksumButton": "Prüfsumme schreiben",
     "chooseFileToCheck": "Wählen Sie eine Datei, die mit ihrer Prüfsummendatei verglichen werden soll",
     "checkButton": "Prüfen"
+  },
+  "personalSpace": {
+    "noFolderFound": "{{brand}} hat Ihren persönlichen Bereich auf diesem PC nicht gefunden. Wählen Sie den Ordner, der ihn enthält, oder warten Sie, bis OneDrive, Google Drive oder Dropbox ihn hierher synchronisiert hat.",
+    "chooseSpaceFolder": "Ordner mit Ihrem {{brand}}-Bereich wählen",
+    "noSpaceInFolder": "In diesem Ordner gibt es keinen {{brand}}-Bereich. Wenn Ihr anderer PC ihn gerade erst eingerichtet hat, warten Sie, bis er hierher synchronisiert ist, und versuchen Sie es dann erneut.",
+    "newerSpace": "Dieser Bereich wurde mit einer neueren Version von {{brand}} erstellt. Aktualisieren Sie {{brand}} auf diesem PC und versuchen Sie es dann erneut.",
+    "placeGone": "Dieser Ordner ist nicht mehr auf diesem PC. Wählen Sie einen anderen Ort."
   }
 }

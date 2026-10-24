@@ -9,6 +9,7 @@
  */
 import * as nodeFs from 'node:fs'
 import * as path from 'node:path'
+import type { SyncProvider } from '@shared/ostler-api'
 import { shareFileFrom } from './sharing'
 
 /** The file system calls the finder makes; `node:fs` satisfies it. */
@@ -45,29 +46,70 @@ function isDirectory(fs: FinderFs, folder: string): boolean {
   }
 }
 
-/** The folders where a synced provider keeps a person's files on this PC, if they exist. */
-export function syncedRoots(env: NodeJS.ProcessEnv, fs: FinderFs): string[] {
-  const candidates: string[] = []
+/** A synced provider's folder on this PC: where Ostler offers to keep things, and looks for them. */
+export interface SyncPlace {
+  provider: SyncProvider
+  folder: string
+}
+
+/**
+ * The folders where OneDrive, Google Drive and Dropbox keep a person's files on this PC, the ones
+ * that exist, Google Drive first. One folder appears once, under the first provider that names it.
+ */
+export function syncPlaces(env: NodeJS.ProcessEnv, fs: FinderFs): SyncPlace[] {
+  const candidates: SyncPlace[] = []
+  const add = (provider: SyncProvider, folder: string) => candidates.push({ provider, folder })
   // Google Drive for desktop shows My Drive at a drive letter, or in a mirror folder.
   for (let code = 'A'.charCodeAt(0); code <= 'Z'.charCodeAt(0); code++) {
-    candidates.push(`${String.fromCharCode(code)}:\\My Drive`)
+    add('google-drive', `${String.fromCharCode(code)}:\\My Drive`)
   }
   if (env.USERPROFILE) {
-    candidates.push(path.join(env.USERPROFILE, 'My Drive'))
-    candidates.push(path.join(env.USERPROFILE, 'Google Drive'))
+    add('google-drive', path.join(env.USERPROFILE, 'My Drive'))
+    add('google-drive', path.join(env.USERPROFILE, 'Google Drive'))
   }
+  // The OneDrive client sets these while it is set up; its folders keep their default names otherwise.
   for (const name of ['OneDrive', 'OneDriveConsumer', 'OneDriveCommercial']) {
     const root = env[name]
-    if (root && path.isAbsolute(root)) candidates.push(root)
+    if (root && path.isAbsolute(root)) add('onedrive', root)
+  }
+  for (const name of profileFolders(env, fs)) {
+    if (name.toLowerCase() === 'onedrive' || name.toLowerCase().startsWith('onedrive - ')) {
+      add('onedrive', path.join(env.USERPROFILE ?? '', name))
+    }
   }
   // Dropbox keeps its folders in info.json under %LOCALAPPDATA% or %APPDATA%.
   for (const base of [env.LOCALAPPDATA, env.APPDATA]) {
     if (!base) continue
     for (const folder of dropboxFolders(path.join(base, 'Dropbox', 'info.json'), fs)) {
-      candidates.push(folder)
+      add('dropbox', folder)
     }
   }
-  return [...new Set(candidates)].filter((folder) => isDirectory(fs, folder))
+  if (env.USERPROFILE) add('dropbox', path.join(env.USERPROFILE, 'Dropbox'))
+  const seen = new Set<string>()
+  return candidates.filter(({ folder }) => {
+    const key = path.resolve(folder).toLowerCase()
+    if (seen.has(key)) return false
+    seen.add(key)
+    return isDirectory(fs, folder)
+  })
+}
+
+/** The folders where a synced provider keeps a person's files on this PC, if they exist. */
+export function syncedRoots(env: NodeJS.ProcessEnv, fs: FinderFs): string[] {
+  return syncPlaces(env, fs).map((place) => place.folder)
+}
+
+/** The names of the folders in the person's profile folder; none when it can't be read. */
+function profileFolders(env: NodeJS.ProcessEnv, fs: FinderFs): string[] {
+  if (!env.USERPROFILE) return []
+  try {
+    return fs
+      .readdirSync(env.USERPROFILE, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory() && !entry.isSymbolicLink())
+      .map((entry) => entry.name)
+  } catch {
+    return []
+  }
 }
 
 /** The `personal` and `business` folder paths in a Dropbox `info.json`. */

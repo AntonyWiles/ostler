@@ -808,7 +808,7 @@
   "personalSpace": {
     "already-personal": "This PC already has a personal space.",
     "no-personal-space": "Set up your personal space first.",
-    "noFolderFound": "{{brand}} could not find your personal space on this PC. Google Drive for desktop needs to be installed and signed in here, and the space must already be set up on another PC.",
+    "noFolderFound": "{{brand}} could not find your personal space on this PC. Choose the folder that holds it, or wait for OneDrive, Google Drive or Dropbox to finish syncing it here.",
     "wrong-folder": "That folder already holds a personal space. Choose another folder.",
     "bad-name": "Give this device a name.",
     "no-such-request": "That device is no longer asking to join.",
@@ -816,7 +816,11 @@
     "this-device": "This PC cannot remove itself.",
     "bad-keys": "The keys for joining could not be checked. Ask for the device to be allowed again.",
     "no-key": "This PC does not have the keys it needs yet.",
-    "chooseFolder": "Choose the folder for your personal space"
+    "chooseFolder": "Choose the folder for your personal space",
+    "chooseSpaceFolder": "Choose the folder that holds your {{brand}} space",
+    "noSpaceInFolder": "There's no {{brand}} space in that folder. If your other PC set it up just now, wait for it to finish syncing here, then try again.",
+    "newerSpace": "That space was made by a newer version of {{brand}}. Update {{brand}} on this PC, then try again.",
+    "placeGone": "That folder is no longer on this PC. Choose another place."
   },
   "sharing": {
     "chooseShareFolder": "Share this project through",

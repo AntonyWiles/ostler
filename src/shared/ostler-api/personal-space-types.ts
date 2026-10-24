@@ -23,6 +23,15 @@ export interface PairingRequestView {
   code: string
 }
 
+/** A sync app Ostler recognises on a PC. */
+export type SyncProvider = 'onedrive' | 'google-drive' | 'dropbox'
+
+/** A sync app's folder on this PC, offered as a place for the personal space. */
+export interface SyncPlaceView {
+  provider: SyncProvider
+  folder: string
+}
+
 export interface PersonalSpaceState {
   /** This PC has a personal space. */
   on: boolean
@@ -40,4 +49,6 @@ export interface PersonalSpaceState {
   devices: PersonalDeviceView[]
   /** Devices asking to join, when the space is on this PC. */
   requests: PairingRequestView[]
+  /** While the space is off: the sync apps' folders on this PC it can be kept in. */
+  places: SyncPlaceView[]
 }

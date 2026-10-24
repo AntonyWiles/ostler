@@ -14,7 +14,8 @@ const OFF: PersonalSpaceState = {
   joinCode: null,
   pulled: false,
   devices: [],
-  requests: []
+  requests: [],
+  places: []
 }
 
 const ON: PersonalSpaceState = {
@@ -28,7 +29,8 @@ const ON: PersonalSpaceState = {
     { deviceId: 'a'.repeat(32), name: 'Studio-PC', isThisDevice: true, revoked: false },
     { deviceId: 'b'.repeat(32), name: 'Laptop', isThisDevice: false, revoked: false }
   ],
-  requests: []
+  requests: [],
+  places: []
 }
 
 const renderSection = () =>
@@ -107,17 +109,71 @@ describe('Settings › Devices', () => {
     expect(screen.queryByText(/wants to join/)).toBeNull()
   })
 
+  it('asks where to keep the space when sync apps are found, and keeps it in the one chosen', async () => {
+    const drive = 'G:\\My Drive'
+    const dropbox = 'C:\\Users\\ann\\Dropbox'
+    const createPersonalSpace = vi.fn(
+      async (_name?: string, _place?: string): Promise<Result<PersonalSpaceState | null>> => ({
+        ok: true,
+        value: ON
+      })
+    )
+    installOstlerApi({
+      getPersonalSpace: async () => ({
+        ok: true,
+        value: {
+          ...OFF,
+          places: [
+            { provider: 'google-drive', folder: drive },
+            { provider: 'dropbox', folder: dropbox }
+          ]
+        }
+      }),
+      createPersonalSpace
+    })
+    renderSection()
+    fireEvent.click(await screen.findByRole('button', { name: 'Keep my devices in step…' }))
+    expect(createPersonalSpace).not.toHaveBeenCalled()
+    expect(screen.getByRole('radio', { name: 'Google Drive' })).toBeChecked()
+    fireEvent.click(screen.getByRole('radio', { name: 'Dropbox' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Keep them here' }))
+    await waitFor(() => expect(createPersonalSpace).toHaveBeenCalledWith(undefined, dropbox))
+  })
+
+  it('keeps the space in a folder the person picks when they choose Another folder', async () => {
+    const createPersonalSpace = vi.fn(
+      async (_name?: string, _place?: string): Promise<Result<PersonalSpaceState | null>> => ({
+        ok: true,
+        value: null
+      })
+    )
+    installOstlerApi({
+      getPersonalSpace: async () => ({
+        ok: true,
+        value: { ...OFF, places: [{ provider: 'onedrive', folder: 'C:\\Users\\ann\\OneDrive' }] }
+      }),
+      createPersonalSpace
+    })
+    renderSection()
+    fireEvent.click(await screen.findByRole('button', { name: 'Keep my devices in step…' }))
+    fireEvent.click(screen.getByRole('radio', { name: 'Another folder…' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Keep them here' }))
+    await waitFor(() => expect(createPersonalSpace).toHaveBeenCalledWith(undefined, undefined))
+  })
+
   it('joins from another PC: asks, shows the code to check, and waits for the first pull', async () => {
+    const found = { ...OFF, folder: 'C:\\Users\\ann\\Dropbox\\Ostler' }
     const requestPairing = vi.fn(async (): Promise<Result<PersonalSpaceState>> => ({
       ok: true,
-      value: { ...OFF, waitingForApproval: true, joinCode: '654321' }
+      value: { ...found, waitingForApproval: true, joinCode: '654321' }
     }))
     installOstlerApi({
-      getPersonalSpace: async () => ({ ok: true, value: OFF }),
+      getPersonalSpace: async () => ({ ok: true, value: found }),
       requestPairing
     })
     renderSection()
-    fireEvent.click(await screen.findByRole('button', { name: 'Set up from my other device' }))
+    expect(await screen.findByText('Found your space in Dropbox › Ostler.')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Set up from my other device' }))
     await waitFor(() => expect(requestPairing).toHaveBeenCalledTimes(1))
     expect(
       await screen.findByText(
@@ -126,21 +182,27 @@ describe('Settings › Devices', () => {
     ).toBeInTheDocument()
   })
 
-  it('explains what is missing when no personal space is found here, and offers Look again', async () => {
-    const requestPairing = vi.fn(async (): Promise<Result<PersonalSpaceState>> => ({
-      ok: false,
-      error: 'Ostler could not find your personal space on this PC.'
-    }))
+  it('lets the person choose the space folder when none is found, and says why one is refused', async () => {
+    const choosePersonalSpace = vi
+      .fn<() => Promise<Result<PersonalSpaceState | null>>>()
+      .mockResolvedValueOnce({ ok: false, error: "There's no Ostler space in that folder." })
+      .mockResolvedValueOnce({
+        ok: true,
+        value: { ...OFF, folder: 'D:\\Sync\\Ostler', waitingForApproval: true, joinCode: '123456' }
+      })
     installOstlerApi({
       getPersonalSpace: async () => ({ ok: true, value: OFF }),
-      requestPairing
+      choosePersonalSpace
     })
     renderSection()
-    fireEvent.click(await screen.findByRole('button', { name: 'Set up from my other device' }))
     expect(
-      await screen.findByText('Ostler could not find your personal space on this PC.')
+      await screen.findByText(/looks for it in OneDrive, Google Drive and Dropbox/)
     ).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Look again' }))
-    await waitFor(() => expect(requestPairing).toHaveBeenCalledTimes(2))
+    expect(screen.queryByRole('button', { name: 'Set up from my other device' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Choose the folder…' }))
+    expect(await screen.findByText("There's no Ostler space in that folder.")).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Choose the folder…' }))
+    expect(await screen.findByText(/It shows 123456\./)).toBeInTheDocument()
+    expect(choosePersonalSpace).toHaveBeenCalledTimes(2)
   })
 })

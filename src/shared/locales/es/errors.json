@@ -894,5 +894,12 @@
     "writeChecksumButton": "Escribir suma de comprobación",
     "chooseFileToCheck": "Elige un archivo para comprobarlo con su archivo de suma de comprobación",
     "checkButton": "Comprobar"
+  },
+  "personalSpace": {
+    "noFolderFound": "{{brand}} no encontró tu espacio personal en este PC. Elige la carpeta que lo contiene, o espera a que OneDrive, Google Drive o Dropbox termine de sincronizarlo aquí.",
+    "chooseSpaceFolder": "Elige la carpeta que contiene tu espacio de {{brand}}",
+    "noSpaceInFolder": "No hay ningún espacio de {{brand}} en esa carpeta. Si tu otro PC acaba de configurarlo, espera a que termine de sincronizarse aquí y vuelve a intentarlo.",
+    "newerSpace": "Ese espacio se creó con una versión más reciente de {{brand}}. Actualiza {{brand}} en este PC y vuelve a intentarlo.",
+    "placeGone": "Esa carpeta ya no está en este PC. Elige otro lugar."
   }
 }

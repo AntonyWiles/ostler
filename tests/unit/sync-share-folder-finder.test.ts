@@ -5,6 +5,7 @@ import * as path from 'node:path'
 import {
   findShareFolder,
   syncedRoots,
+  syncPlaces,
   type FinderFs
 } from '../../electron/services/sync/share-folder-finder'
 
@@ -119,5 +120,26 @@ describe('syncedRoots', () => {
     expect(
       syncedRoots({ LOCALAPPDATA: local }, fs as FinderFs).some((r) => r.startsWith(local))
     ).toBe(false)
+  })
+})
+
+describe('syncPlaces', () => {
+  it('names each provider, finds OneDrive and Dropbox by their default folders, and lists a folder once', () => {
+    const profile = path.join(root, 'profile')
+    for (const name of ['My Drive', 'OneDrive', 'OneDrive - Contoso', 'Dropbox', 'Documents']) {
+      fs.mkdirSync(path.join(profile, name), { recursive: true })
+    }
+    const env = { USERPROFILE: profile, OneDrive: path.join(profile, 'OneDrive') }
+
+    const places = syncPlaces(env, fs as FinderFs).filter((place) =>
+      place.folder.startsWith(profile)
+    )
+
+    expect(places).toEqual([
+      { provider: 'google-drive', folder: path.join(profile, 'My Drive') },
+      { provider: 'onedrive', folder: path.join(profile, 'OneDrive') },
+      { provider: 'onedrive', folder: path.join(profile, 'OneDrive - Contoso') },
+      { provider: 'dropbox', folder: path.join(profile, 'Dropbox') }
+    ])
   })
 })

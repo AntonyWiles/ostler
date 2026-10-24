@@ -565,5 +565,17 @@
     "delete": "削除",
     "cancel": "キャンセル",
     "close": "閉じる"
+  },
+  "devicesSection": {
+    "keepInStep": "OneDrive、Google Drive、Dropbox、または PC 間で共有している別のフォルダーを使って、プロジェクト、個人データ、設定をすべての PC で同じに保ちます。",
+    "whereToKeep": "{{brand}} はどこに保存しますか?",
+    "anotherFolder": "別のフォルダー…",
+    "anotherFolderHint": "ネットワーク ドライブ上のフォルダーなど、PC 間で共有している任意のフォルダー。",
+    "keepHere": "ここに保存",
+    "cancel": "キャンセル",
+    "foundIn": "{{place}} にスペースが見つかりました。",
+    "notFoundYet": "別の PC で設定済みですか? {{brand}} は OneDrive、Google Drive、Dropbox の中を探します。別のフォルダーにある場合や、この PC への同期がまだ終わっていない場合は、そのフォルダーを選んでください。",
+    "chooseSpaceFolder": "フォルダーを選択…",
+    "chooseOtherSpaceFolder": "別のフォルダーを選択…"
   }
 }

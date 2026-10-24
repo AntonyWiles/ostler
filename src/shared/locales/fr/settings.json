@@ -603,5 +603,17 @@
     "delete": "Supprimer",
     "cancel": "Annuler",
     "close": "Fermer"
+  },
+  "devicesSection": {
+    "keepInStep": "Gardez vos projets, données personnelles et paramètres identiques sur tous vos PC, via OneDrive, Google Drive, Dropbox ou un autre dossier partagé par vos PC.",
+    "whereToKeep": "Où {{brand}} doit-il les conserver ?",
+    "anotherFolder": "Autre dossier…",
+    "anotherFolderHint": "Tout dossier partagé par vos PC, par exemple sur un lecteur réseau.",
+    "keepHere": "Les conserver ici",
+    "cancel": "Annuler",
+    "foundIn": "Votre espace a été trouvé dans {{place}}.",
+    "notFoundYet": "Déjà configuré sur un autre PC ? {{brand}} le cherche dans OneDrive, Google Drive et Dropbox. S’il se trouve dans un autre dossier, ou n’a pas fini de se synchroniser sur ce PC, choisissez son dossier.",
+    "chooseSpaceFolder": "Choisir le dossier…",
+    "chooseOtherSpaceFolder": "Choisir un autre dossier…"
   }
 }
