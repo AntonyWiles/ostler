@@ -5,8 +5,8 @@
   "description": "A local-first project manager for Windows, with AI agents as an optional layer.",
   "author": "Ostler",
   "main": "out/main/main.js",
-  "postinstall": "npm run rebuild:native",
   "scripts": {
+    "postinstall": "npm run rebuild:native",
     "dev": "node scripts/dev.cjs",
     "dev:fresh": "node scripts/dev.cjs --fresh",
     "dev:scratch": "node scripts/dev-scratch.cjs",
@@ -16,8 +16,8 @@
     "build:analyze": "node scripts/build-analyze.cjs",
     "rebuild:native": "electron-rebuild --force --only better-sqlite3",
     "rebuild:test": "node scripts/rebuild-test.cjs && npm rebuild better-sqlite3",
-    "package:dir": "npm run build && electron-builder --dir --publish never",
-    "package:win": "npm run build && electron-builder --win --x64 --publish never",
+    "package:dir": "npm run rebuild:native && npm run build && electron-builder --dir --publish never",
+    "package:win": "npm run rebuild:native && npm run build && electron-builder --win --x64 --publish never",
     "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json && tsc --noEmit -p tsconfig.test.json && tsc --noEmit -p tsconfig.monkey.json",
     "i18n:stamp": "node scripts/check-i18n.cjs --stamp",
     "lint": "node scripts/check-brand.cjs && node scripts/check-workflows.cjs && node scripts/check-design-tokens.cjs && node scripts/check-i18n.cjs && node scripts/generate-shortcuts-doc.cjs --check && node scripts/generate-third-party-notices.cjs --check && eslint .",
@@ -73,6 +73,7 @@
     "productName": "Ostler",
     "asar": true,
     "npmRebuild": true,
+    "afterPack": "scripts/check-packed-sqlite.cjs",
     "directories": {
       "output": "dist/ostler",
       "buildResources": "build"
