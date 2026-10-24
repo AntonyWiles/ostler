@@ -203,7 +203,7 @@
     "ai-agents",
     "desktop-app"
   ],
-  "license": "MIT",
+  "license": "AGPL-3.0-only",
   "type": "commonjs",
   "bugs": {
     "url": "https://github.com/AntonyWiles/ostler/issues"
