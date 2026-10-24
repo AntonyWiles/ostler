@@ -2,11 +2,12 @@ import { expect, type Locator, type Page } from '@playwright/test'
 
 /**
  * Opens a project view by name: its tab, or More views beside the tabs for a
- * view the project doesn't use (yet). A view earns its tab once the project's
- * usage loads, which can be a moment after the project opens, so this tries
- * again until one or the other is there. That can also happen while More
- * views is open, moving its items under the pointer, so it checks the view it
- * asked for is the one that opened (one opened from More joins the tabs).
+ * view the project doesn't use (yet), where ticking it gives it a tab and
+ * opens it (a tab that doesn't fit the row is a plain item there). A view
+ * earns its tab once the project's usage loads, which can be a moment after
+ * the project opens, so this tries again until one or the other is there.
+ * That can also happen while More views is open, moving its items under the
+ * pointer, so it checks the view it asked for is the one that opened.
  */
 export async function openProjectView(page: Page, name: string): Promise<void> {
   const tab = page.getByRole('tab', { name, exact: true })
@@ -15,7 +16,9 @@ export async function openProjectView(page: Page, name: string): Promise<void> {
     else {
       await page.getByRole('button', { name: 'More views' }).click({ timeout: 2000 })
       try {
-        await page.getByRole('menuitem', { name, exact: true }).click({ timeout: 2000 })
+        const plain = page.getByRole('menuitem', { name, exact: true })
+        const unticked = page.getByRole('menuitemcheckbox', { name, exact: true, checked: false })
+        await plain.or(unticked).first().click({ timeout: 2000 })
       } catch (error) {
         await page.keyboard.press('Escape')
         throw error

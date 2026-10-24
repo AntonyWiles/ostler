@@ -162,6 +162,12 @@ function ProjectNotFound() {
 // The dialogs every view shares load the first time they open (P9.1): the
 // AI dialogs, the plan wizard and the agent review screens are big, and most
 // sessions never open them.
+/**
+ * Views More opens without giving them a tab (places you visit, not work in),
+ * though the Tabs checklist can still give them one.
+ */
+const UNPINNED_VIEWS: ReadonlySet<ProjectViewId> = new Set<ProjectViewId>(['archive', 'bin'])
+
 const AgentPlanWizard = lazyNamed(() => import('../planning/AgentPlanWizard'), 'AgentPlanWizard')
 const AINextTasksModal = lazyNamed(() => import('../planning/AINextTasksModal'), 'AINextTasksModal')
 const AiBreakdownDialog = lazyNamed(
@@ -334,18 +340,25 @@ function Workspace({
   // The tab row: the everyday views and the ones this project uses, each with
   // Ctrl+1–9. The rest are one click away in More views (registry.ts).
   const tabs = projectViews(ctx, 'tab')
-  const moreViews = projectViews(ctx, 'more')
   // To triage with nothing in it: still opened by a link, search or the menu bar.
   const openable = openableProjectViews(ctx)
   const current = openable.find((entry) => entry.id === view) ?? tabs[0]
-  const tabRow = projectTabs(ctx, current.id)
+  // Archive or the recycle bin without a tab of its own is only visited: the
+  // tab row stays as it was, with More views underlined in place of a tab.
+  const visiting = UNPINNED_VIEWS.has(current.id) && !tabs.some((tab) => tab.id === current.id)
+  const [lastTabView, setLastTabView] = useState<ProjectViewId | null>(null)
+  useEffect(() => {
+    if (!visiting) setLastTabView(current.id)
+  }, [visiting, current.id])
+  const tabView = visiting ? (lastTabView ?? tabs[0].id) : current.id
+  const tabRow = projectTabs(ctx, tabView)
   // Tabs that don't fit the window's width go at the top of More views,
   // rather than off the end of a row that scrolls.
   const tabBar = useRef<HTMLDivElement>(null)
   const fits = useTabsThatFit(
     tabBar,
     tabRow.map((entry) => entry.id),
-    current.id
+    tabView
   )
   const shownTabs = tabRow.filter((entry) => fits.includes(entry.id))
   const viewItem = (entry: (typeof tabRow)[number]): MenuItem => ({
@@ -356,16 +369,12 @@ function Workspace({
     onSelect: () => setView(entry.id)
   })
   const overflowItems = tabRow.filter((entry) => !fits.includes(entry.id)).map(viewItem)
-  const otherViewItems = moreViews.filter((entry) => entry.id !== current.id).map(viewItem)
-  const viewParts: MenuEntry[] =
-    overflowItems.length > 0 && otherViewItems.length > 0
-      ? [...overflowItems, { type: 'separator' }, ...otherViewItems]
-      : [...overflowItems, ...otherViewItems]
   // The Tabs checklist: every offered view, ticked when it has a tab. Ticking
-  // pins it to the tab row, unticking moves it to More. Saved for this project
-  // only once the project has its own choice, else for all projects.
+  // gives it a tab and opens it, unticking takes its tab away. Saved for this
+  // project only once the project has its own choice, else for all projects.
   // `wasChecked`: whether the view had a tab before this click.
   const setTabChecked = (id: ProjectViewId, wasChecked: boolean) => {
+    if (!wasChecked) setView(id)
     const prefs = effectiveTabPrefs(projectId) ?? { pinned: [], unpinned: [] }
     const pinned = prefs.pinned.filter((pinnedId) => pinnedId !== id)
     const unpinned = prefs.unpinned.filter((unpinnedId) => unpinnedId !== id)
@@ -374,23 +383,34 @@ function Workspace({
     const scope = readProjectTabPrefs(projectId) !== null ? { projectId } : 'global'
     writeTabPrefs(scope, { pinned, unpinned })
   }
+  // Archive and the recycle bin open from More without taking a tab, unless
+  // given one in the checklist, where they come last.
+  const hasTab = (id: ProjectViewId) => tabs.some((tab) => tab.id === id)
+  const placeItems = openable
+    .filter((entry) => UNPINNED_VIEWS.has(entry.id) && !hasTab(entry.id))
+    .map(viewItem)
   const offeredIds = new Set(allProjectViews(ctx).map((entry) => entry.id))
-  const tabChoices = openable
-    .filter((entry) => offeredIds.has(entry.id))
-    .map((entry): MenuItem => {
-      const checked = tabs.some((tab) => tab.id === entry.id)
-      return {
-        label: entry.label,
-        icon: entry.icon,
-        checked,
-        checkKind: 'checkbox',
-        onSelect: () => setTabChecked(entry.id, checked)
-      }
-    })
+  const offered = openable.filter((entry) => offeredIds.has(entry.id))
+  const tabChoices = [
+    ...offered.filter((entry) => !UNPINNED_VIEWS.has(entry.id)),
+    ...offered.filter((entry) => UNPINNED_VIEWS.has(entry.id))
+  ].map((entry): MenuItem => {
+    const checked = tabs.some((tab) => tab.id === entry.id)
+    return {
+      label: entry.label,
+      icon: entry.icon,
+      checked,
+      checkKind: 'checkbox',
+      onSelect: () => setTabChecked(entry.id, checked)
+    }
+  })
   const ownPrefs = readProjectTabPrefs(projectId)
   const moreViewItems: MenuEntry[] = [
-    ...viewParts,
-    ...(viewParts.length > 0 ? [{ type: 'separator' as const }] : []),
+    // Tabs that don't fit the row: still tabs, so opening one leaves it be.
+    ...overflowItems,
+    ...(overflowItems.length > 0 ? [{ type: 'separator' as const }] : []),
+    ...placeItems,
+    ...(placeItems.length > 0 ? [{ type: 'separator' as const }] : []),
     {
       type: 'group',
       label: t('navigation:projectWorkspace.tabsGroup'),
@@ -759,8 +779,10 @@ function Workspace({
                   type="button"
                   className={cx(
                     'ui-tabs__tab ostler-workspace-tabs__more',
-                    overflowItems.length > 0 && 'ostler-workspace-tabs__more--holding'
+                    overflowItems.length > 0 && 'ostler-workspace-tabs__more--holding',
+                    visiting && 'ostler-workspace-tabs__more--current'
                   )}
+                  aria-current={visiting ? 'page' : undefined}
                 >
                   {t('navigation:projectWorkspace.moreViews')}
                   {overflowItems.length > 0 && (

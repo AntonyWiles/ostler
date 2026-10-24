@@ -118,6 +118,29 @@
   box-shadow: inset var(--border-width) 0 0 var(--color-border);
 }
 
+/* A view opened from More without a tab (Archive, say): More is underlined
+   as the selected tab would be. */
+.ostler-workspace-tabs__more--current {
+  color: var(--color-text);
+}
+
+.ostler-workspace-tabs__more--current::after {
+  position: absolute;
+  right: var(--space-200);
+  bottom: 0;
+  left: var(--space-200);
+  height: var(--space-050);
+  background: var(--color-accent);
+  border-radius: var(--radius-full);
+  content: '';
+}
+
+@media (forced-colors: active) {
+  .ostler-workspace-tabs__more--current::after {
+    background: Highlight;
+  }
+}
+
 .ostler-workspace-view {
   display: flex;
   flex: 1 1 auto;
