@@ -6,7 +6,13 @@
  *     people read (`title`, `aria-label`, `placeholder` and the like), outside
  *     the allowlist below: those strings belong in the English resources;
  *   - another language has a key English does not, or drops a `{{value}}`
- *     its English has (a translation that would show the wrong thing).
+ *     its English has (a translation that would show the wrong thing);
+ *   - another language leaves out an English key, or a plural form its own
+ *     plural rules need (the app would show that string in English);
+ *   - an English string changed after it was translated: the lock file,
+ *     src/shared/locales/translated.lock.json, holds a hash of the English
+ *     each key was translated from. After updating every language, run
+ *     `npm run i18n:stamp` (this script with --stamp) to record the new English.
  * It warns, without failing, about English keys nothing uses.
  *
  * Keys are found as `t('ns:key')`, `t("ns:key")`, `i18nKey="ns:key"` and
@@ -14,6 +20,7 @@
  * t(`navigation:shortcuts.${id}`), counts every key under its static prefix
  * as used, and the prefix must exist.
  */
+const crypto = require('node:crypto')
 const fs = require('node:fs')
 const path = require('node:path')
 const ts = require('typescript')
@@ -21,6 +28,7 @@ const ts = require('typescript')
 const projectRoot = path.resolve(__dirname, '..')
 const LOCALES = path.join(projectRoot, 'src', 'shared', 'locales')
 const SOURCE_LANGUAGE = 'en'
+const LOCK_FILE = path.join(LOCALES, 'translated.lock.json')
 const DEFAULT_NAMESPACE = 'common'
 // scripts/: the user guide's shortcuts page is written from strings (generate-shortcuts-doc.cjs).
 const CODE_ROOTS = ['src', 'electron', 'scripts']
@@ -302,7 +310,115 @@ function placeholders(text) {
   return new Set([...text.matchAll(/\{\{\s*([\w.]+)[^}]*\}\}/g)].map((match) => match[1]))
 }
 
-function check({ root = projectRoot, locales = LOCALES } = {}) {
+/** A short hash of an English string, as the lock file keeps it. */
+function sourceHash(text) {
+  return crypto.createHash('sha256').update(text).digest('hex').slice(0, 10)
+}
+
+/**
+ * The keys a language needs for every English key: each key itself, except
+ * that a plural group (`key_one`, `key_other`) needs the forms of the
+ * language's own plural rules, ordinal ones for `key_ordinal_…`.
+ * Returns `englishKey → [keys the language must have]`.
+ */
+function requiredKeys(english, language) {
+  const cardinal = new Intl.PluralRules(language).resolvedOptions().pluralCategories
+  const ordinal = new Intl.PluralRules(language, { type: 'ordinal' }).resolvedOptions()
+    .pluralCategories
+  const out = new Map()
+  for (const key of english.keys()) {
+    if (key.endsWith('_comment')) continue
+    const base = key.replace(PLURAL_SUFFIX, '')
+    if (base !== key && english.has(`${base}_other`)) {
+      // The whole group is asked for once, at its `_other` form.
+      if (!key.endsWith('_other')) continue
+      const forms = base.endsWith('_ordinal') ? ordinal : cardinal
+      out.set(
+        key,
+        forms.map((form) => `${base}_${form}`)
+      )
+    } else {
+      out.set(key, [key])
+    }
+  }
+  return out
+}
+
+/** The plural group's English keys for `key`, or just `key`. */
+function groupOf(english, key) {
+  const base = key.replace(PLURAL_SUFFIX, '')
+  if (base === key || !english.has(`${base}_other`)) return [key]
+  return [...english.keys()].filter(
+    (k) => k.replace(PLURAL_SUFFIX, '') === base && k !== `${base}_comment`
+  )
+}
+
+/** The lock file: `ns:key → hash of the English it was translated from`. */
+function readLock(file = LOCK_FILE) {
+  if (!fs.existsSync(file)) return new Map()
+  return new Map(Object.entries(JSON.parse(fs.readFileSync(file, 'utf8'))))
+}
+
+/**
+ * The lock for the strings as they are: every English key that every other
+ * language has translated, with the hash of its English. A key some language
+ * still lacks is left out, so it is recorded once it is translated.
+ */
+function stampedLock(languages) {
+  const english = languages.get(SOURCE_LANGUAGE) ?? new Map()
+  const others = [...languages].filter(([language]) => language !== SOURCE_LANGUAGE)
+  // With English alone there is nothing translated to keep in step.
+  if (others.length === 0) return {}
+  const translated = new Set(english.keys())
+  for (const [language, strings] of others) {
+    for (const [key, needed] of requiredKeys(english, language)) {
+      if (needed.some((k) => !strings.has(k))) {
+        for (const k of groupOf(english, key)) translated.delete(k)
+      }
+    }
+  }
+  const lock = {}
+  for (const key of [...english.keys()].sort()) {
+    if (!key.endsWith('_comment') && translated.has(key)) lock[key] = sourceHash(english.get(key))
+  }
+  return lock
+}
+
+/** Translation errors: keys a language leaves out, and English changed since. */
+function translationProblems(languages, lock) {
+  const errors = []
+  const english = languages.get(SOURCE_LANGUAGE) ?? new Map()
+  const missing = new Map()
+  for (const [language, strings] of languages) {
+    if (language === SOURCE_LANGUAGE) continue
+    for (const [, needed] of requiredKeys(english, language)) {
+      for (const key of needed) {
+        if (strings.has(key)) continue
+        if (!missing.has(key)) missing.set(key, [])
+        missing.get(key).push(language)
+      }
+    }
+  }
+  for (const [key, list] of missing) errors.push(`${list.join(', ')}: ${key} is not translated`)
+  const stamped = stampedLock(languages)
+  for (const [key, hash] of Object.entries(stamped)) {
+    const was = lock.get(key)
+    if (was === undefined) {
+      errors.push(`en: ${key} is translated but not in the lock; run npm run i18n:stamp`)
+    } else if (was !== hash) {
+      errors.push(
+        `en: ${key} changed after it was translated; update every language, then run npm run i18n:stamp`
+      )
+    }
+  }
+  return errors
+}
+
+function check({
+  root = projectRoot,
+  locales = LOCALES,
+  lockFile = path.join(locales, 'translated.lock.json')
+} = {}) {
   const errors = []
   const warnings = []
   const languages = loadLocales(locales)
@@ -395,10 +511,23 @@ function check({ root = projectRoot, locales = LOCALES } = {}) {
       }
     }
   }
+  errors.push(...translationProblems(languages, readLock(lockFile)))
   return { errors, warnings }
 }
 
 function main(argv) {
+  if (argv.includes('--stamp')) {
+    const lock = stampedLock(loadLocales())
+    fs.writeFileSync(
+      LOCK_FILE,
+      `${JSON.stringify(lock, null, 2)}
+`
+    )
+    process.stdout
+      .write(`check-i18n: recorded the English of ${Object.keys(lock).length} translated key(s).
+`)
+    return 0
+  }
   const { errors, warnings } = check()
   const verbose = argv.includes('--warnings')
   if (warnings.length > 0) {
@@ -411,13 +540,24 @@ function main(argv) {
   if (errors.length > 0) {
     for (const error of errors) process.stderr.write(`${error}\n`)
     process.stderr.write(
-      `\ncheck-i18n: ${errors.length} problem(s). Move user-facing text into src/shared/locales/en/ (docs/translating.md).\n`
+      `\ncheck-i18n: ${errors.length} problem(s). Move user-facing text into src/shared/locales/en/, and translate new or changed English into every language (docs/translating.md).\n`
     )
     return 1
   }
   return 0
 }
 
-module.exports = { checkRendererSource, keysInSource, check, jsxText, ALLOWLIST, TEXT_PROPS }
+module.exports = {
+  checkRendererSource,
+  keysInSource,
+  check,
+  jsxText,
+  requiredKeys,
+  stampedLock,
+  translationProblems,
+  sourceHash,
+  ALLOWLIST,
+  TEXT_PROPS
+}
 
 if (require.main === module) process.exitCode = main(process.argv.slice(2))

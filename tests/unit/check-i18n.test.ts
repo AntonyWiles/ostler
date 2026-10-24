@@ -2,7 +2,13 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'fs'
 import { tmpdir } from 'os'
 import { join } from 'path'
-import { check, checkRendererSource, jsxText, keysInSource } from '../../scripts/check-i18n.cjs'
+import {
+  check,
+  checkRendererSource,
+  jsxText,
+  keysInSource,
+  sourceHash
+} from '../../scripts/check-i18n.cjs'
 
 describe('check-i18n (P11.1)', () => {
   describe('raw text in the renderer', () => {
@@ -122,12 +128,68 @@ describe('check-i18n (P11.1)', () => {
         'src/shared/locales/de/common.json': JSON.stringify({
           a: { hello: 'Hallo', extra: 'Extra' }
         }),
+        'src/shared/locales/translated.lock.json': JSON.stringify({
+          'common:a.hello': sourceHash('Hello {{name}}')
+        }),
         'src/renderer/A.tsx': "t('common:a.hello', { name })\n"
       })
       expect(run(root).errors).toEqual([
         'de: common:a.hello leaves out {{name}}',
         'de: common:a.extra is not in English'
       ])
+    })
+
+    it('fails on an English key or plural form a language leaves out', () => {
+      const root = tree({
+        'src/shared/locales/en/common.json': JSON.stringify({
+          a: {
+            done: 'Done',
+            added: 'Added',
+            item_one: '{{count}} item',
+            item_other: '{{count}} items'
+          }
+        }),
+        'src/shared/locales/de/common.json': JSON.stringify({
+          a: { done: 'Fertig', item_one: '{{count}} Element', item_other: '{{count}} Elemente' }
+        }),
+        // French plurals have a `many` form ("1 000 000 d'éléments").
+        'src/shared/locales/fr/common.json': JSON.stringify({
+          a: {
+            done: 'Terminé',
+            added: 'Ajouté',
+            item_one: '{{count}} élément',
+            item_other: '{{count}} éléments'
+          }
+        }),
+        'src/shared/locales/translated.lock.json': JSON.stringify({
+          'common:a.done': sourceHash('Done')
+        }),
+        'src/renderer/A.tsx':
+          "t('common:a.done'); t('common:a.added'); t('common:a.item', { count })\n"
+      })
+      expect(run(root).errors).toEqual([
+        'de: common:a.added is not translated',
+        'fr: common:a.item_many is not translated'
+      ])
+    })
+
+    it('fails when English changed after it was translated, until it is stamped', () => {
+      const root = tree({
+        'src/shared/locales/en/common.json': JSON.stringify({ a: { save: 'Save changes' } }),
+        'src/shared/locales/de/common.json': JSON.stringify({ a: { save: 'Speichern' } }),
+        'src/shared/locales/translated.lock.json': JSON.stringify({
+          'common:a.save': sourceHash('Save')
+        }),
+        'src/renderer/A.tsx': "t('common:a.save')\n"
+      })
+      expect(run(root).errors).toEqual([
+        'en: common:a.save changed after it was translated; update every language, then run npm run i18n:stamp'
+      ])
+      writeFileSync(
+        join(root, 'src/shared/locales/translated.lock.json'),
+        JSON.stringify({ 'common:a.save': sourceHash('Save changes') })
+      )
+      expect(run(root).errors).toEqual([])
     })
 
     it('fails on a string that types out the product name', () => {

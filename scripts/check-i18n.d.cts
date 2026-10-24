@@ -9,7 +9,14 @@ export function keysInSource(
   source: string,
   file?: string
 ): { exact: Set<string>; prefixes: Set<string> }
-export function check(options?: { root?: string; locales?: string }): {
+export function sourceHash(text: string): string
+export function requiredKeys(english: Map<string, string>, language: string): Map<string, string[]>
+export function stampedLock(languages: Map<string, Map<string, string>>): Record<string, string>
+export function translationProblems(
+  languages: Map<string, Map<string, string>>,
+  lock: Map<string, string>
+): string[]
+export function check(options?: { root?: string; locales?: string; lockFile?: string }): {
   errors: string[]
   warnings: string[]
 }
