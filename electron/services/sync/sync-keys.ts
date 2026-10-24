@@ -20,12 +20,35 @@
  * project keys are stored sealed with `sealSecret`; they are never logged and
  * never sent to the renderer.
  */
-import { createPrivateKey, createPublicKey, generateKeyPairSync, sign, verify } from 'node:crypto'
+import {
+  createHash,
+  createPrivateKey,
+  createPublicKey,
+  generateKeyPairSync,
+  sign,
+  verify
+} from 'node:crypto'
 import type Database from 'better-sqlite3'
 import { openSecret, sealSecret } from '../../safe-storage'
 import { newIdentityKeys, type IdentityKeys } from './change-file'
 
 const PROJECT_KEY_BYTES = 32
+
+/**
+ * A device's id: the first 32 hex digits of SHA-256 of its identity public key. Pairing names a
+ * device's files with it, and the mirrors mark the device that runs them with it.
+ */
+export function deviceIdOf(identityPublicKey: string): string {
+  return createHash('sha256')
+    .update(Buffer.from(identityPublicKey, 'base64'))
+    .digest('hex')
+    .slice(0, 32)
+}
+
+/** This PC's device id (`deviceIdOf` its identity key). */
+export function thisDeviceId(db: Database.Database): string {
+  return deviceIdOf(identityKeys(db).publicKey)
+}
 
 /** This PC's identity key pair; made and stored sealed on the first call. */
 export function identityKeys(db: Database.Database): IdentityKeys {

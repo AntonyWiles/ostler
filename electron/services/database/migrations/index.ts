@@ -79,6 +79,7 @@ import { pendingActor } from './0072-pending-actor'
 import { roles } from './0073-roles'
 import { myRole } from './0074-my-role'
 import { personalShare } from './0075-personal-share'
+import { settingsFollowYou } from './0076-settings-follow-you'
 
 export type { Migration } from './types'
 export { backupTimestamp } from '../backup-timestamp'
@@ -159,7 +160,8 @@ export const MIGRATIONS: readonly Migration[] = [
   pendingActor,
   roles,
   myRole,
-  personalShare
+  personalShare,
+  settingsFollowYou
 ]
 
 /** The schema version this build writes. */

@@ -20,6 +20,9 @@ import { Refusal } from '@shared/refusal'
 import { t } from '@shared/i18n'
 import type { ConnectedAccountsService } from './connected-accounts-service'
 import { AccountCallError } from './account-fetch'
+import { mirrorTargetHere } from './mirror-device'
+import { thisDeviceId } from '../sync/sync-keys'
+import { attachSyncCapture } from '../sync/capture'
 import { davSend, vEvent } from './account-calendars'
 
 /** The mark every copied event carries. */
@@ -48,6 +51,8 @@ interface TargetRow {
   synced_at: number | null
   failed_at: number | null
   failure: string | null
+  /** The device that runs the write-back (mirror-device.ts). */
+  device_id: string | null
 }
 
 interface EventRow {
@@ -76,6 +81,8 @@ export class TimeBlockMirror {
   ) {
     this.db = new Database(dbPath)
     this.db.pragma('journal_mode = WAL')
+    // The target rows sync to the other devices (settings follow the person, D18): their writes are captured here.
+    attachSyncCapture(this.db)
     this.now = deps.now ?? Date.now
   }
 
@@ -113,10 +120,10 @@ export class TimeBlockMirror {
       this.db.prepare('DELETE FROM calendar_write_target').run()
       this.db
         .prepare(
-          `INSERT INTO calendar_write_target (id, account_id, remote_calendar, name)
-           VALUES (1, ?, ?, ?)`
+          `INSERT INTO calendar_write_target (id, account_id, remote_calendar, name, device_id)
+           VALUES (1, ?, ?, ?, ?)`
         )
-        .run(account.id, input.remoteId, name.slice(0, 200))
+        .run(account.id, input.remoteId, name.slice(0, 200), thisDeviceId(this.db))
     })
     this.deps.changed?.()
     this.schedule(0)
@@ -370,11 +377,12 @@ export class TimeBlockMirror {
     this.db.prepare('DELETE FROM time_block_events').run()
   }
 
+  /** The target, when this device runs it (see mirror-device.ts); other devices see it and skip it. */
   private row(): TargetRow | null {
-    return (
+    const row =
       (this.db.prepare('SELECT * FROM calendar_write_target WHERE id = 1').get() as
         TargetRow | undefined) ?? null
-    )
+    return mirrorTargetHere(this.db, 'calendar_write_target', row)
   }
 
   private enqueue<T>(work: () => Promise<T>): Promise<T> {

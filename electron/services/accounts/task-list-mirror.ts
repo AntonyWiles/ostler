@@ -17,6 +17,9 @@ import { Refusal } from '@shared/refusal'
 import { t } from '@shared/i18n'
 import type { ConnectedAccountsService } from './connected-accounts-service'
 import { AccountCallError } from './account-fetch'
+import { mirrorTargetHere } from './mirror-device'
+import { thisDeviceId } from '../sync/sync-keys'
+import { attachSyncCapture } from '../sync/capture'
 
 const DEBOUNCE_MS = 10_000
 const POLL_MS = 15 * 60_000
@@ -42,6 +45,8 @@ interface TargetRow {
   synced_at: number | null
   failed_at: number | null
   failure: string | null
+  /** The device that runs the write-back (mirror-device.ts). */
+  device_id: string | null
 }
 
 interface ItemRow {
@@ -111,6 +116,8 @@ export class TaskListMirror {
   ) {
     this.db = new Database(dbPath)
     this.db.pragma('journal_mode = WAL')
+    // The target rows sync to the other devices (settings follow the person, D18): their writes are captured here.
+    attachSyncCapture(this.db)
     this.now = deps.now ?? Date.now
   }
 
@@ -155,9 +162,9 @@ export class TaskListMirror {
       this.db.prepare('DELETE FROM task_list_target').run()
       this.db
         .prepare(
-          'INSERT INTO task_list_target (id, account_id, remote_list, name) VALUES (1, ?, ?, ?)'
+          'INSERT INTO task_list_target (id, account_id, remote_list, name, device_id) VALUES (1, ?, ?, ?, ?)'
         )
-        .run(account.id, input.remoteId, name.slice(0, 200))
+        .run(account.id, input.remoteId, name.slice(0, 200), thisDeviceId(this.db))
     })
     this.deps.changed?.()
     this.schedule(0)
@@ -441,11 +448,12 @@ export class TaskListMirror {
     )
   }
 
+  /** The target, when this device runs it (see mirror-device.ts); other devices see it and skip it. */
   private row(): TargetRow | null {
-    return (
+    const row =
       (this.db.prepare('SELECT * FROM task_list_target WHERE id = 1').get() as
         TargetRow | undefined) ?? null
-    )
+    return mirrorTargetHere(this.db, 'task_list_target', row)
   }
 
   private enqueue<T>(work: () => Promise<T>): Promise<T> {

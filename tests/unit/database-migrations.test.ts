@@ -96,6 +96,7 @@ const EXPECTED_TABLES = [
   'sync_role_files',
   'sync_roles',
   'sync_server',
+  'sync_settings',
   'sync_shares',
   'task_commit_links',
   'task_contacts',
@@ -1404,6 +1405,7 @@ describe('migrateOstlerDatabase', () => {
         { name: 'sync_role_files' },
         { name: 'sync_roles' },
         { name: 'sync_server' },
+        { name: 'sync_settings' },
         { name: 'sync_shares' }
       ])
       const indexes = db
@@ -1644,6 +1646,43 @@ describe('migrateOstlerDatabase', () => {
       ).toThrow(/CHECK constraint failed/)
       share.run('~personal', 's-personal')
       expect(() => share.run('~personal-2', 's-personal-2')).toThrow(/UNIQUE constraint failed/)
+    } finally {
+      db.close()
+    }
+  })
+
+  it('adds the per-setting record of settings sync and the device that runs each write-back mirror (people and devices, D3, D18)', async () => {
+    await migrate(MIGRATIONS.filter((migration) => migration.version <= 75))
+    const before = new Database(dbPath)
+    try {
+      before.exec(`
+        INSERT INTO calendar_write_target (id, account_id, remote_calendar, name)
+        VALUES (1, 'acc-1', 'cal-1', 'Work');
+      `)
+    } finally {
+      before.close()
+    }
+
+    const result = await migrate()
+
+    expect(result.from).toBe(75)
+    const db = new Database(dbPath)
+    try {
+      // A row from before the migration has no device yet; the mirror claims it on its first read.
+      expect(db.prepare('SELECT device_id FROM calendar_write_target').get()).toEqual({
+        device_id: null
+      })
+      db.prepare('UPDATE task_list_target SET device_id = ?').run('dev-a')
+      db.prepare(
+        "INSERT INTO sync_settings (share_id, setting, stamp, hash) VALUES ('s-personal', 'ui', 'st', 'h')"
+      ).run()
+      expect(() =>
+        db
+          .prepare(
+            "INSERT INTO sync_settings (share_id, setting, stamp, hash) VALUES ('s-personal', 'ui', 'st2', 'h2')"
+          )
+          .run()
+      ).toThrow(/UNIQUE constraint failed/)
     } finally {
       db.close()
     }

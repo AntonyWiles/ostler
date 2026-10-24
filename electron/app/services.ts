@@ -659,6 +659,8 @@ function notifyConfigChanged(): void {
   applyLanguageSetting(configStore.get().ui.language)
   desktopHooks?.configChanged()
   updateService?.settingsChanged()
+  // The personal settings go to this person's other devices a few seconds later (settings-sync.ts).
+  syncService?.settingsChanged()
 }
 
 let lastReminderSettings = ''
@@ -2104,6 +2106,8 @@ export async function createAppServices(dir: string): Promise<AppServices> {
       }
       notifyHomeChanged()
     },
+    // The settings that follow the person: applied through the config store, which saves them.
+    settings: configStore,
     // A new device asked to join this person's personal space (D16): the code is checked on both.
     onPairingRequest: ({ deviceName, code }) =>
       notificationService?.notify(

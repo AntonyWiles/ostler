@@ -1114,6 +1114,14 @@ export class ConfigStore {
   }
 
   /**
+   * What the person set, without the organisation's overlay `get` adds. Settings sync reads this,
+   * so that a policy's switch is never sent to another device as the person's own choice.
+   */
+  public getOwn(): OstlerConfig {
+    return this.config
+  }
+
+  /**
    * The organisation's switches (integrations phase 7): AI or agents off,
    * whatever Settings says. Laid over what `get` returns, never saved, so
    * the person's own choice comes back if the policy goes.

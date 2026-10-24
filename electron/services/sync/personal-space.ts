@@ -49,6 +49,7 @@ import { PERSONAL_PROJECT_ID } from './synced-tables'
 import {
   boxKeys,
   certifyDevice,
+  deviceIdOf,
   identityKeys,
   keyGenerationOf,
   personKeys,
@@ -244,12 +245,7 @@ export function pairingCode(devicePublicKey: string, personPublicKey: string): s
 }
 
 /** The `<id>` of a device's files: the first 32 hex digits of SHA-256 of its identity public key. */
-export function pairingDeviceId(devicePublicKey: string): string {
-  return createHash('sha256')
-    .update(Buffer.from(devicePublicKey, 'base64'))
-    .digest('hex')
-    .slice(0, 32)
-}
+export const pairingDeviceId = deviceIdOf
 
 /**
  * Asks to join the personal share from the space in `spaceFolder` (B's side). Writes the

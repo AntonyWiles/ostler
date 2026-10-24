@@ -47,6 +47,7 @@ import { assertOwner, myRoleOf, refreshRoles, roleOf, writeRoleChange } from './
 import { latestSnapshot, writeSnapshot } from './snapshots'
 import { identityKeys, keyGenerationOf, projectKeyFor, projectKeyring } from './sync-keys'
 import { pullChanges, pushChanges, type AssignedToMe } from './sync-runner'
+import { pullSettings, pushSettings, type SettingsStore } from './settings-sync'
 import { PERSONAL_PROJECT_ID } from './synced-tables'
 import {
   allowDevice,
@@ -70,6 +71,8 @@ const SNAPSHOT_EVERY_CHANGES = 500
 const SNAPSHOT_EVERY_MS = 24 * 60 * 60 * 1000
 /** A pull at least this often, even when the folder sends no events. */
 const PULL_EVERY_MS = 60_000
+/** A setting changed here goes to the other devices this long after the last change (settings follow the person). */
+const SETTINGS_PUSH_DELAY_MS = 5_000
 
 export interface SyncServiceOptions {
   databasePath: string
@@ -86,6 +89,8 @@ export interface SyncServiceOptions {
   onAssigned?(event: AssignedToMe): void
   /** A device asked to join this PC's personal share: the notice says its name and code. */
   onPairingRequest?(request: PendingRequest): void
+  /** The settings that follow the person (settings-sync.ts): the config store. */
+  settings?: SettingsStore
   /** The name this PC's member shows to the others. */
   memberName?(): string
   /** This PC's Me person, sent with its member file; null when there is none. */
@@ -123,6 +128,8 @@ interface Running {
   removed: boolean
   /** The personal share: no records, library files or project notices. */
   personal: boolean
+  /** The personal share's settings are sent only after its first pull, so a new device never sends its defaults over the person's settings. */
+  settingsPulled: boolean
 }
 
 export class SyncService {
@@ -131,6 +138,7 @@ export class SyncService {
   private pushTimer: ReturnType<typeof setInterval> | null = null
   private pullTimer: ReturnType<typeof setInterval> | null = null
   private stopPairingWatch: () => void = () => undefined
+  private settingsTimer: ReturnType<typeof setTimeout> | null = null
   /** Pairing requests already announced, by device id, so each is announced once. */
   private readonly announcedRequests = new Set<string>()
   private stopped = false
@@ -163,6 +171,7 @@ export class SyncService {
     this.stopped = true
     if (this.pushTimer) clearInterval(this.pushTimer)
     if (this.pullTimer) clearInterval(this.pullTimer)
+    if (this.settingsTimer) clearTimeout(this.settingsTimer)
     this.stopPairingWatch()
     const pending = [...this.running.values()].map((running) => {
       running.stopWatch()
@@ -439,6 +448,20 @@ export class SyncService {
     if (failure) throw failure
   }
 
+  /**
+   * A setting changed on this PC: the personal share sends it to the other devices a few seconds
+   * after the last change. Nothing is sent when the setting is the same as the one already sent.
+   */
+  settingsChanged(): void {
+    const running = this.running.get(PERSONAL_PROJECT_ID)
+    if (!running || this.stopped) return
+    if (this.settingsTimer) clearTimeout(this.settingsTimer)
+    this.settingsTimer = setTimeout(() => {
+      this.settingsTimer = null
+      void this.enqueue(running, () => this.pushStep(running))
+    }, SETTINGS_PUSH_DELAY_MS)
+  }
+
   /** Starts the personal share, once this PC has one (after creating or pairing). */
   openPersonal(): void {
     const share = this.shareRow(PERSONAL_PROJECT_ID)
@@ -489,7 +512,8 @@ export class SyncService {
       pushedSinceSnapshot: 0,
       lastSnapshotAt: 0,
       removed: false,
-      personal: share.kind === 'personal'
+      personal: share.kind === 'personal',
+      settingsPulled: false
     }
     this.running.set(share.project_id, running)
     try {
@@ -545,6 +569,8 @@ export class SyncService {
         keys,
         this.options.projectSettings(running.projectId)
       )
+    } else if (this.options.settings && running.settingsPulled) {
+      await pushSettings(this.db, running.transport, keys, this.options.settings.getOwn())
     }
     let pushed = 0
     for (;;) {
@@ -607,6 +633,17 @@ export class SyncService {
     if (running.personal) {
       // A revoked device's member is removed here too, whichever PC wrote the revocation.
       await applyRevocations(this.db, path.dirname(running.folder))
+      if (this.options.settings) {
+        const settings = await pullSettings(this.db, running.transport, keys, this.options.settings)
+        for (const problem of settings.problems) {
+          this.options.logError('A shared setting could not be read:', problem.reason)
+        }
+        if (!running.settingsPulled) {
+          // This PC's own settings go out after the first read, once the others' are in.
+          running.settingsPulled = true
+          void this.enqueue(running, () => this.pushStep(running))
+        }
+      }
       const pulled = await pullChanges(this.db, running.transport, running.projectId, keys)
       const problems: ShareProblem[] = [
         ...keyChanges.problems.map((problem) => ({ kind: 'key' as const, reason: problem.reason })),
