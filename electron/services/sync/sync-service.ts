@@ -48,7 +48,14 @@ import {
 } from './sharing'
 import { type SnapshotProject } from './snapshot-file'
 import { refreshKeys, removeMember, RemoveMemberError } from './rotation'
-import { assertOwner, myRoleOf, refreshRoles, roleOf, writeRoleChange } from './roles'
+import {
+  assertOwner,
+  ensureRoleFiles,
+  myRoleOf,
+  refreshRoles,
+  roleOf,
+  writeRoleChange
+} from './roles'
 import { latestSnapshot, writeSnapshot } from './snapshots'
 import { identityKeys, keyGenerationOf, projectKeyFor, projectKeyring } from './sync-keys'
 import { pullChanges, pushChanges, type AssignedToMe } from './sync-runner'
@@ -871,6 +878,8 @@ export class SyncService {
     }
     // Roles after members (they name the signers) and before changes (they decide what a change may do).
     const roles = await refreshRoles(this.db, running.transport, running.shareId, keys.projectKey)
+    // A share from before roles: the first Owner to pull writes its role files (roles.ts).
+    await ensureRoleFiles(this.db, running.transport, running.projectId)
     const records = await pullRecords(this.db, running.transport, running.projectId, keys)
     if (records.project) this.options.applyProjectSettings?.(running.projectId, records.project)
     if (records.people > 0) retryWaiting(this.db, running.shareId)

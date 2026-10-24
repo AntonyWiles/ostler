@@ -23,7 +23,16 @@
  * has no proof, gives Viewer; so does a new person with no grant.
  *
  * `refreshRoles` runs after the member files and before the change files
- * (sync-service.ts), so the signers and people it names are already known.
+ * (sync-service.ts), so the signers and people it names are already known. A
+ * file refused because its signer or person is not known yet, or its signer is
+ * not an Owner yet, is read again on the next pull.
+ *
+ * A share from before roles has no role files. The first Owner PC that pulls
+ * after upgrading writes them (`ensureRoleFiles`): its own founder file and one
+ * for each other Owner, so a new joiner learns who the Owners are. A PC that
+ * knows no Owner of a share (one that joined from an invite with no `founder`)
+ * takes the first founder file, one whose signer names itself with no role
+ * before, as the founder: trust on first use.
  */
 import { createHash, createPrivateKey, createPublicKey, hkdfSync, sign, verify } from 'node:crypto'
 import type Database from 'better-sqlite3'
@@ -130,6 +139,8 @@ interface MemberRow {
 /** What one role change file did, for the row kept in `sync_role_files`. */
 interface RoleRecord extends Partial<RolePayload> {
   reason: string | null
+  /** Refused only for now: read the file again on the next pull. */
+  retry?: boolean
 }
 
 /**
@@ -226,6 +237,45 @@ export async function recordFounder(
     previousRole: null,
     cutoffs: {}
   })
+}
+
+/**
+ * Writes the role files a share from before roles lacks, so people who join it
+ * later see its Owners (D6). Does nothing unless this PC's person is an Owner and
+ * the folder has no role files: this person's founder file first, then one for
+ * each other current Owner.
+ */
+export async function ensureRoleFiles(
+  db: Database.Database,
+  transport: SyncTransport,
+  projectId: string
+): Promise<void> {
+  const share = shareRowOf(db, projectId)
+  if (!share || !isOwnerHere(db, projectId)) return
+  if ((await transport.list('roles')).some((path) => ROLE_FILE_PATTERN.test(path))) return
+  const me = personKeys(db).publicKey
+  await writeRoleFile(db, transport, projectId, share, {
+    person: me,
+    role: 'owner',
+    previousRole: null,
+    cutoffs: {}
+  })
+  const owners = db
+    .prepare(
+      `SELECT r.person_public_key AS person FROM sync_roles AS r
+       WHERE r.share_id = @shareId AND r.role = 'owner' AND r.person_public_key != @me
+       ORDER BY r.person_public_key`
+    )
+    .all({ shareId: share.share_id, me }) as { person: string }[]
+  for (const { person } of owners) {
+    if (!isCurrentPerson(db, share.share_id, person)) continue
+    await writeRoleFile(db, transport, projectId, share, {
+      person,
+      role: 'owner',
+      previousRole: 'owner',
+      cutoffs: {}
+    })
+  }
 }
 
 /**
@@ -487,6 +537,8 @@ export async function refreshRoles(
         )
     const record = db.transaction(() => {
       const outcome = acceptRoleFile(db, shareId, stamp, opened.header, opened.payload, fileSigner)
+      // Not known yet, or not an Owner yet: read it again once the members or roles have arrived.
+      if (outcome.retry) return outcome
       db.prepare(
         `INSERT INTO sync_role_files (share_id, path, stamp, person_public_key, role, previous_role, cutoffs, applied)
          VALUES (@shareId, @path, @stamp, @person, @role, @previousRole, @cutoffs, @applied)`
@@ -547,11 +599,26 @@ function acceptRoleFile(
       : fileSigner
         ? { person: fileSigner, public_key: header.publicKey }
         : null
-  if (!signer) return refuse('not-a-member')
-  if (!isOwner(db, shareId, signer.person)) return refuse('not-an-owner')
+  // A signer this PC has never recorded may still arrive; a removed one never comes back.
+  if (!signer) {
+    return { reason: 'not-a-member', retry: !memberRecorded(db, shareId, header.memberId) }
+  }
   const change = parseRolePayload(payload)
+  // A PC that knows no Owner takes the first founder file it reads: one whose signer
+  // names itself with no role before (trust on first use; an invite with no founder).
+  const founder =
+    change !== null &&
+    change.previousRole === null &&
+    change.role === 'owner' &&
+    change.person === signer.person &&
+    !hasOwner(db, shareId)
+  if (!founder && !isOwner(db, shareId, signer.person)) {
+    return { reason: 'not-an-owner', retry: true }
+  }
   if (!change) return refuse('bad-role')
-  if (!isCurrentPerson(db, shareId, change.person)) return refuse('not-a-member')
+  if (!isCurrentPerson(db, shareId, change.person)) {
+    return { reason: 'not-a-member', retry: !personRecorded(db, shareId, change.person) }
+  }
   if (
     isOwner(db, shareId, change.person) &&
     change.role !== 'owner' &&
@@ -679,6 +746,15 @@ async function highestOwnSequence(transport: SyncTransport, deviceId: string): P
   return highest
 }
 
+/** Whether any Owner is recorded for the share. */
+function hasOwner(db: Database.Database, shareId: string): boolean {
+  return (
+    db
+      .prepare("SELECT 1 FROM sync_roles WHERE share_id = @shareId AND role = 'owner' LIMIT 1")
+      .get({ shareId }) !== undefined
+  )
+}
+
 /** How many Owners the share has among its current members. */
 function ownerCount(db: Database.Database, shareId: string): number {
   return (
@@ -714,6 +790,18 @@ function memberRecorded(db: Database.Database, shareId: string, memberId: string
     db
       .prepare('SELECT 1 FROM sync_members WHERE share_id = @shareId AND member_id = @memberId')
       .get({ shareId, memberId }) !== undefined
+  )
+}
+
+/** Whether this PC has recorded any member of the person, removed or not. */
+function personRecorded(db: Database.Database, shareId: string, personKey: string): boolean {
+  return (
+    db
+      .prepare(
+        `SELECT 1 FROM sync_members
+         WHERE share_id = @shareId AND COALESCE(person_public_key, public_key) = @personKey`
+      )
+      .get({ shareId, personKey }) !== undefined
   )
 }
 

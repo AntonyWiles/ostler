@@ -20,6 +20,8 @@ import {
 import {
   assertOwner,
   assignGrantedRole,
+  ensureRoleFiles,
+  myRoleOf,
   refreshRoles,
   roleAtSequence,
   roleOf,
@@ -109,13 +111,30 @@ describe('roles in a shared project (people and devices, D1, D6 to D8)', () => {
     })
 
   /** What a pull does: key changes, members, roles, then changes. */
-  const pull = async (db: Database.Database) => {
-    await refreshKeys(db, transport(), PROJECT)
+  const pull = async (db: Database.Database, through: FolderTransport = transport()) => {
+    await refreshKeys(db, through, PROJECT)
     const keyring = projectKeyring(db, PROJECT)
-    await refreshMembers(db, transport(), shareId, keyring)
-    const roles = await refreshRoles(db, transport(), shareId, keyring)
-    const changes = await pullChanges(db, transport(), PROJECT, { projectKey: keyring })
+    await refreshMembers(db, through, shareId, keyring)
+    const roles = await refreshRoles(db, through, shareId, keyring)
+    const changes = await pullChanges(db, through, PROJECT, { projectKey: keyring })
     return { roles, changes }
+  }
+
+  /** Makes the share look as it did before roles: no role files, everyone an Owner (migration 0073). */
+  const makePreRoles = () => {
+    fs.rmSync(path.join(folder, 'roles'), { recursive: true, force: true })
+    const people = [dbA, dbB, dbC].map(personOf)
+    for (const db of [dbA, dbB, dbC]) {
+      db.prepare('DELETE FROM sync_role_files').run()
+      db.prepare('DELETE FROM sync_roles').run()
+      for (const person of people) {
+        db.prepare(
+          `INSERT INTO sync_roles (share_id, person_public_key, role, since_stamp, granted_by, cutoffs)
+           VALUES (?, ?, 'owner', '0', NULL, NULL)`
+        ).run(shareId, person)
+      }
+      db.prepare("UPDATE sync_shares SET my_role = 'owner'").run()
+    }
   }
 
   const roleIn = (db: Database.Database, person: string) => roleOf(db, shareId, person)
@@ -401,6 +420,72 @@ describe('roles in a shared project (people and devices, D1, D6 to D8)', () => {
     await pull(dbA)
     expect(roleIn(dbA, personOf(dbD))).toBe('editor')
     expect(roleIn(dbA, personOf(dbE))).toBe('editor')
+  })
+
+  it("lets a new joiner of a share from before roles, after the Owner's next pull, be an Editor and see the Owners (F3 i)", async () => {
+    makePreRoles()
+    await ensureRoleFiles(dbA, transport(), PROJECT)
+    const dbD = await openPc('pc-d-')
+    await joinShare(dbD, transport(), inviteFor(dbA, PROJECT, 'editor')!, {
+      folder,
+      memberName: 'Dan'
+    })
+    for (const db of [dbA, dbB, dbC]) expect(roleIn(dbD, personOf(db))).toBe('owner')
+    expect(roleIn(dbD, personOf(dbD))).toBe('editor')
+    expect(myRoleOf(dbD, PROJECT)).toBe('editor')
+
+    rename(dbA, 'item-1', 'Paint hall green')
+    await push(dbA)
+    await pull(dbD)
+    expect(titleOf(dbD, 'item-1')).toBe('Paint hall green')
+  })
+
+  it('writes the role files of a share from before roles only once (F3)', async () => {
+    makePreRoles()
+    await ensureRoleFiles(dbA, transport(), PROJECT)
+    await ensureRoleFiles(dbB, transport(), PROJECT)
+    expect(fs.readdirSync(path.join(folder, 'roles'))).toHaveLength(3)
+  })
+
+  it('takes the Owners of a share from before roles for a joiner with an old invite (F3 ii)', async () => {
+    makePreRoles()
+    await ensureRoleFiles(dbA, transport(), PROJECT)
+    const parsed = parseInvite(inviteFor(dbA, PROJECT, 'editor')!)
+    const old = formatInvite({
+      ...parsed,
+      founder: undefined,
+      grant: undefined,
+      invitePrivateKey: undefined
+    })
+    const dbD = await openPc('pc-d-')
+    await joinShare(dbD, transport(), old, { folder, memberName: 'Dan' })
+    for (const db of [dbA, dbB, dbC]) expect(roleIn(dbD, personOf(db))).toBe('owner')
+    expect(roleIn(dbD, personOf(dbD))).toBe('viewer')
+  })
+
+  it("applies a role file that arrives before its signer's promotion on a later pull (F3 iii)", async () => {
+    await writeRoleChange(dbA, transport(), PROJECT, personOf(dbB), 'owner')
+    await pull(dbB)
+    await writeRoleChange(dbB, transport(), PROJECT, personOf(dbC), 'editor')
+    const roleFiles = fs.readdirSync(path.join(folder, 'roles')).sort()
+    expect(roleFiles).toHaveLength(3)
+
+    // A second copy of the folder that has only Ben's role file so far.
+    const later = path.join(tempDir, 'later')
+    fs.cpSync(folder, later, { recursive: true })
+    for (const file of roleFiles.slice(0, -1)) fs.rmSync(path.join(later, 'roles', file))
+    const through = new FolderTransport(later)
+    const dbE = await openPc('pc-e-')
+    await joinShare(dbE, through, inviteFor(dbA, PROJECT, 'editor')!, {
+      folder: later,
+      memberName: 'Eve'
+    })
+    expect(roleIn(dbE, personOf(dbC))).toBe('viewer')
+
+    fs.cpSync(path.join(folder, 'roles'), path.join(later, 'roles'), { recursive: true })
+    await pull(dbE, through)
+    expect(roleIn(dbE, personOf(dbB))).toBe('owner')
+    expect(roleIn(dbE, personOf(dbC))).toBe('editor')
   })
 
   it('still joins from an invite from before roles, with no founder and no grant (h)', async () => {
