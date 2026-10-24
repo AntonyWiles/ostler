@@ -91,7 +91,7 @@ describe('Project settings › Sharing', () => {
     expect(screen.getByText('A change file (bad-signature)')).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: 'Copy invite' }))
-    await waitFor(() => expect(copyShareInvite).toHaveBeenCalledWith('p1', 'editor'))
+    await waitFor(() => expect(copyShareInvite).toHaveBeenCalledWith('p1', 'editor', 'message'))
   })
 
   it('asks before stopping sharing on this PC', async () => {
