@@ -142,7 +142,7 @@
     "joinSharedProject": "Join a shared project",
     "joinSharedProjectHint": "Someone shared a project with you: paste their invite, then choose the shared folder on this PC.",
     "invite": "Invite",
-    "inviteHint": "Starts with ostler-invite. Paste all of it.",
+    "inviteHint": "Paste the whole message or link you were sent. {{brand}} finds the invite in it.",
     "joinProject": "Join…",
     "joinedProjectMissing": "The project was joined but isn't in the list yet. Look for it in Settings › Projects.",
     "joinFromLink": "This invite came from a link. Choose Join to add the project.",

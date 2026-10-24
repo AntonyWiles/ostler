@@ -4,7 +4,7 @@ import { forgetJoinInvite, peekJoinInvite } from '../app/join-links'
 import * as fs from 'node:fs'
 import * as path from 'path'
 import { BRAND } from '@shared/brand'
-import { isEntityId, joinLinkFor, MAX_INVITE_LENGTH } from '@shared/deep-link'
+import { findInvite, isEntityId, joinLinkFor } from '@shared/deep-link'
 import { IPC_CHANNELS, type JoinShareResult, type ShareInviteForm } from '@shared/ostler-api'
 import { t } from '@shared/i18n'
 import { isRefusal } from '@shared/refusal'
@@ -81,8 +81,10 @@ export function registerSharingHandlers({
       if (!invite) throw new Error(t('errors:sharing.joinLinkExpired'))
       return { invite, pendingId: value }
     }
-    if (value.length > MAX_INVITE_LENGTH) throw new Error(t('errors:sharing.not-an-invite'))
-    return { invite: value, pendingId: null }
+    // A pasted invite may come inside the invite message, or as just its join link.
+    const invite = findInvite(value, BRAND.urlScheme)
+    if (!invite) throw new Error(t('errors:sharing.not-an-invite'))
+    return { invite, pendingId: null }
   }
 
   /** The folder the invite's project is in, found on this PC. Null when it is not there (yet). */

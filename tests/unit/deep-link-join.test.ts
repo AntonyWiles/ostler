@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { INVITE_PREFIX, joinLinkFor, parseJoinLink } from '../../src/shared/deep-link'
+import {
+  findInvite,
+  INVITE_PREFIX,
+  joinLinkFor,
+  MAX_INVITE_LENGTH,
+  parseJoinLink
+} from '../../src/shared/deep-link'
+import { t } from '../../src/shared/i18n'
 
 const SCHEME = 'ostler'
 const PAYLOAD = 'eyJzaGFyZUlkIjoiYWJjIn0_-AB'
@@ -70,5 +77,43 @@ describe('parseJoinLink', () => {
   it('is the inverse of joinLinkFor', () => {
     expect(parseJoinLink(joinLinkFor(INVITE, SCHEME), SCHEME)).toEqual({ ok: true, invite: INVITE })
     expect(joinLinkFor(INVITE, SCHEME)).toBe(`ostler://join/${PAYLOAD}`)
+  })
+})
+
+describe('findInvite', () => {
+  // The message Ostler copies for a person to send: steps, the join link, and the invite.
+  const message = t('projects:projectSharing.inviteMessage', {
+    project: 'Make Ostler Public',
+    link: joinLinkFor(INVITE, SCHEME),
+    invite: INVITE
+  })
+
+  it('finds the invite in the invite message Ostler copies', () => {
+    expect(message).not.toMatch(/^ostler-invite/)
+    expect(findInvite(message, SCHEME)).toBe(INVITE)
+  })
+
+  it('finds it in a message whose invite is long, once the message is past the invite limit', () => {
+    const long = `${INVITE_PREFIX}${'a'.repeat(3000)}`
+    const text = t('projects:projectSharing.inviteMessage', {
+      project: 'P',
+      link: joinLinkFor(long, SCHEME),
+      invite: long
+    })
+    expect(text.length).toBeGreaterThan(MAX_INVITE_LENGTH)
+    expect(findInvite(text, SCHEME)).toBe(long)
+  })
+
+  it('takes the invite on its own, with spaces round it', () => {
+    expect(findInvite(`  ${INVITE}\n`, SCHEME)).toBe(INVITE)
+  })
+
+  it('takes just the join link', () => {
+    expect(findInvite(`Click this: ostler://join/${PAYLOAD}`, SCHEME)).toBe(INVITE)
+  })
+
+  it('finds nothing in text without an invite', () => {
+    expect(findInvite('Join my project in Ostler', SCHEME)).toBeNull()
+    expect(findInvite(42, SCHEME)).toBeNull()
   })
 })

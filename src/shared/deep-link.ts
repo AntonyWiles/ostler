@@ -152,6 +152,25 @@ export function parseJoinLink(raw: unknown, scheme: string): JoinLinkResult {
   return { ok: true, invite: INVITE_PREFIX + payload }
 }
 
+/** Longest pasted text an invite is looked for in: the invite message carries it twice, plus its steps. */
+export const MAX_PASTED_INVITE_LENGTH = 4 * MAX_INVITE_LENGTH
+
+/**
+ * The invite in whatever a person pasted: the invite itself, the invite message Ostler
+ * copies (steps, a join link and the invite), or just the join link. The first invite
+ * wins; null when there is none. It never reads the invite's JSON.
+ */
+export function findInvite(text: unknown, scheme: string): string | null {
+  if (typeof text !== 'string' || text.length > MAX_PASTED_INVITE_LENGTH) return null
+  const escaped = INVITE_PREFIX.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  const plain = new RegExp(`${escaped}[A-Za-z0-9_-]+`).exec(text)
+  if (plain && plain[0].length - INVITE_PREFIX.length <= MAX_INVITE_LENGTH) return plain[0]
+  const link = new RegExp(`${scheme}://join/[A-Za-z0-9_-]+`, 'i').exec(text)
+  if (!link) return null
+  const parsed = parseJoinLink(link[0], scheme)
+  return parsed.ok ? parsed.invite : null
+}
+
 /** The join link for an invite (the inverse of `parseJoinLink`). */
 export function joinLinkFor(invite: string, scheme: string): string {
   return `${scheme}://join/${invite.slice(INVITE_PREFIX.length)}`
