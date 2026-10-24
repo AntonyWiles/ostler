@@ -42,7 +42,11 @@ export function resolvedTheme(): ResolvedTheme {
 function paintWindowBackgrounds(): void {
   const color = WINDOW_BACKGROUND[resolvedTheme()]
   for (const window of BrowserWindow.getAllWindows()) {
-    if (!window.isDestroyed()) window.setBackgroundColor(color)
+    if (window.isDestroyed()) continue
+    // Every settings save comes through here; repainting a window whose
+    // colour has not changed makes it flash on Windows.
+    if (window.getBackgroundColor().toLowerCase() === color.toLowerCase()) continue
+    window.setBackgroundColor(color)
   }
 }
 

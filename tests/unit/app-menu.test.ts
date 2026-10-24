@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
   buildMenuTemplate,
+  menuShape,
+  setMenuEnabled,
+  type EnablableMenuItem,
   toElectronTemplate,
   type MenuTemplateItem
 } from '../../electron/app/desktop/app-menu'
@@ -113,5 +116,32 @@ describe('buildMenuTemplate', () => {
       item.click?.({} as never, undefined, {} as never)
     }
     expect(steps).toEqual(['in', 'out', 'reset', 'in', 'in', 'out', 'reset'])
+  })
+})
+
+describe('menuShape and setMenuEnabled', () => {
+  const printable = buildMenuTemplate({ context: PROJECT_CONTEXT, theme: 'system', isDev: false })
+  const notPrintable = buildMenuTemplate({
+    context: { ...PROJECT_CONTEXT, printable: false },
+    theme: 'system',
+    isDev: false
+  })
+
+  it('gives menus that differ only in enabled items the same shape', () => {
+    expect(menuShape(notPrintable)).toBe(menuShape(printable))
+    expect(
+      menuShape(buildMenuTemplate({ context: EMPTY_MENU_CONTEXT, theme: 'system', isDev: false }))
+    ).not.toBe(menuShape(printable))
+  })
+
+  it('sets the installed items to the new template’s enabled states', () => {
+    const install = (items: MenuTemplateItem[]): EnablableMenuItem[] =>
+      items.map((item) => ({
+        enabled: item.enabled ?? true,
+        submenu: item.submenu ? { items: install(item.submenu) } : null
+      }))
+    const installed = install(printable)
+    setMenuEnabled(installed, notPrintable)
+    expect(installed).toEqual(install(notPrintable))
   })
 })

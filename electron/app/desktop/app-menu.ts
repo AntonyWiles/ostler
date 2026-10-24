@@ -237,3 +237,34 @@ export function toElectronTemplate(
     ...(submenu ? { submenu: toElectronTemplate(submenu, send, zoom) } : {})
   }))
 }
+
+/**
+ * The menu without its enabled states, as JSON: two templates of the same
+ * shape differ only in which items are enabled, which can be set on the
+ * installed menu without installing a new one.
+ */
+export function menuShape(items: MenuTemplateItem[]): string {
+  const strip = (list: MenuTemplateItem[]): unknown[] =>
+    list.map(({ enabled: _enabled, submenu, ...item }) => ({
+      ...item,
+      ...(submenu ? { submenu: strip(submenu) } : {})
+    }))
+  return JSON.stringify(strip(items))
+}
+
+/** The part of an installed menu item `setMenuEnabled` touches. */
+export interface EnablableMenuItem {
+  enabled: boolean
+  submenu?: { items: EnablableMenuItem[] } | null
+}
+
+/** Sets each installed item's enabled state from a template of the same shape. */
+export function setMenuEnabled(items: EnablableMenuItem[], template: MenuTemplateItem[]): void {
+  template.forEach((entry, index) => {
+    const item = items[index]
+    if (!item) return
+    const enabled = entry.enabled ?? true
+    if (item.enabled !== enabled) item.enabled = enabled
+    if (entry.submenu && item.submenu) setMenuEnabled(item.submenu.items, entry.submenu)
+  })
+}

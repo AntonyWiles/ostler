@@ -29,7 +29,7 @@ import { offScreen, showDesktopNotification } from '../off-screen'
 import { openOstlerWindows } from '../../services/send-to-window'
 import { SnipController } from './snip'
 import { captureDisplays, hideForSnip, openSnipOverlays, snipImageFromPng } from './snip-electron'
-import { buildMenuTemplate, toElectronTemplate } from './app-menu'
+import { buildMenuTemplate, menuShape, setMenuEnabled, toElectronTemplate } from './app-menu'
 import { appIconPath, badgeImage } from './icons'
 import { watchWindowState } from './window-controls'
 import { buildJumpList, recentProjects, STOP_TIMER_ARGUMENT } from './jump-list'
@@ -93,6 +93,8 @@ export class DesktopIntegration {
   private rendererReady = false
   private pendingLink: NavigateRequest | null = null
   private customTitleBar = false
+  /** The installed menu's `menuShape`: a menu of the same shape is not installed again. */
+  private installedMenu: string | null = null
   private tray: Tray | null = null
   /** The system-wide keys registered now: Quick add's and Snip to task's (N4.2a). */
   private registeredHotkeys: Record<HotkeyId, string | null> = { quickAdd: null, snip: null }
@@ -215,6 +217,18 @@ export class DesktopIntegration {
       theme: config.ui.theme,
       isDev: this.deps.isDev
     })
+    // The renderer sends its context on every view change, and the config
+    // changes on most saves. Installing a menu re-lays out every window on
+    // Windows, which made the app flicker as the person clicked around, so a
+    // menu of the same shape keeps its items and only has their enabled
+    // state set; a new menu is installed only when its items differ.
+    const shape = menuShape(template)
+    const installed = Menu.getApplicationMenu()
+    if (shape === this.installedMenu && installed) {
+      setMenuEnabled(installed.items, template)
+      return
+    }
+    this.installedMenu = shape
     Menu.setApplicationMenu(
       Menu.buildFromTemplate(
         toElectronTemplate(
