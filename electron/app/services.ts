@@ -2119,7 +2119,8 @@ export async function createAppServices(dir: string): Promise<AppServices> {
         'device_pairing_request',
         t('desktop:services.devicePairingRequest', { name: deviceName }),
         t('desktop:services.devicePairingCode', { code }),
-        null
+        null,
+        { kind: 'devices' }
       ),
     // Every project of this PC: each one without a share is shared into the personal space (D17).
     projectIds: () => configStore.getProjects().map((project) => project.id),

@@ -94,6 +94,9 @@ export function registerDevicesHandlers({
         on: true,
         folder: own,
         waitingForApproval: false,
+        thisDeviceName: deviceName(undefined),
+        joinCode: null,
+        pulled: syncService.personalPulled(),
         devices,
         requests: await syncService.pendingPairingRequests(own).catch(() => [])
       }
@@ -111,6 +114,12 @@ export function registerDevicesHandlers({
       on: false,
       folder,
       waitingForApproval: requested && folder !== null,
+      thisDeviceName: deviceName(undefined),
+      joinCode:
+        requested && folder !== null
+          ? await syncService.joinCodeFor(folder).catch(() => null)
+          : null,
+      pulled: false,
       devices: [],
       requests: []
     }
@@ -145,7 +154,7 @@ export function registerDevicesHandlers({
     IPC_CHANNELS.REQUEST_PAIRING,
     async (_event, name?: unknown): Promise<PersonalSpaceState> => {
       const folder = spaceFolder()
-      if (!folder) throw new Error(t('errors:personalSpace.no-personal-space'))
+      if (!folder) throw new Error(t('errors:personalSpace.noFolderFound'))
       await syncService.requestPairing(folder, deviceName(name)).catch(refuse)
       requested = true
       return stateOf()

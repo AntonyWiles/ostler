@@ -119,6 +119,7 @@ describe('SettingsView', () => {
       'AI',
       'Agents',
       'Connections',
+      'Devices',
       'Data',
       'Advanced',
       'About'

@@ -30,6 +30,12 @@ export interface PersonalSpaceState {
   folder: string | null
   /** This PC asked to join and is waiting for a device that is already in the space to allow it. */
   waitingForApproval: boolean
+  /** This PC's name as the other devices show it (the name it asks to join with). */
+  thisDeviceName: string
+  /** While this PC waits to join: the six-digit code the other device shows too; else null. */
+  joinCode: string | null
+  /** This PC has the personal space and has pulled it once in full: its people, projects and settings are here. */
+  pulled: boolean
   /** This person's devices, when the space is on this PC. */
   devices: PersonalDeviceView[]
   /** Devices asking to join, when the space is on this PC. */

@@ -29,11 +29,14 @@ import {
   Tooltip
 } from '../ui'
 import { Bot, Check, Folder, Hexagon, Sparkles } from '../ui/icons'
+import { JoinFromOtherDevice } from '../devices/JoinFromOtherDevice'
+import { usePersonalSpace } from '../devices/usePersonalSpace'
 import { ThemePreview } from './ThemePreview'
 import './Welcome.css'
 import { t } from '@shared/i18n'
 
-type Step = 'hello' | 'start' | 'template' | 'extras'
+/** `join` is a way in from the start step, not one of the steps a start counts. */
+type Step = 'hello' | 'start' | 'template' | 'extras' | 'join'
 type Start = 'template' | 'blank' | 'import'
 
 /** The steps a start goes through: only a template has one of its own, for choosing it. */
@@ -118,6 +121,9 @@ export function Welcome({
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const panelRef = useRef<HTMLElement | null>(null)
+  // The personal space, read while the join step is open; the join finishes once its first pull is in.
+  const personal = usePersonalSpace({ enabled: step === 'join', intervalMs: 2000 })
+  const joinFinished = useRef(false)
 
   // Each step starts with focus on its first control, so it runs from the keyboard.
   useEffect(() => {
@@ -157,6 +163,15 @@ export function Welcome({
     await refreshProjects()
     onDone(landOn?.id ?? null)
   }
+
+  // A PC that joined its personal space is set up once its first pull is in: its projects are here.
+  useEffect(() => {
+    const joined = personal.state?.on === true && personal.state.pulled
+    if (step !== 'join' || !joined || joinFinished.current) return
+    // Once only: `finish` is rebuilt each render, and this runs for the one join.
+    joinFinished.current = true
+    void finish(null)
+  }, [step, personal.state])
 
   const saveName = async (): Promise<boolean> => {
     const trimmed = name.trim()
@@ -240,11 +255,7 @@ export function Welcome({
   const steps = stepsFor(start)
   const stepIndex = steps.indexOf(step)
   const startReady =
-    start === 'blank'
-      ? blankName.trim() !== ''
-      : start === 'template'
-        ? templates.length > 0
-        : true
+    start === 'blank' ? blankName.trim() !== '' : start === 'template' ? templates.length > 0 : true
   const templateReady = templates.some((entry) => entry.id === templateId)
   const folder = project ? projectFolder(project) : null
   const aiOn = config ? isAiConfigured(config.ai) : false
@@ -289,16 +300,18 @@ export function Welcome({
           </Tooltip>
         </header>
 
-        <ProgressBar
-          className="ostler-welcome-progress"
-          label={t('onboarding:welcome.progress')}
-          value={stepIndex + 1}
-          max={steps.length}
-          valueText={t('onboarding:welcome.stepOf', {
-            current: stepIndex + 1,
-            total: steps.length
-          })}
-        />
+        {step !== 'join' && (
+          <ProgressBar
+            className="ostler-welcome-progress"
+            label={t('onboarding:welcome.progress')}
+            value={stepIndex + 1}
+            max={steps.length}
+            valueText={t('onboarding:welcome.stepOf', {
+              current: stepIndex + 1,
+              total: steps.length
+            })}
+          />
+        )}
         {error && <InlineAlert tone="danger">{error}</InlineAlert>}
 
         {step === 'hello' && (
@@ -415,6 +428,9 @@ export function Welcome({
               <Button disabled={busy} onClick={() => void openDemos()}>
                 {t('onboarding:welcome.startWithDemos')}
               </Button>
+              <Button variant="ghost" disabled={busy} onClick={() => setStep('join')}>
+                {t('onboarding:welcome.setUpFromOtherDevice')}
+              </Button>
             </div>
           </section>
         )}
@@ -434,6 +450,23 @@ export function Welcome({
                 onClick={() => void createProject()}
               >
                 {t('onboarding:welcome.createProject')}
+              </Button>
+            </footer>
+          </section>
+        )}
+
+        {step === 'join' && (
+          <section className="ostler-welcome-step">
+            <h1 id="ostler-welcome-title">{t('onboarding:welcome.joinTitle')}</h1>
+            <p className="ostler-welcome-lead">{t('onboarding:welcome.joinLead')}</p>
+            {personal.state ? (
+              <JoinFromOtherDevice state={personal.state} onState={personal.setState} />
+            ) : (
+              personal.error && <InlineAlert tone="danger">{personal.error}</InlineAlert>
+            )}
+            <footer className="ostler-welcome-footer">
+              <Button disabled={busy} onClick={() => setStep('start')}>
+                {t('onboarding:welcome.back')}
               </Button>
             </footer>
           </section>

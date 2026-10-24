@@ -11,6 +11,7 @@ import { formatDateTime } from '@shared/format'
 import { t } from '@shared/i18n'
 import { Badge, Button, InlineAlert, Select, Skeleton, useConfirm, useToast } from '../ui'
 import { CareGroup, CareRow } from './project-care/CareRow'
+import { placeOf } from '../devices/place'
 
 const STATUS_TONE = {
   'up-to-date': 'success',
@@ -276,10 +277,32 @@ export function ProjectSharingPanel({ project }: { project: RendererProject }) {
         )}
         {isOwner && (
           <CareRow
-            title={t('projects:projectSharing.invite')}
-            description={t('projects:projectSharing.inviteDescription')}
+            title={
+              state.inPersonalSpace
+                ? t('projects:projectSharing.invitePeople')
+                : t('projects:projectSharing.invite')
+            }
+            description={
+              state.inPersonalSpace
+                ? t('projects:projectSharing.inPersonalSpaceDescription', {
+                    place: placeOf(state.folder)
+                  })
+                : t('projects:projectSharing.inviteDescription')
+            }
             action={
               <>
+                {state.inPersonalSpace && (
+                  <Button
+                    variant="ghost"
+                    loading={busy === 'open-folder'}
+                    disabled={busy !== null}
+                    onClick={() =>
+                      void run('open-folder', () => window.ostlerAPI.openShareFolder(project.id))
+                    }
+                  >
+                    {t('projects:projectSharing.openFolder')}
+                  </Button>
+                )}
                 <Select
                   label={t('projects:projectSharing.inviteAs')}
                   hideLabel

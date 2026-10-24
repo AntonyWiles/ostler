@@ -231,4 +231,28 @@ describe('Project settings › Sharing', () => {
     fireEvent.change(role, { target: { value: 'viewer' } })
     await waitFor(() => expect(setShareRole).toHaveBeenCalledWith('p1', 'key-ben', 'viewer'))
   })
+
+  it('says the folder is already in the personal space, and opens it, when the project is in it', async () => {
+    const openShareFolder = vi.fn(async () => ({ ok: true as const, value: undefined }))
+    installOstlerApi({
+      getShareState: async () => ({
+        ok: true,
+        value: {
+          ...shared,
+          folder: 'C:\\Users\\ann\\Google Drive\\My Drive\\Ostler\\Garden',
+          inPersonalSpace: true
+        }
+      }),
+      openShareFolder
+    })
+    renderPanel()
+    expect(await screen.findByText('Invite people…')).toBeInTheDocument()
+    expect(
+      screen.getByText(
+        "This project's folder is already in Google Drive › My Drive › Ostler › Garden. To let someone in, share that folder with them there."
+      )
+    ).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Open the folder' }))
+    await waitFor(() => expect(openShareFolder).toHaveBeenCalledWith('p1'))
+  })
 })

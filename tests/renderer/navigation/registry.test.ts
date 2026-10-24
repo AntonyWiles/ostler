@@ -176,6 +176,7 @@ describe('navigation registry', () => {
       'ai',
       'agents',
       'connections',
+      'devices',
       'data',
       'advanced',
       'about'

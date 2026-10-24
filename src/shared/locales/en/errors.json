@@ -801,6 +801,7 @@
   "personalSpace": {
     "already-personal": "This PC already has a personal space.",
     "no-personal-space": "Set up your personal space first.",
+    "noFolderFound": "{{brand}} could not find your personal space on this PC. Google Drive for desktop needs to be installed and signed in here, and the space must already be set up on another PC.",
     "wrong-folder": "That folder already holds a personal space. Choose another folder.",
     "bad-name": "Give this device a name.",
     "no-such-request": "That device is no longer asking to join.",

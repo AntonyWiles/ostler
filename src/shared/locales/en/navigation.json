@@ -183,6 +183,10 @@
       "label": "Connections",
       "keywords": "automation API, MCP, AI assistant, Claude, ChatGPT, token, connect"
     },
+    "devices": {
+      "label": "Devices",
+      "keywords": "PC, computer, pair, join, sync, personal space, other PC, remove device"
+    },
     "data": {
       "label": "Data",
       "keywords": "database, backups, restore, size"

@@ -64,6 +64,7 @@ export function parseDeepLink(
   if (parts.length === 1 && kind === 'quick-add') {
     return { ok: true, request: { kind: 'quick-add' } }
   }
+  if (parts.length === 1 && kind === 'devices') return { ok: true, request: { kind: 'devices' } }
   if (parts.length === 2 && kind === 'goal') {
     const [, id] = parts
     if (!isEntityId(id)) return { ok: false, reason: 'bad id' }
@@ -116,6 +117,8 @@ export function deepLinkFor(request: NavigateRequest, scheme: string): string {
     // A join link carries an invite, which never goes into a notification: the nearest is the Inbox.
     case 'join-share':
       return `${scheme}://inbox`
+    case 'devices':
+      return `${scheme}://devices`
   }
 }
 

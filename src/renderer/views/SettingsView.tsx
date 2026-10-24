@@ -19,6 +19,7 @@ import { NotificationsSection } from './settings/sections/NotificationsSection'
 import { AiSection } from './settings/sections/AiSection'
 import { AgentsSection } from './settings/sections/AgentsSection'
 import { ConnectionsSection } from './settings/sections/ConnectionsSection'
+import { DevicesSection } from './settings/sections/DevicesSection'
 import { DataSection } from './settings/sections/DataSection'
 import { AdvancedSection } from './settings/sections/AdvancedSection'
 import { AboutSection } from './settings/sections/AboutSection'
@@ -34,6 +35,7 @@ const SECTION_CONTENT: Record<SettingsSectionId, () => ReactNode> = {
   ai: () => <AiSection />,
   agents: () => <AgentsSection />,
   connections: () => <ConnectionsSection />,
+  devices: () => <DevicesSection />,
   data: () => <DataSection />,
   advanced: () => <AdvancedSection />,
   about: () => <AboutSection />

@@ -73,6 +73,7 @@ import {
   completePairing,
   createPersonalSpace,
   devicesOf,
+  pairingCodeInSpace,
   DEVICES_FOLDER,
   pendingRequests,
   removeDevice,
@@ -156,6 +157,8 @@ interface Running {
   personal: boolean
   /** The personal share's settings are sent only after its first pull, so a new device never sends its defaults over the person's settings. */
   settingsPulled: boolean
+  /** The personal share has been pulled once in full on this run: a joining PC's welcome waits for it. */
+  pulledOnce: boolean
 }
 
 export class SyncService {
@@ -612,6 +615,16 @@ export class SyncService {
     return allowDevice(this.db, spaceFolder, deviceId)
   }
 
+  /** The six-digit code this PC shows while it waits to join the space in `spaceFolder`; null until the space holds a certificate. */
+  joinCodeFor(spaceFolder: string): Promise<string | null> {
+    return pairingCodeInSpace(this.db, spaceFolder)
+  }
+
+  /** Whether the personal share has been pulled once in full on this run. */
+  personalPulled(): boolean {
+    return this.running.get(PERSONAL_PROJECT_ID)?.pulledOnce ?? false
+  }
+
   /** This PC's side of pairing: `'paired'` once it has joined the personal share. */
   async completePairing(spaceFolder: string): Promise<'waiting' | 'paired'> {
     const result = await completePairing(this.db, spaceFolder)
@@ -710,7 +723,8 @@ export class SyncService {
       lastSnapshotAt: 0,
       removed: false,
       personal: share.kind === 'personal',
-      settingsPulled: false
+      settingsPulled: false,
+      pulledOnce: false
     }
     this.running.set(share.project_id, running)
     try {
@@ -852,6 +866,7 @@ export class SyncService {
         ...folderProblems
       ]
       this.setStatus(running, problems.length > 0 ? 'problems' : 'up-to-date', problems)
+      running.pulledOnce = true
       return
     }
     // Roles after members (they name the signers) and before changes (they decide what a change may do).

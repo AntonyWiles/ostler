@@ -1,4 +1,4 @@
-import { dialog, type BrowserWindow } from 'electron'
+import { dialog, shell, type BrowserWindow } from 'electron'
 import { copyText } from '../app/clipboard'
 import { forgetJoinInvite, peekJoinInvite } from '../app/join-links'
 import * as fs from 'node:fs'
@@ -139,6 +139,15 @@ export function registerSharingHandlers({
   handleIpc(IPC_CHANNELS.GET_SHARE_STATE, (_event, projectId: string) =>
     syncService.stateOf(projectId)
   )
+
+  // The folder a project is synced through, shown in Explorer; a server share has no folder to show.
+  handleIpc(IPC_CHANNELS.OPEN_SHARE_FOLDER, (_event, projectId: string) => {
+    requireProject(projectId)
+    const folder = syncService.stateOf(projectId)?.folder
+    if (!folder) throw new Error(t('errors:sharing.notShared'))
+    if (/^https?:\/\//i.test(folder)) throw new Error(t('errors:sharing.notShared'))
+    shell.showItemInFolder(folder)
+  })
 
   handleIpc(IPC_CHANNELS.SHARE_PROJECT, async (_event, projectId: string) => {
     requireProject(projectId)

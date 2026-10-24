@@ -225,6 +225,10 @@ function Shell() {
             setJoinInviteId(request.inviteId)
             setCreatingProject(true)
             return
+          // A device asking to join (prompt 12): the Devices section shows it and its code.
+          case 'devices':
+            navigate(settingsPath('devices'))
+            return
         }
       }),
     [navigate, quickAdd]

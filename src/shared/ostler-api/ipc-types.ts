@@ -1023,6 +1023,7 @@ export const IPC_CHANNELS = {
 
   // Sharing a project through a synced folder
   GET_SHARE_STATE: 'ostler:get-share-state',
+  OPEN_SHARE_FOLDER: 'ostler:open-share-folder',
   SHARE_PROJECT: 'ostler:share-project',
   COPY_SHARE_INVITE: 'ostler:copy-share-invite',
   JOIN_SHARE: 'ostler:join-share',
@@ -2855,6 +2856,8 @@ export interface OstlerAPI {
   // --- Sharing a project through a synced folder ---
   /** How the project's sharing stands on this PC; null when it isn't shared. */
   getShareState(projectId: string): Promise<Result<ShareState | null>>
+  /** Shows the project's shared folder in Explorer (the folder it is synced through). */
+  openShareFolder(projectId: string): Promise<Result<void>>
   /**
    * Asks for the synced folder to share the project through (main's own folder
    * picker), starts sharing and puts the invite on the clipboard. Null when the

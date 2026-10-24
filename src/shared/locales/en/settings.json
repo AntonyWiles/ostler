@@ -169,6 +169,27 @@
     "licencesCouldNotRead": "The licences could not be read: {{error}}",
     "loading": "Loading…"
   },
+  "devicesSection": {
+    "keepInStep": "Keep your projects, personal data and settings the same on all your PCs, through Google Drive, OneDrive or Dropbox.",
+    "keepButton": "Keep my devices in step…",
+    "where": "In {{place}}",
+    "yourPcs": "Your PCs",
+    "thisPc": "This PC",
+    "removed": "Removed",
+    "remove": "Remove…",
+    "removeTitle": "Remove {{name}}?",
+    "removeBody": "{{name}} stops getting changes to your projects, personal data and settings. It keeps what it already has.",
+    "removeConfirm": "Remove",
+    "wantsToJoin": "{{name}} wants to join. Check it shows {{code}}, then Allow.",
+    "allow": "Allow",
+    "notNow": "Not now",
+    "addAnother": "To add another PC, install {{brand}} there, choose Set up from my other device, then allow it here.",
+    "setUpFromOther": "Set up from my other device",
+    "waitingApproval": "On your other PC, open Settings › Devices and allow {{name}}. It shows {{code}}.",
+    "waitingForOther": "Waiting for your other PC to allow this one…",
+    "gettingProjects": "Getting your projects…",
+    "lookAgain": "Look again"
+  },
   "connectionsSection": {
     "automationApi": "Automation API",
     "letsAssistantPlan": "Lets an assistant you trust plan for you: it can read and change tasks, milestones and Library items through {{brand}}'s automation API, with a token you create for each project. It works whether AI agents are on or off.",

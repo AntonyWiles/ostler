@@ -407,6 +407,8 @@ export type NavigateRequest =
    * under `inviteId`; the renderer never sees its text.
    */
   | { kind: 'join-share'; inviteId: string }
+  /** Settings › Devices: a device asking to join this person's personal space (people and devices, D16). */
+  | { kind: 'devices' }
 
 // ─── Weekly review (N1.5, N13) ──────────────────────────────────────────────
 
