@@ -1744,5 +1744,70 @@
     },
     "forgotten": "Schritt vergessen",
     "coverage": "Umfasst Aufgaben, Meilensteine, Ziele, Entscheidungen, Personen, Kontakte, Kosten und die übrigen Pläne. Einstellungen, Projektordner und Bibliotheksdateien haben ihren eigenen Verlauf."
+  },
+  "planView": {
+    "stepsLabel": "Planungsschritte",
+    "done": "Erledigt",
+    "toDo": "Offen",
+    "step": {
+      "goal": {
+        "name": "Ziel",
+        "description": "Wofür ist dieses Projekt da? Schreiben Sie das Ergebnis auf, das Sie erreichen wollen."
+      },
+      "milestones": {
+        "name": "Meilensteine",
+        "description": "Die Punkte, zu denen Sie liefern, jeweils mit Datum."
+      },
+      "tasks": {
+        "name": "Aufgaben",
+        "description": "Die Arbeit, die Sie zu jedem Meilenstein bringt."
+      },
+      "schedule": {
+        "name": "Zeitplan",
+        "description": "Wann jede Aufgabe stattfindet, in einer Reihenfolge, die aufgeht."
+      },
+      "people": {
+        "name": "Personen",
+        "description": "Wer was macht und ob jemand zu viel hat."
+      },
+      "start": {
+        "name": "Start",
+        "description": "Wenn der Plan gut genug ist, starten Sie das Projekt. Er muss nicht fertig sein."
+      }
+    },
+    "summary": {
+      "goals_one": "{{count}} Ziel",
+      "goals_other": "{{count}} Ziele",
+      "milestones_one": "{{count}} Meilenstein",
+      "milestones_other": "{{count}} Meilensteine",
+      "tasks_one": "{{count}} Aufgabe",
+      "tasks_other": "{{count}} Aufgaben",
+      "toFix_one": "{{count}} Aufgabe zu klären",
+      "toFix_other": "{{count}} Aufgaben zu klären",
+      "scheduled": "Alles eingeplant",
+      "ready": "Bereit zum Start",
+      "stepsToGo_one": "Noch {{count}} Schritt",
+      "stepsToGo_other": "Noch {{count}} Schritte"
+    },
+    "goal": {
+      "emptyTitle": "Noch kein Ziel",
+      "emptyDescription": "Ein Ziel ist das Ergebnis, das Sie erreichen wollen, etwa „Die neue Website starten“.",
+      "add": "Ziel hinzufügen",
+      "noOutcome": "Noch kein Ergebnis beschrieben",
+      "achieved": "Erreicht"
+    },
+    "milestones": {
+      "emptyTitle": "Noch keine Meilensteine",
+      "emptyDescription": "Ein Meilenstein ist ein Punkt, zu dem Sie liefern, etwa „Inhalte fertig“.",
+      "add": "Meilenstein hinzufügen",
+      "open": "Meilensteine öffnen",
+      "forGoal": "Für {{goal}}",
+      "noGoal": "Kein Ziel",
+      "taskCount_one": "{{count}} Aufgabe",
+      "taskCount_other": "{{count}} Aufgaben",
+      "empty_one": "{{count}} Meilenstein hat noch keine Aufgaben",
+      "empty_other": "{{count}} Meilensteine haben noch keine Aufgaben",
+      "addTaskTo": "Aufgabe zu {{milestone}} hinzufügen"
+    }
   }
 }

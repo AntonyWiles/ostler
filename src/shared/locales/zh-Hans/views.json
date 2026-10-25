@@ -1624,5 +1624,63 @@
     },
     "forgotten": "步骤已忘记",
     "coverage": "涵盖任务、里程碑、目标、决策、成员、联系人、成本以及其他计划。设置、项目文件夹和资料库文件有各自的历史记录。"
+  },
+  "planView": {
+    "stepsLabel": "计划步骤",
+    "done": "已完成",
+    "toDo": "待完成",
+    "step": {
+      "goal": {
+        "name": "目标",
+        "description": "这个项目是为了什么？写下你想要的成果。"
+      },
+      "milestones": {
+        "name": "里程碑",
+        "description": "你交付成果的节点，每个都有日期。"
+      },
+      "tasks": {
+        "name": "任务",
+        "description": "带你到达每个里程碑的工作。"
+      },
+      "schedule": {
+        "name": "日程",
+        "description": "每项任务何时进行，按可行的顺序安排。"
+      },
+      "people": {
+        "name": "成员",
+        "description": "谁做什么，以及是否有人负担过重。"
+      },
+      "start": {
+        "name": "开始",
+        "description": "计划足够好时就开始项目。它不必已经完成。"
+      }
+    },
+    "summary": {
+      "goals_other": "{{count}} 个目标",
+      "milestones_other": "{{count}} 个里程碑",
+      "tasks_other": "{{count}} 项任务",
+      "toFix_other": "{{count}} 项任务需修正",
+      "scheduled": "全部已排期",
+      "ready": "可以开始",
+      "stepsToGo_other": "还剩 {{count}} 步"
+    },
+    "goal": {
+      "emptyTitle": "还没有目标",
+      "emptyDescription": "目标是你想要的成果，例如“上线新网站”。",
+      "add": "添加目标",
+      "noOutcome": "尚未写下成果",
+      "achieved": "已达成"
+    },
+    "milestones": {
+      "emptyTitle": "还没有里程碑",
+      "emptyDescription": "里程碑是你交付成果的节点，例如“内容就绪”。",
+      "add": "添加里程碑",
+      "open": "打开里程碑",
+      "forGoal": "为了 {{goal}}",
+      "noGoal": "无目标",
+      "taskCount_other": "{{count}} 项任务",
+      "empty_other": "{{count}} 个里程碑还没有任务",
+      "addTaskTo": "向 {{milestone}} 添加任务"
+    }
   }
 }

@@ -1864,5 +1864,77 @@
     },
     "forgotten": "Paso olvidado",
     "coverage": "Incluye tareas, hitos, objetivos, decisiones, personas, contactos, costos y el resto de tus planes. La Configuración, las carpetas de proyecto y los archivos de la Biblioteca tienen su propio historial."
+  },
+  "planView": {
+    "stepsLabel": "Pasos del plan",
+    "done": "Hecho",
+    "toDo": "Por hacer",
+    "step": {
+      "goal": {
+        "name": "Objetivo",
+        "description": "¿Para qué es este proyecto? Escribe el resultado que buscas."
+      },
+      "milestones": {
+        "name": "Hitos",
+        "description": "Los puntos en los que entregas, cada uno con una fecha."
+      },
+      "tasks": {
+        "name": "Tareas",
+        "description": "El trabajo que te lleva a cada hito."
+      },
+      "schedule": {
+        "name": "Calendario",
+        "description": "Cuándo ocurre cada tarea, en un orden que funcione."
+      },
+      "people": {
+        "name": "Personas",
+        "description": "Quién hace qué y si alguien tiene demasiado."
+      },
+      "start": {
+        "name": "Inicio",
+        "description": "Cuando el plan esté bastante bien, inicia el proyecto. No tiene que estar terminado."
+      }
+    },
+    "summary": {
+      "goals_one": "{{count}} objetivo",
+      "goals_many": "{{count}} objetivos",
+      "goals_other": "{{count}} objetivos",
+      "milestones_one": "{{count}} hito",
+      "milestones_many": "{{count}} hitos",
+      "milestones_other": "{{count}} hitos",
+      "tasks_one": "{{count}} tarea",
+      "tasks_many": "{{count}} tareas",
+      "tasks_other": "{{count}} tareas",
+      "toFix_one": "{{count}} tarea por corregir",
+      "toFix_many": "{{count}} tareas por corregir",
+      "toFix_other": "{{count}} tareas por corregir",
+      "scheduled": "Todo programado",
+      "ready": "Listo para empezar",
+      "stepsToGo_one": "Falta {{count}} paso",
+      "stepsToGo_many": "Faltan {{count}} pasos",
+      "stepsToGo_other": "Faltan {{count}} pasos"
+    },
+    "goal": {
+      "emptyTitle": "Aún no hay objetivo",
+      "emptyDescription": "Un objetivo es el resultado que buscas, como «Lanzar el nuevo sitio web».",
+      "add": "Añadir un objetivo",
+      "noOutcome": "Aún no se ha escrito el resultado",
+      "achieved": "Logrado"
+    },
+    "milestones": {
+      "emptyTitle": "Aún no hay hitos",
+      "emptyDescription": "Un hito es un punto en el que entregas, como «Contenido listo».",
+      "add": "Añadir un hito",
+      "open": "Abrir Hitos",
+      "forGoal": "Para {{goal}}",
+      "noGoal": "Sin objetivo",
+      "taskCount_one": "{{count}} tarea",
+      "taskCount_many": "{{count}} tareas",
+      "taskCount_other": "{{count}} tareas",
+      "empty_one": "{{count}} hito aún no tiene tareas",
+      "empty_many": "{{count}} hitos aún no tienen tareas",
+      "empty_other": "{{count}} hitos aún no tienen tareas",
+      "addTaskTo": "Añadir una tarea a {{milestone}}"
+    }
   }
 }

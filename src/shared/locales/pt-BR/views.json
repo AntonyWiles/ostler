@@ -1864,5 +1864,77 @@
     },
     "forgotten": "Passo esquecido",
     "coverage": "Cobre tarefas, marcos, metas, decisões, pessoas, contatos, custos e o restante dos seus planos. Configurações, pastas de projeto e arquivos da Biblioteca têm histórico próprio."
+  },
+  "planView": {
+    "stepsLabel": "Etapas do plano",
+    "done": "Concluído",
+    "toDo": "A fazer",
+    "step": {
+      "goal": {
+        "name": "Objetivo",
+        "description": "Para que serve este projeto? Escreva o resultado que você busca."
+      },
+      "milestones": {
+        "name": "Marcos",
+        "description": "Os pontos em que você entrega, cada um com uma data."
+      },
+      "tasks": {
+        "name": "Tarefas",
+        "description": "O trabalho que leva você a cada marco."
+      },
+      "schedule": {
+        "name": "Cronograma",
+        "description": "Quando cada tarefa acontece, numa ordem que funcione."
+      },
+      "people": {
+        "name": "Pessoas",
+        "description": "Quem faz o quê, e se alguém está com coisa demais."
+      },
+      "start": {
+        "name": "Início",
+        "description": "Quando o plano estiver bom o bastante, inicie o projeto. Ele não precisa estar pronto."
+      }
+    },
+    "summary": {
+      "goals_one": "{{count}} objetivo",
+      "goals_many": "{{count}} objetivos",
+      "goals_other": "{{count}} objetivos",
+      "milestones_one": "{{count}} marco",
+      "milestones_many": "{{count}} marcos",
+      "milestones_other": "{{count}} marcos",
+      "tasks_one": "{{count}} tarefa",
+      "tasks_many": "{{count}} tarefas",
+      "tasks_other": "{{count}} tarefas",
+      "toFix_one": "{{count}} tarefa para corrigir",
+      "toFix_many": "{{count}} tarefas para corrigir",
+      "toFix_other": "{{count}} tarefas para corrigir",
+      "scheduled": "Tudo agendado",
+      "ready": "Pronto para começar",
+      "stepsToGo_one": "Falta {{count}} etapa",
+      "stepsToGo_many": "Faltam {{count}} etapas",
+      "stepsToGo_other": "Faltam {{count}} etapas"
+    },
+    "goal": {
+      "emptyTitle": "Nenhum objetivo ainda",
+      "emptyDescription": "Um objetivo é o resultado que você busca, como \"Lançar o novo site\".",
+      "add": "Adicionar um objetivo",
+      "noOutcome": "Nenhum resultado escrito ainda",
+      "achieved": "Alcançado"
+    },
+    "milestones": {
+      "emptyTitle": "Nenhum marco ainda",
+      "emptyDescription": "Um marco é um ponto em que você entrega, como \"Conteúdo pronto\".",
+      "add": "Adicionar um marco",
+      "open": "Abrir Marcos",
+      "forGoal": "Para {{goal}}",
+      "noGoal": "Sem objetivo",
+      "taskCount_one": "{{count}} tarefa",
+      "taskCount_many": "{{count}} tarefas",
+      "taskCount_other": "{{count}} tarefas",
+      "empty_one": "{{count}} marco ainda não tem tarefas",
+      "empty_many": "{{count}} marcos ainda não têm tarefas",
+      "empty_other": "{{count}} marcos ainda não têm tarefas",
+      "addTaskTo": "Adicionar uma tarefa a {{milestone}}"
+    }
   }
 }

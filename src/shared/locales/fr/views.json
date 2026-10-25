@@ -1864,5 +1864,77 @@
     },
     "forgotten": "Étape oubliée",
     "coverage": "Couvre les tâches, les jalons, les objectifs, les décisions, les personnes, les contacts, les coûts et le reste de vos plans. Les paramètres, les dossiers de projet et les fichiers de la Bibliothèque ont leur propre historique."
+  },
+  "planView": {
+    "stepsLabel": "Étapes du plan",
+    "done": "Fait",
+    "toDo": "À faire",
+    "step": {
+      "goal": {
+        "name": "Objectif",
+        "description": "À quoi sert ce projet ? Notez le résultat que vous visez."
+      },
+      "milestones": {
+        "name": "Jalons",
+        "description": "Les points où vous livrez, chacun avec une date."
+      },
+      "tasks": {
+        "name": "Tâches",
+        "description": "Le travail qui vous mène à chaque jalon."
+      },
+      "schedule": {
+        "name": "Calendrier",
+        "description": "Quand chaque tâche a lieu, dans un ordre qui tient."
+      },
+      "people": {
+        "name": "Personnes",
+        "description": "Qui fait quoi, et si quelqu’un en a trop."
+      },
+      "start": {
+        "name": "Démarrer",
+        "description": "Quand le plan est assez bon, démarrez le projet. Il n’a pas besoin d’être terminé."
+      }
+    },
+    "summary": {
+      "goals_one": "{{count}} objectif",
+      "goals_many": "{{count}} objectifs",
+      "goals_other": "{{count}} objectifs",
+      "milestones_one": "{{count}} jalon",
+      "milestones_many": "{{count}} jalons",
+      "milestones_other": "{{count}} jalons",
+      "tasks_one": "{{count}} tâche",
+      "tasks_many": "{{count}} tâches",
+      "tasks_other": "{{count}} tâches",
+      "toFix_one": "{{count}} tâche à corriger",
+      "toFix_many": "{{count}} tâches à corriger",
+      "toFix_other": "{{count}} tâches à corriger",
+      "scheduled": "Tout est planifié",
+      "ready": "Prêt à démarrer",
+      "stepsToGo_one": "Encore {{count}} étape",
+      "stepsToGo_many": "Encore {{count}} étapes",
+      "stepsToGo_other": "Encore {{count}} étapes"
+    },
+    "goal": {
+      "emptyTitle": "Pas encore d’objectif",
+      "emptyDescription": "Un objectif est le résultat que vous visez, comme « Lancer le nouveau site web ».",
+      "add": "Ajouter un objectif",
+      "noOutcome": "Aucun résultat écrit pour l’instant",
+      "achieved": "Atteint"
+    },
+    "milestones": {
+      "emptyTitle": "Pas encore de jalons",
+      "emptyDescription": "Un jalon est un point où vous livrez, comme « Contenu prêt ».",
+      "add": "Ajouter un jalon",
+      "open": "Ouvrir Jalons",
+      "forGoal": "Pour {{goal}}",
+      "noGoal": "Aucun objectif",
+      "taskCount_one": "{{count}} tâche",
+      "taskCount_many": "{{count}} tâches",
+      "taskCount_other": "{{count}} tâches",
+      "empty_one": "{{count}} jalon n’a pas encore de tâches",
+      "empty_many": "{{count}} jalons n’ont pas encore de tâches",
+      "empty_other": "{{count}} jalons n’ont pas encore de tâches",
+      "addTaskTo": "Ajouter une tâche à {{milestone}}"
+    }
   }
 }

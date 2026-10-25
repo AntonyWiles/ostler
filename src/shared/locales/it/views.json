@@ -1864,5 +1864,77 @@
     },
     "forgotten": "Passo dimenticato",
     "coverage": "Copre attività, traguardi, obiettivi, decisioni, persone, contatti, costi e il resto dei tuoi piani. Impostazioni, cartelle dei progetti e documenti della Libreria hanno una cronologia propria."
+  },
+  "planView": {
+    "stepsLabel": "Passi del piano",
+    "done": "Fatto",
+    "toDo": "Da fare",
+    "step": {
+      "goal": {
+        "name": "Obiettivo",
+        "description": "A cosa serve questo progetto? Scrivi il risultato che vuoi ottenere."
+      },
+      "milestones": {
+        "name": "Traguardi",
+        "description": "I punti in cui consegni, ciascuno con una data."
+      },
+      "tasks": {
+        "name": "Attività",
+        "description": "Il lavoro che ti porta a ogni traguardo."
+      },
+      "schedule": {
+        "name": "Pianificazione",
+        "description": "Quando avviene ogni attività, in un ordine che funziona."
+      },
+      "people": {
+        "name": "Persone",
+        "description": "Chi fa cosa, e se qualcuno ha troppo."
+      },
+      "start": {
+        "name": "Avvio",
+        "description": "Quando il piano è abbastanza buono, avvia il progetto. Non deve essere finito."
+      }
+    },
+    "summary": {
+      "goals_one": "{{count}} obiettivo",
+      "goals_many": "{{count}} obiettivi",
+      "goals_other": "{{count}} obiettivi",
+      "milestones_one": "{{count}} traguardo",
+      "milestones_many": "{{count}} traguardi",
+      "milestones_other": "{{count}} traguardi",
+      "tasks_one": "{{count}} attività",
+      "tasks_many": "{{count}} attività",
+      "tasks_other": "{{count}} attività",
+      "toFix_one": "{{count}} attività da sistemare",
+      "toFix_many": "{{count}} attività da sistemare",
+      "toFix_other": "{{count}} attività da sistemare",
+      "scheduled": "Tutto pianificato",
+      "ready": "Pronto per partire",
+      "stepsToGo_one": "Manca {{count}} passo",
+      "stepsToGo_many": "Mancano {{count}} passi",
+      "stepsToGo_other": "Mancano {{count}} passi"
+    },
+    "goal": {
+      "emptyTitle": "Ancora nessun obiettivo",
+      "emptyDescription": "Un obiettivo è il risultato che vuoi ottenere, come «Lanciare il nuovo sito web».",
+      "add": "Aggiungi un obiettivo",
+      "noOutcome": "Nessun risultato scritto finora",
+      "achieved": "Raggiunto"
+    },
+    "milestones": {
+      "emptyTitle": "Ancora nessun traguardo",
+      "emptyDescription": "Un traguardo è un punto in cui consegni, come «Contenuti pronti».",
+      "add": "Aggiungi un traguardo",
+      "open": "Apri Traguardi",
+      "forGoal": "Per {{goal}}",
+      "noGoal": "Nessun obiettivo",
+      "taskCount_one": "{{count}} attività",
+      "taskCount_many": "{{count}} attività",
+      "taskCount_other": "{{count}} attività",
+      "empty_one": "{{count}} traguardo non ha ancora attività",
+      "empty_many": "{{count}} traguardi non hanno ancora attività",
+      "empty_other": "{{count}} traguardi non hanno ancora attività",
+      "addTaskTo": "Aggiungi un’attività a {{milestone}}"
+    }
   }
 }

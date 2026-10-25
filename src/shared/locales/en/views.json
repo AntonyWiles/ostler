@@ -1754,5 +1754,70 @@
     },
     "forgotten": "Step forgotten",
     "coverage": "Covers tasks, milestones, goals, decisions, people, contacts, costs and the rest of your plans. Settings, project folders and Library files have their own history."
+  },
+  "planView": {
+    "stepsLabel": "Plan steps",
+    "done": "Done",
+    "toDo": "To do",
+    "step": {
+      "goal": {
+        "name": "Goal",
+        "description": "What is this project for? Write down the outcome you're after."
+      },
+      "milestones": {
+        "name": "Milestones",
+        "description": "The points you deliver by, each with a date."
+      },
+      "tasks": {
+        "name": "Tasks",
+        "description": "The work that gets you to each milestone."
+      },
+      "schedule": {
+        "name": "Schedule",
+        "description": "When each task happens, in an order that works."
+      },
+      "people": {
+        "name": "People",
+        "description": "Who does what, and whether anyone has too much."
+      },
+      "start": {
+        "name": "Start",
+        "description": "When the plan is good enough, start the project. It doesn't have to be finished."
+      }
+    },
+    "summary": {
+      "goals_one": "{{count}} goal",
+      "goals_other": "{{count}} goals",
+      "milestones_one": "{{count}} milestone",
+      "milestones_other": "{{count}} milestones",
+      "tasks_one": "{{count}} task",
+      "tasks_other": "{{count}} tasks",
+      "toFix_one": "{{count}} task to fix",
+      "toFix_other": "{{count}} tasks to fix",
+      "scheduled": "All scheduled",
+      "ready": "Ready to start",
+      "stepsToGo_one": "{{count}} step to go",
+      "stepsToGo_other": "{{count}} steps to go"
+    },
+    "goal": {
+      "emptyTitle": "No goal yet",
+      "emptyDescription": "A goal is the outcome you're after, like \"Launch the new website\".",
+      "add": "Add a goal",
+      "noOutcome": "No outcome written yet",
+      "achieved": "Achieved"
+    },
+    "milestones": {
+      "emptyTitle": "No milestones yet",
+      "emptyDescription": "A milestone is a point you deliver by, like \"Content ready\".",
+      "add": "Add a milestone",
+      "open": "Open Milestones",
+      "forGoal": "For {{goal}}",
+      "noGoal": "No goal",
+      "taskCount_one": "{{count}} task",
+      "taskCount_other": "{{count}} tasks",
+      "empty_one": "{{count}} milestone has no tasks yet",
+      "empty_other": "{{count}} milestones have no tasks yet",
+      "addTaskTo": "Add a task to {{milestone}}"
+    }
   }
 }

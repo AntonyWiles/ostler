@@ -1624,5 +1624,63 @@
     },
     "forgotten": "手順を忘れました",
     "coverage": "タスク、マイルストーン、目標、意思決定、人、連絡先、費用など、計画の内容を対象にします。設定、プロジェクトフォルダー、ライブラリのファイルには、それぞれ独自の履歴があります。"
+  },
+  "planView": {
+    "stepsLabel": "計画のステップ",
+    "done": "完了",
+    "toDo": "未完了",
+    "step": {
+      "goal": {
+        "name": "目標",
+        "description": "このプロジェクトは何のためのものですか？目指す成果を書きましょう。"
+      },
+      "milestones": {
+        "name": "マイルストーン",
+        "description": "成果を届ける節目。それぞれに日付があります。"
+      },
+      "tasks": {
+        "name": "タスク",
+        "description": "各マイルストーンに到達するための作業。"
+      },
+      "schedule": {
+        "name": "スケジュール",
+        "description": "各タスクをいつ行うか。無理のない順序で。"
+      },
+      "people": {
+        "name": "メンバー",
+        "description": "誰が何をするか、抱えすぎている人がいないか。"
+      },
+      "start": {
+        "name": "開始",
+        "description": "計画が十分に整ったら、プロジェクトを開始しましょう。完成している必要はありません。"
+      }
+    },
+    "summary": {
+      "goals_other": "目標 {{count}} 件",
+      "milestones_other": "マイルストーン {{count}} 件",
+      "tasks_other": "タスク {{count}} 件",
+      "toFix_other": "要修正のタスク {{count}} 件",
+      "scheduled": "すべて予定済み",
+      "ready": "開始できます",
+      "stepsToGo_other": "残り {{count}} ステップ"
+    },
+    "goal": {
+      "emptyTitle": "まだ目標がありません",
+      "emptyDescription": "目標とは目指す成果のことです。例：「新しいウェブサイトを公開する」。",
+      "add": "目標を追加",
+      "noOutcome": "成果はまだ書かれていません",
+      "achieved": "達成"
+    },
+    "milestones": {
+      "emptyTitle": "まだマイルストーンがありません",
+      "emptyDescription": "マイルストーンとは成果を届ける節目のことです。例：「コンテンツ完成」。",
+      "add": "マイルストーンを追加",
+      "open": "マイルストーンを開く",
+      "forGoal": "{{goal}} のため",
+      "noGoal": "目標なし",
+      "taskCount_other": "タスク {{count}} 件",
+      "empty_other": "タスクのないマイルストーンが {{count}} 件あります",
+      "addTaskTo": "{{milestone}} にタスクを追加"
+    }
   }
 }
