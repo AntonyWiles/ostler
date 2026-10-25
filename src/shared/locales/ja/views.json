@@ -1681,6 +1681,17 @@
       "taskCount_other": "タスク {{count}} 件",
       "empty_other": "タスクのないマイルストーンが {{count}} 件あります",
       "addTaskTo": "{{milestone}} にタスクを追加"
+    },
+    "tasks": {
+      "counts_other": "未完了のタスク {{count}} 件、うち {{withoutMilestone}} 件はまだマイルストーンに入っていません",
+      "suggest": "タスクを提案",
+      "gridHint": "リスト全体を一度に入力または貼り付けできます。行をサブタスクにし、日付、見積もり、マイルストーン、各タスクの待機先を入力しながら追加できます。",
+      "fromGoals": "目標をタスクに分解",
+      "breakDownGoal": "{{goal}} を AI で分解",
+      "planSplitGoal": "{{goal}} を計画して分割",
+      "withoutMilestone": "まだマイルストーンに入っていないタスク",
+      "more_other": "ほか {{count}} 件",
+      "talk": "{{aiName}} と話し合う"
     }
   }
 }

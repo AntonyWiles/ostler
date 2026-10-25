@@ -1681,6 +1681,17 @@
       "taskCount_other": "{{count}} 项任务",
       "empty_other": "{{count}} 个里程碑还没有任务",
       "addTaskTo": "向 {{milestone}} 添加任务"
+    },
+    "tasks": {
+      "counts_other": "{{count}} 个待办任务，其中 {{withoutMilestone}} 个还没有里程碑",
+      "suggest": "建议任务",
+      "gridHint": "一次输入或粘贴整个列表。可以把行设为子任务，并随手添加日期、预估、里程碑以及每个任务等待的内容。",
+      "fromGoals": "把目标拆解为任务",
+      "breakDownGoal": "用 AI 拆解 {{goal}}",
+      "planSplitGoal": "规划和拆分 {{goal}}",
+      "withoutMilestone": "还没有里程碑",
+      "more_other": "还有 {{count}} 个",
+      "talk": "与 {{aiName}} 一起讨论"
     }
   }
 }

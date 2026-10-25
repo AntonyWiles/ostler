@@ -1935,6 +1935,21 @@
       "empty_many": "{{count}} marcos ainda não têm tarefas",
       "empty_other": "{{count}} marcos ainda não têm tarefas",
       "addTaskTo": "Adicionar uma tarefa a {{milestone}}"
+    },
+    "tasks": {
+      "counts_one": "{{count}} tarefa a fazer, {{withoutMilestone}} ainda sem marco",
+      "counts_many": "{{count}} tarefas a fazer, {{withoutMilestone}} ainda sem marco",
+      "counts_other": "{{count}} tarefas a fazer, {{withoutMilestone}} ainda sem marco",
+      "suggest": "Sugerir tarefas",
+      "gridHint": "Digite ou cole uma lista inteira de uma vez. Transforme linhas em subtarefas e adicione datas, estimativas, um marco e do que cada tarefa depende conforme avança.",
+      "fromGoals": "Dividir um objetivo em tarefas",
+      "breakDownGoal": "Detalhar {{goal}} com IA",
+      "planSplitGoal": "Planejar e dividir {{goal}}",
+      "withoutMilestone": "Ainda sem marco",
+      "more_one": "e mais {{count}}",
+      "more_many": "e mais {{count}}",
+      "more_other": "e mais {{count}}",
+      "talk": "Conversar sobre isso com {{aiName}}"
     }
   }
 }

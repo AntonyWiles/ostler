@@ -1935,6 +1935,21 @@
       "empty_many": "{{count}} jalons n’ont pas encore de tâches",
       "empty_other": "{{count}} jalons n’ont pas encore de tâches",
       "addTaskTo": "Ajouter une tâche à {{milestone}}"
+    },
+    "tasks": {
+      "counts_one": "{{count}} tâche à faire, {{withoutMilestone}} pas encore dans un jalon",
+      "counts_many": "{{count}} tâches à faire, {{withoutMilestone}} pas encore dans un jalon",
+      "counts_other": "{{count}} tâches à faire, {{withoutMilestone}} pas encore dans un jalon",
+      "suggest": "Suggérer des tâches",
+      "gridHint": "Saisissez ou collez toute une liste d’un coup. Transformez des lignes en sous-tâches, et ajoutez au fur et à mesure des dates, des estimations, un jalon et ce dont dépend chaque tâche.",
+      "fromGoals": "Décomposer un objectif en tâches",
+      "breakDownGoal": "Décomposer {{goal}} avec l’IA",
+      "planSplitGoal": "Planifier et répartir {{goal}}",
+      "withoutMilestone": "Pas encore dans un jalon",
+      "more_one": "et {{count}} autre",
+      "more_many": "et {{count}} autres",
+      "more_other": "et {{count}} autres",
+      "talk": "En discuter avec {{aiName}}"
     }
   }
 }

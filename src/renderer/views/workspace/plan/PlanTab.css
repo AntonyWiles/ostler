@@ -160,6 +160,59 @@
   gap: var(--space-200);
 }
 
+/* The Tasks step */
+
+.plan-tasks__tools,
+.plan-tasks__group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-200);
+}
+
+.plan-tasks__hint {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--text-body-sm);
+}
+
+.plan-tasks__heading {
+  margin: 0;
+  font-size: var(--text-body);
+  font-weight: var(--weight-semibold);
+}
+
+.plan-tasks__loose {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.plan-tasks__task {
+  width: 100%;
+  overflow: hidden;
+  padding: var(--space-100) var(--space-200);
+  border: var(--border-width) solid transparent;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  text-align: start;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.plan-tasks__task:hover {
+  background: var(--color-surface-hover);
+}
+
+.plan-tasks__task:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-focus);
+  outline-offset: var(--focus-ring-offset);
+}
+
 @media (forced-colors: active) {
   .plan-step__item {
     border-color: CanvasText;

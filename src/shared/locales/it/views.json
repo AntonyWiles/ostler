@@ -1935,6 +1935,21 @@
       "empty_many": "{{count}} traguardi non hanno ancora attività",
       "empty_other": "{{count}} traguardi non hanno ancora attività",
       "addTaskTo": "Aggiungi un’attività a {{milestone}}"
+    },
+    "tasks": {
+      "counts_one": "{{count}} attività da fare, {{withoutMilestone}} non ancora in un traguardo",
+      "counts_many": "{{count}} attività da fare, {{withoutMilestone}} non ancora in un traguardo",
+      "counts_other": "{{count}} attività da fare, {{withoutMilestone}} non ancora in un traguardo",
+      "suggest": "Suggerisci attività",
+      "gridHint": "Scrivi o incolla un intero elenco in una volta. Trasforma le righe in sottoattività e aggiungi via via date, stime, un traguardo e da cosa dipende ogni attività.",
+      "fromGoals": "Scomponi un obiettivo in attività",
+      "breakDownGoal": "Scomponi {{goal}} con l’IA",
+      "planSplitGoal": "Piano e suddivisione di {{goal}}",
+      "withoutMilestone": "Non ancora in un traguardo",
+      "more_one": "e {{count}} altra",
+      "more_many": "e altre {{count}}",
+      "more_other": "e altre {{count}}",
+      "talk": "Parlane con {{aiName}}"
     }
   }
 }

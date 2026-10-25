@@ -1808,6 +1808,19 @@
       "empty_one": "{{count}} Meilenstein hat noch keine Aufgaben",
       "empty_other": "{{count}} Meilensteine haben noch keine Aufgaben",
       "addTaskTo": "Aufgabe zu {{milestone}} hinzufügen"
+    },
+    "tasks": {
+      "counts_one": "{{count}} Aufgabe zu erledigen, {{withoutMilestone}} noch in keinem Meilenstein",
+      "counts_other": "{{count}} Aufgaben zu erledigen, {{withoutMilestone}} noch in keinem Meilenstein",
+      "suggest": "Aufgaben vorschlagen",
+      "gridHint": "Tippen oder fügen Sie eine ganze Liste auf einmal ein. Machen Sie Zeilen zu Unteraufgaben und ergänzen Sie dabei Termine, Schätzungen, einen Meilenstein und worauf jede Aufgabe wartet.",
+      "fromGoals": "Ein Ziel in Aufgaben aufteilen",
+      "breakDownGoal": "{{goal}} mit KI aufschlüsseln",
+      "planSplitGoal": "{{goal}} planen und aufteilen",
+      "withoutMilestone": "Noch in keinem Meilenstein",
+      "more_one": "und {{count}} weitere",
+      "more_other": "und {{count}} weitere",
+      "talk": "Mit {{aiName}} durchsprechen"
     }
   }
 }

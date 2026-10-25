@@ -1818,6 +1818,19 @@
       "empty_one": "{{count}} milestone has no tasks yet",
       "empty_other": "{{count}} milestones have no tasks yet",
       "addTaskTo": "Add a task to {{milestone}}"
+    },
+    "tasks": {
+      "counts_one": "{{count}} task to do, {{withoutMilestone}} not in a milestone yet",
+      "counts_other": "{{count}} tasks to do, {{withoutMilestone}} not in a milestone yet",
+      "suggest": "Suggest tasks",
+      "gridHint": "Type or paste a whole list at once. Make rows subtasks, and add dates, estimates, a milestone and what each task waits on as you go.",
+      "fromGoals": "Break a goal into tasks",
+      "breakDownGoal": "Break down {{goal}} with AI",
+      "planSplitGoal": "Plan and split {{goal}}",
+      "withoutMilestone": "Not in a milestone yet",
+      "more_one": "and {{count}} more",
+      "more_other": "and {{count}} more",
+      "talk": "Talk it through with {{aiName}}"
     }
   }
 }

@@ -1935,6 +1935,21 @@
       "empty_many": "{{count}} hitos aún no tienen tareas",
       "empty_other": "{{count}} hitos aún no tienen tareas",
       "addTaskTo": "Añadir una tarea a {{milestone}}"
+    },
+    "tasks": {
+      "counts_one": "{{count}} tarea pendiente, {{withoutMilestone}} aún sin hito",
+      "counts_many": "{{count}} tareas pendientes, {{withoutMilestone}} aún sin hito",
+      "counts_other": "{{count}} tareas pendientes, {{withoutMilestone}} aún sin hito",
+      "suggest": "Sugerir tareas",
+      "gridHint": "Escribe o pega una lista entera de una vez. Convierte filas en subtareas y añade fechas, estimaciones, un hito y a qué espera cada tarea sobre la marcha.",
+      "fromGoals": "Dividir un objetivo en tareas",
+      "breakDownGoal": "Desglosar {{goal}} con IA",
+      "planSplitGoal": "Planificar y dividir {{goal}}",
+      "withoutMilestone": "Aún sin hito",
+      "more_one": "y {{count}} más",
+      "more_many": "y {{count}} más",
+      "more_other": "y {{count}} más",
+      "talk": "Hablarlo con {{aiName}}"
     }
   }
 }
