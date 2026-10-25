@@ -1,3 +1,4 @@
+import { normalizeProjectStage } from '@shared/project-stages'
 import {
   isProjectViewId,
   isSettingsSectionId,
@@ -86,6 +87,14 @@ export function weeklyReviewPath(): string {
 export function projectPath(projectId: string, view?: ProjectViewId, params?: Params): string {
   const base = `/projects/${encodeURIComponent(projectId)}`
   return withQuery(view ? `${base}/${view}` : base, params)
+}
+
+/**
+ * Where Home opens a project: its Plan while it is in Planning, else its
+ * Overview. The board and the cards both use it.
+ */
+export function projectOpenPath(projectId: string, stage: unknown): string {
+  return projectPath(projectId, normalizeProjectStage(stage) === 'planning' ? 'plan' : 'overview')
 }
 
 /** The Board's hand-off that opens Customise board. */

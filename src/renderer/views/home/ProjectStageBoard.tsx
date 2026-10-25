@@ -21,7 +21,7 @@ import {
   useReorderMotion,
   useToast
 } from '../../ui'
-import { projectPath } from '../../navigation/paths'
+import { projectOpenPath } from '../../navigation/paths'
 import { ProjectMark } from '../../components/ProjectMark'
 import { defaultStageName, projectStageName } from '../../components/project-stage-name'
 import { useOstler } from '../../context/OstlerContext'
@@ -127,7 +127,7 @@ export function ProjectStageBoard({
           aria-label={project.name}
           aria-describedby="project-stage-board-hint"
           className="project-stage-card"
-          onClick={() => navigate(projectPath(project.id, 'overview'))}
+          onClick={() => navigate(projectOpenPath(project.id, project.stage))}
           onKeyDown={onKeyDown}
           onDragStart={(event: DragEvent<HTMLElement>) => {
             event.dataTransfer.setData('text/plain', project.id)
@@ -150,7 +150,7 @@ export function ProjectStageBoard({
                 items={() => [
                   {
                     label: t('projects:projectStages.openProject'),
-                    onSelect: () => navigate(projectPath(project.id, 'overview'))
+                    onSelect: () => navigate(projectOpenPath(project.id, project.stage))
                   },
                   { type: 'separator' as const },
                   ...PROJECT_STAGES.filter((other) => other !== stage).map((other) => ({

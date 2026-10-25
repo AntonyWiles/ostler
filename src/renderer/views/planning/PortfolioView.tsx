@@ -2,7 +2,7 @@ import type { RendererProject } from '@shared/ostler-api'
 import { useFeatures } from '../../navigation/features'
 import { useNavigate } from 'react-router-dom'
 import { projectHealth } from '@shared/planning/health'
-import { projectPath } from '../../navigation/paths'
+import { projectOpenPath } from '../../navigation/paths'
 import { Card, InlineAlert, ProgressBar, Skeleton } from '../../ui'
 import type { PortfolioSummary } from './portfolio-aggregation'
 import { usePortfolioSummary } from './usePortfolioSummary'
@@ -70,7 +70,9 @@ export function PortfolioCards({
               interactive
               aria-label={project.projectName}
               className="portfolio__card"
-              onClick={() => navigate(projectPath(project.projectId, 'overview'))}
+              onClick={() =>
+                navigate(projectOpenPath(project.projectId, byId.get(project.projectId)?.stage))
+              }
             >
               <div className="portfolio__head">
                 <ProjectMark project={byId.get(project.projectId)} className="portfolio__dot" />

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   homePath,
   parseAppPath,
+  projectOpenPath,
   projectPath,
   searchPath,
   settingsPath,
@@ -10,6 +11,13 @@ import {
 import { PROJECT_VIEWS, SETTINGS_SECTIONS } from '@renderer/navigation/registry'
 
 describe('path builders', () => {
+  it('opens a Planning project at its Plan and any other at its Overview', () => {
+    expect(projectOpenPath('p1', 'planning')).toBe('/projects/p1/plan')
+    for (const stage of ['active', 'on-hold', 'done', undefined, 'something-else']) {
+      expect(projectOpenPath('p1', stage)).toBe('/projects/p1/overview')
+    }
+  })
+
   it('round-trips every project view', () => {
     for (const view of PROJECT_VIEWS) {
       expect(parseAppPath(projectPath('p 1', view.id))).toEqual({

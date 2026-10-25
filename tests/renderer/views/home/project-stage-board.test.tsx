@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { useState } from 'react'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, useLocation } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { PlanningMilestone, RendererProject } from '@shared/ostler-api'
 import type { ProjectStage, ProjectStageNames } from '@shared/project-stages'
@@ -109,6 +109,10 @@ function install() {
   })
 }
 
+function LocationProbe() {
+  return <div data-testid="location">{useLocation().pathname}</div>
+}
+
 function Harness({ areas = [] }: { areas?: { id: string; name: string }[] }) {
   const [, setTick] = useState(0)
   rerender = () => setTick((tick) => tick + 1)
@@ -118,6 +122,7 @@ function Harness({ areas = [] }: { areas?: { id: string; name: string }[] }) {
       <ToastProvider>
         <ProjectsLayoutSwitch value={layout} onChange={setLayout} />
         <HomeProjects projects={current} areas={areas} layout={layout} />
+        <LocationProbe />
       </ToastProvider>
     </MemoryRouter>
   )
@@ -285,5 +290,32 @@ describe("Home's board of projects (N5.3)", () => {
         .getAllByRole('heading', { level: 4 })
         .map((heading) => heading.textContent)
     ).toEqual(['Home'])
+  })
+
+  it('opens a Planning project at its Plan and an Active one at its Overview, on the board', async () => {
+    localStorage.setItem(PROJECTS_LAYOUT_KEY, 'board')
+    render(<Harness />)
+    fireEvent.click(await screen.findByRole('article', { name: 'Novel' }))
+    expect(screen.getByTestId('location')).toHaveTextContent('/projects/b/plan')
+    fireEvent.click(screen.getByRole('article', { name: 'Garden' }))
+    expect(screen.getByTestId('location')).toHaveTextContent('/projects/a/overview')
+  })
+
+  it("opens a Planning project at its Plan from the board card's Open project", async () => {
+    localStorage.setItem(PROJECTS_LAYOUT_KEY, 'board')
+    render(<Harness />)
+    await screen.findByRole('article', { name: 'Novel' })
+    fireEvent.click(screen.getByRole('button', { name: 'Novel options' }))
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Open project' }))
+    expect(screen.getByTestId('location')).toHaveTextContent('/projects/b/plan')
+  })
+
+  it('opens a Planning project at its Plan and an Active one at its Overview, in the cards', async () => {
+    render(<Harness />)
+    const cards = await screen.findByRole('list', { name: 'Projects' })
+    fireEvent.click(within(cards).getByRole('article', { name: 'Novel' }))
+    expect(screen.getByTestId('location')).toHaveTextContent('/projects/b/plan')
+    fireEvent.click(within(cards).getByRole('article', { name: 'Garden' }))
+    expect(screen.getByTestId('location')).toHaveTextContent('/projects/a/overview')
   })
 })
