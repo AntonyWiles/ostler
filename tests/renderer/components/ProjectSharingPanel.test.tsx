@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 import type { RendererProject, ShareState } from '@shared/ostler-api'
 import { ProjectSharingPanel } from '@renderer/components/ProjectSharingPanel'
 import { ConfirmProvider, ToastProvider } from '@renderer/ui'
-import { installOstlerApi } from '../fixtures/ostler-api'
+import { installOstlerApi, RENDERER_DEFAULT_CONFIG } from '../fixtures/ostler-api'
 
 const project: RendererProject = {
   id: 'p1',
@@ -120,6 +120,36 @@ describe('Project settings › Sharing', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Copy invite' }))
     await waitFor(() => expect(copyShareInvite).toHaveBeenCalledWith('p1', 'editor'))
+  })
+
+  it('emails the invite through the email server, once one is set up (MOP-4)', async () => {
+    const emailShareInvite = vi.fn(async () => ({ ok: true as const, value: undefined }))
+    const withEmail = {
+      ...RENDERER_DEFAULT_CONFIG,
+      email: { ...RENDERER_DEFAULT_CONFIG.email, host: 'smtp.example.com', fromAddress: 'a@b.co' }
+    }
+    let config = RENDERER_DEFAULT_CONFIG
+    installOstlerApi({
+      getShareState: async () => ({ ok: true, value: shared }),
+      getConfig: async () => ({ ok: true, value: config }),
+      emailShareInvite
+    })
+    renderPanel()
+    const open = await screen.findByRole('button', { name: 'Email invite' })
+    fireEvent.click(open)
+    expect(await screen.findByText(/set up your email server in Settings/)).toBeInTheDocument()
+
+    config = withEmail
+    fireEvent.click(open)
+    fireEvent.click(open)
+    const to = await screen.findByRole('textbox', { name: 'Their email address' })
+    fireEvent.change(to, { target: { value: ' ben@example.com ' } })
+    fireEvent.submit(to.closest('form')!)
+    await waitFor(() =>
+      expect(emailShareInvite).toHaveBeenCalledWith('p1', 'editor', 'ben@example.com')
+    )
+    expect(await screen.findByText('Invite emailed to ben@example.com')).toBeInTheDocument()
+    expect(screen.queryByRole('textbox', { name: 'Their email address' })).toBeNull()
   })
 
   it('tells the Owner to share the folder in its sync app, then send the invite', async () => {

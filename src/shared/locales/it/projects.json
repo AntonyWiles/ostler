@@ -1211,5 +1211,12 @@
     "removed_other": "Progetti dimostrativi rimossi",
     "bringBack": "Riportali quando vuoi da Ctrl+K: Apri il progetto di esempio.",
     "couldntRemove": "Impossibile rimuovere i progetti dimostrativi"
+  },
+  "projectSharing": {
+    "emailInvite": "Invia invito via email",
+    "emailTo": "Il suo indirizzo email",
+    "inviteEmailed": "Invito inviato a {{address}}",
+    "emailSetUpFirst": "Per inviare inviti via email da {{brand}}, configura il server di posta in Impostazioni › Connessioni › Email.",
+    "inviteSubject": "Unisciti a \"{{project}}\" in {{brand}}"
   }
 }

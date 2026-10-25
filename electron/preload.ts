@@ -960,6 +960,9 @@ const api: OstlerAPI = {
   clearAiApiKey: () => ipcRenderer.invoke(IPC_CHANNELS.CLEAR_AI_API_KEY),
   setGithubToken: (token) => ipcRenderer.invoke(IPC_CHANNELS.SET_GITHUB_TOKEN, token),
   clearGithubToken: () => ipcRenderer.invoke(IPC_CHANNELS.CLEAR_GITHUB_TOKEN),
+  setEmailSettings: (settings) => ipcRenderer.invoke(IPC_CHANNELS.SET_EMAIL_SETTINGS, settings),
+  clearEmailSettings: () => ipcRenderer.invoke(IPC_CHANNELS.CLEAR_EMAIL_SETTINGS),
+  sendTestEmail: () => ipcRenderer.invoke(IPC_CHANNELS.SEND_TEST_EMAIL),
   copyHarnessSessionPrompt: (projectId, sessionId) =>
     ipcRenderer.invoke(IPC_CHANNELS.COPY_HARNESS_SESSION_PROMPT, projectId, sessionId),
   copyAutomationTaskPrompt: (projectId, task) =>
@@ -1053,6 +1056,8 @@ const api: OstlerAPI = {
     ipcRenderer.invoke(IPC_CHANNELS.SHARE_PROJECT_ON_SERVER, projectId),
   copyShareInvite: (projectId, role) =>
     ipcRenderer.invoke(IPC_CHANNELS.COPY_SHARE_INVITE, projectId, role),
+  emailShareInvite: (projectId, role, to) =>
+    ipcRenderer.invoke(IPC_CHANNELS.EMAIL_SHARE_INVITE, projectId, role, to),
   joinShare: (invite) => ipcRenderer.invoke(IPC_CHANNELS.JOIN_SHARE, invite),
   joinShareChooseFolder: (invite) =>
     ipcRenderer.invoke(IPC_CHANNELS.JOIN_SHARE_CHOOSE_FOLDER, invite),

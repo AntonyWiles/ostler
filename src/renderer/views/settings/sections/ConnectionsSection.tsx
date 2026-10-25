@@ -9,6 +9,7 @@ import { TokenControls } from '../TokenControls'
 import { GithubTokenGroup } from '../../../github/GithubTokenGroup'
 import { AccountsGroup } from '../../../accounts/AccountsGroup'
 import { SyncServerGroup } from '../../../accounts/SyncServerGroup'
+import { EmailSettingsGroup } from '../../../email/EmailSettingsGroup'
 import { t } from '@shared/i18n'
 import { projectSelectOptions } from '../../../components/areas/project-options'
 
@@ -18,7 +19,8 @@ import { projectSelectOptions } from '../../../components/areas/project-options'
  * assistant over MCP (D39). Text that carries a token is built and copied in
  * main; the renderer shows it masked. Below them, the optional GitHub token (R4.4).
  * Connected accounts come first (integrations phase 0), then the sync server
- * projects can be shared through (phase 7).
+ * projects can be shared through (phase 7), and the email server invites
+ * are emailed through (MOP-4).
  */
 export function ConnectionsSection() {
   const { config, saveConfig } = useSettings()
@@ -27,6 +29,7 @@ export function ConnectionsSection() {
     <>
       <AccountsGroup />
       <SyncServerGroup />
+      <EmailSettingsGroup />
       <SettingsGroup
         title={t('settings:connectionsSection.automationApi')}
         description={t('settings:connectionsSection.letsAssistantPlan')}

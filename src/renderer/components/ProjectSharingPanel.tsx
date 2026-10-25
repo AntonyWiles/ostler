@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import type {
   PersonLinkCandidate,
   RendererProject,
@@ -12,7 +12,16 @@ import { BRAND } from '@shared/brand'
 import { formatDateTime } from '@shared/format'
 import { t } from '@shared/i18n'
 import { shareFolderName, sharePlaceKind } from '@shared/sync-place'
-import { Badge, Button, InlineAlert, Select, Skeleton, useConfirm, useToast } from '../ui'
+import {
+  Badge,
+  Button,
+  InlineAlert,
+  Select,
+  Skeleton,
+  TextField,
+  useConfirm,
+  useToast
+} from '../ui'
 import { CareGroup, CareRow } from './project-care/CareRow'
 import { placeOf } from '../devices/place'
 import { PlaceChooser } from '../devices/PlaceChooser'
@@ -55,6 +64,9 @@ export function ProjectSharingPanel({ project }: { project: RendererProject }) {
   const [error, setError] = useState<string | null>(null)
   // The role the invite gives: an Editor unless the Owner picks a Viewer.
   const [inviteRole, setInviteRole] = useState<'editor' | 'viewer'>('editor')
+  // Email invite (MOP-4): the address, once asked for; null while closed.
+  const [emailTo, setEmailTo] = useState<string | null>(null)
+  const [emailReady, setEmailReady] = useState(false)
   // The sync server (integrations phase 7): a second way to share, once it is set up.
   const [server, setServer] = useState<SyncServerState | null>(null)
   // "Is this Bob?" (D12): people here who may be a member's person, not yet answered.
@@ -132,6 +144,24 @@ export function ProjectSharingPanel({ project }: { project: RendererProject }) {
   const copyInvite = async () => {
     const done = await run('invite', () => window.ostlerAPI.copyShareInvite(project.id, inviteRole))
     if (done) toast({ title: t('projects:projectSharing.inviteCopied'), tone: 'success' })
+  }
+
+  const openEmailInvite = async () => {
+    const config = await window.ostlerAPI.getConfig()
+    setEmailReady(config.ok && Boolean(config.value.email.host && config.value.email.fromAddress))
+    setEmailTo('')
+  }
+
+  const emailInvite = async (event: FormEvent) => {
+    event.preventDefault()
+    const to = emailTo?.trim() ?? ''
+    if (!to) return
+    const done = await run('email', () =>
+      window.ostlerAPI.emailShareInvite(project.id, inviteRole, to)
+    )
+    if (!done) return
+    setEmailTo(null)
+    toast({ title: t('projects:projectSharing.inviteEmailed', { address: to }), tone: 'success' })
   }
 
   const changeRole = async (member: ShareMember, role: ShareRole) => {
@@ -373,10 +403,44 @@ export function ProjectSharingPanel({ project }: { project: RendererProject }) {
                 >
                   {t('projects:projectSharing.copyInvite')}
                 </Button>
+                <Button
+                  variant="ghost"
+                  disabled={busy !== null}
+                  aria-expanded={emailTo !== null}
+                  onClick={() => void (emailTo === null ? openEmailInvite() : setEmailTo(null))}
+                >
+                  {t('projects:projectSharing.emailInvite')}
+                </Button>
               </>
             }
           />
         )}
+        {isOwner &&
+          emailTo !== null &&
+          (emailReady ? (
+            <form
+              className="project-care-row project-sharing-email"
+              onSubmit={(event) => void emailInvite(event)}
+            >
+              <TextField
+                label={t('projects:projectSharing.emailTo')}
+                type="email"
+                autoFocus
+                required
+                spellCheck={false}
+                maxLength={255}
+                value={emailTo}
+                onChange={(event) => setEmailTo(event.target.value)}
+              />
+              <Button type="submit" loading={busy === 'email'} disabled={busy !== null}>
+                {t('projects:projectSharing.emailInvite')}
+              </Button>
+            </form>
+          ) : (
+            <div className="project-care-row">
+              <p className="project-care-muted">{t('projects:projectSharing.emailSetUpFirst')}</p>
+            </div>
+          ))}
         {(state.waitingToSend > 0 || state.waitingToApply > 0) && (
           <div className="project-care-row">
             <p className="project-care-muted">

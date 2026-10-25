@@ -901,5 +901,12 @@
     "noSpaceInFolder": "No hay ningún espacio de {{brand}} en esa carpeta. Si tu otro PC acaba de configurarlo, espera a que termine de sincronizarse aquí y vuelve a intentarlo.",
     "newerSpace": "Ese espacio se creó con una versión más reciente de {{brand}}. Actualiza {{brand}} en este PC y vuelve a intentarlo.",
     "placeGone": "Esa carpeta ya no está en este PC. Elige otro lugar."
+  },
+  "email": {
+    "not-set-up": "Configura antes tu servidor de correo, en Configuración › Conexiones › Correo electrónico.",
+    "sign-in": "El servidor de correo no aceptó el nombre de usuario y la contraseña. Muchos proveedores piden una contraseña de aplicación: revisa Configuración › Conexiones › Correo electrónico.",
+    "connection": "No se pudo conectar con el servidor de correo. Revisa el servidor, la conexión y el puerto en Configuración › Conexiones › Correo electrónico, y que este PC tenga conexión.",
+    "refused": "El servidor de correo no quiso enviar a esa dirección. Revísala y vuelve a intentarlo.",
+    "invalidSettings": "Indica el servidor y una dirección de remitente, como tu@example.com."
   }
 }

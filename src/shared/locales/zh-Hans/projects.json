@@ -1113,5 +1113,12 @@
     "removed_other": "已移除演示项目",
     "bringBack": "随时可以通过 Ctrl+K：打开示例项目找回它们。",
     "couldntRemove": "无法移除演示项目"
+  },
+  "projectSharing": {
+    "emailInvite": "通过电子邮件发送邀请",
+    "emailTo": "对方的电子邮件地址",
+    "inviteEmailed": "邀请已通过电子邮件发送至 {{address}}",
+    "emailSetUpFirst": "要从 {{brand}} 通过电子邮件发送邀请，请在“设置 › 连接 › 电子邮件”中设置邮件服务器。",
+    "inviteSubject": "加入 {{brand}} 中的“{{project}}”"
   }
 }

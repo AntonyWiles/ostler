@@ -1113,5 +1113,12 @@
     "removed_other": "デモプロジェクトを削除しました",
     "bringBack": "いつでも、Ctrl+K から「サンプルプロジェクトを開く」を選んで戻せます。",
     "couldntRemove": "デモプロジェクトを削除できませんでした"
+  },
+  "projectSharing": {
+    "emailInvite": "招待をメールで送信",
+    "emailTo": "相手のメールアドレス",
+    "inviteEmailed": "{{address}} に招待をメールで送信しました",
+    "emailSetUpFirst": "{{brand}} から招待をメールで送るには、設定 › 接続 › メール でメールサーバーを設定してください。",
+    "inviteSubject": "{{brand}} の「{{project}}」に参加"
   }
 }

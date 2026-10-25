@@ -1162,5 +1162,12 @@
     "removed_other": "Demoprojekte gelöscht",
     "bringBack": "Holen Sie sie jederzeit über Strg+K zurück: Beispielprojekt öffnen.",
     "couldntRemove": "Die Demoprojekte konnten nicht gelöscht werden"
+  },
+  "projectSharing": {
+    "emailInvite": "Einladung per E-Mail",
+    "emailTo": "Ihre E-Mail-Adresse",
+    "inviteEmailed": "Einladung an {{address}} gesendet",
+    "emailSetUpFirst": "Um Einladungen aus {{brand}} per E-Mail zu senden, richte deinen E-Mail-Server unter Einstellungen › Verbindungen › E-Mail ein.",
+    "inviteSubject": "Tritt „{{project}}“ in {{brand}} bei"
   }
 }

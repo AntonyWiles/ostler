@@ -241,6 +241,13 @@ export interface OstlerConfig {
    */
   github: { token: string }
   /**
+   * Email (MOP-4): the person's own SMTP server, for emailing invites.
+   * `password` is encrypted with safeStorage on disk and never leaves the
+   * main process: the renderer sees `hasPassword`. Set with
+   * `setEmailSettings`, never through `updateConfig`.
+   */
+  email: EmailSettings
+  /**
    * Pop-out windows (N5.8a, N43): each one's route, size and place, Reopen at
    * start, and whether it was open at quit. Window layout, changed only by
    * main's pop-out windows; config migration 37 writes it.
@@ -270,6 +277,8 @@ export type OstlerConfigUpdate = {
   updates?: Partial<OstlerConfig['updates']>
   /** Main only (R4.4): the renderer sets the token through `setGithubToken`. */
   github?: Partial<OstlerConfig['github']>
+  /** Main only (MOP-4): the renderer sets it through `setEmailSettings`. */
+  email?: Partial<OstlerConfig['email']>
   /** Main only (N5.8a): the pop-out windows keep it. */
   popOuts?: Partial<OstlerConfig['popOuts']>
   /** Main only (N5.8b): the sticky windows keep it. */
@@ -281,11 +290,13 @@ export type OstlerConfigUpdate = {
  * project tokens. `hasApiKey` and `apiKeyHint` (the key's last four
  * characters) are all a screen needs to say a key is saved.
  */
-export interface RendererConfig extends Omit<OstlerConfig, 'projects' | 'ai' | 'github'> {
+export interface RendererConfig extends Omit<OstlerConfig, 'projects' | 'ai' | 'github' | 'email'> {
   projects: RendererProject[]
   ai: Omit<OstlerConfig['ai'], 'apiKey'> & { hasApiKey: boolean; apiKeyHint: string }
   /** Whether a GitHub token is saved; never the token (R4.4). */
   github: { hasToken: boolean }
+  /** The email server, and whether a password is saved; never the password (MOP-4). */
+  email: Omit<EmailSettings, 'password'> & { hasPassword: boolean }
 }
 
 /**
@@ -293,7 +304,28 @@ export interface RendererConfig extends Omit<OstlerConfig, 'projects' | 'ai' | '
  * own calls, never here. A missing or empty `ai.apiKey` keeps the saved key;
  * `clearAiApiKey` removes it.
  */
-export type RendererConfigUpdate = Omit<OstlerConfigUpdate, 'projects' | 'github' | 'areas'>
+export type RendererConfigUpdate = Omit<
+  OstlerConfigUpdate,
+  'projects' | 'github' | 'email' | 'areas'
+>
+
+/** How the connection to the email server is secured: TLS from the start, or STARTTLS. */
+export type EmailSecurity = 'tls' | 'starttls'
+
+/** The person's own SMTP server (MOP-4). Empty `host` means not set up. */
+export interface EmailSettings {
+  host: string
+  port: number
+  security: EmailSecurity
+  /** Empty for a server that needs no sign-in. */
+  username: string
+  password: string
+  fromAddress: string
+  fromName: string
+}
+
+/** What Settings › Connections › Email sends: an empty `password` keeps the saved one. */
+export type EmailSettingsInput = EmailSettings
 
 // ─── Notification Types ─────────────────────────────────────────────────────
 
@@ -460,6 +492,15 @@ export const DEFAULT_CONFIG: OstlerConfig = {
   updates: { ...DEFAULT_UPDATE_SETTINGS },
   // Config migration 18 writes this into every config (R4.4).
   github: { token: '' },
+  email: {
+    host: '',
+    port: 587,
+    security: 'starttls',
+    username: '',
+    password: '',
+    fromAddress: '',
+    fromName: ''
+  },
   // Config migration 37 writes this into every config (N5.8a).
   popOuts: { ...DEFAULT_POP_OUT_SETTINGS, windows: [] },
   // Config migration 38 writes this into every config (N5.8b).

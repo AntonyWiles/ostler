@@ -169,6 +169,7 @@ import { ImportService } from '../services/import-service'
 import { registerImportHandlers } from '../ipc/import-handlers'
 import { GithubClient } from '../services/github/github-client'
 import { GithubLinkService } from '../services/github/github-link-service'
+import { registerEmailHandlers } from '../ipc/email-handlers'
 import { registerGithubHandlers } from '../ipc/github-handlers'
 import { BRAND } from '@shared/brand'
 import { ReminderService, reminderTaskReader } from '../services/reminder-service'
@@ -1205,6 +1206,7 @@ function registerHandlers(): void {
     sendToRenderer
   })
   registerReportHandlers({ reportService, getProject })
+  registerEmailHandlers({ configStore })
   registerGithubHandlers({
     configStore,
     githubLinks: githubLinkService,

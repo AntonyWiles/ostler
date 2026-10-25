@@ -18,12 +18,14 @@ import type {
  */
 export function toRendererConfig(config: OstlerConfig): RendererConfig {
   const { apiKey, ...ai } = config.ai
-  const { github, ...rest } = config
+  const { github, email, ...rest } = config
+  const { password, ...server } = email
   return {
     ...rest,
     projects: config.projects.map(toRendererProject),
     ai: { ...ai, hasApiKey: apiKey.length > 0, apiKeyHint: apiKey ? apiKey.slice(-4) : '' },
-    github: { hasToken: Boolean(github?.token) }
+    github: { hasToken: Boolean(github?.token) },
+    email: { ...server, hasPassword: password.length > 0 }
   }
 }
 
@@ -41,7 +43,8 @@ export function toRendererSession(session: HarnessSession): RendererHarnessSessi
 }
 
 /**
- * What main applies from a renderer `updateConfig`. Never the GitHub token.
+ * What main applies from a renderer `updateConfig`. Never the GitHub token
+ * or the email server.
  * Projects change only
  * through their own calls, and an AI key arrives only when the human typed
  * one: a missing or empty `ai.apiKey` keeps the saved key (`clearAiApiKey`
@@ -49,11 +52,12 @@ export function toRendererSession(session: HarnessSession): RendererHarnessSessi
  */
 export function fromRendererConfigUpdate(updates: RendererConfigUpdate): OstlerConfigUpdate {
   // The GitHub token changes only through setGithubToken and clearGithubToken (R4.4).
-  const { projects, ai, github, popOuts, stickyTasks, ...rest } = updates as OstlerConfigUpdate & {
-    github?: unknown
-  }
+  const { projects, ai, github, email, popOuts, stickyTasks, ...rest } =
+    updates as OstlerConfigUpdate & { github?: unknown }
   void projects
   void github
+  // So does the email server, through setEmailSettings and clearEmailSettings (MOP-4).
+  void email
   // Pop-out windows (N5.8a) are kept by main's pop-out windows alone.
   void popOuts
   // So are sticky tasks (N5.8b), by main's sticky windows.

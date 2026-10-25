@@ -101,7 +101,12 @@ import type {
   RendererErrorReport,
   Result
 } from './common-types'
-import type { OstlerNotification, RendererConfig, RendererConfigUpdate } from './config-types'
+import type {
+  EmailSettingsInput,
+  OstlerNotification,
+  RendererConfig,
+  RendererConfigUpdate
+} from './config-types'
 import type { BackupCopyStatus, BackupEntry } from './backup-types'
 import type {
   JoinShareResult,
@@ -482,6 +487,9 @@ export const IPC_CHANNELS = {
   SUGGEST_GITHUB_REPOSITORY: 'ostler:suggest-github-repository',
   SET_GITHUB_TOKEN: 'ostler:set-github-token',
   CLEAR_GITHUB_TOKEN: 'ostler:clear-github-token',
+  SET_EMAIL_SETTINGS: 'ostler:set-email-settings',
+  CLEAR_EMAIL_SETTINGS: 'ostler:clear-email-settings',
+  SEND_TEST_EMAIL: 'ostler:send-test-email',
   EXPORT_PROJECT: 'ostler:export-project',
   EXPORT_TASKS_CSV: 'ostler:export-tasks-csv',
   EDIT_IN_EXCEL: 'ostler:edit-in-excel',
@@ -1030,6 +1038,7 @@ export const IPC_CHANNELS = {
   SHARE_PROJECT: 'ostler:share-project',
   LIST_SYNC_PLACES: 'ostler:list-sync-places',
   COPY_SHARE_INVITE: 'ostler:copy-share-invite',
+  EMAIL_SHARE_INVITE: 'ostler:email-share-invite',
   JOIN_SHARE: 'ostler:join-share',
   JOIN_SHARE_CHOOSE_FOLDER: 'ostler:join-share-choose-folder',
   LEAVE_SHARE: 'ostler:leave-share',
@@ -2719,6 +2728,14 @@ export interface OstlerAPI {
   /** Saves a GitHub token, encrypted in main; the renderer never gets it back (R4.4). */
   setGithubToken(token: string): Promise<Result<RendererConfig>>
   clearGithubToken(): Promise<Result<RendererConfig>>
+  /**
+   * Saves the email server (MOP-4), its password encrypted in main; an empty
+   * password keeps the saved one. The renderer never gets the password back.
+   */
+  setEmailSettings(settings: EmailSettingsInput): Promise<Result<RendererConfig>>
+  clearEmailSettings(): Promise<Result<RendererConfig>>
+  /** Sends a test email to the from address, through the saved server. */
+  sendTestEmail(): Promise<Result<void>>
 
   // --- Diagnostics ---
   /** Forwards a renderer error to main.log (rate-limited and size-capped in main). */
@@ -2890,6 +2907,8 @@ export interface OstlerAPI {
    * Owner may. The invite never comes back to the renderer.
    */
   copyShareInvite(projectId: string, role?: ShareRole): Promise<Result<void>>
+  /** Emails the same invite message to one address, through the saved email server (MOP-4). */
+  emailShareInvite(projectId: string, role: ShareRole, to: string): Promise<Result<void>>
   /**
    * Joins a shared project from a pasted invite, or from the invite a join link
    * left in main (`inviteId`): finds the shared folder on this PC by itself, adds the

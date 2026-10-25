@@ -1007,5 +1007,12 @@
       "server": "It gave an error",
       "pasteAgain": "Paste the address again: this PC can't open the saved one"
     }
+  },
+  "email": {
+    "not-set-up": "Set up your email server first, in Settings › Connections › Email.",
+    "sign-in": "The email server didn't accept the user name and password. Many providers want an app password: check Settings › Connections › Email.",
+    "connection": "Couldn't reach the email server. Check the server, connection and port in Settings › Connections › Email, and that this PC is online.",
+    "refused": "The email server wouldn't send to that address. Check it and try again.",
+    "invalidSettings": "Fill in the server and a from address, such as you@example.com."
   }
 }

@@ -1211,5 +1211,12 @@
     "removed_other": "Projets de démonstration supprimés",
     "bringBack": "Vous pouvez les restaurer à tout moment depuis Ctrl+K : Ouvrir le projet d’exemple.",
     "couldntRemove": "Impossible de supprimer les projets de démonstration"
+  },
+  "projectSharing": {
+    "emailInvite": "Envoyer l’invitation par e-mail",
+    "emailTo": "Son adresse e-mail",
+    "inviteEmailed": "Invitation envoyée à {{address}}",
+    "emailSetUpFirst": "Pour envoyer des invitations par e-mail depuis {{brand}}, configurez votre serveur de messagerie dans Paramètres › Connexions › E-mail.",
+    "inviteSubject": "Rejoignez « {{project}} » dans {{brand}}"
   }
 }

@@ -1294,4 +1294,27 @@ describe('config migrations', () => {
       })
     })
   })
+
+  describe('47 email-server', () => {
+    it('adds an email server that is not set up, keeping what can be read', () => {
+      const raw: Record<string, unknown> = { email: { host: 'smtp.example.com', port: 'x' } }
+      CONFIG_MIGRATIONS.find((entry) => entry.version === 47)!.up(raw, { newInstall: false })
+      expect(raw.email).toEqual({
+        host: 'smtp.example.com',
+        port: 587,
+        security: 'starttls',
+        username: '',
+        password: '',
+        fromAddress: '',
+        fromName: ''
+      })
+    })
+
+    it('keeps the password encrypted on disk and readable after a restart', () => {
+      const store = new ConfigStore(configPath)
+      store.update({ email: { host: 'smtp.example.com', password: 'app-password' } })
+      expect(fs.readFileSync(configPath, 'utf-8')).not.toContain('"password": "app-password"')
+      expect(new ConfigStore(configPath).get().email.password).toBe('app-password')
+    })
+  })
 })

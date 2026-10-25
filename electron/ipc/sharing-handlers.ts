@@ -12,6 +12,7 @@ import type { ConfigStore } from '../config-store'
 import { RemoveMemberError } from '../services/sync/rotation'
 import { PersonLinkError } from '../services/sync/person-links'
 import { inviteMessage } from '../services/sync/invite-message'
+import { emailRefusal, sendEmail } from '../services/email-sender'
 import { parseInvite, SharingError } from '../services/sync/sharing'
 import {
   findShareFolder,
@@ -199,6 +200,31 @@ export function registerSharingHandlers({
     if (!invite) throw new Error(t('errors:sharing.notShared'))
     copyInviteMessage(projectId, project.name, invite)
   })
+
+  // The same message, emailed through the person's own server (MOP-4).
+  handleIpc(
+    IPC_CHANNELS.EMAIL_SHARE_INVITE,
+    async (_event, projectId: string, role: unknown, to: unknown) => {
+      const project = requireProject(projectId)
+      let invite: string | null
+      try {
+        invite = syncService.invite(projectId, role === 'viewer' ? 'viewer' : 'editor')
+      } catch (error) {
+        return refuse(error)
+      }
+      const folder = syncService.stateOf(projectId)?.folder
+      if (!invite || !folder) throw new Error(t('errors:sharing.notShared'))
+      try {
+        await sendEmail(configStore.get().email, {
+          to: typeof to === 'string' ? to.trim() : '',
+          subject: t('projects:projectSharing.inviteSubject', { project: project.name }),
+          text: inviteMessage(project.name, invite, folder)
+        })
+      } catch (error) {
+        throw emailRefusal(error)
+      }
+    }
+  )
 
   /** Where an invite's project is kept, if the invite says (a sync server space). */
   const inviteLocation = (invite: string): { shareId: string; location?: string } => {

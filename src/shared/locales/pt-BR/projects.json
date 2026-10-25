@@ -1211,5 +1211,12 @@
     "removed_other": "Projetos de demonstração removidos",
     "bringBack": "Traga-os de volta a qualquer momento pelo Ctrl+K: Abrir o projeto de exemplo.",
     "couldntRemove": "Não foi possível remover os projetos de demonstração"
+  },
+  "projectSharing": {
+    "emailInvite": "Enviar convite por e-mail",
+    "emailTo": "Endereço de e-mail da pessoa",
+    "inviteEmailed": "Convite enviado para {{address}}",
+    "emailSetUpFirst": "Para enviar convites por e-mail pelo {{brand}}, configure seu servidor de e-mail em Configurações › Conexões › E-mail.",
+    "inviteSubject": "Participe de \"{{project}}\" no {{brand}}"
   }
 }

@@ -901,5 +901,12 @@
     "noSpaceInFolder": "Ce dossier ne contient aucun espace {{brand}}. Si votre autre PC vient de le configurer, attendez qu’il ait fini de se synchroniser ici, puis réessayez.",
     "newerSpace": "Cet espace a été créé par une version plus récente de {{brand}}. Mettez à jour {{brand}} sur ce PC, puis réessayez.",
     "placeGone": "Ce dossier n’est plus sur ce PC. Choisissez un autre emplacement."
+  },
+  "email": {
+    "not-set-up": "Configurez d’abord votre serveur de messagerie, dans Paramètres › Connexions › E-mail.",
+    "sign-in": "Le serveur de messagerie n’a pas accepté le nom d’utilisateur et le mot de passe. Beaucoup de fournisseurs demandent un mot de passe d’application : vérifiez Paramètres › Connexions › E-mail.",
+    "connection": "Impossible de joindre le serveur de messagerie. Vérifiez le serveur, la connexion et le port dans Paramètres › Connexions › E-mail, et que ce PC est en ligne.",
+    "refused": "Le serveur de messagerie a refusé d’envoyer à cette adresse. Vérifiez-la et réessayez.",
+    "invalidSettings": "Indiquez le serveur et une adresse d’expéditeur, comme vous@example.com."
   }
 }

@@ -18,6 +18,7 @@ const OUTPUT = path.join(projectRoot, 'out', 'THIRD_PARTY_NOTICES.md')
 /** Licences a production dependency may carry. Anything else is refused. */
 const ALLOWED = new Set([
   'MIT',
+  'MIT-0',
   'ISC',
   'Apache-2.0',
   'BSD-2-Clause',

@@ -818,6 +818,19 @@ export const CONFIG_MIGRATIONS: readonly ConfigMigration[] = [
       if (typeof notifications.onAssignedToMe !== 'boolean') notifications.onAssignedToMe = true
       config.notifications = notifications
     }
+  },
+  {
+    // Email invites (MOP-4): no email server until the person sets one up.
+    version: 47,
+    name: 'email-server',
+    up: (config) => {
+      const email: Record<string, unknown> = isRecord(config.email) ? config.email : {}
+      const defaults = DEFAULT_CONFIG.email as unknown as Record<string, unknown>
+      for (const [key, value] of Object.entries(defaults)) {
+        if (typeof email[key] !== typeof value) email[key] = value
+      }
+      config.email = email
+    }
   }
 ]
 
@@ -919,6 +932,10 @@ export class ConfigStore {
       // The same rule for the GitHub token (R4.4).
       if (parsed.github?.token) {
         parsed.github.token = openStored(parsed.github.token, 'GitHub token') ?? ''
+      }
+      // And for the email server's password (MOP-4).
+      if (parsed.email?.password) {
+        parsed.email.password = openStored(parsed.email.password, 'email password') ?? ''
       }
       // And for the automation token: one that cannot be opened is dropped,
       // and the person makes a new one.
@@ -1048,6 +1065,9 @@ export class ConfigStore {
       if (configToSave.ai?.apiKey) configToSave.ai.apiKey = sealSecret(configToSave.ai.apiKey)
       if (configToSave.github?.token) {
         configToSave.github.token = sealSecret(configToSave.github.token)
+      }
+      if (configToSave.email?.password) {
+        configToSave.email.password = sealSecret(configToSave.email.password)
       }
       for (const project of configToSave.projects ?? []) {
         for (const field of PROJECT_TOKEN_FIELDS) {

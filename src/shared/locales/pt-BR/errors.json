@@ -901,5 +901,12 @@
     "noSpaceInFolder": "Não há nenhum espaço do {{brand}} nessa pasta. Se seu outro PC acabou de configurá-lo, espere terminar de sincronizar aqui e tente de novo.",
     "newerSpace": "Esse espaço foi criado por uma versão mais nova do {{brand}}. Atualize o {{brand}} neste PC e tente de novo.",
     "placeGone": "Essa pasta não está mais neste PC. Escolha outro lugar."
+  },
+  "email": {
+    "not-set-up": "Configure antes seu servidor de e-mail, em Configurações › Conexões › E-mail.",
+    "sign-in": "O servidor de e-mail não aceitou o nome de usuário e a senha. Muitos provedores pedem uma senha de app: confira Configurações › Conexões › E-mail.",
+    "connection": "Não foi possível acessar o servidor de e-mail. Confira o servidor, a conexão e a porta em Configurações › Conexões › E-mail, e se este PC está online.",
+    "refused": "O servidor de e-mail não quis enviar para esse endereço. Confira e tente de novo.",
+    "invalidSettings": "Preencha o servidor e um endereço de remetente, como voce@example.com."
   }
 }
