@@ -1,4 +1,4 @@
-import type { EstimateUnit, PlanningWorkItemStatus, TimeEntry } from '../ostler-api'
+import type { EstimateUnit, Person, PlanningWorkItemStatus, TimeEntry } from '../ostler-api'
 import { DEFAULT_WORKING_DAYS } from '../ostler-api'
 import { compareIsoDates, isoWeekday, shiftIsoDate } from '../dates'
 import { entryDay, entrySeconds } from '../time/timesheet'
@@ -236,4 +236,31 @@ export function hoursOver(hours: number, capacity: number | null): number {
   if (capacity === null) return 0
   const over = Math.round((hours - capacity) * 10) / 10
   return over > 0 ? over : 0
+}
+
+/** Every week a person is over their capacity: the Workload view's "over" (one rule). */
+export function weeksOverCapacity(input: {
+  rows: ReadonlyMap<string, WorkloadRow>
+  people: readonly Pick<Person, 'id' | 'weeklyCapacityHours' | 'workingDays'>[]
+  weeks: readonly string[]
+  daysOff?: readonly DayOffSpan[]
+}): { personId: string; week: string; hours: number; capacity: number; over: number }[] {
+  const result = []
+  for (const week of input.weeks) {
+    for (const person of input.people) {
+      const hours = input.rows.get(person.id)?.weeks[week]?.hours ?? 0
+      const capacity = weekCapacityHours(
+        person.weeklyCapacityHours,
+        week,
+        person.id,
+        person.workingDays,
+        input.daysOff
+      )
+      if (!capacity) continue
+      const over = hoursOver(hours, capacity.hours)
+      if (over > 0)
+        result.push({ personId: person.id, week, hours, capacity: capacity.hours, over })
+    }
+  }
+  return result
 }

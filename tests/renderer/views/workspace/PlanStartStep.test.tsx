@@ -77,6 +77,7 @@ function renderStart(stage: ProjectStage, fields: Partial<PlanProgress> = {}) {
           features={{ hasFolder: false, agents: false, ai: false }}
           suggestTasks={{ busy: false, start: () => {} }}
           progress={progress(fields)}
+          people={null}
         />
         <LocationProbe />
       </ToastProvider>

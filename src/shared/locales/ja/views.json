@@ -1662,7 +1662,9 @@
       "toFix_other": "要修正のタスク {{count}} 件",
       "scheduled": "すべて予定済み",
       "ready": "開始できます",
-      "stepsToGo_other": "残り {{count}} ステップ"
+      "stepsToGo_other": "残り {{count}} ステップ",
+      "overCapacity_other": "{{count}} 週が超過",
+      "noOverload": "超過なし"
     },
     "goal": {
       "emptyTitle": "まだ目標がありません",
@@ -1706,6 +1708,17 @@
       "allSet": "すべてのタスクに日付があり、無理のない順序になっています。",
       "openTimeline": "タイムラインを開く",
       "baselineHint": "今日の日付を残しておくと、後でどれだけずれたかを確認できます。"
+    },
+    "people": {
+      "over_other": "誰かが対応できる量を超えている週が {{count}} 週あります",
+      "overRow": "{{name}}: {{date}} の週に {{hours}} 時間超過",
+      "noneOver": "これらの週に対応できる量を超えている人はいません。",
+      "loadFailed": "全員の負荷を確認できませんでした: {{error}}",
+      "noCapacity_other": "{{count}} 人は週あたりの時間が設定されていないため、負荷を確認できません",
+      "setCapacity": "週あたりの時間を設定",
+      "unassigned_other": "{{count}} 件のタスクに担当者がいません",
+      "unestimated_other": "{{count}} 件のタスクに見積もりがないため、時間に加算されません",
+      "openWorkload": "作業量を開く"
     },
     "start": {
       "ready": "計画の準備ができました。",

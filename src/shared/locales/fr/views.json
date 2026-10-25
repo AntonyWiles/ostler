@@ -1912,7 +1912,11 @@
       "ready": "Prêt à démarrer",
       "stepsToGo_one": "Encore {{count}} étape",
       "stepsToGo_many": "Encore {{count}} étapes",
-      "stepsToGo_other": "Encore {{count}} étapes"
+      "stepsToGo_other": "Encore {{count}} étapes",
+      "overCapacity_one": "{{count}} semaine en dépassement",
+      "overCapacity_many": "{{count}} semaines en dépassement",
+      "overCapacity_other": "{{count}} semaines en dépassement",
+      "noOverload": "Personne en dépassement"
     },
     "goal": {
       "emptyTitle": "Pas encore d’objectif",
@@ -1974,6 +1978,25 @@
       "allSet": "Chaque tâche a une date, dans un ordre qui fonctionne.",
       "openTimeline": "Ouvrir Chronologie",
       "baselineHint": "Gardez les dates d’aujourd’hui pour voir plus tard de combien elles ont bougé."
+    },
+    "people": {
+      "over_one": "{{count}} semaine où quelqu’un a plus qu’il ne peut faire",
+      "over_many": "{{count}} semaines où quelqu’un a plus qu’il ne peut faire",
+      "over_other": "{{count}} semaines où quelqu’un a plus qu’il ne peut faire",
+      "overRow": "{{name}} : dépassement de {{hours}} h la semaine du {{date}}",
+      "noneOver": "Personne n’a plus qu’il ne peut faire sur ces semaines.",
+      "loadFailed": "Impossible de vérifier la charge de chacun : {{error}}",
+      "noCapacity_one": "{{count}} personne n’a pas d’heures hebdomadaires définies : sa charge ne peut pas être vérifiée",
+      "noCapacity_many": "{{count}} personnes n’ont pas d’heures hebdomadaires définies : leur charge ne peut pas être vérifiée",
+      "noCapacity_other": "{{count}} personnes n’ont pas d’heures hebdomadaires définies : leur charge ne peut pas être vérifiée",
+      "setCapacity": "Définir les heures hebdomadaires",
+      "unassigned_one": "{{count}} tâche n’est assignée à personne",
+      "unassigned_many": "{{count}} tâches ne sont assignées à personne",
+      "unassigned_other": "{{count}} tâches ne sont assignées à personne",
+      "unestimated_one": "{{count}} tâche n’a pas d’estimation : elle n’ajoute aucune heure",
+      "unestimated_many": "{{count}} tâches n’ont pas d’estimation : elles n’ajoutent aucune heure",
+      "unestimated_other": "{{count}} tâches n’ont pas d’estimation : elles n’ajoutent aucune heure",
+      "openWorkload": "Ouvrir Charge de travail"
     },
     "start": {
       "ready": "Votre plan est prêt.",

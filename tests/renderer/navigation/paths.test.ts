@@ -6,7 +6,8 @@ import {
   projectPath,
   searchPath,
   settingsPath,
-  taskPath
+  taskPath,
+  workloadPath
 } from '@renderer/navigation/paths'
 import { PROJECT_VIEWS, SETTINGS_SECTIONS } from '@renderer/navigation/registry'
 
@@ -62,6 +63,13 @@ describe('path builders', () => {
     )
     expect(searchPath()).toBe('/search')
     expect(parseAppPath('/search')).toEqual({ kind: 'search' })
+  })
+
+  it('opens Workload at a week and on a project', () => {
+    expect(workloadPath()).toBe('/workload')
+    expect(workloadPath('2026-10-12')).toBe('/workload?week=2026-10-12')
+    expect(workloadPath(undefined, { project: 'p1' })).toBe('/workload?project=p1')
+    expect(workloadPath(undefined, { project: null })).toBe('/workload')
   })
 
   it('rejects unknown paths', () => {

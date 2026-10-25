@@ -1787,7 +1787,10 @@
       "scheduled": "Alles eingeplant",
       "ready": "Bereit zum Start",
       "stepsToGo_one": "Noch {{count}} Schritt",
-      "stepsToGo_other": "Noch {{count}} Schritte"
+      "stepsToGo_other": "Noch {{count}} Schritte",
+      "overCapacity_one": "{{count}} Woche zu viel",
+      "overCapacity_other": "{{count}} Wochen zu viel",
+      "noOverload": "Niemand hat zu viel"
     },
     "goal": {
       "emptyTitle": "Noch kein Ziel",
@@ -1840,6 +1843,21 @@
       "allSet": "Jede Aufgabe hat ein Datum, in einer Reihenfolge, die aufgeht.",
       "openTimeline": "Zeitleiste öffnen",
       "baselineHint": "Behalten Sie die heutigen Daten, damit Sie später sehen, wie weit sie sich verschoben haben."
+    },
+    "people": {
+      "over_one": "{{count}} Woche, in der jemand mehr hat, als er schaffen kann",
+      "over_other": "{{count}} Wochen, in denen jemand mehr hat, als er schaffen kann",
+      "overRow": "{{name}}: {{hours}} h zu viel in der Woche vom {{date}}",
+      "noneOver": "In diesen Wochen hat niemand mehr, als er schaffen kann.",
+      "loadFailed": "Die Auslastung konnte nicht geprüft werden: {{error}}",
+      "noCapacity_one": "Für {{count}} Person sind keine Wochenstunden festgelegt, daher lässt sich ihre Auslastung nicht prüfen",
+      "noCapacity_other": "Für {{count}} Personen sind keine Wochenstunden festgelegt, daher lässt sich ihre Auslastung nicht prüfen",
+      "setCapacity": "Wochenstunden festlegen",
+      "unassigned_one": "{{count}} Aufgabe ist niemandem zugewiesen",
+      "unassigned_other": "{{count}} Aufgaben sind niemandem zugewiesen",
+      "unestimated_one": "{{count}} Aufgabe hat keine Schätzung und zählt daher keine Stunden",
+      "unestimated_other": "{{count}} Aufgaben haben keine Schätzung und zählen daher keine Stunden",
+      "openWorkload": "Auslastung öffnen"
     },
     "start": {
       "ready": "Ihr Plan ist bereit.",

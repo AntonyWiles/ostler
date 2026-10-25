@@ -85,6 +85,7 @@ function renderSchedule(ws: PlanningWorkspace) {
         features={{ hasFolder: false, agents: false, ai: false }}
         suggestTasks={{ busy: false, start: () => {} }}
         progress={progress}
+        people={null}
       />
       <LocationProbe />
     </MemoryRouter>

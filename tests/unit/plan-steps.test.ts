@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { isScheduledTask, planProgress } from '../../src/shared/planning/plan-steps'
+import {
+  PLAN_WORKLOAD_MAX_WEEKS,
+  hasPeopleToPlanFor,
+  isScheduledTask,
+  planProgress,
+  planWorkloadWeeks
+} from '../../src/shared/planning/plan-steps'
 import type { PlanningGoal, PlanningMilestone, PlanningWorkItem } from '../../src/shared/ostler-api'
 
 const goal = (overrides: Partial<PlanningGoal> = {}): PlanningGoal => ({
@@ -245,5 +251,54 @@ describe('planProgress', () => {
     })
     expect(unscheduled.steps).not.toContain('people')
     expect(unscheduled.firstOpenStep).toBe('schedule')
+  })
+})
+
+describe('hasPeopleToPlanFor (D11)', () => {
+  const me = { id: 'me', isMe: true, projectId: null, archivedAt: null }
+  const ana = { id: 'ana', isMe: false, projectId: null, archivedAt: null }
+  const check = (
+    workItems: PlanningWorkItem[],
+    people: { id: string; isMe: boolean; projectId: string | null; archivedAt: number | null }[]
+  ) => hasPeopleToPlanFor({ projectId: 'p1', workItems, people })
+
+  it('is false when only Me is assigned', () => {
+    expect(check([item({ assigneeId: 'me' }), item({ id: 'w2' })], [me, ana])).toBe(false)
+  })
+
+  it('is true when someone else is assigned', () => {
+    expect(check([item({ assigneeId: 'ana' })], [me, ana])).toBe(true)
+  })
+
+  it('is false when someone else is on a done task only', () => {
+    expect(check([item({ assigneeId: 'ana', status: 'done' })], [me, ana])).toBe(false)
+  })
+
+  it("is true for the project's own person, and false once they are archived", () => {
+    expect(check([], [me, { ...ana, projectId: 'p1' }])).toBe(true)
+    expect(check([], [me, { ...ana, projectId: 'p2' }])).toBe(false)
+    expect(check([], [me, { ...ana, projectId: 'p1', archivedAt: 1 }])).toBe(false)
+  })
+})
+
+describe('planWorkloadWeeks', () => {
+  // Wednesday 14 October 2026.
+  const today = '2026-10-14'
+
+  it('runs from this week through the week of the latest date', () => {
+    expect(planWorkloadWeeks(today, [])).toEqual(['2026-10-12'])
+    expect(
+      planWorkloadWeeks(today, [
+        item({ targetDate: '2026-10-20' }),
+        item({ id: 'w2', startDate: '2026-11-02', targetDate: null }),
+        item({ id: 'w3', targetDate: '2027-01-01', status: 'done' })
+      ])
+    ).toEqual(['2026-10-12', '2026-10-19', '2026-10-26', '2026-11-02'])
+  })
+
+  it('stops at 26 weeks', () => {
+    const weeks = planWorkloadWeeks(today, [item({ targetDate: '2028-01-01' })])
+    expect(weeks).toHaveLength(PLAN_WORKLOAD_MAX_WEEKS)
+    expect(weeks[0]).toBe('2026-10-12')
   })
 })

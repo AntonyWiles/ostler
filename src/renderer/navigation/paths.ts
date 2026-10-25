@@ -49,9 +49,12 @@ export function timesheetPath(week?: string): string {
   return withQuery('/timesheet', { week })
 }
 
-/** Workload (R3.2, D35), from the week starting on `week` (`YYYY-MM-DD`), or this week. */
-export function workloadPath(week?: string): string {
-  return withQuery('/workload', { week })
+/**
+ * Workload (R3.2, D35), from the week starting on `week` (`YYYY-MM-DD`), or this week;
+ * `project` opens it filtered to that project.
+ */
+export function workloadPath(week?: string, params?: { project?: string | null }): string {
+  return withQuery('/workload', { week, ...params })
 }
 
 /** The Timeline across projects (N5.4). */

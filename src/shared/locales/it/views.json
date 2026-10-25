@@ -1912,7 +1912,11 @@
       "ready": "Pronto per partire",
       "stepsToGo_one": "Manca {{count}} passo",
       "stepsToGo_many": "Mancano {{count}} passi",
-      "stepsToGo_other": "Mancano {{count}} passi"
+      "stepsToGo_other": "Mancano {{count}} passi",
+      "overCapacity_one": "{{count}} settimana in eccesso",
+      "overCapacity_many": "{{count}} settimane in eccesso",
+      "overCapacity_other": "{{count}} settimane in eccesso",
+      "noOverload": "Nessuno in eccesso"
     },
     "goal": {
       "emptyTitle": "Ancora nessun obiettivo",
@@ -1974,6 +1978,25 @@
       "allSet": "Ogni attività ha una data, in un ordine che funziona.",
       "openTimeline": "Apri Timeline",
       "baselineHint": "Conserva le date di oggi, per vedere poi di quanto si sono spostate."
+    },
+    "people": {
+      "over_one": "{{count}} settimana in cui qualcuno ha più di quanto possa fare",
+      "over_many": "{{count}} settimane in cui qualcuno ha più di quanto possa fare",
+      "over_other": "{{count}} settimane in cui qualcuno ha più di quanto possa fare",
+      "overRow": "{{name}}: in eccesso di {{hours}} h nella settimana del {{date}}",
+      "noneOver": "In queste settimane nessuno ha più di quanto possa fare.",
+      "loadFailed": "Impossibile verificare il carico di tutti: {{error}}",
+      "noCapacity_one": "{{count}} persona non ha ore settimanali impostate, quindi il suo carico non si può verificare",
+      "noCapacity_many": "{{count}} persone non hanno ore settimanali impostate, quindi il loro carico non si può verificare",
+      "noCapacity_other": "{{count}} persone non hanno ore settimanali impostate, quindi il loro carico non si può verificare",
+      "setCapacity": "Imposta ore settimanali",
+      "unassigned_one": "{{count}} attività non è assegnata a nessuno",
+      "unassigned_many": "{{count}} attività non sono assegnate a nessuno",
+      "unassigned_other": "{{count}} attività non sono assegnate a nessuno",
+      "unestimated_one": "{{count}} attività non ha una stima, quindi non aggiunge ore",
+      "unestimated_many": "{{count}} attività non hanno una stima, quindi non aggiungono ore",
+      "unestimated_other": "{{count}} attività non hanno una stima, quindi non aggiungono ore",
+      "openWorkload": "Apri Carico di lavoro"
     },
     "start": {
       "ready": "Il tuo piano è pronto.",

@@ -109,6 +109,7 @@ function renderTasks(ws: PlanningWorkspace, options: RenderOptions = {}) {
         milestones: ws.milestones,
         workItems: ws.workItems
       })}
+      people={null}
     />
   )
   return render(

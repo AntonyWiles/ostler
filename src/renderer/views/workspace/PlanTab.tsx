@@ -10,6 +10,7 @@ import { PlanTasksStep } from './plan/PlanTasksStep'
 import { PlanScheduleStep } from './plan/PlanScheduleStep'
 import { PlanPeopleStep } from './plan/PlanPeopleStep'
 import { PlanStartStep } from './plan/PlanStartStep'
+import { usePlanPeople } from './plan/usePlanPeople'
 import './plan/PlanTab.css'
 import { t } from '@shared/i18n'
 
@@ -28,10 +29,17 @@ const STEP_PANES: Record<PlanStep, ComponentType<PlanStepProps>> = {
  * step can be opened at any time.
  */
 export function PlanTab({ project, ws, features, suggestTasks }: ProjectViewProps) {
+  const planPeople = usePlanPeople(project, ws)
+  const overCapacityCount = planPeople.show ? planPeople.overWeeks.length : null
   const progress = useMemo(
-    // Prompt 04b passes `people` here once it knows the project has people to plan for.
-    () => planProgress({ goals: ws.goals, milestones: ws.milestones, workItems: ws.workItems }),
-    [ws.goals, ws.milestones, ws.workItems]
+    () =>
+      planProgress({
+        goals: ws.goals,
+        milestones: ws.milestones,
+        workItems: ws.workItems,
+        people: overCapacityCount === null ? null : { overCapacityCount }
+      }),
+    [ws.goals, ws.milestones, ws.workItems, overCapacityCount]
   )
 
   if (!ws.loaded && !ws.error) {
@@ -49,6 +57,7 @@ export function PlanTab({ project, ws, features, suggestTasks }: ProjectViewProp
       features={features}
       suggestTasks={suggestTasks}
       progress={progress}
+      people={planPeople.show ? planPeople : null}
     />
   )
 }
@@ -115,8 +124,9 @@ function stepSummary(step: PlanStep, progress: PlanProgress): string | null {
         return t('views:planView.summary.toFix', { count: progress.scheduleIssueCount })
       return progress.taskCount > 0 ? t('views:planView.summary.scheduled') : null
     case 'people':
-      // Prompt 04b adds People's line.
-      return null
+      return progress.overCapacityCount > 0
+        ? t('views:planView.summary.overCapacity', { count: progress.overCapacityCount })
+        : t('views:planView.summary.noOverload')
     case 'start': {
       if (progress.done.start) return t('views:planView.summary.ready')
       const count = progress.steps.filter((s) => s !== 'start' && !progress.done[s]).length

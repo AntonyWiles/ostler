@@ -1662,7 +1662,9 @@
       "toFix_other": "{{count}} 项任务需修正",
       "scheduled": "全部已排期",
       "ready": "可以开始",
-      "stepsToGo_other": "还剩 {{count}} 步"
+      "stepsToGo_other": "还剩 {{count}} 步",
+      "overCapacity_other": "{{count}} 周超出",
+      "noOverload": "无人超出"
     },
     "goal": {
       "emptyTitle": "还没有目标",
@@ -1706,6 +1708,17 @@
       "allSet": "每个任务都有日期，顺序也行得通。",
       "openTimeline": "打开时间线",
       "baselineHint": "保留今天的日期，以后就能看到它们变动了多少。"
+    },
+    "people": {
+      "over_other": "有 {{count}} 周有人的工作量超出其能力",
+      "overRow": "{{name}}：{{date}} 那一周超出 {{hours}} 小时",
+      "noneOver": "这些周内没有人的工作量超出其能力。",
+      "loadFailed": "无法检查每个人的工作量：{{error}}",
+      "noCapacity_other": "{{count}} 人未设置每周工时，因此无法检查其工作量",
+      "setCapacity": "设置每周工时",
+      "unassigned_other": "{{count}} 个任务没有分配给任何人",
+      "unestimated_other": "{{count}} 个任务没有估算，因此不计入工时",
+      "openWorkload": "打开工作量"
     },
     "start": {
       "ready": "你的计划已准备好。",

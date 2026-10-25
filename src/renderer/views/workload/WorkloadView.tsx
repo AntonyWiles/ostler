@@ -12,8 +12,8 @@ import { dayRange } from '@shared/time/timesheet'
 import {
   UNASSIGNED,
   computeWorkload,
-  hoursOver,
   weekCapacityHours,
+  weeksOverCapacity,
   loggedHoursByWeek,
   workloadWeekStart,
   workloadWeeks,
@@ -91,7 +91,7 @@ export function WorkloadView() {
   const first = weekParam && isIsoDate(weekParam) ? workloadWeekStart(weekParam) : currentWeek
   const weeks = useMemo(() => workloadWeeks(first, WEEK_COUNT), [first])
   const last = shiftIsoDate(weeks[weeks.length - 1], 6)
-  const [projectId, setProjectId] = useState('')
+  const [chosenProjectId, setProjectId] = useState(() => params.get('project') ?? '')
   const [openCell, setOpenCell] = useState<OpenCell | null>(null)
   const [logged, setLogged] = useState<TimeEntry[]>([])
 
@@ -100,6 +100,10 @@ export function WorkloadView() {
       projects.filter((project) => project.enabled).sort((a, b) => a.name.localeCompare(b.name)),
     [projects]
   )
+  // A project from the link (`workloadPath`) counts only while it is one listed here.
+  const projectId = enabledProjects.some((project) => project.id === chosenProjectId)
+    ? chosenProjectId
+    : ''
   const projectIds = projectId ? [projectId] : null
   const askedKey = JSON.stringify({ projectIds, through: last })
   const work = useHomeFeed<AssignedTask[]>(
@@ -159,6 +163,17 @@ export function WorkloadView() {
     ...people.all.filter((person) => person.archivedAt !== null && rows.has(person.id)),
     null
   ]
+  const overByCell = new Map(
+    weeksOverCapacity({
+      rows,
+      people: listed.filter((person): person is Person => person !== null),
+      weeks,
+      daysOff
+    }).map((entry) => [`${entry.personId} ${entry.week}`, entry.over])
+  )
+  /** Hours over capacity in a cell, by the one rule; 0 for Unassigned and Unscheduled. */
+  const overIn = (person: Person | null, week: string) =>
+    person && week !== UNSCHEDULED ? (overByCell.get(`${person.id} ${week}`) ?? 0) : 0
   const emptyRow: WorkloadRow = {
     weeks: Object.fromEntries(
       weeks.map((week) => [week, { hours: 0, taskCount: 0, pointsTaskCount: 0, tasks: [] }])
@@ -200,7 +215,7 @@ export function WorkloadView() {
         t('views:workload.hoursOf', { hours: number(cell.hours), capacity: number(capacity) }),
         'main'
       )
-      const over = hoursOver(cell.hours, capacity)
+      const over = overIn(person, week)
       if (over > 0) push(t('views:workload.overBy', { hours: number(over) }), 'over')
       if (weekCapacity && weekCapacity.daysOff.length > 0 && person?.weeklyCapacityHours != null)
         push(
@@ -224,7 +239,7 @@ export function WorkloadView() {
   const renderCell = (person: Person | null, week: string, cell: WorkloadCell) => {
     const capacity = capacityIn(person, week)?.hours ?? null
     const past = week !== UNSCHEDULED && week < currentWeek
-    const over = past ? 0 : hoursOver(cell.hours, capacity)
+    const over = past ? 0 : overIn(person, week)
     const lines = summary(person, week, cell)
     const fill =
       capacity === null || past

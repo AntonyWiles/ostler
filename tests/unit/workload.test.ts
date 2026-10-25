@@ -6,6 +6,7 @@ import {
   hoursOver,
   loggedHoursByWeek,
   weekCapacityHours,
+  weeksOverCapacity,
   workloadWeeks,
   type WorkloadTaskInput
 } from '../../src/shared/planning/workload'
@@ -209,5 +210,59 @@ describe('computeWorkload: days off (N3.2)', () => {
     })
     expect(weekCapacityHours(40, '2026-10-19', 'bob', undefined, daysOff)?.hours).toBe(32)
     expect(weekCapacityHours(null, '2026-10-19', 'ada', undefined, daysOff)).toBeNull()
+  })
+})
+
+describe('weeksOverCapacity', () => {
+  // Ada: 40 h in the week of 12 Oct; Bo: 30 h in each of 12 and 19 Oct.
+  const rows = workload([
+    task({ id: 'a', startDate: '2026-10-12', targetDate: '2026-10-16', estimate: 40 }),
+    task({
+      id: 'b',
+      assigneeId: 'bo',
+      startDate: '2026-10-12',
+      targetDate: '2026-10-23',
+      estimate: 60
+    })
+  ])
+  const person = (id: string, weeklyCapacityHours: number | null) => ({
+    id,
+    weeklyCapacityHours,
+    workingDays: [1, 2, 3, 4, 5]
+  })
+
+  it('says a person over capacity is over, at or under it is not, by week then person', () => {
+    expect(
+      weeksOverCapacity({ rows, people: [person('ada', 40), person('bo', 25)], weeks })
+    ).toEqual([
+      { personId: 'bo', week: '2026-10-12', hours: 30, capacity: 25, over: 5 },
+      { personId: 'bo', week: '2026-10-19', hours: 30, capacity: 25, over: 5 }
+    ])
+    expect(weeksOverCapacity({ rows, people: [person('ada', 50)], weeks })).toEqual([])
+    expect(
+      weeksOverCapacity({ rows, people: [person('bo', 20), person('ada', 30)], weeks })
+    ).toEqual([
+      { personId: 'bo', week: '2026-10-12', hours: 30, capacity: 20, over: 10 },
+      { personId: 'ada', week: '2026-10-12', hours: 40, capacity: 30, over: 10 },
+      { personId: 'bo', week: '2026-10-19', hours: 30, capacity: 20, over: 10 }
+    ])
+  })
+
+  it('never says someone with no capacity set is over', () => {
+    expect(weeksOverCapacity({ rows, people: [person('bo', null)], weeks })).toEqual([])
+  })
+
+  it('lowers capacity for a day off', () => {
+    const daysOff = [
+      { personId: 'ada', firstDate: '2026-10-12', lastDate: '2026-10-12', name: 'Leave' }
+    ]
+    // The day off also moves Ada's 40 h onto four days; capacity drops to 32 h.
+    const withLeave = computeWorkload(
+      [task({ id: 'a', startDate: '2026-10-12', targetDate: '2026-10-16', estimate: 40 })],
+      { weeks, today, workingDays: () => undefined, daysOff }
+    )
+    expect(
+      weeksOverCapacity({ rows: withLeave, people: [person('ada', 40)], weeks, daysOff })
+    ).toEqual([{ personId: 'ada', week: '2026-10-12', hours: 40, capacity: 32, over: 8 }])
   })
 })

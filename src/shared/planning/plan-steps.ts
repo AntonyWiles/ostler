@@ -3,9 +3,10 @@
  * screen that shows them. The marks are advice; they never disable anything.
  * Not the milestone readiness report (`planning-readiness.ts`).
  */
-import type { PlanningGoal, PlanningMilestone, PlanningWorkItem } from '../ostler-api'
-import { compareIsoDates } from '../dates'
+import type { Person, PlanningGoal, PlanningMilestone, PlanningWorkItem } from '../ostler-api'
+import { compareIsoDates, shiftIsoDate } from '../dates'
 import { dependencyConflicts } from './timeline'
+import { workloadWeekStart } from './workload'
 
 export const PLAN_STEPS = ['goal', 'milestones', 'tasks', 'schedule', 'people', 'start'] as const
 
@@ -37,6 +38,57 @@ export function isScheduledTask(
   if (item.milestoneId === null) return false
   const milestone = milestonesById.get(item.milestoneId)
   return !!milestone && isCountedMilestone(milestone) && milestone.targetDate !== null
+}
+
+/**
+ * Whether the People step shows (D11): a counted task here is assigned to
+ * someone other than Me, or the project has its own people. One person's own
+ * project has no People step.
+ */
+export function hasPeopleToPlanFor(input: {
+  projectId: string
+  workItems: readonly PlanningWorkItem[]
+  people: readonly Pick<Person, 'id' | 'isMe' | 'projectId' | 'archivedAt'>[]
+}): boolean {
+  const byId = new Map(input.people.map((person) => [person.id, person]))
+  const assignedToOthers = input.workItems.some(
+    (item) =>
+      isCountedTask(item) && item.assigneeId != null && byId.get(item.assigneeId)?.isMe !== true
+  )
+  return (
+    assignedToOthers ||
+    input.people.some(
+      (person) => person.projectId === input.projectId && person.archivedAt === null
+    )
+  )
+}
+
+/** The most weeks the People step checks for overload. */
+export const PLAN_WORKLOAD_MAX_WEEKS = 26
+
+/**
+ * The plan's weeks, by their Mondays: from this week through the week holding
+ * the latest start or due date among counted tasks, one to 26 weeks.
+ */
+export function planWorkloadWeeks(today: string, workItems: readonly PlanningWorkItem[]): string[] {
+  const first = workloadWeekStart(today)
+  let latest = first
+  for (const item of workItems) {
+    if (!isCountedTask(item)) continue
+    for (const date of [item.startDate, item.targetDate]) {
+      if (date && compareIsoDates(date, latest) > 0) latest = date
+    }
+  }
+  const last = workloadWeekStart(latest)
+  const weeks: string[] = []
+  for (
+    let week = first;
+    compareIsoDates(week, last) <= 0 && weeks.length < PLAN_WORKLOAD_MAX_WEEKS;
+    week = shiftIsoDate(week, 7)
+  ) {
+    weeks.push(week)
+  }
+  return weeks
 }
 
 /**

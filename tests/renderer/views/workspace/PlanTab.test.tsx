@@ -1,11 +1,15 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, useLocation } from 'react-router-dom'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { PlanTab } from '@renderer/views/workspace/PlanTab'
 import { StaticFeaturesProvider } from '@renderer/navigation/features'
+import { StaticPeopleProvider } from '@renderer/context/PeopleContext'
 import type { PlanningWorkspace } from '@renderer/hooks/usePlanningWorkspace'
 import type {
+  AssignedTask,
+  OstlerAPI,
+  Person,
   PlanningGoal,
   PlanningMilestone,
   PlanningWorkItem,
@@ -64,10 +68,13 @@ function task(id: string, milestoneId: string | null): PlanningWorkItem {
   } as unknown as PlanningWorkItem
 }
 
-async function workspace(overrides: Partial<PlanningWorkspace> = {}): Promise<PlanningWorkspace> {
+async function workspace(
+  overrides: Partial<PlanningWorkspace> = {},
+  api: Partial<OstlerAPI> = {}
+): Promise<PlanningWorkspace> {
   const base = await renderPlanningWorkspace({
     projectId: 'p1',
-    api: { getConfig: async () => ({ ok: true, value: RENDERER_DEFAULT_CONFIG }) }
+    api: { getConfig: async () => ({ ok: true, value: RENDERER_DEFAULT_CONFIG }), ...api }
   })
   return withWorkspace(base, overrides)
 }
@@ -77,19 +84,21 @@ function Where() {
   return <p data-testid="where">{useLocation().pathname}</p>
 }
 
-function renderPlan(ws: PlanningWorkspace) {
+function renderPlan(ws: PlanningWorkspace, people: Person[] = []) {
   return render(
-    <MemoryRouter initialEntries={['/projects/p1/plan']}>
-      <StaticFeaturesProvider value={{ agents: false, ai: false }}>
-        <PlanTab
-          project={project}
-          ws={ws}
-          features={{ hasFolder: false, agents: false, ai: false }}
-          suggestTasks={{ busy: false, start: () => {} }}
-        />
-        <Where />
-      </StaticFeaturesProvider>
-    </MemoryRouter>
+    <StaticPeopleProvider people={people}>
+      <MemoryRouter initialEntries={['/projects/p1/plan']}>
+        <StaticFeaturesProvider value={{ agents: false, ai: false }}>
+          <PlanTab
+            project={project}
+            ws={ws}
+            features={{ hasFolder: false, agents: false, ai: false }}
+            suggestTasks={{ busy: false, start: () => {} }}
+          />
+          <Where />
+        </StaticFeaturesProvider>
+      </MemoryRouter>
+    </StaticPeopleProvider>
   )
 }
 
@@ -172,5 +181,63 @@ describe('Plan', () => {
     renderPlan(await workspace({ workItems: [task('w1', null)] }))
 
     expect(stepButton('Schedule')).toHaveTextContent('1 task to fix')
+  })
+})
+
+describe('Plan, People', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  const person = (id: string, name: string, isMe = false) =>
+    ({
+      id,
+      name,
+      initials: name.slice(0, 2),
+      color: '#3b82f6',
+      isMe,
+      archivedAt: null,
+      weeklyCapacityHours: 40,
+      workingDays: [1, 2, 3, 4, 5],
+      projectId: null,
+      createdAt: 1,
+      updatedAt: 1
+    }) as Person
+  const PEOPLE = [person('me', 'Me', true), person('ana', 'Ana')]
+
+  // Ana has 50 h in the week of Monday 12 October 2026.
+  const anas = {
+    ...task('w1', null),
+    assigneeId: 'ana',
+    startDate: '2026-10-12',
+    targetDate: '2026-10-16',
+    estimate: 50
+  } as PlanningWorkItem
+  const asWorkload = (item: PlanningWorkItem) =>
+    ({ ...item, estimateUnit: 'hours', projectName: 'Alpha' }) as unknown as AssignedTask
+
+  const names = () => stepButtons().map((button) => button.textContent?.match(/^[A-Z][a-z]+/)?.[0])
+
+  it('keeps five steps when only Me has work', async () => {
+    renderPlan(await workspace({ workItems: [{ ...task('w1', null), assigneeId: 'me' }] }), PEOPLE)
+
+    expect(names()).toEqual(['Goal', 'Milestones', 'Tasks', 'Schedule', 'Start'])
+  })
+
+  it('adds People between Schedule and Start, which waits on someone over capacity', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 9, 14, 12))
+    renderPlan(
+      await workspace(
+        { workItems: [anas] },
+        { getWorkloadTasks: async () => ({ ok: true, value: [asWorkload(anas)] }) }
+      ),
+      PEOPLE
+    )
+
+    expect(names()).toEqual(['Goal', 'Milestones', 'Tasks', 'Schedule', 'People', 'Start'])
+    expect(await screen.findByText('1 week over')).toBeInTheDocument()
+    expect(stepButton('People')).toHaveTextContent('To do')
+    expect(stepButton('Start')).toHaveTextContent('To do')
   })
 })

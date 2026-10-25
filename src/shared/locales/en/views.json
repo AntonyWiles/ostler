@@ -1797,7 +1797,10 @@
       "scheduled": "All scheduled",
       "ready": "Ready to start",
       "stepsToGo_one": "{{count}} step to go",
-      "stepsToGo_other": "{{count}} steps to go"
+      "stepsToGo_other": "{{count}} steps to go",
+      "overCapacity_one": "{{count}} week over",
+      "overCapacity_other": "{{count}} weeks over",
+      "noOverload": "No one over"
     },
     "goal": {
       "emptyTitle": "No goal yet",
@@ -1850,6 +1853,21 @@
       "allSet": "Every task has a date, in an order that works.",
       "openTimeline": "Open Timeline",
       "baselineHint": "Keep today's dates, so you can see later how far they moved."
+    },
+    "people": {
+      "over_one": "{{count}} week where someone has more than they can do",
+      "over_other": "{{count}} weeks where someone has more than they can do",
+      "overRow": "{{name}}: over by {{hours}} h in the week of {{date}}",
+      "noneOver": "No one has more than they can do in these weeks.",
+      "loadFailed": "Couldn't check everyone's load: {{error}}",
+      "noCapacity_one": "{{count}} person has no weekly hours set, so their load can't be checked",
+      "noCapacity_other": "{{count}} people have no weekly hours set, so their load can't be checked",
+      "setCapacity": "Set weekly hours",
+      "unassigned_one": "{{count}} task has no one assigned",
+      "unassigned_other": "{{count}} tasks have no one assigned",
+      "unestimated_one": "{{count}} task has no estimate, so it adds no hours",
+      "unestimated_other": "{{count}} tasks have no estimate, so they add no hours",
+      "openWorkload": "Open Workload"
     },
     "start": {
       "ready": "Your plan is ready.",

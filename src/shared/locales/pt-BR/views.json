@@ -1912,7 +1912,11 @@
       "ready": "Pronto para começar",
       "stepsToGo_one": "Falta {{count}} etapa",
       "stepsToGo_many": "Faltam {{count}} etapas",
-      "stepsToGo_other": "Faltam {{count}} etapas"
+      "stepsToGo_other": "Faltam {{count}} etapas",
+      "overCapacity_one": "{{count}} semana acima",
+      "overCapacity_many": "{{count}} semanas acima",
+      "overCapacity_other": "{{count}} semanas acima",
+      "noOverload": "Ninguém acima"
     },
     "goal": {
       "emptyTitle": "Nenhum objetivo ainda",
@@ -1974,6 +1978,25 @@
       "allSet": "Toda tarefa tem uma data, numa ordem que funciona.",
       "openTimeline": "Abrir Linha do tempo",
       "baselineHint": "Guarde as datas de hoje para ver depois o quanto elas mudaram."
+    },
+    "people": {
+      "over_one": "{{count}} semana em que alguém tem mais do que consegue fazer",
+      "over_many": "{{count}} semanas em que alguém tem mais do que consegue fazer",
+      "over_other": "{{count}} semanas em que alguém tem mais do que consegue fazer",
+      "overRow": "{{name}}: {{hours}} h acima na semana de {{date}}",
+      "noneOver": "Ninguém tem mais do que consegue fazer nestas semanas.",
+      "loadFailed": "Não foi possível verificar a carga de todos: {{error}}",
+      "noCapacity_one": "{{count}} pessoa não tem horas semanais definidas, então a carga dela não pode ser verificada",
+      "noCapacity_many": "{{count}} pessoas não têm horas semanais definidas, então a carga delas não pode ser verificada",
+      "noCapacity_other": "{{count}} pessoas não têm horas semanais definidas, então a carga delas não pode ser verificada",
+      "setCapacity": "Definir horas semanais",
+      "unassigned_one": "{{count}} tarefa não tem ninguém atribuído",
+      "unassigned_many": "{{count}} tarefas não têm ninguém atribuído",
+      "unassigned_other": "{{count}} tarefas não têm ninguém atribuído",
+      "unestimated_one": "{{count}} tarefa não tem estimativa, então não soma horas",
+      "unestimated_many": "{{count}} tarefas não têm estimativa, então não somam horas",
+      "unestimated_other": "{{count}} tarefas não têm estimativa, então não somam horas",
+      "openWorkload": "Abrir Carga de trabalho"
     },
     "start": {
       "ready": "Seu plano está pronto.",

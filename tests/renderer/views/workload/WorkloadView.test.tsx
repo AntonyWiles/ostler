@@ -76,12 +76,12 @@ const TASKS = [
   task('Someday', { assigneeId: null })
 ]
 
-function renderView(api: Partial<OstlerAPI>) {
+function renderView(api: Partial<OstlerAPI>, path = '/workload') {
   installOstlerApi(api)
   return render(
     <ToastProvider>
       <StaticPeopleProvider people={PEOPLE}>
-        <MemoryRouter initialEntries={['/workload']}>
+        <MemoryRouter initialEntries={[path]}>
           <WorkloadView />
         </MemoryRouter>
       </StaticPeopleProvider>
@@ -180,5 +180,21 @@ describe('WorkloadView (R3.2)', () => {
         through: '2026-11-22'
       })
     )
+  })
+
+  it('opens on the project in its link, and ignores one it does not list', async () => {
+    const getWorkloadTasks = vi.fn(async () => ({ ok: true as const, value: TASKS }))
+    renderView({ getWorkloadTasks }, '/workload?project=p1')
+    await screen.findByRole('button', { name: /^Ada, Week of 12 Oct: / })
+    expect(screen.getByRole('combobox', { name: 'Project' })).toHaveValue('p1')
+    expect(getWorkloadTasks).toHaveBeenCalledWith({ projectIds: ['p1'], through: '2026-11-22' })
+  })
+
+  it('shows every project for a project it does not list', async () => {
+    const getWorkloadTasks = vi.fn(async () => ({ ok: true as const, value: TASKS }))
+    renderView({ getWorkloadTasks }, '/workload?project=gone')
+    await screen.findByRole('button', { name: /^Ada, Week of 12 Oct: / })
+    expect(screen.getByRole('combobox', { name: 'Project' })).toHaveValue('')
+    expect(getWorkloadTasks).toHaveBeenCalledWith({ projectIds: null, through: '2026-11-22' })
   })
 })
