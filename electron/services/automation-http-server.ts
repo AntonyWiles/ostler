@@ -5813,7 +5813,7 @@ export class AutomationHttpServer {
     const ours = (person: Person) => person.projectId === null || person.projectId === project.id
     // Another project's own person is not this token's to see: as if there were no such person.
     if (id && !ours(people.get(id))) throw new Refusal('Person not found')
-    if (req.method === 'GET' && id && action === 'usage') {
+    if (req.method === 'GET' && id && action === 'usage' && parts.length === 5) {
       return respondJson(res, 200, { ok: true, value: people.usage(id) })
     }
     if (action) return respondJson(res, 404, { ok: false, error: 'Unknown route' })

@@ -1287,6 +1287,8 @@
     "deletedView": "Exibição \"{{deletedName}}\" excluída"
   },
   "activitySummary": {
+    "descriptionReplaced": "Alguém em outro PC editou a descrição ao mesmo tempo que você, e a edição dessa pessoa foi mantida. A sua está no histórico da descrição.",
+    "renumbered": "Renumerada de #{{from}} para #{{to}}: outro PC deste projeto compartilhado deu #{{from}} a outra tarefa ao mesmo tempo.",
     "copiedIntoRound": "{{who}} copiou esta tarefa para a nova rodada {{quoted}}",
     "notChecked": "Não verificado",
     "checking": "Verificando",

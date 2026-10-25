@@ -31,7 +31,11 @@ describe('database migration 57 (ostler-names)', () => {
   it("rewrites Nexus AI's actor token and the CHECK constraints that name it", async () => {
     const dbPath = path.join(dir, 'ostler.db')
     const options = { backupDir: path.join(dir, 'backups'), appVersion: 'test' }
-    await migrateOstlerDatabase(dbPath, options, MIGRATIONS.filter((migration) => migration.version < 57))
+    await migrateOstlerDatabase(
+      dbPath,
+      options,
+      MIGRATIONS.filter((migration) => migration.version < 57)
+    )
 
     const before = new Database(dbPath)
     before.exec(`

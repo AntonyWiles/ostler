@@ -26,7 +26,6 @@
     "electron.vite.config.ts",
     "vitest.config.ts",
     "playwright.config.ts",
-    "playwright.screenshots.config.ts",
-    "tests/e2e/**/*.ts"
+    "playwright.screenshots.config.ts"
   ]
 }

@@ -284,7 +284,9 @@
     "next": "als Nächstes: {{line}}",
     "allDone": "für heute vorbei",
     "stripLabel": "Heutige Termine",
-    "printEvents": "Termine"
+    "printEvents": "Termine",
+    "join": "Besprechung beitreten",
+    "joinLabel": "{{title}} online beitreten"
   },
   "calendarView": {
     "today": "Heute",
@@ -1518,7 +1520,10 @@
       "home": "Privat",
       "work": "Geschäftlich",
       "fax": "Fax"
-    }
+    },
+    "importFromAccount": "Aus einem Konto importieren…",
+    "importAccount": "Konto",
+    "importReading": "Kontakte des Kontos werden gelesen…"
   },
   "demoOffer": {
     "title": "Sie sind mit den Demos fertig?",

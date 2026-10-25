@@ -1287,6 +1287,8 @@
     "deletedView": "Vista “{{deletedName}}” eliminata"
   },
   "activitySummary": {
+    "descriptionReplaced": "Qualcuno su un altro PC ha modificato la descrizione nello stesso momento in cui lo facevi tu, ed è stata mantenuta la sua modifica. La tua è nella cronologia della descrizione.",
+    "renumbered": "Rinumerata da #{{from}} a #{{to}}: un altro PC di questo progetto condiviso ha dato #{{from}} a un’altra attività nello stesso momento.",
     "copiedIntoRound": "{{who}} ha copiato questa attività nel nuovo ciclo {{quoted}}",
     "notChecked": "Non verificata",
     "checking": "In verifica",

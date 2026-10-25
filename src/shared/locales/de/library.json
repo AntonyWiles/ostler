@@ -109,6 +109,10 @@
     "addLibrary": "Zur Bibliothek hinzufügen",
     "add": "Hinzufügen",
     "librarySections": "Bereiche der Bibliothek",
+    "moreSections": "Mehr",
+    "moreSectionsMenu": "Weitere Bibliotheksbereiche",
+    "sectionsInMore_one": "{{count}} Bereich, der nicht mehr passt, ist hier",
+    "sectionsInMore_other": "{{count}} Bereiche, die nicht mehr passen, sind hier",
     "selected": "{{idCount}} ausgewählt",
     "clear": "Leeren",
     "planWorkThese": "Arbeit aus diesen planen…",
@@ -376,6 +380,19 @@
     "cancel": "Abbrechen",
     "made_one": "{{count}} Aufgabe aus der Notiz erstellt",
     "made_other": "{{count}} Aufgaben aus der Notiz erstellt"
+  },
+  "cloudFile": {
+    "service": {
+      "onedrive": "OneDrive",
+      "sharepoint": "SharePoint",
+      "googleDrive": "Google Drive",
+      "dropbox": "Dropbox"
+    },
+    "inService": "Eine Datei in {{service}}. {{brand}} speichert nur den Link.",
+    "named": "In {{service}}, jetzt „{{name}}“ genannt.",
+    "noAccount": "Eine Datei in {{service}}. Verbinden Sie unter Einstellungen › Verbindungen ein Konto, das Dateien auswählen kann, um ihren aktuellen Namen zu sehen.",
+    "unread": "Eine Datei in {{service}}. Ihr aktueller Name konnte nicht gelesen werden: {{reason}}.",
+    "useName": "Diesen Namen verwenden"
   },
   "clipboard": {
     "pictureName": "Eingefügtes Bild {{date}}"

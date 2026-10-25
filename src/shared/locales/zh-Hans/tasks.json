@@ -1171,6 +1171,8 @@
     "deletedView": "已删除视图“{{deletedName}}”"
   },
   "activitySummary": {
+    "descriptionReplaced": "另一台电脑上有人与你同时编辑了描述，保留的是对方的编辑。你的编辑在描述的历史记录中。",
+    "renumbered": "已从 #{{from}} 重新编号为 #{{to}}：此共享项目中的另一台电脑同时把 #{{from}} 分配给了另一个任务。",
     "copiedIntoRound": "{{who}} 将此任务复制到新一轮 {{quoted}} 中",
     "notChecked": "未检查",
     "checking": "检查中",

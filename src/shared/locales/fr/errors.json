@@ -318,7 +318,8 @@
     "badRange": "Les dates doivent ressembler à 2026-10-16, et la dernière ne peut pas être antérieure à la première",
     "rangeTooWide": "Demandez au maximum {{max}} jours d’événements à la fois",
     "chooseFile": "Ajouter un fichier de calendrier",
-    "calendarFile": "Fichier de calendrier"
+    "calendarFile": "Fichier de calendrier",
+    "alreadyAdded": "Ce calendrier est déjà dans votre liste."
   },
   "calendarLinks": {
     "needsLink": "Collez d’abord l’adresse privée du calendrier",
@@ -337,7 +338,8 @@
       "notCalendar": "Ce qui a été reçu n’est pas un calendrier",
       "notHttps": "L’adresse a été redirigée vers un emplacement non sécurisé",
       "redirects": "L’adresse a été redirigée trop de fois",
-      "pasteAgain": "Collez à nouveau le lien : cet ordinateur ne peut pas ouvrir celui qui est enregistré"
+      "pasteAgain": "Collez à nouveau le lien : cet ordinateur ne peut pas ouvrir celui qui est enregistré",
+      "signInAgain": "Le compte vous demande de vous reconnecter dans Paramètres › Connexions"
     }
   },
   "peopleService": {
@@ -793,6 +795,21 @@
     "tooLong": "Ces notes de version sont trop longues pour être envoyées d’un coup : {{aiName}} peaufine jusqu’à {{max}} caractères. Regroupez-les autrement ou retirez d’abord les premières phrases, puis réessayez.",
     "emptyAnswer": "{{aiName}} n’a renvoyé aucune note de version. Réessayez."
   },
+  "syncServer": {
+    "badAddress": "Ce n’est pas l’adresse d’un serveur de synchronisation. Elle commence par https://, par exemple https://sync.example.com.",
+    "badKey": "Cette clé d’accès contient des espaces ou est trop longue. Collez-la exactement telle qu’on vous l’a donnée.",
+    "needsKey": "Collez la clé d’accès que le propriétaire du serveur vous a donnée.",
+    "needsScope": "Saisissez la portée (scope) du serveur, par exemple api://ostler-sync/sync. Le propriétaire du serveur peut vous l’indiquer.",
+    "needsAccount": "Choisissez le compte professionnel Microsoft avec lequel vous connecter. Connectez-en d’abord un dans Paramètres › Connexions › Comptes.",
+    "cannotSeal": "Windows n’a pas pu protéger la clé d’accès sur ce PC, elle n’a donc pas été enregistrée.",
+    "notReady": "Configurez d’abord le serveur de synchronisation dans Paramètres › Connexions.",
+    "call": {
+      "signIn": "Le serveur de synchronisation n’a pas accepté la connexion de ce PC. Vérifiez la clé d’accès ou le compte professionnel dans Paramètres › Connexions › Serveur de synchronisation.",
+      "refused": "Le serveur de synchronisation a refusé. Demandez à son propriétaire si vous pouvez l’utiliser.",
+      "unreachable": "{{brand}} n’a pas pu joindre le serveur de synchronisation. Vérifiez que vous êtes en ligne, puis réessayez.",
+      "bad-answer": "Le serveur de synchronisation a renvoyé quelque chose que {{brand}} n’a pas pu lire. Demandez à son propriétaire de le vérifier."
+    }
+  },
   "backupSecondPlace": {
     "chooseFolder": "Copier aussi les sauvegardes vers",
     "notAFolder": "Choisissez un dossier qui existe.",
@@ -895,12 +912,107 @@
     "chooseFileToCheck": "Choisissez un fichier à vérifier avec son fichier de somme de contrôle",
     "checkButton": "Vérifier"
   },
+  "accounts": {
+    "unknownProvider": "{{brand}} ne peut pas connecter ce type de compte.",
+    "forbiddenByPolicy": "Votre organisation n’autorise pas ce type de compte ici.",
+    "badClientId": "Saisissez l’ID client exactement comme l’affiche l’inscription de votre application.",
+    "nothingToAsk": "Choisissez au moins une chose que le compte doit fournir.",
+    "needsApp": "{{brand}} n’a pas encore d’inscription d’application pour ce fournisseur. Ajoutez d’abord l’ID client de votre organisation.",
+    "notFound": "Ce compte n’est plus connecté.",
+    "needsPassword": "Saisissez le nom d’utilisateur et le mot de passe d’application.",
+    "wrongPassword": "Le serveur n’a pas accepté ce nom d’utilisateur et ce mot de passe. Pour iCloud, utilisez un mot de passe pour app, pas le mot de passe de votre identifiant Apple.",
+    "needsServer": "Saisissez l’adresse du serveur.",
+    "badServer": "Ce n’est pas une adresse de serveur. Elle ressemble à https://dav.example.com.",
+    "serverNotHttps": "L’adresse du serveur doit commencer par https://.",
+    "signIn": {
+      "cancelled": "La connexion a été annulée.",
+      "denied": "La connexion a été refusée dans le navigateur. Rien n’a été connecté.",
+      "timeout": "La connexion a pris plus de cinq minutes. Réessayez.",
+      "mismatch": "La réponse du navigateur ne correspondait pas à cette connexion. Réessayez.",
+      "exchange": "Le fournisseur n’a pas terminé la connexion. Réessayez."
+    },
+    "failure": {
+      "unreachable": "Impossible de joindre le fournisseur",
+      "timeout": "Le fournisseur n’a pas répondu à temps",
+      "refused": "Le fournisseur a refusé",
+      "expired": "Reconnectez-vous",
+      "server": "Le fournisseur a donné une réponse que {{brand}} ne peut pas utiliser",
+      "tooBig": "La réponse était trop volumineuse",
+      "cannotEncrypt": "Windows ne peut pas chiffrer ici les informations de connexion du compte, elles n’ont donc pas été enregistrées.",
+      "pasteAgain": "Connectez à nouveau ce compte sur ce PC"
+    },
+    "notAllowed": "Ce compte n’a pas été connecté pour cela. Reconnectez-vous et activez-le."
+  },
+  "webhooks": {
+    "noProject": "Ce projet n’est pas dans {{brand}}.",
+    "tooMany": "Un projet peut avoir jusqu’à {{count}} canaux.",
+    "notFound": "Ce canal n’est plus configuré.",
+    "badKind": "{{brand}} ne peut pas publier sur ce type de canal.",
+    "needsName": "Donnez un nom au canal.",
+    "needsEvent": "Choisissez au moins une chose à publier.",
+    "cannotEncrypt": "Windows ne peut pas chiffrer l’adresse sur ce PC, elle ne peut donc pas être enregistrée.",
+    "badUrl": {
+      "teams": "Ce n’est pas une adresse de flux de travail Teams. Dans Teams, ajoutez le flux de travail « Post to a channel when a webhook request is received » et copiez son adresse.",
+      "slack": "Ce n’est pas une adresse de webhook Slack. Elle commence par https://hooks.slack.com/.",
+      "discord": "Ce n’est pas une adresse de webhook Discord. Elle commence par https://discord.com/api/webhooks/.",
+      "generic": "Saisissez une adresse qui commence par https://."
+    },
+    "failure": {
+      "unreachable": "Impossible de le joindre",
+      "timeout": "Pas de réponse à temps",
+      "refused": "L’adresse a été refusée : vérifiez qu’elle existe toujours",
+      "server": "Une erreur a été renvoyée",
+      "pasteAgain": "Collez à nouveau l’adresse : ce PC ne peut pas ouvrir celle enregistrée"
+    }
+  },
   "personalSpace": {
+    "already-personal": "Ce PC a déjà un espace personnel.",
+    "no-personal-space": "Configurez d’abord votre espace personnel.",
     "noFolderFound": "{{brand}} n’a pas trouvé votre espace personnel sur ce PC. Choisissez le dossier qui le contient, ou attendez que OneDrive, Google Drive ou Dropbox ait fini de le synchroniser ici.",
+    "wrong-folder": "Ce dossier contient déjà un espace personnel. Choisissez un autre dossier.",
+    "bad-name": "Donnez un nom à cet appareil.",
+    "no-such-request": "Cet appareil ne demande plus à rejoindre.",
+    "no-such-device": "Cet appareil ne fait pas partie des vôtres.",
+    "this-device": "Ce PC ne peut pas se retirer lui-même.",
+    "bad-keys": "Les clés pour rejoindre n’ont pas pu être vérifiées. Demandez que l’appareil soit de nouveau autorisé.",
+    "no-key": "Ce PC n’a pas encore les clés dont il a besoin.",
+    "chooseFolder": "Choisissez le dossier de votre espace personnel",
     "chooseSpaceFolder": "Choisissez le dossier qui contient votre espace {{brand}}",
     "noSpaceInFolder": "Ce dossier ne contient aucun espace {{brand}}. Si votre autre PC vient de le configurer, attendez qu’il ait fini de se synchroniser ici, puis réessayez.",
     "newerSpace": "Cet espace a été créé par une version plus récente de {{brand}}. Mettez à jour {{brand}} sur ce PC, puis réessayez.",
     "placeGone": "Ce dossier n’est plus sur ce PC. Choisissez un autre emplacement."
+  },
+  "sharing": {
+    "chooseShareFolder": "Partager ce projet via",
+    "chooseJoinFolder": "Le dossier partagé sur ce PC",
+    "insideDataFolder": "Choisissez un dossier en dehors du dossier de données de {{brand}}, par exemple dans OneDrive, Dropbox ou Google Drive.",
+    "cannot-write-folder": "{{brand}} ne peut pas enregistrer de fichiers dans ce dossier. Choisissez un dossier à l’intérieur, ou un autre. Dans Google Drive, choisissez un dossier de Mon Drive.",
+    "projectNotFound": "Ce projet n’est plus dans la liste.",
+    "notShared": "Ce projet n’est pas partagé.",
+    "notAnOwner": "Seul un propriétaire de ce projet peut faire cela.",
+    "readOnly": "Vous pouvez consulter ce projet, mais pas le modifier. Demandez à un propriétaire si vous devez le modifier.",
+    "invalidRole": "Choisissez Propriétaire, Éditeur ou Lecteur.",
+    "sharedProjectName": "Projet partagé",
+    "joinLinkExpired": "Ce lien d’invitation a expiré. Ouvrez à nouveau le lien, ou collez l’invitation dans Nouveau projet › Rejoindre un projet partagé.",
+    "already-shared": "Ce projet est déjà partagé.",
+    "not-an-invite": "Ce n’est pas une invitation {{brand}}. Copiez l’invitation entière et collez-la à nouveau.",
+    "wrong-folder": "Ce dossier appartient à un autre projet partagé. Choisissez le dossier auquel l’invitation correspond.",
+    "not-a-share-folder": "Ce dossier ne contient encore aucun projet partagé. Choisissez le dossier qui a été partagé avec vous, et attendez la fin de sa synchronisation.",
+    "no-snapshot": "Le projet partagé n’est pas encore entièrement arrivé dans ce dossier. Attendez qu’il soit synchronisé, puis réessayez.",
+    "viewerSettings": "Vous pouvez consulter ce projet. Demandez à un propriétaire de changer son nom, sa couleur, son icône, ses notes ou ses étiquettes.",
+    "invite-does-not-fit": "Cette invitation n’ouvre pas le projet de ce dossier. Demandez une nouvelle invitation à la personne qui l’a partagé.",
+    "old-invite": "Quelqu’un a été retiré de ce projet après la création de cette invitation, elle ne fonctionne donc plus. Demandez une nouvelle invitation à un membre.",
+    "no-sync-server": "Ce projet est partagé via un serveur de synchronisation qui n’est pas configuré sur ce PC. Configurez-le dans Paramètres › Connexions › Serveur de synchronisation, puis réessayez.",
+    "personLink": {
+      "not-shared": "Ce projet n’est pas partagé.",
+      "not-a-candidate": "Cette personne ne peut plus être associée. Actualisez la liste et réessayez."
+    },
+    "removeMember": {
+      "not-shared": "Ce projet n’est pas partagé.",
+      "not-a-member": "Ce membre ne fait plus partie de ce projet.",
+      "this-pc": "Pour quitter le projet vous-même, utilisez Arrêter le partage sur ce PC.",
+      "busy": "Quelqu’un d’autre a modifié les membres du projet en même temps. Réessayez."
+    }
   },
   "email": {
     "not-set-up": "Configurez d’abord votre serveur de messagerie, dans Paramètres › Connexions › E-mail.",

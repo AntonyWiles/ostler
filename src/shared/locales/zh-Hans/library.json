@@ -108,6 +108,9 @@
     "addLibrary": "添加到资料库",
     "add": "添加",
     "librarySections": "资料库分类",
+    "moreSections": "更多",
+    "moreSectionsMenu": "更多资料库分区",
+    "sectionsInMore_other": "放不下的 {{count}} 个分区在这里",
     "selected": "已选择 {{idCount}} 项",
     "clear": "清空",
     "planWorkThese": "根据这些内容规划工作…",
@@ -368,6 +371,19 @@
     "make_other": "创建 {{count}} 个任务",
     "cancel": "取消",
     "made_other": "已根据笔记创建 {{count}} 个任务"
+  },
+  "cloudFile": {
+    "service": {
+      "onedrive": "OneDrive",
+      "sharepoint": "SharePoint",
+      "googleDrive": "Google Drive",
+      "dropbox": "Dropbox"
+    },
+    "inService": "{{service}} 中的文件。{{brand}} 只保存链接。",
+    "named": "在 {{service}} 中，现名为“{{name}}”。",
+    "noAccount": "{{service}} 中的文件。要查看其当前名称，请在“设置 › 连接”中连接一个可以选择文件的账户。",
+    "unread": "{{service}} 中的文件。无法读取其当前名称：{{reason}}。",
+    "useName": "使用此名称"
   },
   "clipboard": {
     "pictureName": "粘贴的图片 {{date}}"

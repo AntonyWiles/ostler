@@ -188,6 +188,10 @@
       "label": "Connexions",
       "keywords": "API d’automatisation, MCP, assistant IA, Claude, ChatGPT, jeton, connecter"
     },
+    "devices": {
+      "label": "Appareils",
+      "keywords": "PC, ordinateur, associer, rejoindre, synchroniser, espace personnel, autre PC, retirer un appareil"
+    },
     "data": {
       "label": "Données",
       "keywords": "base de données, sauvegardes, restaurer, taille"
@@ -272,7 +276,11 @@
     "skipContent": "Aller au contenu"
   },
   "titleBar": {
-    "menu": "Menu"
+    "menu": "Menu",
+    "minimize": "Réduire",
+    "maximize": "Agrandir",
+    "restore": "Restaurer",
+    "close": "Fermer"
   },
   "sidebar": {
     "sidebar": "Barre latérale",
@@ -359,6 +367,19 @@
     "takeTheTour": "Faire la visite guidée"
   },
   "statusBar": {
+    "sharingSummary": "{{who}} · {{status}}",
+    "sharingStatus": {
+      "up-to-date": "à jour",
+      "catching-up": "rattrapage en cours",
+      "cannot-reach-folder": "dossier inaccessible",
+      "problems": "certains fichiers n’ont pas pu être lus"
+    },
+    "sharedWithName": "Partagé avec {{name}}",
+    "sharedWithCount_one": "Partagé avec {{count}} personne",
+    "sharedWithCount_other": "Partagé avec {{count}} personnes",
+    "sharedWithCount_many": "Partagé avec {{count}} personnes",
+    "sharedOnYourPcs": "Partagé entre vos PC",
+    "sharingDetail": "Voir avec qui ce projet est partagé, ou le quitter",
     "aiBusy": "IA occupée",
     "aiStoppedResume": "IA arrêtée · Reprendre",
     "aiStoppedNoAgent": "L’IA est arrêtée : aucune exécution d’agent ne démarre automatiquement. Cliquez pour reprendre.",

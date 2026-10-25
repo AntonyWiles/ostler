@@ -86,14 +86,14 @@ for (const theme of ['light', 'dark'] as const) {
           const dated = await api.getPlanningWorkItems(projectId)
           if (me && dated.ok)
             for (const item of dated.value.filter(
-              (entry) => entry.targetDate && !entry.completedAt
+              (entry) => entry.targetDate && entry.status !== 'done'
             ))
               await api.updatePlanningWorkItem(item.id, { assigneeId: me.id })
           // The task drawer's picture: the task with the most checklist items, so it has detail.
           const items = await api.getPlanningWorkItems(projectId)
           if (!items.ok || items.value.length === 0) throw new Error('The demo has no tasks')
           const task = [...items.value].sort(
-            (a, b) => (b.checklist?.length ?? 0) - (a.checklist?.length ?? 0)
+            (a, b) => b.acceptanceCriteria.length - a.acceptanceCriteria.length
           )[0]
           return { projectId, taskId: task.id }
         },

@@ -299,7 +299,9 @@
     "next": "prossimo: {{line}}",
     "allDone": "tutto concluso per oggi",
     "stripLabel": "Eventi di oggi",
-    "printEvents": "Eventi"
+    "printEvents": "Eventi",
+    "join": "Partecipa alla riunione",
+    "joinLabel": "Partecipa a {{title}} online"
   },
   "calendarView": {
     "today": "Oggi",
@@ -1631,7 +1633,10 @@
       "home": "Casa",
       "work": "Lavoro",
       "fax": "Fax"
-    }
+    },
+    "importFromAccount": "Importa da un account…",
+    "importAccount": "Account",
+    "importReading": "Lettura dei contatti dell’account…"
   },
   "demoOffer": {
     "title": "Hai finito con le demo?",

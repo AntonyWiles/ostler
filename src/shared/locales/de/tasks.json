@@ -1229,6 +1229,8 @@
     "deletedView": "Die Ansicht \"{{deletedName}}\" wurde gelöscht"
   },
   "activitySummary": {
+    "descriptionReplaced": "Jemand auf einem anderen PC hat die Beschreibung gleichzeitig mit Ihnen bearbeitet, und diese Änderung wurde behalten. Ihre steht im Verlauf der Beschreibung.",
+    "renumbered": "Von #{{from}} in #{{to}} umnummeriert: Ein anderer PC in diesem geteilten Projekt hat #{{from}} gleichzeitig einer anderen Aufgabe gegeben.",
     "copiedIntoRound": "{{who}} hat diese Aufgabe in die neue Runde {{quoted}} kopiert",
     "notChecked": "Nicht geprüft",
     "checking": "Wird geprüft",

@@ -188,6 +188,10 @@
       "label": "连接",
       "keywords": "自动化 API，MCP，AI 助手，Claude，ChatGPT，令牌，连接"
     },
+    "devices": {
+      "label": "设备",
+      "keywords": "电脑，计算机，配对，加入，同步，个人空间，另一台电脑，移除设备"
+    },
     "data": {
       "label": "数据",
       "keywords": "数据库，备份，恢复，大小"
@@ -272,7 +276,11 @@
     "skipContent": "跳到内容"
   },
   "titleBar": {
-    "menu": "菜单"
+    "menu": "菜单",
+    "minimize": "最小化",
+    "maximize": "最大化",
+    "restore": "还原",
+    "close": "关闭"
   },
   "sidebar": {
     "sidebar": "侧边栏",
@@ -359,6 +367,17 @@
     "takeTheTour": "开始导览"
   },
   "statusBar": {
+    "sharingSummary": "{{who}} · {{status}}",
+    "sharingStatus": {
+      "up-to-date": "已是最新",
+      "catching-up": "正在同步",
+      "cannot-reach-folder": "无法访问文件夹",
+      "problems": "部分文件无法读取"
+    },
+    "sharedWithName": "已与 {{name}} 共享",
+    "sharedWithCount_other": "已与 {{count}} 人共享",
+    "sharedOnYourPcs": "在你的电脑之间共享",
+    "sharingDetail": "查看此项目与谁共享，或退出项目",
     "aiBusy": "AI 忙碌中",
     "aiStoppedResume": "AI 已停止 · 继续",
     "aiStoppedNoAgent": "AI 已停止：不会自动启动任何智能体运行。点击即可继续。",

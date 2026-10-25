@@ -188,6 +188,10 @@
       "label": "接続",
       "keywords": "自動化API、MCP、AIアシスタント、Claude、ChatGPT、トークン、接続"
     },
+    "devices": {
+      "label": "デバイス",
+      "keywords": "PC、コンピューター、ペアリング、参加、同期、個人スペース、別のPC、デバイスの削除"
+    },
     "data": {
       "label": "データ",
       "keywords": "データベース、バックアップ、復元、サイズ"
@@ -272,7 +276,11 @@
     "skipContent": "コンテンツへ移動"
   },
   "titleBar": {
-    "menu": "メニュー"
+    "menu": "メニュー",
+    "minimize": "最小化",
+    "maximize": "最大化",
+    "restore": "元に戻す（縮小）",
+    "close": "閉じる"
   },
   "sidebar": {
     "sidebar": "サイドバー",
@@ -359,6 +367,17 @@
     "takeTheTour": "ツアーを見る"
   },
   "statusBar": {
+    "sharingSummary": "{{who}} · {{status}}",
+    "sharingStatus": {
+      "up-to-date": "最新",
+      "catching-up": "同期中",
+      "cannot-reach-folder": "フォルダーに接続できません",
+      "problems": "一部のファイルを読み取れませんでした"
+    },
+    "sharedWithName": "{{name}}さんと共有中",
+    "sharedWithCount_other": "{{count}}人と共有中",
+    "sharedOnYourPcs": "あなたのPC間で共有中",
+    "sharingDetail": "このプロジェクトの共有相手を確認する、またはプロジェクトから抜ける",
     "aiBusy": "AI処理中",
     "aiStoppedResume": "AI停止中 · 再開",
     "aiStoppedNoAgent": "AIは停止中です。エージェントの実行は自動では始まりません。クリックすると再開します。",

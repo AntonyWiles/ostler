@@ -188,6 +188,10 @@
       "label": "Conexões",
       "keywords": "API de automação, MCP, assistente de IA, Claude, ChatGPT, token, conectar"
     },
+    "devices": {
+      "label": "Dispositivos",
+      "keywords": "PC, computador, parear, entrar, sincronizar, espaço pessoal, outro PC, remover dispositivo"
+    },
     "data": {
       "label": "Dados",
       "keywords": "banco de dados, backups, restaurar, tamanho"
@@ -272,7 +276,11 @@
     "skipContent": "Pular para o conteúdo"
   },
   "titleBar": {
-    "menu": "Menu"
+    "menu": "Menu",
+    "minimize": "Minimizar",
+    "maximize": "Maximizar",
+    "restore": "Restaurar",
+    "close": "Fechar"
   },
   "sidebar": {
     "sidebar": "Barra lateral",
@@ -359,6 +367,19 @@
     "takeTheTour": "Fazer o tour guiado"
   },
   "statusBar": {
+    "sharingSummary": "{{who}} · {{status}}",
+    "sharingStatus": {
+      "up-to-date": "em dia",
+      "catching-up": "atualizando",
+      "cannot-reach-folder": "não é possível acessar a pasta",
+      "problems": "alguns arquivos não puderam ser lidos"
+    },
+    "sharedWithName": "Compartilhado com {{name}}",
+    "sharedWithCount_one": "Compartilhado com {{count}} pessoa",
+    "sharedWithCount_other": "Compartilhado com {{count}} pessoas",
+    "sharedWithCount_many": "Compartilhado com {{count}} pessoas",
+    "sharedOnYourPcs": "Compartilhado entre seus PCs",
+    "sharingDetail": "Veja com quem este projeto está compartilhado, ou saia dele",
     "aiBusy": "IA ocupada",
     "aiStoppedResume": "IA parada · Retomar",
     "aiStoppedNoAgent": "A IA está parada: nenhuma execução de agente começa sozinha. Clique para retomar.",

@@ -1287,6 +1287,8 @@
     "deletedView": "Vue « {{deletedName}} » supprimée"
   },
   "activitySummary": {
+    "descriptionReplaced": "Quelqu’un sur un autre PC a modifié la description en même temps que vous, et sa modification a été conservée. La vôtre est dans l’historique de la description.",
+    "renumbered": "Renuméroté de #{{from}} à #{{to}} : un autre PC de ce projet partagé a donné #{{from}} à une autre tâche au même moment.",
     "copiedIntoRound": "{{who}} a copié cette tâche dans le nouveau cycle {{quoted}}",
     "notChecked": "Non vérifié",
     "checking": "Vérification en cours",

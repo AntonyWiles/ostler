@@ -110,6 +110,11 @@
     "addLibrary": "Aggiungi alla Libreria",
     "add": "Aggiungi",
     "librarySections": "Sezioni della Libreria",
+    "moreSections": "Altro",
+    "moreSectionsMenu": "Altre sezioni della libreria",
+    "sectionsInMore_one": "Qui c’è {{count}} sezione che non ci sta",
+    "sectionsInMore_other": "Qui ci sono {{count}} sezioni che non ci stanno",
+    "sectionsInMore_many": "Qui ci sono {{count}} sezioni che non ci stanno",
     "selected": "{{idCount}} selezionati",
     "clear": "Svuota",
     "planWorkThese": "Pianifica il lavoro partendo da questi…",
@@ -384,6 +389,19 @@
     "made_one": "Creata {{count}} attività dalla nota",
     "made_many": "Create {{count}} attività dalla nota",
     "made_other": "Create {{count}} attività dalla nota"
+  },
+  "cloudFile": {
+    "service": {
+      "onedrive": "OneDrive",
+      "sharepoint": "SharePoint",
+      "googleDrive": "Google Drive",
+      "dropbox": "Dropbox"
+    },
+    "inService": "Un file in {{service}}. {{brand}} conserva solo il link.",
+    "named": "In {{service}}, ora chiamato “{{name}}”.",
+    "noAccount": "Un file in {{service}}. Collega in Impostazioni › Connessioni un account che possa scegliere file per vederne il nome attuale.",
+    "unread": "Un file in {{service}}. Non è stato possibile leggerne il nome attuale: {{reason}}.",
+    "useName": "Usa questo nome"
   },
   "clipboard": {
     "pictureName": "Immagine incollata {{date}}"

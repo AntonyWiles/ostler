@@ -269,7 +269,9 @@
     "next": "下一个：{{line}}",
     "allDone": "今天的事项已全部结束",
     "stripLabel": "今天的事件",
-    "printEvents": "事件"
+    "printEvents": "事件",
+    "join": "加入会议",
+    "joinLabel": "在线加入 {{title}}"
   },
   "calendarView": {
     "today": "今天",
@@ -1405,7 +1407,10 @@
       "home": "住宅",
       "work": "工作",
       "fax": "传真"
-    }
+    },
+    "importFromAccount": "从账户导入…",
+    "importAccount": "账户",
+    "importReading": "正在读取账户中的联系人…"
   },
   "demoOffer": {
     "title": "演示项目看完了吗？",

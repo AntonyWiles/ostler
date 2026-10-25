@@ -1287,6 +1287,8 @@
     "deletedView": "Se eliminó la vista «{{deletedName}}»"
   },
   "activitySummary": {
+    "descriptionReplaced": "Alguien en otro PC editó la descripción al mismo tiempo que tú, y se conservó su edición. La tuya está en el historial de la descripción.",
+    "renumbered": "Renumerada de #{{from}} a #{{to}}: otro PC de este proyecto compartido dio #{{from}} a otra tarea al mismo tiempo.",
     "copiedIntoRound": "{{who}} copió esta tarea en la nueva ronda {{quoted}}",
     "notChecked": "Sin comprobar",
     "checking": "Comprobando",

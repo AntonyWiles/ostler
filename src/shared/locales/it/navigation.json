@@ -188,6 +188,10 @@
       "label": "Connessioni",
       "keywords": "API di automazione, MCP, assistente IA, Claude, ChatGPT, token, connetti"
     },
+    "devices": {
+      "label": "Dispositivi",
+      "keywords": "PC, computer, associare, unirsi, sincronizzare, spazio personale, altro PC, rimuovere dispositivo"
+    },
     "data": {
       "label": "Dati",
       "keywords": "database, backup, ripristina, dimensione"
@@ -272,7 +276,11 @@
     "skipContent": "Vai al contenuto"
   },
   "titleBar": {
-    "menu": "Menu"
+    "menu": "Menu",
+    "minimize": "Riduci a icona",
+    "maximize": "Ingrandisci",
+    "restore": "Ripristina",
+    "close": "Chiudi"
   },
   "sidebar": {
     "sidebar": "Barra laterale",
@@ -359,6 +367,19 @@
     "takeTheTour": "Fai il tour guidato"
   },
   "statusBar": {
+    "sharingSummary": "{{who}} · {{status}}",
+    "sharingStatus": {
+      "up-to-date": "aggiornato",
+      "catching-up": "in aggiornamento",
+      "cannot-reach-folder": "cartella non raggiungibile",
+      "problems": "alcuni file non sono stati letti"
+    },
+    "sharedWithName": "Condiviso con {{name}}",
+    "sharedWithCount_one": "Condiviso con {{count}} persona",
+    "sharedWithCount_other": "Condiviso con {{count}} persone",
+    "sharedWithCount_many": "Condiviso con {{count}} persone",
+    "sharedOnYourPcs": "Condiviso tra i tuoi PC",
+    "sharingDetail": "Vedi con chi è condiviso questo progetto, o lascialo",
     "aiBusy": "IA occupata",
     "aiStoppedResume": "IA ferma · Riprendi",
     "aiStoppedNoAgent": "L’IA è ferma: nessuna esecuzione di agenti parte da sola. Fai clic per riprendere.",

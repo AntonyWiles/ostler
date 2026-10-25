@@ -110,6 +110,11 @@
     "addLibrary": "Ajouter à la Bibliothèque",
     "add": "Ajouter",
     "librarySections": "Sections de la Bibliothèque",
+    "moreSections": "Plus",
+    "moreSectionsMenu": "Autres sections de la bibliothèque",
+    "sectionsInMore_one": "{{count}} section qui ne tient pas est ici",
+    "sectionsInMore_other": "{{count}} sections qui ne tiennent pas sont ici",
+    "sectionsInMore_many": "{{count}} sections qui ne tiennent pas sont ici",
     "selected": "{{idCount}} sélectionné(s)",
     "clear": "Effacer",
     "planWorkThese": "Planifier le travail à partir de ceux-ci…",
@@ -384,6 +389,19 @@
     "made_one": "{{count}} tâche créée à partir de la note",
     "made_many": "{{count}} tâches créées à partir de la note",
     "made_other": "{{count}} tâches créées à partir de la note"
+  },
+  "cloudFile": {
+    "service": {
+      "onedrive": "OneDrive",
+      "sharepoint": "SharePoint",
+      "googleDrive": "Google Drive",
+      "dropbox": "Dropbox"
+    },
+    "inService": "Un fichier dans {{service}}. {{brand}} ne garde que le lien.",
+    "named": "Dans {{service}}, désormais nommé « {{name}} ».",
+    "noAccount": "Un fichier dans {{service}}. Connectez un compte capable de choisir des fichiers dans Paramètres › Connexions pour voir son nom actuel.",
+    "unread": "Un fichier dans {{service}}. Son nom actuel n’a pas pu être lu : {{reason}}.",
+    "useName": "Utiliser ce nom"
   },
   "clipboard": {
     "pictureName": "Image collée {{date}}"

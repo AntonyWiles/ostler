@@ -221,9 +221,7 @@ export class OutsideCalendarService {
         return await this.accountText(input.accountId, input.remoteId)
       } catch (error) {
         throw new Refusal(
-          calendarLinkFailureText(
-            error instanceof CalendarLinkError ? error.reason : 'unreachable'
-          )
+          calendarLinkFailureText(error instanceof CalendarLinkError ? error.reason : 'unreachable')
         )
       }
     })

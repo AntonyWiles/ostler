@@ -269,7 +269,9 @@
     "next": "次: {{line}}",
     "allDone": "本日の予定は終了しました",
     "stripLabel": "今日の予定",
-    "printEvents": "予定"
+    "printEvents": "予定",
+    "join": "会議に参加",
+    "joinLabel": "{{title}}にオンラインで参加"
   },
   "calendarView": {
     "today": "今日",
@@ -1405,7 +1407,10 @@
       "home": "自宅",
       "work": "勤務先",
       "fax": "ファックス"
-    }
+    },
+    "importFromAccount": "アカウントからインポート…",
+    "importAccount": "アカウント",
+    "importReading": "アカウントの連絡先を読み込んでいます…"
   },
   "demoOffer": {
     "title": "デモはもう十分ですか？",

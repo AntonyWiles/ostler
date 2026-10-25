@@ -1171,6 +1171,8 @@
     "deletedView": "ビュー「{{deletedName}}」を削除しました"
   },
   "activitySummary": {
+    "descriptionReplaced": "別のPCの誰かがあなたと同時に説明を編集し、その人の編集が残されました。あなたの編集は説明の履歴にあります。",
+    "renumbered": "#{{from}} から #{{to}} に番号が変わりました: この共有プロジェクトの別のPCが、同時に #{{from}} を別のタスクに割り当てたためです。",
     "copiedIntoRound": "{{who}}がこのタスクを新しいラウンド{{quoted}}にコピーしました",
     "notChecked": "未確認",
     "checking": "確認中",

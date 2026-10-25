@@ -108,6 +108,9 @@
     "addLibrary": "ライブラリに追加",
     "add": "追加",
     "librarySections": "ライブラリのセクション",
+    "moreSections": "その他",
+    "moreSectionsMenu": "ライブラリのその他のセクション",
+    "sectionsInMore_other": "収まらない{{count}}個のセクションはここにあります",
     "selected": "{{idCount}}件選択中",
     "clear": "クリア",
     "planWorkThese": "これらから作業を計画…",
@@ -368,6 +371,19 @@
     "make_other": "{{count}}件のタスクを作成",
     "cancel": "キャンセル",
     "made_other": "メモから{{count}}件のタスクを作成しました"
+  },
+  "cloudFile": {
+    "service": {
+      "onedrive": "OneDrive",
+      "sharepoint": "SharePoint",
+      "googleDrive": "Google Drive",
+      "dropbox": "Dropbox"
+    },
+    "inService": "{{service}} 上のファイルです。{{brand}}はリンクだけを保存します。",
+    "named": "{{service}} 上で、現在の名前は「{{name}}」です。",
+    "noAccount": "{{service}} 上のファイルです。現在の名前を見るには、「設定 › 接続」でファイルを選択できるアカウントを接続してください。",
+    "unread": "{{service}} 上のファイルです。現在の名前を読み取れませんでした: {{reason}}。",
+    "useName": "この名前を使う"
   },
   "clipboard": {
     "pictureName": "貼り付けた画像 {{date}}"

@@ -188,6 +188,10 @@
       "label": "Verbindungen",
       "keywords": "Automatisierungs-API, MCP, KI-Assistent, Claude, ChatGPT, Token, verbinden"
     },
+    "devices": {
+      "label": "Geräte",
+      "keywords": "PC, Computer, koppeln, beitreten, synchronisieren, persönlicher Bereich, anderer PC, Gerät entfernen"
+    },
     "data": {
       "label": "Daten",
       "keywords": "Datenbank, Sicherungen, Wiederherstellen, Größe"
@@ -272,7 +276,11 @@
     "skipContent": "Zum Inhalt springen"
   },
   "titleBar": {
-    "menu": "Menü"
+    "menu": "Menü",
+    "minimize": "Minimieren",
+    "maximize": "Maximieren",
+    "restore": "Wiederherstellen",
+    "close": "Schließen"
   },
   "sidebar": {
     "sidebar": "Seitenleiste",
@@ -359,6 +367,18 @@
     "takeTheTour": "Rundgang starten"
   },
   "statusBar": {
+    "sharingSummary": "{{who}} · {{status}}",
+    "sharingStatus": {
+      "up-to-date": "aktuell",
+      "catching-up": "wird nachgeholt",
+      "cannot-reach-folder": "Ordner nicht erreichbar",
+      "problems": "einige Dateien konnten nicht gelesen werden"
+    },
+    "sharedWithName": "Geteilt mit {{name}}",
+    "sharedWithCount_one": "Geteilt mit {{count}} Person",
+    "sharedWithCount_other": "Geteilt mit {{count}} Personen",
+    "sharedOnYourPcs": "Zwischen Ihren PCs geteilt",
+    "sharingDetail": "Sehen, mit wem dieses Projekt geteilt ist, oder es verlassen",
     "aiBusy": "KI beschäftigt",
     "aiStoppedResume": "KI angehalten · Fortsetzen",
     "aiStoppedNoAgent": "Die KI ist angehalten: Es starten keine Agentenläufe automatisch. Klicken Sie, um fortzufahren.",
