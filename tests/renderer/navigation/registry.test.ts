@@ -23,6 +23,7 @@ describe('navigation registry', () => {
   // project that uses nothing beyond the everyday views yet.
   const everyday = ['overview', 'board', 'list', 'calendar', 'library']
   const inMore = [
+    'plan',
     'timeline',
     'milestones',
     'decisions',
@@ -106,11 +107,33 @@ describe('navigation registry', () => {
     ])
     expect(ids(projectViews(ctx, 'more'))).not.toContain('timeline')
     expect(ids(projectViews(ctx, 'more'))).toContain('milestones')
-    // Archive and the recycle bin never earn a tab.
+    // Archive and the recycle bin never earn a tab; Plan earns its tab from
+    // the project's stage, not from what the project holds.
     expect(ids(projectViews({ ...ctx, uses: [...PROJECT_USAGE_FACTS] }, 'more'))).toEqual([
+      'plan',
       'archive',
       'bin'
     ])
+  })
+
+  it('makes Plan a tab while the project is in Planning', () => {
+    const planning: ViewContext = { hasFolder: false, agents: false, ai: false, planning: true }
+    expect(ids(projectViews(planning, 'tab'))).toEqual([
+      'overview',
+      'plan',
+      'board',
+      'list',
+      'calendar',
+      'library'
+    ])
+    const active: ViewContext = { ...planning, planning: false }
+    expect(ids(projectViews(active, 'tab'))).not.toContain('plan')
+    expect(ids(projectViews(active, 'more'))).toContain('plan')
+    const unpinned: ViewContext = { ...planning, tabPrefs: { pinned: [], unpinned: ['plan'] } }
+    expect(ids(projectViews(unpinned, 'more'))).toContain('plan')
+    expect(projectViewToOpen('plan', null, { hasFolder: false, agents: false, ai: false })).toBe(
+      'plan'
+    )
   })
 
   it('moves a view between the tab row and More as the viewer pins or unpins it', () => {
@@ -126,7 +149,8 @@ describe('navigation registry', () => {
     // Unpinning a tab moves it to More, in its own place there.
     const unpinned: ViewContext = { ...base, tabPrefs: { pinned: [], unpinned: ['board'] } }
     expect(ids(projectViews(unpinned, 'tab'))).toEqual(['overview', 'list', 'calendar', 'library'])
-    expect(ids(projectViews(unpinned, 'more'))).toEqual(['board', ...inMore])
+    // More is in registry order: Plan (1.5) comes before an unpinned Board (2).
+    expect(ids(projectViews(unpinned, 'more'))).toEqual(['plan', 'board', ...inMore.slice(1)])
   })
 
   it('shows a view opened from More as a tab while it is open', () => {

@@ -7,6 +7,7 @@ import type {
 } from '@shared/ostler-api'
 import { isAiConfigured } from '@shared/ai-configured'
 import { projectFolder } from '@shared/project-folder'
+import { normalizeProjectStage } from '@shared/project-stages'
 import type { ViewContext } from './registry'
 import { effectiveTabPrefs, useTabPrefs } from './tab-prefs'
 
@@ -173,13 +174,14 @@ export function viewContext(features: Features, project?: ViewProject | null): V
     ai: features.ai,
     ...(triage === undefined ? {} : { triage }),
     ...(uses === undefined ? {} : { uses }),
+    ...(project ? { planning: normalizeProjectStage(project.stage) === 'planning' } : {}),
     tabPrefs: effectiveTabPrefs(project?.id ?? undefined)
   }
 }
 
 /** What `viewContext` reads of a project. Without `id`, To triage is offered. */
 export type ViewProject = Pick<RendererProject, 'path'> &
-  Partial<Pick<RendererProject, 'id' | 'triageCaptures'>>
+  Partial<Pick<RendererProject, 'id' | 'triageCaptures' | 'stage'>>
 
 /**
  * To triage is offered only when it can hold something: the project's
@@ -201,12 +203,13 @@ export function useViewContext(project?: ViewProject | null): ViewContext {
   const path = project?.path ?? null
   const id = project?.id
   const triageCaptures = project?.triageCaptures
+  const stage = project?.stage
   const tabPrefs = useTabPrefs(id)
   return useMemo(
     () => ({
-      ...viewContext(features, project ? { path, id, triageCaptures } : null),
+      ...viewContext(features, project ? { path, id, triageCaptures, stage } : null),
       tabPrefs
     }),
-    [features, project ? 1 : 0, path, id, triageCaptures, tabPrefs]
+    [features, project ? 1 : 0, path, id, triageCaptures, stage, tabPrefs]
   )
 }

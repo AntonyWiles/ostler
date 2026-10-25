@@ -8,6 +8,7 @@ import {
   CalendarDays,
   ChartGantt,
   ClipboardCheck,
+  ClipboardList,
   FolderCode,
   Grid2x2,
   History,
@@ -64,6 +65,8 @@ export interface ViewContext {
   uses?: readonly ProjectUsageFact[]
   /** The viewer's pinned and unpinned tabs (`tab-prefs.ts`); absent: the registry's own placement. */
   tabPrefs?: TabPrefs | null
+  /** Inside a project: its stage is Planning, which makes Plan a tab. Absent: no. */
+  planning?: boolean
 }
 
 export interface ViewDefinition<Props = object> {
@@ -86,6 +89,12 @@ export interface ViewDefinition<Props = object> {
    * place is read (the tabs, Ctrl+1–9, the command palette, the menu bar).
    */
   isInUse?(uses: readonly ProjectUsageFact[]): boolean
+  /**
+   * A view in More that is a tab in this context whatever the project holds:
+   * Plan while the project is in Planning. The viewer's pinned and unpinned
+   * views still win.
+   */
+  isTabWhen?(ctx: ViewContext): boolean
   /** A shortcut id from `shortcuts.ts`. Project tabs get Ctrl+1–9 by position. */
   shortcut?: string
   /** Extra words the command palette matches. */
@@ -391,6 +400,22 @@ export const PROJECT_VIEWS = [
     },
     isAvailable: always,
     ...lazyView<ProjectViewProps>(() => import('../views/workspace/OverviewTab'), 'OverviewTab')
+  },
+  {
+    id: 'plan',
+    scope: 'project',
+    get label() {
+      return t('navigation:views.plan.label')
+    },
+    icon: ClipboardList,
+    order: 1.5,
+    placement: 'more',
+    isTabWhen: (ctx: ViewContext) => ctx.planning === true,
+    get keywords() {
+      return keywordList('navigation:views.plan.keywords')
+    },
+    isAvailable: always,
+    ...lazyView<ProjectViewProps>(() => import('../views/workspace/PlanTab'), 'PlanTab')
   },
   {
     id: 'board',
@@ -754,6 +779,12 @@ function earnsTab(view: ProjectViewDefinition, ctx: ViewContext): boolean {
   return ctx.uses !== undefined && inUse !== undefined && inUse(ctx.uses)
 }
 
+/** Whether a view in More is a tab in `ctx` by its own rule (`isTabWhen`). */
+function tabWhen(view: ProjectViewDefinition, ctx: ViewContext): boolean {
+  const when = 'isTabWhen' in view ? view.isTabWhen : undefined
+  return when !== undefined && when(ctx)
+}
+
 /**
  * Whether a project view is a tab in `ctx`: the viewer's unpinned views never
  * are, their pinned ones always are, and the rest follow their placement or
@@ -762,7 +793,7 @@ function earnsTab(view: ProjectViewDefinition, ctx: ViewContext): boolean {
 function isTab(view: ProjectViewDefinition, ctx: ViewContext): boolean {
   if (ctx.tabPrefs?.unpinned.includes(view.id)) return false
   if (ctx.tabPrefs?.pinned.includes(view.id)) return true
-  return view.placement === 'tab' || earnsTab(view, ctx)
+  return view.placement === 'tab' || earnsTab(view, ctx) || tabWhen(view, ctx)
 }
 
 /**

@@ -63,6 +63,11 @@
       "keywords": "today, brief, summary, needs a decision",
       "description": "How the project is going, and what needs you."
     },
+    "plan": {
+      "label": "Plan",
+      "keywords": "planning, goals, milestones, schedule, get started, start the project",
+      "description": "Plan the project step by step: its goal, milestones, tasks and dates."
+    },
     "board": {
       "label": "Board",
       "keywords": "kanban, tasks, columns",

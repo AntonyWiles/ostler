@@ -63,6 +63,11 @@
       "keywords": "aujourd’hui, synthèse, résumé, besoin d’une décision",
       "description": "L’avancement du projet, et ce qui a besoin de vous."
     },
+    "plan": {
+      "label": "Plan",
+      "keywords": "planification, objectifs, jalons, calendrier, se lancer, démarrer le projet",
+      "description": "Planifiez le projet étape par étape : son objectif, ses jalons, ses tâches et ses dates."
+    },
     "board": {
       "label": "Kanban",
       "keywords": "kanban, tâches, colonnes",

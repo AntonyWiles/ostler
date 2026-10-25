@@ -63,6 +63,11 @@
       "keywords": "hoy, resumen, síntesis, necesita una decisión",
       "description": "Cómo va el proyecto y qué requiere tu atención."
     },
+    "plan": {
+      "label": "Plan",
+      "keywords": "planificación, objetivos, hitos, calendario, empezar, iniciar el proyecto",
+      "description": "Planifica el proyecto paso a paso: su objetivo, hitos, tareas y fechas."
+    },
     "board": {
       "label": "Tablero",
       "keywords": "kanban, tareas, columnas",

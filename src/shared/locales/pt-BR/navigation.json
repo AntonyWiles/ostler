@@ -63,6 +63,11 @@
       "keywords": "hoje, resumo, síntese, precisa de uma decisão",
       "description": "Como o projeto está indo e o que precisa de você."
     },
+    "plan": {
+      "label": "Plano",
+      "keywords": "planejamento, metas, marcos, cronograma, começar, iniciar o projeto",
+      "description": "Planeje o projeto passo a passo: a meta, os marcos, as tarefas e as datas."
+    },
     "board": {
       "label": "Quadro",
       "keywords": "kanban, tarefas, colunas",

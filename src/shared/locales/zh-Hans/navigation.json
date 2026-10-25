@@ -63,6 +63,11 @@
       "keywords": "今天，简报，摘要，需要决策",
       "description": "项目进展如何，以及哪些事项需要你处理。"
     },
+    "plan": {
+      "label": "计划",
+      "keywords": "规划，目标，里程碑，日程，开始，启动项目",
+      "description": "逐步规划项目：目标、里程碑、任务和日期。"
+    },
     "board": {
       "label": "看板",
       "keywords": "kanban，任务，列",

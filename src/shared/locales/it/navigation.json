@@ -63,6 +63,11 @@
       "keywords": "oggi, riepilogo, sintesi, serve una decisione",
       "description": "Come va il progetto e che cosa ha bisogno di te."
     },
+    "plan": {
+      "label": "Piano",
+      "keywords": "pianificazione, obiettivi, traguardi, calendario, iniziare, avviare il progetto",
+      "description": "Pianifica il progetto passo per passo: obiettivo, traguardi, attività e date."
+    },
     "board": {
       "label": "Board",
       "keywords": "kanban, attività, colonne",

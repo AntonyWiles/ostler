@@ -63,6 +63,11 @@
       "keywords": "heute, Überblick, Zusammenfassung, braucht eine Entscheidung",
       "description": "Wie das Projekt läuft und was Ihre Aufmerksamkeit braucht."
     },
+    "plan": {
+      "label": "Plan",
+      "keywords": "Planung, Ziele, Meilensteine, Zeitplan, loslegen, Projekt starten",
+      "description": "Planen Sie das Projekt Schritt für Schritt: Ziel, Meilensteine, Aufgaben und Termine."
+    },
     "board": {
       "label": "Board",
       "keywords": "Kanban, Aufgaben, Spalten",
