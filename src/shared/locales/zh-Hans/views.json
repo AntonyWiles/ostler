@@ -1692,6 +1692,31 @@
       "withoutMilestone": "还没有里程碑",
       "more_other": "还有 {{count}} 个",
       "talk": "与 {{aiName}} 一起讨论"
+    },
+    "schedule": {
+      "finishes": "如果计划不变，将在 {{date}} 完成。",
+      "setBy_other": "由 {{count}} 个任务决定",
+      "unscheduled_other": "{{count}} 个任务没有日期，也没有带日期的里程碑",
+      "unscheduledHeading": "还没有日期",
+      "order_other": "{{count}} 个任务的日期早于它所等待的工作",
+      "orderHeading": "早于所等待的工作开始",
+      "late_other": "{{count}} 个任务的截止日期晚于其里程碑",
+      "lateHeading": "截止日期晚于里程碑",
+      "undatedMilestones_other": "{{count}} 个里程碑没有日期",
+      "allSet": "每个任务都有日期，顺序也行得通。",
+      "openTimeline": "打开时间线",
+      "baselineHint": "保留今天的日期，以后就能看到它们变动了多少。"
+    },
+    "start": {
+      "ready": "你的计划已准备好。",
+      "notYet": "还有一些步骤未完成。你仍然可以开始，并随时回到这个计划。",
+      "baseline": "将这些日期保存为基线",
+      "baselineName": "开始时的计划",
+      "baselineFull": "此项目已保存 {{count}} 个基线，已达上限，因此开始时不会再保存新的基线。",
+      "baselineFailed": "无法保存基线：{{error}}",
+      "button": "开始项目",
+      "whatHappens": "这会把项目移到 {{name}} 并打开其概览。它的任务仍会像以前一样显示在今天和我的工作中，你也可以撤消。",
+      "inStage": "此项目在 {{name}} 中。计划会留在这里，供你需要时使用。"
     }
   }
 }

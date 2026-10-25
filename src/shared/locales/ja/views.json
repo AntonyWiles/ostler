@@ -1692,6 +1692,31 @@
       "withoutMilestone": "まだマイルストーンに入っていないタスク",
       "more_other": "ほか {{count}} 件",
       "talk": "{{aiName}} と話し合う"
+    },
+    "schedule": {
+      "finishes": "計画どおりに進めば、{{date}} に完了します。",
+      "setBy_other": "{{count}} 件のタスクで決まります",
+      "unscheduled_other": "{{count}} 件のタスクに日付も日付付きのマイルストーンもありません",
+      "unscheduledHeading": "まだ日付がない",
+      "order_other": "{{count}} 件のタスクが、待っている作業より前の日付になっています",
+      "orderHeading": "待っている作業より前に始まる",
+      "late_other": "{{count}} 件のタスクの期日がマイルストーンより後です",
+      "lateHeading": "マイルストーンより後が期日",
+      "undatedMilestones_other": "{{count}} 件のマイルストーンに日付がありません",
+      "allSet": "すべてのタスクに日付があり、無理のない順序になっています。",
+      "openTimeline": "タイムラインを開く",
+      "baselineHint": "今日の日付を残しておくと、後でどれだけずれたかを確認できます。"
+    },
+    "start": {
+      "ready": "計画の準備ができました。",
+      "notYet": "まだ終わっていないステップがあります。このまま開始して、いつでもこの計画に戻れます。",
+      "baseline": "これらの日付をベースラインとして保存",
+      "baselineName": "開始時の計画",
+      "baselineFull": "このプロジェクトにはすでに上限の {{count}} 件のベースラインがあるため、開始時に新しく保存されません。",
+      "baselineFailed": "ベースラインを保存できませんでした: {{error}}",
+      "button": "プロジェクトを開始",
+      "whatHappens": "プロジェクトを {{name}} に移し、概要を開きます。タスクはこれまでどおり今日と自分の作業に表示され、元に戻すこともできます。",
+      "inStage": "このプロジェクトは {{name}} にあります。計画は必要なときのためにここに残ります。"
     }
   }
 }

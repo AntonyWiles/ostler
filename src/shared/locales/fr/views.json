@@ -1950,6 +1950,41 @@
       "more_many": "et {{count}} autres",
       "more_other": "et {{count}} autres",
       "talk": "En discuter avec {{aiName}}"
+    },
+    "schedule": {
+      "finishes": "Si le plan tient, il se termine le {{date}}.",
+      "setBy_one": "Fixée par {{count}} tâche",
+      "setBy_many": "Fixée par {{count}} tâches",
+      "setBy_other": "Fixée par {{count}} tâches",
+      "unscheduled_one": "{{count}} tâche n’a ni date ni jalon daté",
+      "unscheduled_many": "{{count}} tâches n’ont ni date ni jalon daté",
+      "unscheduled_other": "{{count}} tâches n’ont ni date ni jalon daté",
+      "unscheduledHeading": "Pas encore de date",
+      "order_one": "{{count}} tâche est datée avant une tâche qu’elle attend",
+      "order_many": "{{count}} tâches sont datées avant une tâche qu’elles attendent",
+      "order_other": "{{count}} tâches sont datées avant une tâche qu’elles attendent",
+      "orderHeading": "Commence avant ce qu’elle attend",
+      "late_one": "{{count}} tâche est due après son jalon",
+      "late_many": "{{count}} tâches sont dues après leur jalon",
+      "late_other": "{{count}} tâches sont dues après leur jalon",
+      "lateHeading": "Due après son jalon",
+      "undatedMilestones_one": "{{count}} jalon n’a pas de date",
+      "undatedMilestones_many": "{{count}} jalons n’ont pas de date",
+      "undatedMilestones_other": "{{count}} jalons n’ont pas de date",
+      "allSet": "Chaque tâche a une date, dans un ordre qui fonctionne.",
+      "openTimeline": "Ouvrir Chronologie",
+      "baselineHint": "Gardez les dates d’aujourd’hui pour voir plus tard de combien elles ont bougé."
+    },
+    "start": {
+      "ready": "Votre plan est prêt.",
+      "notYet": "Certaines étapes restent à faire. Vous pouvez démarrer quand même et revenir à ce plan à tout moment.",
+      "baseline": "Enregistrer ces dates comme référence",
+      "baselineName": "Plan au démarrage",
+      "baselineFull": "Ce projet garde déjà {{count}} références, le maximum possible : le démarrage n’en enregistrera pas d’autre.",
+      "baselineFailed": "Impossible d’enregistrer la référence : {{error}}",
+      "button": "Démarrer le projet",
+      "whatHappens": "Le projet passe dans {{name}} et sa Vue d’ensemble s’ouvre. Ses tâches restent dans Aujourd’hui et Mon travail, et vous pouvez annuler.",
+      "inStage": "Ce projet est dans {{name}}. Le plan reste ici pour quand vous en aurez besoin."
     }
   }
 }

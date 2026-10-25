@@ -1950,6 +1950,41 @@
       "more_many": "y {{count}} más",
       "more_other": "y {{count}} más",
       "talk": "Hablarlo con {{aiName}}"
+    },
+    "schedule": {
+      "finishes": "Si el plan se cumple, termina el {{date}}.",
+      "setBy_one": "La fija {{count}} tarea",
+      "setBy_many": "La fijan {{count}} tareas",
+      "setBy_other": "La fijan {{count}} tareas",
+      "unscheduled_one": "{{count}} tarea no tiene fecha ni un hito con fecha",
+      "unscheduled_many": "{{count}} tareas no tienen fecha ni un hito con fecha",
+      "unscheduled_other": "{{count}} tareas no tienen fecha ni un hito con fecha",
+      "unscheduledHeading": "Aún sin fecha",
+      "order_one": "{{count}} tarea tiene fecha antes de algo que espera",
+      "order_many": "{{count}} tareas tienen fecha antes de algo que esperan",
+      "order_other": "{{count}} tareas tienen fecha antes de algo que esperan",
+      "orderHeading": "Empieza antes de lo que espera",
+      "late_one": "{{count}} tarea vence después de su hito",
+      "late_many": "{{count}} tareas vencen después de su hito",
+      "late_other": "{{count}} tareas vencen después de su hito",
+      "lateHeading": "Vence después de su hito",
+      "undatedMilestones_one": "{{count}} hito no tiene fecha",
+      "undatedMilestones_many": "{{count}} hitos no tienen fecha",
+      "undatedMilestones_other": "{{count}} hitos no tienen fecha",
+      "allSet": "Cada tarea tiene fecha, en un orden que funciona.",
+      "openTimeline": "Abrir Cronograma",
+      "baselineHint": "Guarda las fechas de hoy para ver más adelante cuánto se han movido."
+    },
+    "start": {
+      "ready": "Tu plan está listo.",
+      "notYet": "Aún quedan pasos por hacer. Puedes empezar igualmente y volver a este plan en cualquier momento.",
+      "baseline": "Guardar estas fechas como línea base",
+      "baselineName": "Plan al empezar",
+      "baselineFull": "Este proyecto ya guarda {{count}} líneas base, el máximo posible, así que al empezar no se guardará otra.",
+      "baselineFailed": "No se pudo guardar la línea base: {{error}}",
+      "button": "Empezar el proyecto",
+      "whatHappens": "Esto mueve el proyecto a {{name}} y abre su Resumen. Sus tareas aparecen en Hoy y Mi trabajo como antes, y puedes deshacerlo.",
+      "inStage": "Este proyecto está en {{name}}. El plan se queda aquí para cuando lo necesites."
     }
   }
 }

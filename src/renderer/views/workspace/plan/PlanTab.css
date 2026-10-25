@@ -213,6 +213,39 @@
   outline-offset: var(--focus-ring-offset);
 }
 
+/* The Schedule step */
+
+.plan-schedule__finish {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-050);
+}
+
+.plan-schedule__finish-date {
+  margin: 0;
+  font-weight: var(--weight-semibold);
+}
+
+/* The Start step */
+
+.plan-start__checklist {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-100);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.plan-start__check {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-200);
+  padding: var(--space-100) 0;
+  border-bottom: var(--border-width) solid var(--color-border);
+}
+
 @media (forced-colors: active) {
   .plan-step__item {
     border-color: CanvasText;

@@ -1950,6 +1950,41 @@
       "more_many": "e mais {{count}}",
       "more_other": "e mais {{count}}",
       "talk": "Conversar sobre isso com {{aiName}}"
+    },
+    "schedule": {
+      "finishes": "Se o plano se mantiver, termina em {{date}}.",
+      "setBy_one": "Definida por {{count}} tarefa",
+      "setBy_many": "Definida por {{count}} tarefas",
+      "setBy_other": "Definida por {{count}} tarefas",
+      "unscheduled_one": "{{count}} tarefa não tem data nem marco com data",
+      "unscheduled_many": "{{count}} tarefas não têm data nem marco com data",
+      "unscheduled_other": "{{count}} tarefas não têm data nem marco com data",
+      "unscheduledHeading": "Ainda sem data",
+      "order_one": "{{count}} tarefa tem data antes de algo que ela aguarda",
+      "order_many": "{{count}} tarefas têm data antes de algo que elas aguardam",
+      "order_other": "{{count}} tarefas têm data antes de algo que elas aguardam",
+      "orderHeading": "Começa antes do que aguarda",
+      "late_one": "{{count}} tarefa vence depois do seu marco",
+      "late_many": "{{count}} tarefas vencem depois do seu marco",
+      "late_other": "{{count}} tarefas vencem depois do seu marco",
+      "lateHeading": "Vence depois do seu marco",
+      "undatedMilestones_one": "{{count}} marco não tem data",
+      "undatedMilestones_many": "{{count}} marcos não têm data",
+      "undatedMilestones_other": "{{count}} marcos não têm data",
+      "allSet": "Toda tarefa tem uma data, numa ordem que funciona.",
+      "openTimeline": "Abrir Linha do tempo",
+      "baselineHint": "Guarde as datas de hoje para ver depois o quanto elas mudaram."
+    },
+    "start": {
+      "ready": "Seu plano está pronto.",
+      "notYet": "Ainda há etapas a fazer. Você pode começar mesmo assim e voltar a este plano a qualquer momento.",
+      "baseline": "Salvar estas datas como linha de base",
+      "baselineName": "Plano no início",
+      "baselineFull": "Este projeto já guarda {{count}} linhas de base, o máximo possível, então começar não salvará outra.",
+      "baselineFailed": "Não foi possível salvar a linha de base: {{error}}",
+      "button": "Começar o projeto",
+      "whatHappens": "Isso move o projeto para {{name}} e abre a Visão geral dele. As tarefas continuam em Hoje e Meu trabalho como antes, e você pode desfazer.",
+      "inStage": "Este projeto está em {{name}}. O plano fica aqui para quando você precisar."
     }
   }
 }

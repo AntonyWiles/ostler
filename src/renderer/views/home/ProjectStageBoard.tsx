@@ -36,7 +36,9 @@ export const DONE_VISIBLE = 5
 /**
  * Changes a project's stage through the one project save, with undo in the
  * toast and the move announced (N5.3). The board's drag, its keys and its
- * card menu all come here.
+ * card menu all come here, as does the Plan page's Start the project. The
+ * function resolves to true when the stage was saved, and false otherwise
+ * (no such project, already in that stage, or the save failed).
  */
 export function useMoveProjectStage(names: ProjectStageNames) {
   const { projects, refreshProjects } = useOstler()
@@ -47,11 +49,11 @@ export function useMoveProjectStage(names: ProjectStageNames) {
     await refreshProjects()
     return result
   }
-  return async (projectId: string, to: ProjectStage) => {
+  return async (projectId: string, to: ProjectStage): Promise<boolean> => {
     const project = projects.find((entry) => entry.id === projectId)
-    if (!project) return
+    if (!project) return false
     const from = normalizeProjectStage(project.stage)
-    if (from === to) return
+    if (from === to) return false
     const result = await save(projectId, to)
     if (!result.ok) {
       toast({
@@ -61,7 +63,7 @@ export function useMoveProjectStage(names: ProjectStageNames) {
           error: result.error
         })
       })
-      return
+      return false
     }
     const message = t('projects:projectStages.moved', {
       project: project.name,
@@ -69,6 +71,7 @@ export function useMoveProjectStage(names: ProjectStageNames) {
     })
     announce(message)
     toastUndo(message, () => save(projectId, from))
+    return true
   }
 }
 

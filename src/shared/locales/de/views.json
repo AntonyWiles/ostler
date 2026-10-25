@@ -1821,6 +1821,36 @@
       "more_one": "und {{count}} weitere",
       "more_other": "und {{count}} weitere",
       "talk": "Mit {{aiName}} durchsprechen"
+    },
+    "schedule": {
+      "finishes": "Wenn der Plan hält, ist er am {{date}} fertig.",
+      "setBy_one": "Bestimmt von {{count}} Aufgabe",
+      "setBy_other": "Bestimmt von {{count}} Aufgaben",
+      "unscheduled_one": "{{count}} Aufgabe hat kein Datum und keinen Meilenstein mit Datum",
+      "unscheduled_other": "{{count}} Aufgaben haben kein Datum und keinen Meilenstein mit Datum",
+      "unscheduledHeading": "Noch ohne Datum",
+      "order_one": "{{count}} Aufgabe liegt vor etwas, auf das sie wartet",
+      "order_other": "{{count}} Aufgaben liegen vor etwas, auf das sie warten",
+      "orderHeading": "Beginnt vor dem, worauf sie wartet",
+      "late_one": "{{count}} Aufgabe ist nach ihrem Meilenstein fällig",
+      "late_other": "{{count}} Aufgaben sind nach ihrem Meilenstein fällig",
+      "lateHeading": "Nach ihrem Meilenstein fällig",
+      "undatedMilestones_one": "{{count}} Meilenstein hat kein Datum",
+      "undatedMilestones_other": "{{count}} Meilensteine haben kein Datum",
+      "allSet": "Jede Aufgabe hat ein Datum, in einer Reihenfolge, die aufgeht.",
+      "openTimeline": "Zeitleiste öffnen",
+      "baselineHint": "Behalten Sie die heutigen Daten, damit Sie später sehen, wie weit sie sich verschoben haben."
+    },
+    "start": {
+      "ready": "Ihr Plan ist bereit.",
+      "notYet": "Einige Schritte sind noch offen. Sie können trotzdem starten und jederzeit zu diesem Plan zurückkehren.",
+      "baseline": "Diese Daten als Basislinie speichern",
+      "baselineName": "Plan zum Start",
+      "baselineFull": "Dieses Projekt hat bereits {{count}} Basislinien, so viele wie möglich. Beim Start wird daher keine weitere gespeichert.",
+      "baselineFailed": "Die Basislinie konnte nicht gespeichert werden: {{error}}",
+      "button": "Projekt starten",
+      "whatHappens": "Das verschiebt das Projekt nach {{name}} und öffnet seine Übersicht. Seine Aufgaben erscheinen wie bisher in Heute und Meine Arbeit, und Sie können es rückgängig machen.",
+      "inStage": "Dieses Projekt ist in {{name}}. Der Plan bleibt hier, falls Sie ihn brauchen."
     }
   }
 }

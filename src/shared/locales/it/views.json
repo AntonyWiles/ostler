@@ -1950,6 +1950,41 @@
       "more_many": "e altre {{count}}",
       "more_other": "e altre {{count}}",
       "talk": "Parlane con {{aiName}}"
+    },
+    "schedule": {
+      "finishes": "Se il piano regge, finisce il {{date}}.",
+      "setBy_one": "Determinata da {{count}} attività",
+      "setBy_many": "Determinata da {{count}} attività",
+      "setBy_other": "Determinata da {{count}} attività",
+      "unscheduled_one": "{{count}} attività non ha una data né un traguardo con data",
+      "unscheduled_many": "{{count}} attività non hanno una data né un traguardo con data",
+      "unscheduled_other": "{{count}} attività non hanno una data né un traguardo con data",
+      "unscheduledHeading": "Ancora senza data",
+      "order_one": "{{count}} attività ha una data precedente a qualcosa che attende",
+      "order_many": "{{count}} attività hanno una data precedente a qualcosa che attendono",
+      "order_other": "{{count}} attività hanno una data precedente a qualcosa che attendono",
+      "orderHeading": "Inizia prima di ciò che attende",
+      "late_one": "{{count}} attività scade dopo il suo traguardo",
+      "late_many": "{{count}} attività scadono dopo il loro traguardo",
+      "late_other": "{{count}} attività scadono dopo il loro traguardo",
+      "lateHeading": "Scade dopo il suo traguardo",
+      "undatedMilestones_one": "{{count}} traguardo non ha una data",
+      "undatedMilestones_many": "{{count}} traguardi non hanno una data",
+      "undatedMilestones_other": "{{count}} traguardi non hanno una data",
+      "allSet": "Ogni attività ha una data, in un ordine che funziona.",
+      "openTimeline": "Apri Timeline",
+      "baselineHint": "Conserva le date di oggi, per vedere poi di quanto si sono spostate."
+    },
+    "start": {
+      "ready": "Il tuo piano è pronto.",
+      "notYet": "Alcuni passaggi sono ancora da fare. Puoi iniziare comunque e tornare a questo piano in qualsiasi momento.",
+      "baseline": "Salva queste date come baseline",
+      "baselineName": "Piano all’avvio",
+      "baselineFull": "Questo progetto conserva già {{count}} baseline, il massimo possibile, quindi l’avvio non ne salverà un’altra.",
+      "baselineFailed": "Impossibile salvare la baseline: {{error}}",
+      "button": "Avvia il progetto",
+      "whatHappens": "Il progetto passa in {{name}} e si apre la sua Panoramica. Le sue attività restano in Oggi e Il mio lavoro come prima, e puoi annullare.",
+      "inStage": "Questo progetto è in {{name}}. Il piano resta qui per quando ti serve."
     }
   }
 }

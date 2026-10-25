@@ -1831,6 +1831,36 @@
       "more_one": "and {{count}} more",
       "more_other": "and {{count}} more",
       "talk": "Talk it through with {{aiName}}"
+    },
+    "schedule": {
+      "finishes": "If the plan holds, it finishes on {{date}}.",
+      "setBy_one": "Set by {{count}} task",
+      "setBy_other": "Set by {{count}} tasks",
+      "unscheduled_one": "{{count}} task has no date and no dated milestone",
+      "unscheduled_other": "{{count}} tasks have no date and no dated milestone",
+      "unscheduledHeading": "No date yet",
+      "order_one": "{{count}} task is dated before something it waits on",
+      "order_other": "{{count}} tasks are dated before something they wait on",
+      "orderHeading": "Starts before what it waits on",
+      "late_one": "{{count}} task is due after its milestone",
+      "late_other": "{{count}} tasks are due after their milestone",
+      "lateHeading": "Due after its milestone",
+      "undatedMilestones_one": "{{count}} milestone has no date",
+      "undatedMilestones_other": "{{count}} milestones have no date",
+      "allSet": "Every task has a date, in an order that works.",
+      "openTimeline": "Open Timeline",
+      "baselineHint": "Keep today's dates, so you can see later how far they moved."
+    },
+    "start": {
+      "ready": "Your plan is ready.",
+      "notYet": "Some steps are still to do. You can start anyway and come back to this plan at any time.",
+      "baseline": "Save these dates as a baseline",
+      "baselineName": "Plan at start",
+      "baselineFull": "This project already keeps {{count}} baselines, the most it can, so starting won't save another.",
+      "baselineFailed": "Couldn't save the baseline: {{error}}",
+      "button": "Start the project",
+      "whatHappens": "This moves the project to {{name}} and opens its Overview. Its tasks show in Today and My work as before, and you can undo it.",
+      "inStage": "This project is in {{name}}. The plan stays here for when you need it."
     }
   }
 }
