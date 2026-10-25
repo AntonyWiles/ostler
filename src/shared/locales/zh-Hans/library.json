@@ -128,7 +128,9 @@
     "newNote": "新建笔记",
     "newMeetingNotes": "新建会议记录",
     "addLink": "添加链接",
-    "importFiles": "导入文件…"
+    "importFiles": "导入文件…",
+    "importClipboard": "从剪贴板导入",
+    "clipboardEmpty": "剪贴板中没有可保存的内容：请先复制图片、文件、网址或文本。"
   },
   "libraryPlanWorkModal": {
     "planWorkThese": "根据这些内容规划工作",
@@ -366,5 +368,8 @@
     "make_other": "创建 {{count}} 个任务",
     "cancel": "取消",
     "made_other": "已根据笔记创建 {{count}} 个任务"
+  },
+  "clipboard": {
+    "pictureName": "粘贴的图片 {{date}}"
   }
 }

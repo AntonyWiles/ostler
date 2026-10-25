@@ -2755,5 +2755,13 @@
     "setDefaultAll": "Imposta come predefinita per tutti i progetti",
     "wipLimits": "Limiti WIP",
     "wipLimitsHint": "Il numero massimo di attività che una colonna dovrebbe contenere. Lascia vuoto per nessun limite."
+  },
+  "attachFiles": {
+    "attachFiles": "Allega file…",
+    "pastePicture": "Incolla immagine",
+    "description": "File e immagini di questa attività, conservati nella Libreria del progetto. Trascina qui i file o incolla un’immagine in qualsiasi punto dell’attività.",
+    "dropHere": "Ancora niente allegato. Trascina qui i file.",
+    "couldNotAttach": "Impossibile allegare il file",
+    "noPicture": "Negli appunti non c’è nessuna immagine"
   }
 }

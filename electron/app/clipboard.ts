@@ -32,3 +32,40 @@ export function copyText(text: string): void {
 export function offScreenCopiedText(): string {
   return heldClipboard().text
 }
+
+/** What the clipboard holds that the Library can keep (`readClipboard`). */
+export interface ClipboardContents {
+  /** A picture, as PNG. */
+  image: Buffer | null
+  /** A file copied in File Explorer: its path. */
+  filePath: string | null
+  text: string
+}
+
+/**
+ * The one way Ostler reads the clipboard: a picture, a copied file or text,
+ * for Paste into the Library or a task. Only when the person asks. Off
+ * screen (`offScreen`) it reads Ostler's own clipboard, text only, and never
+ * the Windows one.
+ */
+export function readClipboard(): ClipboardContents {
+  if (offScreen) return { image: null, filePath: null, text: heldClipboard().text }
+  const picture = clipboard.readImage()
+  return {
+    image: picture.isEmpty() ? null : picture.toPNG(),
+    filePath: copiedFilePath(),
+    text: clipboard.readText()
+  }
+}
+
+/** The file File Explorer put on the clipboard (Windows' FileNameW), or null. */
+function copiedFilePath(): string | null {
+  if (process.platform !== 'win32') return null
+  try {
+    const raw = clipboard.readBuffer('FileNameW')
+    const path = raw.toString('utf16le').replace(/\0.*$/s, '').trim()
+    return path || null
+  } catch {
+    return null
+  }
+}

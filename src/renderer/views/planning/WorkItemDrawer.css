@@ -250,6 +250,8 @@
 
 /* The Library picker drops down from its button. */
 .task-drawer__picker-anchor {
+  display: flex;
+  gap: var(--space-100);
   position: relative;
 }
 
@@ -801,4 +803,15 @@ button.task-library-list__open:hover .task-library-list__title {
   gap: var(--space-050);
   color: var(--color-text-muted);
   font-size: var(--text-body-sm);
+}
+
+/* Attachments: files dropped here are attached to the task. */
+.task-attach-drop {
+  border: var(--border-width) dashed transparent;
+  border-radius: var(--radius-md);
+}
+
+.task-attach-drop.is-over {
+  border-color: var(--color-accent);
+  background: var(--color-accent-subtle);
 }

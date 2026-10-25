@@ -132,7 +132,9 @@
     "newNote": "Nuova nota",
     "newMeetingNotes": "Nuovi appunti di riunione",
     "addLink": "Aggiungi link",
-    "importFiles": "Importa file…"
+    "importFiles": "Importa file…",
+    "importClipboard": "Importa dagli appunti",
+    "clipboardEmpty": "Negli appunti non c’è niente da conservare: copia prima un’immagine, un file, un indirizzo web o del testo."
   },
   "libraryPlanWorkModal": {
     "planWorkThese": "Pianifica il lavoro partendo da questi",
@@ -382,5 +384,8 @@
     "made_one": "Creata {{count}} attività dalla nota",
     "made_many": "Create {{count}} attività dalla nota",
     "made_other": "Create {{count}} attività dalla nota"
+  },
+  "clipboard": {
+    "pictureName": "Immagine incollata {{date}}"
   }
 }

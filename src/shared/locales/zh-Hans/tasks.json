@@ -2470,5 +2470,13 @@
     "setDefaultAll": "设为所有项目的默认设置",
     "wipLimits": "进行中任务上限",
     "wipLimitsHint": "一列最多可容纳的任务数。留空则不设上限。"
+  },
+  "attachFiles": {
+    "attachFiles": "附加文件…",
+    "pastePicture": "粘贴图片",
+    "description": "此任务的文件和图片，保存在项目的资料库中。将文件拖放到此处，或在任务中的任意位置粘贴图片。",
+    "dropHere": "尚未附加任何内容。将文件拖放到此处。",
+    "couldNotAttach": "无法附加文件",
+    "noPicture": "剪贴板中没有图片"
   }
 }

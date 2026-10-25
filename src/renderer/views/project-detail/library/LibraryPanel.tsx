@@ -21,7 +21,15 @@ import { useLibrarySelection } from './useLibrarySelection'
 import { bareHttpUrl, filesToImportInput, isWrittenKind, type LibrarySection } from './libraryUi'
 import { useFeatures } from '../../../navigation/features'
 import { Button, EmptyState, InlineAlert, Menu, SearchField, Tabs } from '../../../ui'
-import { ChevronDown, Icon, Library, Plus, Sparkles, Upload } from '../../../ui/icons'
+import {
+  ChevronDown,
+  Icon,
+  Library,
+  Plus,
+  Sparkles,
+  Upload,
+  ClipboardPaste
+} from '../../../ui/icons'
 import { useTabsThatFit } from '../../../hooks/useTabsThatFit'
 import { LIBRARY_SECTIONS } from './libraryUi'
 import './LibraryPanel.css'
@@ -250,6 +258,14 @@ export function LibraryPanel({ projectId, initialItemId, initialNewKind }: Libra
   const pickFiles = async () => {
     const result = await window.ostlerAPI.pickLibraryFiles(projectId)
     if (report(result) && result.ok) handleImported(result.value)
+  }
+
+  /** Import from clipboard: a picture, a copied file, a web address or text. */
+  const importClipboard = async () => {
+    const result = await window.ostlerAPI.importLibraryFromClipboard(projectId)
+    if (!report(result) || !result.ok) return
+    if (result.value === null) setNotice({ text: t('library:libraryPanel.clipboardEmpty') })
+    else handleImported([result.value])
   }
 
   const updateActive = async (updates: UpdateLibraryItemInput) => {
@@ -553,6 +569,11 @@ export function LibraryPanel({ projectId, initialItemId, initialNewKind }: Libra
                     label: t('library:libraryPanel.importFiles'),
                     icon: Upload,
                     onSelect: () => void pickFiles()
+                  },
+                  {
+                    label: t('library:libraryPanel.importClipboard'),
+                    icon: ClipboardPaste,
+                    onSelect: () => void importClipboard()
                   }
                 ]}
                 renderTrigger={(trigger) => (

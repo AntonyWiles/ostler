@@ -134,7 +134,9 @@
     "newNote": "New note",
     "newMeetingNotes": "New meeting notes",
     "addLink": "Add link",
-    "importFiles": "Import files…"
+    "importFiles": "Import files…",
+    "importClipboard": "Import from clipboard",
+    "clipboardEmpty": "The clipboard has nothing to keep: copy a picture, a file, a web address or some text first."
   },
   "libraryPlanWorkModal": {
     "planWorkThese": "Plan work from these",
@@ -392,5 +394,8 @@
     "noAccount": "A file in {{service}}. Connect an account that can pick files in Settings › Connections to see its current name.",
     "unread": "A file in {{service}}. Its current name couldn't be read: {{reason}}.",
     "useName": "Use this name"
+  },
+  "clipboard": {
+    "pictureName": "Pasted picture {{date}}"
   }
 }

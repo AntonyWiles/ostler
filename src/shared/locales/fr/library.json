@@ -132,7 +132,9 @@
     "newNote": "Nouvelle note",
     "newMeetingNotes": "Nouveau compte rendu de réunion",
     "addLink": "Ajouter un lien",
-    "importFiles": "Importer des fichiers…"
+    "importFiles": "Importer des fichiers…",
+    "importClipboard": "Importer depuis le presse-papiers",
+    "clipboardEmpty": "Le presse-papiers ne contient rien à garder : copiez d’abord une image, un fichier, une adresse web ou du texte."
   },
   "libraryPlanWorkModal": {
     "planWorkThese": "Planifier le travail à partir de ceux-ci",
@@ -382,5 +384,8 @@
     "made_one": "{{count}} tâche créée à partir de la note",
     "made_many": "{{count}} tâches créées à partir de la note",
     "made_other": "{{count}} tâches créées à partir de la note"
+  },
+  "clipboard": {
+    "pictureName": "Image collée {{date}}"
   }
 }

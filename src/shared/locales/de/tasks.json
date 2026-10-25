@@ -2612,5 +2612,13 @@
     "setDefaultAll": "Als Standard für alle Projekte festlegen",
     "wipLimits": "WIP-Limits",
     "wipLimitsHint": "Die höchstens zulässige Anzahl Aufgaben pro Spalte. Leer lassen für kein Limit."
+  },
+  "attachFiles": {
+    "attachFiles": "Dateien anhängen …",
+    "pastePicture": "Bild einfügen",
+    "description": "Dateien und Bilder für diese Aufgabe, aufbewahrt in der Bibliothek des Projekts. Lege Dateien hier ab oder füge ein Bild irgendwo in der Aufgabe ein.",
+    "dropHere": "Noch nichts angehängt. Lege Dateien hier ab.",
+    "couldNotAttach": "Die Datei konnte nicht angehängt werden",
+    "noPicture": "In der Zwischenablage ist kein Bild"
   }
 }

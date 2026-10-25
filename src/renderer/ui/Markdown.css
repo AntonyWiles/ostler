@@ -122,3 +122,12 @@ li:hover > .ui-markdown-li-action,
 li:focus-within > .ui-markdown-li-action {
   opacity: 1;
 }
+
+/* A picture kept in the Library, such as one pasted into a task. */
+.ui-markdown-img {
+  display: block;
+  max-width: 100%;
+  max-height: 24rem;
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-md);
+}

@@ -2,6 +2,7 @@ import {
   useCallback,
   useId,
   useState,
+  type ClipboardEvent,
   type KeyboardEvent,
   type PointerEvent,
   type ReactNode,
@@ -80,6 +81,8 @@ export interface DrawerProps {
   className?: string
   /** Keys pressed in the panel, before the drawer's own (Escape, Tab). */
   onKeyDown?: (event: KeyboardEvent<HTMLElement>) => void
+  /** A paste anywhere in the panel. */
+  onPaste?: (event: ClipboardEvent<HTMLElement>) => void
 }
 
 /**
@@ -107,7 +110,8 @@ function DrawerLayer({
   initialFocusRef,
   returnFocusTo,
   className,
-  onKeyDown
+  onKeyDown,
+  onPaste
 }: DrawerProps) {
   const titleId = useId()
   const descriptionId = useId()
@@ -178,6 +182,7 @@ function DrawerLayer({
             tabIndex={-1}
             className={cx('ui-drawer', className)}
             style={{ width }}
+            onPaste={onPaste}
             onKeyDown={(event) => {
               onKeyDown?.(event)
               onPanelKeyDown(event)

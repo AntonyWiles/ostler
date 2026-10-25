@@ -2754,5 +2754,13 @@
     "setDefaultAll": "Establecer como predeterminado para todos los proyectos",
     "wipLimits": "Límites de trabajo en curso",
     "wipLimitsHint": "El máximo de tareas que debería tener una columna. Déjalo vacío para no poner límite."
+  },
+  "attachFiles": {
+    "attachFiles": "Adjuntar archivos…",
+    "pastePicture": "Pegar imagen",
+    "description": "Archivos e imágenes de esta tarea, guardados en la Biblioteca del proyecto. Suelta archivos aquí o pega una imagen en cualquier parte de la tarea.",
+    "dropHere": "Aún no hay nada adjunto. Suelta archivos aquí.",
+    "couldNotAttach": "No se pudo adjuntar el archivo",
+    "noPicture": "No hay ninguna imagen en el portapapeles"
   }
 }

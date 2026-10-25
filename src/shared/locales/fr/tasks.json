@@ -2755,5 +2755,13 @@
     "setDefaultAll": "Définir comme valeur par défaut pour tous les projets",
     "wipLimits": "Limites de travail en cours",
     "wipLimitsHint": "Le nombre maximal de tâches qu’une colonne doit contenir. Laissez vide pour aucune limite."
+  },
+  "attachFiles": {
+    "attachFiles": "Joindre des fichiers…",
+    "pastePicture": "Coller une image",
+    "description": "Les fichiers et images de cette tâche, gardés dans la Bibliothèque du projet. Déposez des fichiers ici ou collez une image n’importe où dans la tâche.",
+    "dropHere": "Rien de joint pour l’instant. Déposez des fichiers ici.",
+    "couldNotAttach": "Impossible de joindre le fichier",
+    "noPicture": "Le presse-papiers ne contient pas d’image"
   }
 }

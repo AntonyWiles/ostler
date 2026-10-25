@@ -1149,6 +1149,8 @@ const api: OstlerAPI = {
   importLibraryFiles: (projectId, files) =>
     ipcRenderer.invoke(IPC_CHANNELS.LIBRARY_IMPORT_FILES, projectId, files),
   pickLibraryFiles: (projectId) => ipcRenderer.invoke(IPC_CHANNELS.LIBRARY_PICK_FILES, projectId),
+  importLibraryFromClipboard: (projectId, options) =>
+    ipcRenderer.invoke(IPC_CHANNELS.LIBRARY_IMPORT_CLIPBOARD, projectId, options),
   openLibraryItemExternally: (projectId, itemId) =>
     ipcRenderer.invoke(IPC_CHANNELS.LIBRARY_OPEN_EXTERNALLY, projectId, itemId),
   addWorkItemSource: (projectId, workItemId, itemId) =>

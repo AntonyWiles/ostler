@@ -2754,5 +2754,13 @@
     "setDefaultAll": "Definir como padrão para todos os projetos",
     "wipLimits": "Limites de WIP",
     "wipLimitsHint": "O máximo de tarefas que uma coluna deve ter. Deixe vazio para não ter limite."
+  },
+  "attachFiles": {
+    "attachFiles": "Anexar arquivos…",
+    "pastePicture": "Colar imagem",
+    "description": "Arquivos e imagens desta tarefa, guardados na Biblioteca do projeto. Solte arquivos aqui ou cole uma imagem em qualquer lugar da tarefa.",
+    "dropHere": "Nada anexado ainda. Solte arquivos aqui.",
+    "couldNotAttach": "Não foi possível anexar o arquivo",
+    "noPicture": "Não há nenhuma imagem na área de transferência"
   }
 }

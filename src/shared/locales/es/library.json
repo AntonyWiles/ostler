@@ -132,7 +132,9 @@
     "newNote": "Nueva nota",
     "newMeetingNotes": "Nuevas notas de reunión",
     "addLink": "Agregar enlace",
-    "importFiles": "Importar archivos…"
+    "importFiles": "Importar archivos…",
+    "importClipboard": "Importar desde el portapapeles",
+    "clipboardEmpty": "El portapapeles no tiene nada que guardar: copia antes una imagen, un archivo, una dirección web o un texto."
   },
   "libraryPlanWorkModal": {
     "planWorkThese": "Planificar el trabajo a partir de estos",
@@ -382,5 +384,8 @@
     "made_one": "Se creó {{count}} tarea a partir de la nota",
     "made_many": "Se crearon {{count}} tareas a partir de la nota",
     "made_other": "Se crearon {{count}} tareas a partir de la nota"
+  },
+  "clipboard": {
+    "pictureName": "Imagen pegada {{date}}"
   }
 }

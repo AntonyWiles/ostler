@@ -131,6 +131,23 @@ describe('LibraryPanel', () => {
     expect(createLibraryItem.mock.calls[0][1]).not.toHaveProperty('aiAccess')
   })
 
+  it('imports what the clipboard holds from Add, and says when it holds nothing', async () => {
+    renderLibrary()
+    const importLibraryFromClipboard = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: true, value: { item: ITEMS[1] } })
+      .mockResolvedValueOnce({ ok: true, value: null })
+    window.ostlerAPI.importLibraryFromClipboard = importLibraryFromClipboard
+    await screen.findByText('Writing style guide')
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }))
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Import from clipboard' }))
+    await waitFor(() => expect(importLibraryFromClipboard).toHaveBeenCalledWith('p1'))
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }))
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Import from clipboard' }))
+    expect(await screen.findByText(/The clipboard has nothing to keep/)).toBeTruthy()
+  })
+
   it('shows a clear overlay while files are dragged over it', async () => {
     renderLibrary()
     await screen.findByText('Writing style guide')

@@ -1,5 +1,7 @@
 import { dialog, shell, type BrowserWindow, type OpenDialogOptions } from 'electron'
 import { openExternalUrl } from '../app/security'
+import { readClipboard } from '../app/clipboard'
+import { importFromClipboard, type ClipboardImportOptions } from '../services/library-clipboard'
 import { handleIpc, projectIpcHandlers } from './handle-ipc'
 import { broadcastToWindows } from '../services/send-to-window'
 import { IPC_CHANNELS } from '@shared/ostler-api'
@@ -96,6 +98,12 @@ export function registerLibraryHandlers({
     if (result.canceled || result.filePaths.length === 0) return []
     return libraryService.importPaths(project.id, result.filePaths)
   })
+  // The clipboard is read here, when the person asks, and never sent whole to the page.
+  mutatingIpc(IPC_CHANNELS.LIBRARY_IMPORT_CLIPBOARD, (project, options?: ClipboardImportOptions) =>
+    importFromClipboard(libraryService, project.id, readClipboard(), {
+      only: options?.only === 'image' ? 'image' : undefined
+    })
+  )
   projectIpc(IPC_CHANNELS.LIBRARY_OPEN_EXTERNALLY, async (project, itemId: string) => {
     const item = libraryService.getItem(project.id, itemId)
     if (item.kind === 'link') {

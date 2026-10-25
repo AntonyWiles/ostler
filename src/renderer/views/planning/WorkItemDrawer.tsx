@@ -1,6 +1,17 @@
 import { IterationField } from '../../iterations/IterationField'
 import { TaskTypeField } from '../../task-types/TaskTypeField'
-import { useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import {
+  useMemo,
+  useRef,
+  useState,
+  type ClipboardEvent,
+  type KeyboardEvent,
+  type ReactNode,
+  type RefObject
+} from 'react'
+import { BRAND } from '@shared/brand'
+import { itemLinkUrl } from '@shared/item-links'
+import { imagesIn, useAttachFiles } from './useAttachFiles'
 import { Markdown } from '../../ui/Markdown'
 import { useItemLinkPicker } from '../../hooks/useItemLinkPicker'
 import type { PlanningPriority, PlanningWorkItem, PlanningWorkItemStatus } from '@shared/ostler-api'
@@ -169,6 +180,33 @@ export function WorkItemDrawer({ ws }: { ws: PlanningWorkspace }) {
     then?.()
   }
 
+  const descriptionRef = useRef<HTMLTextAreaElement>(null)
+  const { attachFiles } = useAttachFiles(item?.projectId ?? '', item?.id ?? '')
+
+  /**
+   * A picture pasted anywhere in the task is attached to it; pasted into the
+   * description, it is also shown there, where the caret was.
+   */
+  const pastePicture = (event: ClipboardEvent<HTMLElement>) => {
+    if (!item) return
+    const images = imagesIn(event.clipboardData.files)
+    if (images.length === 0) return
+    event.preventDefault()
+    const text = event.target === descriptionRef.current ? descriptionRef.current : null
+    const start = text?.selectionStart ?? 0
+    const end = text?.selectionEnd ?? 0
+    void attachFiles(images).then((attached) => {
+      if (!text || attached.length === 0) return
+      const pictures = attached
+        .map(
+          (picture) =>
+            `![${picture.title}](${itemLinkUrl({ kind: 'library', projectId: item.projectId, id: picture.id }, BRAND.urlScheme)})`
+        )
+        .join('\n')
+      ws.setEditDescription(text.value.slice(0, start) + pictures + text.value.slice(end))
+    })
+  }
+
   /**
    * Ctrl + Z in the drawer undoes its last saved change. In a text field it is
    * that field's own undo, as everywhere else (`isEditable`).
@@ -194,6 +232,7 @@ export function WorkItemDrawer({ ws }: { ws: PlanningWorkspace }) {
         defaultWidth={560}
         className="task-drawer"
         onKeyDown={undoWithKeyboard}
+        onPaste={pastePicture}
         headerStart={
           item ? (
             <>
@@ -244,7 +283,12 @@ export function WorkItemDrawer({ ws }: { ws: PlanningWorkspace }) {
           >
             {/* Keyed by task: the next task starts with only what it holds. */}
             <DrawerParts key={item.id} ws={ws}>
-              <DrawerBody ws={ws} item={item} requestLeave={requestLeave} />
+              <DrawerBody
+                ws={ws}
+                item={item}
+                requestLeave={requestLeave}
+                descriptionRef={descriptionRef}
+              />
             </DrawerParts>
           </form>
         )}
@@ -466,17 +510,19 @@ function DrawerFooter({ item }: { item: PlanningWorkItem }) {
 function DrawerBody({
   ws,
   item,
-  requestLeave
+  requestLeave,
+  descriptionRef
 }: {
   ws: PlanningWorkspace
   item: PlanningWorkItem
   requestLeave: (then?: () => void) => Promise<void>
+  /** The description, where a pasted picture is also shown. */
+  descriptionRef: RefObject<HTMLTextAreaElement | null>
 }) {
   // Agent and AI controls appear only while their feature is on (D10, D11).
   const features = useFeatures()
   const project = useProjectList().find((candidate) => candidate.id === item.projectId)
   const [mode, setMode] = useState<'write' | 'preview'>('write')
-  const descriptionRef = useRef<HTMLTextAreaElement>(null)
   const writingHelp = useWritingHelp({
     projectId: item.projectId,
     target: { kind: 'task', workItemId: item.id },
@@ -499,7 +545,6 @@ function DrawerBody({
   const linkedDecisions = ws.decisions.filter((decision) =>
     decision.linkedWorkItemIds.includes(item.id)
   )
-
   return (
     <>
       <ReminderNudgeBar item={item} onDone={() => ws.setEditStatus('done')} />

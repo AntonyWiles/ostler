@@ -33,15 +33,30 @@ function liveListText(node: HastNode | undefined): string | null {
 /**
  * The sanitiser's schema (N4.4a): the default, which strips scripts, event
  * handlers and every scheme but the web's, plus Ostler's own scheme for
- * `href`. The URL transform below lets that scheme through only in the
- * item-link shapes, so the two together allow exactly those links.
+ * `href`, and for `src`, a picture kept in the Library. The URL transform
+ * below lets that scheme through only in the item-link shapes, so the two
+ * together allow exactly those links.
  */
 const SCHEMA = {
   ...defaultSchema,
   protocols: {
     ...defaultSchema.protocols,
-    href: [...(defaultSchema.protocols?.href ?? []), BRAND.urlScheme, LEGACY_NAMES.urlScheme]
+    href: [...(defaultSchema.protocols?.href ?? []), BRAND.urlScheme, LEGACY_NAMES.urlScheme],
+    src: [...(defaultSchema.protocols?.src ?? []), BRAND.urlScheme, LEGACY_NAMES.urlScheme]
   }
+}
+
+/**
+ * Where a picture's bytes come from: a Library item's link (a pasted
+ * picture, `![…](ostler://library/…)`) reads the item's file; any other of
+ * ours shows nothing.
+ */
+export function markdownImageSrc(src: string | undefined): string | undefined {
+  if (!src) return src
+  if (!OWN_SCHEMES.some((own) => src.slice(0, own.length).toLowerCase() === own)) return src
+  const ref = itemLinkTarget(src, BRAND.urlScheme)
+  if (ref?.kind !== 'library') return undefined
+  return `ostler-library://${encodeURIComponent(ref.projectId)}/${encodeURIComponent(ref.id)}/file`
 }
 
 /** Ours, and the scheme texts written before the rename use (legacy-names.ts). */
@@ -132,6 +147,12 @@ export function Markdown({
           )
         }
         return <ItemLinkChip target={ref} info={info.get(refKey(ref))} words={words} />
+      },
+      img: ({ src, alt, node: _node, ...rest }) => {
+        const shown = markdownImageSrc(typeof src === 'string' ? src : undefined)
+        return shown ? (
+          <img {...rest} src={shown} alt={alt ?? ''} className="ui-markdown-img" />
+        ) : null
       },
       pre: ({ node, children: inner, ...rest }) => {
         const text = liveListText(node as HastNode | undefined)

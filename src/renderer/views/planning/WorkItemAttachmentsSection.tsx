@@ -7,6 +7,7 @@ import { ATTACHED_BY_LABEL, useWorkItemAttachments } from './useWorkItemAttachme
 import { Badge, Button, IconButton, InlineAlert } from '../../ui'
 import { Paperclip, X } from '../../ui/icons'
 import { TaskDrawerSection } from './TaskDrawerSection'
+import { AttachDropZone, AttachFilesButtons } from './WorkItemAttachedFilesSection'
 import { MarkUpCopyButton } from '../../components/markup/MarkUpCopyButton'
 import { t } from '@shared/i18n'
 
@@ -45,6 +46,7 @@ export function WorkItemAttachmentsSection({ workItem }: { workItem: PlanningWor
       part={{ id: 'attachments', inUse: attachments.length > 0, start: () => void openPicker() }}
       actions={
         <div className="task-drawer__picker-anchor">
+          <AttachFilesButtons workItem={workItem} />
           <Button
             size="sm"
             variant="ghost"
@@ -72,64 +74,66 @@ export function WorkItemAttachmentsSection({ workItem }: { workItem: PlanningWor
         </div>
       }
     >
-      {attachments.length > 0 ? (
-        <ul className="task-library-list">
-          {attachments.map((attachment) => {
-            const unavailable =
-              attachment.item.aiAccess === 'human-only' || Boolean(attachment.item.archivedAt)
-            return (
-              <li key={attachment.item.id} className="task-library-list__row">
-                <span className="task-library-list__open">
-                  <span className="task-library-list__kind">
-                    {KIND_LABEL[attachment.item.kind]}
+      <AttachDropZone workItem={workItem}>
+        {attachments.length > 0 ? (
+          <ul className="task-library-list">
+            {attachments.map((attachment) => {
+              const unavailable =
+                attachment.item.aiAccess === 'human-only' || Boolean(attachment.item.archivedAt)
+              return (
+                <li key={attachment.item.id} className="task-library-list__row">
+                  <span className="task-library-list__open">
+                    <span className="task-library-list__kind">
+                      {KIND_LABEL[attachment.item.kind]}
+                    </span>
+                    <span className="task-library-list__title">{attachment.item.title}</span>
+                    <span className="task-library-list__meta">
+                      {t('tasks:workItemAttachmentsSection.rAttached', {
+                        revisionAtAttach: attachment.revisionAtAttach,
+                        ATTACHED_BY_LABEL: ATTACHED_BY_LABEL[attachment.attachedBy]
+                      })}
+                    </span>
                   </span>
-                  <span className="task-library-list__title">{attachment.item.title}</span>
-                  <span className="task-library-list__meta">
-                    {t('tasks:workItemAttachmentsSection.rAttached', {
-                      revisionAtAttach: attachment.revisionAtAttach,
-                      ATTACHED_BY_LABEL: ATTACHED_BY_LABEL[attachment.attachedBy]
+                  {attachment.changedSince && (
+                    <Badge
+                      tone="warning"
+                      title={t('tasks:workItemAttachmentsSection.agentGetsCurrentRevision', {
+                        currentRevision: attachment.currentRevision
+                      })}
+                    >
+                      {t('tasks:workItemAttachmentsSection.changedSinceRR', {
+                        revisionAtAttach: attachment.revisionAtAttach,
+                        currentRevision: attachment.currentRevision
+                      })}
+                    </Badge>
+                  )}
+                  {unavailable && (
+                    <Badge
+                      tone="warning"
+                      title={t('tasks:workItemAttachmentsSection.humanOnlyArchivedItems')}
+                    >
+                      {t('tasks:workItemAttachmentsSection.notGivenAgents')}
+                    </Badge>
+                  )}
+                  <MarkUpCopyButton item={attachment.item} workItemId={workItemId} compact />
+                  <IconButton
+                    size="sm"
+                    icon={X}
+                    label={t('tasks:workItemAttachmentsSection.removeAgentsAttachments', {
+                      itemTitle: attachment.item.title
                     })}
-                  </span>
-                </span>
-                {attachment.changedSince && (
-                  <Badge
-                    tone="warning"
-                    title={t('tasks:workItemAttachmentsSection.agentGetsCurrentRevision', {
-                      currentRevision: attachment.currentRevision
-                    })}
-                  >
-                    {t('tasks:workItemAttachmentsSection.changedSinceRR', {
-                      revisionAtAttach: attachment.revisionAtAttach,
-                      currentRevision: attachment.currentRevision
-                    })}
-                  </Badge>
-                )}
-                {unavailable && (
-                  <Badge
-                    tone="warning"
-                    title={t('tasks:workItemAttachmentsSection.humanOnlyArchivedItems')}
-                  >
-                    {t('tasks:workItemAttachmentsSection.notGivenAgents')}
-                  </Badge>
-                )}
-                <MarkUpCopyButton item={attachment.item} workItemId={workItemId} compact />
-                <IconButton
-                  size="sm"
-                  icon={X}
-                  label={t('tasks:workItemAttachmentsSection.removeAgentsAttachments', {
-                    itemTitle: attachment.item.title
-                  })}
-                  onClick={() => void detach(attachment.item.id)}
-                />
-              </li>
-            )
-          })}
-        </ul>
-      ) : (
-        <p className="task-drawer__muted">
-          {t('tasks:workItemAttachmentsSection.nothingAttachedAgent')}
-        </p>
-      )}
+                    onClick={() => void detach(attachment.item.id)}
+                  />
+                </li>
+              )
+            })}
+          </ul>
+        ) : (
+          <p className="task-drawer__muted">
+            {t('tasks:workItemAttachmentsSection.nothingAttachedAgent')}
+          </p>
+        )}
+      </AttachDropZone>
       {error && <InlineAlert tone="danger">{error}</InlineAlert>}
     </TaskDrawerSection>
   )

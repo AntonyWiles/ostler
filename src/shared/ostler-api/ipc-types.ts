@@ -1095,6 +1095,7 @@ export const IPC_CHANNELS = {
   LIBRARY_RESTORE_REVISION: 'ostler:library-restore-revision',
   LIBRARY_IMPORT_FILES: 'ostler:library-import-files',
   LIBRARY_PICK_FILES: 'ostler:library-pick-files',
+  LIBRARY_IMPORT_CLIPBOARD: 'ostler:library-import-clipboard',
   LIBRARY_OPEN_EXTERNALLY: 'ostler:library-open-externally',
   LIBRARY_ADD_WORK_ITEM_SOURCE: 'ostler:library-add-work-item-source',
   LIBRARY_REMOVE_WORK_ITEM_SOURCE: 'ostler:library-remove-work-item-source',
@@ -3056,6 +3057,15 @@ export interface OstlerAPI {
   ): Promise<Result<ImportLibraryResult[]>>
   /** Main opens the file picker and imports what is chosen; empty when cancelled. */
   pickLibraryFiles(projectId: string): Promise<Result<ImportLibraryResult[]>>
+  /**
+   * Main keeps what the clipboard holds: a picture, a copied file, a web
+   * address as a link or text as a note; with `only: 'image'`, a picture
+   * alone. Null when the clipboard holds nothing it can keep.
+   */
+  importLibraryFromClipboard(
+    projectId: string,
+    options?: { only?: 'image' }
+  ): Promise<Result<ImportLibraryResult | null>>
   /** Documents and images open their stored copy; links open in the browser (http/https). */
   openLibraryItemExternally(projectId: string, itemId: string): Promise<Result<void>>
   addWorkItemSource(

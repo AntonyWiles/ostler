@@ -2633,5 +2633,13 @@
     "setDefaultAll": "Set as default for all projects",
     "wipLimits": "Work-in-progress limits",
     "wipLimitsHint": "The most tasks a column should hold. Leave empty for no limit."
+  },
+  "attachFiles": {
+    "attachFiles": "Attach files…",
+    "pastePicture": "Paste picture",
+    "description": "Files and pictures for this task, kept in the project's Library. Drop files here, or paste a picture anywhere in the task.",
+    "dropHere": "Nothing attached yet. Drop files here.",
+    "couldNotAttach": "Couldn't attach the file",
+    "noPicture": "There's no picture on the clipboard"
   }
 }

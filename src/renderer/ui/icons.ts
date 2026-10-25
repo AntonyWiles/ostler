@@ -176,6 +176,8 @@ export {
 export { Calendar, Flame, Lock, PenTool, Phone, Shield, Terminal, TestTube } from 'lucide-react'
 // New task put aside, and opened again.
 export { Maximize2, Minimize2 } from 'lucide-react'
+// Paste picture on a task, and Import from clipboard in the Library.
+export { ClipboardPaste } from 'lucide-react'
 
 /** The curated project icons (N5.1) not used elsewhere; see project-icon-glyphs.ts. */
 export {

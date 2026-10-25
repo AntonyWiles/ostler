@@ -130,7 +130,9 @@
     "newNote": "Neue Notiz",
     "newMeetingNotes": "Neue Besprechungsnotizen",
     "addLink": "Link hinzufügen",
-    "importFiles": "Dateien importieren…"
+    "importFiles": "Dateien importieren…",
+    "importClipboard": "Aus der Zwischenablage importieren",
+    "clipboardEmpty": "In der Zwischenablage ist nichts zum Aufbewahren. Kopiere zuerst ein Bild, eine Datei, eine Webadresse oder Text."
   },
   "libraryPlanWorkModal": {
     "planWorkThese": "Arbeit aus diesen planen",
@@ -374,5 +376,8 @@
     "cancel": "Abbrechen",
     "made_one": "{{count}} Aufgabe aus der Notiz erstellt",
     "made_other": "{{count}} Aufgaben aus der Notiz erstellt"
+  },
+  "clipboard": {
+    "pictureName": "Eingefügtes Bild {{date}}"
   }
 }

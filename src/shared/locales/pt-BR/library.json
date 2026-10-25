@@ -132,7 +132,9 @@
     "newNote": "Nova nota",
     "newMeetingNotes": "Novas notas de reunião",
     "addLink": "Adicionar link",
-    "importFiles": "Importar arquivos…"
+    "importFiles": "Importar arquivos…",
+    "importClipboard": "Importar da área de transferência",
+    "clipboardEmpty": "A área de transferência não tem nada para guardar: copie antes uma imagem, um arquivo, um endereço da web ou um texto."
   },
   "libraryPlanWorkModal": {
     "planWorkThese": "Planejar trabalho a partir destes",
@@ -382,5 +384,8 @@
     "made_one": "{{count}} tarefa criada a partir da nota",
     "made_many": "{{count}} tarefas criadas a partir da nota",
     "made_other": "{{count}} tarefas criadas a partir da nota"
+  },
+  "clipboard": {
+    "pictureName": "Imagem colada {{date}}"
   }
 }

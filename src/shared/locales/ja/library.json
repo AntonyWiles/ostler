@@ -128,7 +128,9 @@
     "newNote": "新しいメモ",
     "newMeetingNotes": "新しい議事録",
     "addLink": "リンクを追加",
-    "importFiles": "ファイルをインポート…"
+    "importFiles": "ファイルをインポート…",
+    "importClipboard": "クリップボードから読み込む",
+    "clipboardEmpty": "クリップボードに保存できるものがありません。先に画像、ファイル、Web アドレス、テキストのいずれかをコピーしてください。"
   },
   "libraryPlanWorkModal": {
     "planWorkThese": "これらから作業を計画",
@@ -366,5 +368,8 @@
     "make_other": "{{count}}件のタスクを作成",
     "cancel": "キャンセル",
     "made_other": "メモから{{count}}件のタスクを作成しました"
+  },
+  "clipboard": {
+    "pictureName": "貼り付けた画像 {{date}}"
   }
 }
