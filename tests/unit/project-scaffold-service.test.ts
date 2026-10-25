@@ -43,6 +43,13 @@ describe('ProjectScaffoldService.createProject', () => {
     expect(new ConfigStore(path.join(tempDir, 'config.json')).getProjects()[0].path).toBeNull()
   })
 
+  it('starts the project in the stage asked for, else Active', async () => {
+    const planned = await service.createProject({ ...base, folder: null, stage: 'planning' })
+    const plain = await service.createProject({ ...base, name: 'Later', folder: null })
+    expect(planned.project.stage).toBe('planning')
+    expect(plain.project.stage).toBe('active')
+  })
+
   it('creates a project with an existing folder and writes nothing into it', async () => {
     const folder = path.join(tempDir, 'site')
     fs.mkdirSync(folder)

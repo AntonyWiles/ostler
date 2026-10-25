@@ -1,5 +1,6 @@
 import fs from 'node:fs'
 import type { ProjectIcon } from '@shared/project-icons'
+import type { ProjectStage } from '@shared/project-stages'
 import path from 'node:path'
 import { v4 as uuidv4 } from 'uuid'
 import type {
@@ -110,6 +111,8 @@ export interface CreateFromPackageOptions {
   keepHistory?: boolean
   /** Made from a demo's built-in package: marks the project as that demo. */
   demo?: DemoKind
+  /** The stage to start in (`NewProjectRequest.stage`); left out, Active. */
+  stage?: ProjectStage
 }
 
 /** A Library file a full export copies beside its package. */
@@ -192,7 +195,8 @@ export class ProjectPackageService {
         icon: options.icon || source.project.icon || null,
         notes: options.notes ?? '',
         tags: options.tags ?? [],
-        folder: options.folder ?? null
+        folder: options.folder ?? null,
+        ...(options.stage !== undefined ? { stage: options.stage } : {})
       },
       source.project.estimateUnit,
       // A project file, a template or the sample project sets off no rules (D45).

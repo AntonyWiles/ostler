@@ -64,7 +64,8 @@ import {
   DEFAULT_PROJECT_STAGE,
   normalizeProjectStage,
   normalizeProjectStageNames,
-  parseProjectStage
+  parseProjectStage,
+  type ProjectStage
 } from '@shared/project-stages'
 import {
   DEFAULT_UPDATE_REMINDER,
@@ -1229,9 +1230,13 @@ export class ConfigStore {
     taskPrefix?: string
     /** Set only when the project is made from a demo's built-in package. */
     demo?: DemoKind
+    /** The stage to start in, checked by `parseProjectStage`; left out, Active. */
+    stage?: ProjectStage
   }): WatchedProject {
     if (details.id !== undefined && this.config.projects.some((p) => p.id === details.id))
       throw new Error('A project with that id already exists')
+    const stage =
+      details.stage === undefined ? DEFAULT_PROJECT_STAGE : parseProjectStage(details.stage)
     const folder = details.folder === null ? null : this.validateProjectFolder(details.folder)
     const color = details.color || PROJECT_COLORS[Math.floor(Math.random() * PROJECT_COLORS.length)]
 
@@ -1253,7 +1258,7 @@ export class ConfigStore {
       githubRepository: '',
       areaId: null,
       icon: details.icon ?? null,
-      stage: DEFAULT_PROJECT_STAGE,
+      stage,
       updateReminder: { ...DEFAULT_UPDATE_REMINDER },
       tryCommand: '',
       tryItWarningSeen: false,

@@ -32,6 +32,8 @@ import { WizardSteps } from './WizardSteps'
 import { ImportFlow } from './import/useImportDialog'
 import { projectNameHint, proposeProjectName } from './project-name-hint'
 import { useOstler } from '../context/OstlerContext'
+import { useProjectStageNames } from '../hooks/useProjectStageNames'
+import { projectStageName } from './project-stage-name'
 import { t } from '@shared/i18n'
 import { Trans } from '../i18n/Trans'
 
@@ -154,6 +156,9 @@ export function NewProjectWizard({
   const [tagsText, setTagsText] = useState('')
   const [color, setColor] = useState('')
   const [icon, setIcon] = useState<ProjectIcon | null>(null)
+  // How to begin (D14): Start working now (Active, as before) or Plan it first (Planning).
+  const [planFirst, setPlanFirst] = useState(false)
+  const { names: stageNames } = useProjectStageNames()
 
   const [initGit, setInitGit] = useState(true)
   const [initialCommit, setInitialCommit] = useState(true)
@@ -373,7 +378,8 @@ export function NewProjectWizard({
         tags,
         notes: description,
         folder: folderRequest(),
-        ...(start === 'template' && templateId ? { templateId } : {})
+        ...(start === 'template' && templateId ? { templateId } : {}),
+        ...(planFirst ? { stage: 'planning' as const } : {})
       })
       if (!res.ok) {
         setError(res.error)
@@ -671,6 +677,27 @@ export function NewProjectWizard({
               value={tagsText}
               onChange={(event) => setTagsText(event.target.value)}
             />
+            {/* Only blank and template starts reach this step. */}
+            <RadioGroup legend={t('projects:newProjectWizard.beginLabel')}>
+              <Radio
+                name="new-project-begin"
+                label={t('projects:newProjectWizard.beginWork')}
+                hint={t('projects:newProjectWizard.beginWorkHint', {
+                  name: projectStageName('active', stageNames)
+                })}
+                checked={!planFirst}
+                onChange={() => setPlanFirst(false)}
+              />
+              <Radio
+                name="new-project-begin"
+                label={t('projects:newProjectWizard.beginPlan')}
+                hint={t('projects:newProjectWizard.beginPlanHint', {
+                  name: projectStageName('planning', stageNames)
+                })}
+                checked={planFirst}
+                onChange={() => setPlanFirst(true)}
+              />
+            </RadioGroup>
           </>
         )}
 

@@ -25,6 +25,7 @@ import { useRepeatNotice } from '../../hooks/planning/useRepeatNotice'
 import {
   homePath,
   myWorkPath,
+  projectOpenPath,
   projectPath,
   taskPath,
   timelineOverviewPath,
@@ -358,7 +359,7 @@ export function HomeView() {
           onCreated={() => void refreshProjects()}
           onOpen={(project) => {
             setCreatingProject(false)
-            navigate(projectPath(project.id))
+            navigate(projectOpenPath(project.id, project.stage))
           }}
         />
       )}

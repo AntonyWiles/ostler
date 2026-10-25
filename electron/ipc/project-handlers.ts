@@ -100,7 +100,8 @@ export function registerProjectHandlers(dependencies: ProjectHandlerDependencies
             icon: request.icon,
             notes: request.notes,
             tags: request.tags,
-            folder: request.folder
+            folder: request.folder,
+            stage: request.stage
           })
         : await projectScaffoldService.createProject(request)
     runtimeController.start(result.project)

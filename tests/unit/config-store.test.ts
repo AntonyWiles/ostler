@@ -188,6 +188,18 @@ describe('config-store.ts', () => {
     expect(reloaded.github.token).toBe('ghp_test')
   })
 
+  it('registers a project in the stage given, Active without one, and refuses any other', () => {
+    const store = new ConfigStore(configFilePath)
+    expect(store.registerProject({ folder: null, name: 'Plan', stage: 'planning' }).stage).toBe(
+      'planning'
+    )
+    expect(store.registerProject({ folder: null, name: 'Work' }).stage).toBe('active')
+    expect(() =>
+      store.registerProject({ folder: null, name: 'Odd', stage: 'someday' as never })
+    ).toThrow()
+    expect(store.getProjects().map((project) => project.name)).toEqual(['Plan', 'Work'])
+  })
+
   it('keeps project tokens working across a restart when secure storage is unavailable', () => {
     if (isEncryptionAvailable()) return
     const store = new ConfigStore(configFilePath)

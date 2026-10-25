@@ -158,6 +158,45 @@ describe('NewProjectWizard', () => {
     expect(screen.getByText(/link a folder in Settings › Projects/)).toBeTruthy()
   })
 
+  it('asks how to begin, with Start working now chosen, and sends no stage by default', async () => {
+    const { requests } = setup()
+    await startBlank()
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }))
+    expect(screen.getByRole('group', { name: 'How do you want to begin?' })).toBeTruthy()
+    expect(screen.getByRole('radio', { name: 'Start working now' })).toHaveProperty('checked', true)
+    expect(screen.getByRole('radio', { name: 'Plan it first' })).toHaveProperty('checked', false)
+    expect(screen.getByText(/The project is Active\./)).toBeTruthy()
+    fireEvent.change(screen.getByLabelText('Project name'), { target: { value: 'Wedding' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Create project' }))
+
+    await waitFor(() => expect(requests).toHaveLength(1))
+    expect('stage' in requests[0]).toBe(false)
+  })
+
+  it('sends the Planning stage when Plan it first is chosen', async () => {
+    const { requests } = setup()
+    await startBlank()
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }))
+    fireEvent.change(screen.getByLabelText('Project name'), { target: { value: 'Wedding' } })
+    fireEvent.click(screen.getByRole('radio', { name: 'Plan it first' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Create project' }))
+
+    await waitFor(() => expect(requests).toHaveLength(1))
+    expect(requests[0]).toMatchObject({ name: 'Wedding', stage: 'planning' })
+  })
+
+  it('does not ask how to begin for an import or the demo projects', async () => {
+    const { requests } = setup()
+    fireEvent.click(screen.getByRole('radio', { name: 'Import into a new project' }))
+    expect(screen.queryByRole('radio', { name: 'Plan it first' })).toBeNull()
+    fireEvent.click(screen.getByRole('radio', { name: 'The demo projects' }))
+    expect(screen.queryByRole('radio', { name: 'Plan it first' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Create project' }))
+
+    await waitFor(() => expect(requests).toHaveLength(2))
+    for (const request of requests) expect('stage' in request).toBe(false)
+  })
+
   it('uses a picked existing folder, naming the project after it', async () => {
     const { requests } = setup()
     await startBlank()

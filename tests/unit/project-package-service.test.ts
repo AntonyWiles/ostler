@@ -254,6 +254,17 @@ describe('createProjectFromPackage', () => {
     )
   })
 
+  it('starts a template project in the stage the wizard chose, else Active', async () => {
+    const planned = await service.createProjectFromTemplate(
+      'event-planning',
+      { stage: 'planning' },
+      TODAY
+    )
+    const plain = await service.createProjectFromTemplate('event-planning', {}, TODAY)
+    expect(planned.project.stage).toBe('planning')
+    expect(plain.project.stage).toBe('active')
+  })
+
   it('marks a demo made from its package as that demo, and no other project', async () => {
     const simple = await service.createProjectFromTemplate('sample', {}, TODAY)
     const advanced = await service.createProjectFromTemplate('demo-advanced', {}, TODAY)

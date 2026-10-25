@@ -190,6 +190,8 @@ export interface NewProjectRequest {
   templateId?: string
   /** An icon from the curated set (N5.1), or none. */
   icon?: ProjectIcon | null
+  /** The stage to start in; left out, Active. */
+  stage?: ProjectStage
 }
 
 /** How a brand-new project folder is created (`folder.kind === 'new'`). */

@@ -16,6 +16,7 @@ import {
   statusUpdatePath,
   itemPath,
   myWorkPath,
+  projectOpenPath,
   projectPath,
   settingsPath,
   taskPath,
@@ -294,7 +295,7 @@ function Shell() {
           onOpen={(project) => {
             setCreatingProject(false)
             setJoinInviteId(undefined)
-            navigate(projectPath(project.id))
+            navigate(projectOpenPath(project.id, project.stage))
           }}
           joinInviteId={joinInviteId}
         />

@@ -249,6 +249,8 @@ export class ProjectScaffoldService {
       notes: typeof request.notes === 'string' ? request.notes.trim() : '',
       tags: normalizeTags(request.tags),
       icon: normalizeProjectIcon(request.icon),
+      // Checked by `registerProject`, the one place a new project's stage is set.
+      ...(request.stage !== undefined ? { stage: request.stage } : {}),
       ...fixed
     }
     const folder = request.folder ?? null
