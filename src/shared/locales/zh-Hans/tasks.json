@@ -108,7 +108,13 @@
     "created": "创建时间",
     "ascending": "升序",
     "descending": "降序",
-    "fieldsOnCards": "卡片上的字段"
+    "fieldsOnCards": "卡片上的字段",
+    "showBoxes": "显示选择框",
+    "columns": "列",
+    "columnsHidden_other": "列 · 已隐藏 {{count}} 列",
+    "columnsShown": "此看板上的列",
+    "showAllColumns": "全部显示",
+    "columnsHint": "只会更改此视图。要重命名列或在整个项目中隐藏列，请使用“自定义看板”。"
   },
   "boardView": {
     "sortedHint": "当前按 {{sort}} 排序。选择“手动排序”可手动调整卡片顺序。",
@@ -169,6 +175,11 @@
   "createRecordModal": {
     "in": "{{description}} 将创建在 {{selectedProjectName}} 中。",
     "cancel": "取消",
+    "minimise": "最小化",
+    "taskPutAside": "新任务（已最小化）",
+    "newTaskNamed": "新任务：{{title}}",
+    "carryOn": "继续",
+    "discard": "放弃",
     "goalTitle": "目标名称",
     "whatOutcomeAfter": "你想达成什么结果？",
     "outcome": "预期结果",
@@ -184,9 +195,6 @@
     "status": "状态",
     "priority": "优先级",
     "milestone": "里程碑",
-    "labels": "标签",
-    "separateLabelsCommas": "用逗号分隔标签。",
-    "frontendReleaseDocumentation": "前端、发布、文档",
     "checklist": "检查清单",
     "oneThingCheckPer": "每行写一项需要检查的内容。",
     "handSameAgent": "交给同一个智能体",
@@ -204,7 +212,10 @@
     "stepProjectOnePerson": "项目中可由一位成员或一个智能体完成的一个步骤。",
     "createTask": "创建任务",
     "noGoal": "无目标",
-    "noMilestone": "无里程碑"
+    "noMilestone": "无里程碑",
+    "newMilestoneOption": "新建里程碑…",
+    "newMilestoneName": "新里程碑的名称",
+    "addMilestone": "添加里程碑"
   },
   "decisionFields": {
     "title": "标题",
@@ -398,9 +409,6 @@
     "nextItem": "下一项：{{text}}，{{date}}",
     "actions": "{{itemTitle}} 的操作",
     "select": "选择 {{itemTitle}}",
-    "open": "打开 {{itemTitle}}",
-    "rename": "重命名 {{itemTitle}}",
-    "dragToMove": "拖动以移动",
     "moreActions": "{{itemTitle}} 的更多操作",
     "overdue": "（逾期）",
     "assigned": "负责人：{{assigneeName}}",
@@ -658,7 +666,8 @@
     "labels": "标签",
     "addLabel": "添加标签",
     "typeCreateLabel": "输入以创建标签",
-    "removeLabel": "移除标签 {{label}}"
+    "removeLabel": "移除标签 {{label}}",
+    "addThisLabel": "添加标签 {{label}}"
   },
   "takeTurns": {
     "takeTurns": "轮流",

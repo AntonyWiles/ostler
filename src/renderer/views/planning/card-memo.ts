@@ -38,6 +38,7 @@ export interface CardMemoProps {
   ws: PlanningWorkspace
   selected?: boolean
   selecting?: boolean
+  showBoxes?: boolean
   focused?: boolean
   dragging?: boolean
   subtaskCount?: number
@@ -53,6 +54,7 @@ export function cardPropsEqual(previous: CardMemoProps, next: CardMemoProps): bo
     previous.item === next.item &&
     previous.selected === next.selected &&
     previous.selecting === next.selecting &&
+    previous.showBoxes === next.showBoxes &&
     previous.focused === next.focused &&
     previous.dragging === next.dragging &&
     previous.subtaskCount === next.subtaskCount &&

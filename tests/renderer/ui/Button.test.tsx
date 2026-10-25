@@ -54,6 +54,8 @@ describe('Button', () => {
     expect(button).toHaveAccessibleDescription('Add a title first')
     fireEvent.click(button)
     expect(onClick).not.toHaveBeenCalled()
+    // Keyboard focus: a tooltip opens on focus that follows a key.
+    fireEvent.keyDown(window, { key: 'Tab' })
     fireEvent.focus(button)
     expect(screen.getByRole('tooltip')).toHaveTextContent('Add a title first')
   })

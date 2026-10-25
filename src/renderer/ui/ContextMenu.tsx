@@ -26,6 +26,17 @@ export interface ContextMenuProps {
   children: ReactElement<TargetProps>
 }
 
+function isTextField(target: EventTarget): boolean {
+  if (!(target instanceof Element)) return false
+  const field = target.closest('input, textarea, [contenteditable]:not([contenteditable="false"])')
+  if (!field) return false
+  if (field instanceof HTMLInputElement)
+    return !['checkbox', 'radio', 'button', 'submit', 'reset', 'range', 'color', 'file'].includes(
+      field.type
+    )
+  return true
+}
+
 /**
  * A menu on right-click, Shift+F10 or the Menu key, at the pointer or (from
  * the keyboard) at the element. Same keyboard model as Menu.
@@ -46,12 +57,15 @@ export function ContextMenu({ label, items, children }: ContextMenuProps) {
         onContextMenu: (event: MouseEvent<HTMLElement>) => {
           props.onContextMenu?.(event)
           if (event.defaultPrevented) return
+          // A right-click in a text field is the field's: its spelling
+          // suggestions, Cut, Copy and Paste (main's text menu).
+          if (isTextField(event.target)) return
           event.preventDefault()
           setPoint({ x: event.clientX, y: event.clientY })
         },
         onKeyDown: (event: KeyboardEvent<HTMLElement>) => {
           props.onKeyDown?.(event)
-          if (event.defaultPrevented) return
+          if (event.defaultPrevented || isTextField(event.target)) return
           if ((event.shiftKey && event.key === 'F10') || event.key === 'ContextMenu') {
             event.preventDefault()
             const rect = event.currentTarget.getBoundingClientRect()

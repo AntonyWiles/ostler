@@ -71,6 +71,8 @@ export interface ListCellContext {
   collapsedParents: ReadonlySet<string>
   toggleParent: (id: string) => void
   knownLabels: string[]
+  /** The project's most used labels, a click each in the labels editor. */
+  usualLabels?: string[]
   /** Mark hidden tasks (N1.1a) shown in place: greyed, with why in words. Off in the Someday view. */
   markHidden?: boolean
 }
@@ -637,6 +639,7 @@ export function listColumns(
               <TaskLabelsField
                 labels={row.item.labels}
                 known={context.knownLabels}
+                frequent={context.usualLabels}
                 colorOf={ws.labelColor}
                 onChange={(labels) => void ws.updateWorkItemInline(row.item, { labels })}
               />

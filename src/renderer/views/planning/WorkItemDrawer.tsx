@@ -61,6 +61,7 @@ import { TaskLinksSection } from './TaskLinksSection'
 import { LinkedFrom } from '../../components/LinkedFrom'
 import { DescriptionHistory } from './DescriptionHistory'
 import { TaskLabelsField } from './TaskLabelsField'
+import { frequentLabels } from '@shared/planning/frequent-labels'
 import { AssigneeField } from './AssigneeField'
 import { useTaskId, useTaskIdMenuItems } from './task-id'
 import { useStickyTaskMenuItems } from '../../shell/sticky-task'
@@ -493,6 +494,7 @@ function DrawerBody({
     () => [...new Set(ws.workItems.flatMap((candidate) => candidate.labels))].sort(),
     [ws.workItems]
   )
+  const usualLabels = useMemo(() => frequentLabels(ws.workItems), [ws.workItems])
   const openTask = (target: PlanningWorkItem) => void requestLeave(() => ws.openWorkItem(target))
   const linkedDecisions = ws.decisions.filter((decision) =>
     decision.linkedWorkItemIds.includes(item.id)
@@ -657,6 +659,7 @@ function DrawerBody({
             <TaskLabelsField
               labels={ws.editLabels}
               known={knownLabels}
+              frequent={usualLabels}
               onChange={ws.setEditLabels}
               colorOf={ws.labelColor}
             />

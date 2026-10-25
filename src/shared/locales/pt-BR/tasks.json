@@ -124,7 +124,15 @@
     "created": "Criação",
     "ascending": "Crescente",
     "descending": "Decrescente",
-    "fieldsOnCards": "Campos nos cartões"
+    "fieldsOnCards": "Campos nos cartões",
+    "showBoxes": "Mostrar caixas de seleção",
+    "columns": "Colunas",
+    "columnsHidden_one": "Colunas · {{count}} oculta",
+    "columnsHidden_many": "Colunas · {{count}} ocultas",
+    "columnsHidden_other": "Colunas · {{count}} ocultas",
+    "columnsShown": "Colunas neste quadro",
+    "showAllColumns": "Mostrar todas",
+    "columnsHint": "Só esta visualização muda. Para renomear colunas ou ocultá-las no projeto inteiro, use Personalizar quadro."
   },
   "boardView": {
     "sortedHint": "Classificado por {{sort}}. Escolha Ordem manual para organizar os cartões à mão.",
@@ -193,6 +201,11 @@
   "createRecordModal": {
     "in": "{{description}} Em {{selectedProjectName}}.",
     "cancel": "Cancelar",
+    "minimise": "Minimizar",
+    "taskPutAside": "Nova tarefa, deixada de lado",
+    "newTaskNamed": "Nova tarefa: {{title}}",
+    "carryOn": "Continuar",
+    "discard": "Descartar",
     "goalTitle": "Título da meta",
     "whatOutcomeAfter": "Qual resultado você busca?",
     "outcome": "Resultado",
@@ -208,9 +221,6 @@
     "status": "Status",
     "priority": "Prioridade",
     "milestone": "Marco",
-    "labels": "Rótulos",
-    "separateLabelsCommas": "Separe os rótulos com vírgulas.",
-    "frontendReleaseDocumentation": "frontend, lançamento, documentação",
     "checklist": "Lista de verificação",
     "oneThingCheckPer": "Uma coisa a verificar por linha.",
     "handSameAgent": "Passar para o mesmo agente",
@@ -228,7 +238,10 @@
     "stepProjectOnePerson": "Uma etapa do projeto que uma pessoa ou um agente pode concluir.",
     "createTask": "Criar tarefa",
     "noGoal": "Nenhuma meta",
-    "noMilestone": "Nenhum marco"
+    "noMilestone": "Nenhum marco",
+    "newMilestoneOption": "Novo marco…",
+    "newMilestoneName": "Nome do novo marco",
+    "addMilestone": "Adicionar marco"
   },
   "decisionFields": {
     "title": "Título",
@@ -440,9 +453,6 @@
     "nextItem": "Próximo: {{text}}, {{date}}",
     "actions": "Ações para {{itemTitle}}",
     "select": "Selecionar {{itemTitle}}",
-    "open": "Abrir {{itemTitle}}",
-    "rename": "Renomear {{itemTitle}}",
-    "dragToMove": "Arraste para mover",
     "moreActions": "Mais ações para {{itemTitle}}",
     "overdue": "(atrasada)",
     "assigned": "Atribuída a {{assigneeName}}",
@@ -748,7 +758,8 @@
     "labels": "Rótulos",
     "addLabel": "Adicionar um rótulo",
     "typeCreateLabel": "Digite para criar um rótulo",
-    "removeLabel": "Remover rótulo {{label}}"
+    "removeLabel": "Remover rótulo {{label}}",
+    "addThisLabel": "Adicionar rótulo {{label}}"
   },
   "takeTurns": {
     "takeTurns": "Revezar",

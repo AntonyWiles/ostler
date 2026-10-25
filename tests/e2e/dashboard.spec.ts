@@ -388,7 +388,11 @@ test('creates and moves persistent work in a project workspace', async () => {
   await dialog.getByLabel('Description').fill('Show persisted work on the planning board')
   await dialog.getByLabel('Priority').selectOption('high')
   await dialog.getByLabel('Milestone').selectOption({ label: 'First usable board' })
-  await dialog.getByLabel('Labels').fill('renderer, planning')
+  const newLabel = dialog.getByRole('combobox', { name: 'Add a label' })
+  await newLabel.fill('renderer')
+  await newLabel.press('Enter')
+  await newLabel.fill('planning')
+  await newLabel.press('Enter')
   await dialog.getByLabel('Checklist').fill('Card survives restart')
   await dialog.getByRole('button', { name: 'Create' }).click()
 
@@ -397,7 +401,6 @@ test('creates and moves persistent work in a project workspace', async () => {
   await expect(backlog.getByText('Render planning cards')).toBeVisible()
   await backlog
     .locator('.ostler-planning-card', { hasText: 'Render planning cards' })
-    .locator('.task-card__grip')
     .dragTo(window.locator('.ostler-planning-column--ready'))
   await expect(
     window.locator('.ostler-planning-column--ready').getByText('Render planning cards')
@@ -578,9 +581,9 @@ test('creates and moves persistent work in a project workspace', async () => {
   await window.keyboard.press('Escape')
   await expect(window.getByLabel('Planning board')).toBeVisible()
 
-  // A card's Open action opens the drawer, which is named after the task, and
+  // One click on a card opens the drawer, which is named after the task, and
   // "Improve with AI" became "Improve scope" (b786fd0).
-  await window.getByRole('button', { name: 'Open Render planning cards', exact: true }).click()
+  await window.getByRole('heading', { name: 'Render planning cards', exact: true }).click()
   let details = window.getByRole('dialog', { name: 'Render planning cards' })
   await expect(details.getByRole('button', { name: 'Improve scope' })).toHaveCount(0)
   await details.getByLabel('Due date').fill('2026-09-15')
@@ -629,7 +632,7 @@ test('creates and moves persistent work in a project workspace', async () => {
       dependsOnContract: true
     })
 
-  await window.getByRole('button', { name: 'Open Define planning contract', exact: true }).click()
+  await window.getByRole('heading', { name: 'Define planning contract', exact: true }).click()
   details = window.getByRole('dialog', { name: 'Define planning contract' })
   await addTaskPart(window, details, 'Waits on')
   const addCycle = details.getByRole('combobox', { name: 'Add a task it waits on' })
@@ -647,11 +650,14 @@ test('creates and moves persistent work in a project workspace', async () => {
     .click()
   await expect(details).not.toBeVisible()
 
-  // Queueing moved from the card face to its More menu (P4.1). Since c9b1cfd work can be
-  // queued before its dependencies land (it waits in the queue), so the item stays enabled
-  // and its hint says what it will do instead.
-  const moreFor = (title: string) =>
-    window.getByRole('button', { name: `More actions for ${title}`, exact: true })
+  // Queueing moved from the card face to its menu (P4.1), which a right-click opens; its
+  // More button is for the keyboard. Since c9b1cfd work can be queued before its
+  // dependencies land (it waits in the queue), so the item stays enabled and its hint says
+  // what it will do instead.
+  const moreFor = (title: string) => ({
+    click: () =>
+      window.getByRole('heading', { name: title, exact: true }).click({ button: 'right' })
+  })
   await moreFor('Render planning cards').click()
   let queueItem = window.getByRole('menuitem', { name: 'Queue for agent', exact: true })
   await expect(queueItem).not.toHaveAttribute('aria-disabled', 'true')
@@ -865,14 +871,13 @@ test('shows agent connection details and lets a human queue a task', async () =>
     .locator('.ostler-planning-column--backlog .ostler-planning-card', {
       hasText: 'E2E managed task'
     })
-    .locator('.task-card__grip')
     .dragTo(window.locator('.ostler-planning-column--ready'))
   await expect(
     window.locator('.ostler-planning-column--ready').getByText('E2E managed task', { exact: true })
   ).toBeVisible()
 
-  // Queue for agent is in the card's More menu (P4.1).
-  await managedCard.getByRole('button', { name: 'More actions for E2E managed task' }).click()
+  // Queue for agent is in the card's menu (P4.1).
+  await managedCard.getByRole('heading', { name: 'E2E managed task' }).click({ button: 'right' })
   await window.getByRole('menuitem', { name: 'Queue for agent', exact: true }).click()
   await expect(managedCard.getByText('Queued', { exact: true })).toBeVisible()
   await window.getByRole('tab', { name: /^Agents/ }).click()
@@ -1320,7 +1325,7 @@ test('opens a working agent transcript straight from the planning board', async 
   const card = window.locator('.ostler-planning-card', { hasText: 'Rework the export pipeline' })
   // The card says Running, and its menu opens the run (P4.1).
   await expect(card.locator('.task-card__pill')).toHaveText('Running')
-  await card.getByRole('button', { name: 'More actions for Rework the export pipeline' }).click()
+  await card.getByRole('heading', { name: 'Rework the export pipeline' }).click({ button: 'right' })
   await window.getByRole('menuitem', { name: 'Watch agent run' }).click()
 
   const transcript = window.getByRole('dialog', { name: /transcript/i })

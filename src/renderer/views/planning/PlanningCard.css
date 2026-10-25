@@ -26,80 +26,19 @@
   border-color: var(--color-border-strong);
 }
 
-/* The grip down the card's left edge: the one place a drag starts, so the
-   rest of the card is free to click. In the padding, so it never moves the
-   card's content; faint until the card is pointed at or focused. */
-.task-card__grip {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: var(--space-300);
-  color: var(--color-text-muted);
-  border-radius: var(--radius-md) 0 0 var(--radius-md);
+/* The whole card is the drag handle: the hand says so. */
+.task-card.is-draggable {
   cursor: grab;
-  opacity: 0;
-  transition:
-    opacity var(--motion-fast) var(--ease-standard),
-    background-color var(--motion-fast) var(--ease-standard);
 }
 
-.task-card__grip .ostler-icon {
-  width: var(--space-300);
-  height: var(--space-300);
-}
-
-.task-card:hover .task-card__grip,
-.task-card:focus-within .task-card__grip,
-.task-card.is-cursor .task-card__grip {
-  opacity: 1;
-}
-
-.task-card__grip:hover {
-  background: var(--color-surface-hover);
-  color: var(--color-text);
-}
-
-.task-card__grip:active {
+.task-card.is-draggable:active {
   cursor: grabbing;
 }
 
-[data-density='compact'] .task-card__grip {
-  width: var(--space-200);
-}
-
-/* A field edited in place: looks like the text it was, and shows it is its
-   own target on hover. The negative margin keeps it where the text sat. */
-.task-card__edit {
+.task-card__labels {
   display: inline-flex;
   align-items: center;
   gap: var(--space-100);
-  margin: calc(-1 * var(--space-050)) calc(-1 * var(--space-100));
-  padding: var(--space-050) var(--space-100);
-  border: 0;
-  border-radius: var(--radius-control);
-  background: none;
-  color: inherit;
-  font: inherit;
-  white-space: nowrap;
-  cursor: pointer;
-  transition: background-color var(--motion-fast) var(--ease-standard);
-}
-
-.task-card__edit:hover,
-.task-card__edit[aria-expanded='true'] {
-  background: var(--color-surface-hover);
-}
-
-.task-card__edit:focus-visible {
-  outline: var(--focus-ring-width) solid var(--color-focus);
-  outline-offset: 0;
-}
-
-.task-card__labels {
   flex-wrap: wrap;
   max-width: 100%;
   white-space: normal;
@@ -161,22 +100,22 @@
   overflow-wrap: anywhere;
 }
 
-/* Hover and focus actions: present for the keyboard, shown on demand. */
-.task-card__select,
-.task-card__actions {
-  flex-shrink: 0;
-  opacity: 0;
-  transition: opacity var(--motion-fast) var(--ease-standard);
-}
-
+/* The selection box: in the card only while the Board shows boxes, so a
+   pointer passing over never moves the title. */
 .task-card__select {
+  flex-shrink: 0;
   /* Line the box up with the title's first line. */
   min-height: calc(var(--text-body) * 1.5);
 }
 
-/* Over the title's end rather than beside it, so the title has the card's
-   whole width at rest. */
+/* The More button, for the keyboard only: over the title's end, so it shows
+   when focus is inside the card from the keyboard or the j/k cursor is on it,
+   never on hover, where it covered the title. */
 .task-card__actions {
+  flex-shrink: 0;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--motion-fast) var(--ease-standard);
   position: absolute;
   top: var(--space-200);
   right: var(--space-200);
@@ -197,19 +136,11 @@
   right: var(--space-100);
 }
 
-.task-card:hover .task-card__select,
-.task-card:hover .task-card__actions,
-.task-card:focus-within .task-card__select,
-.task-card:focus-within .task-card__actions,
-.task-card.is-selecting .task-card__select,
-.task-card.is-selected .task-card__select {
+.task-card:has(:focus-visible) .task-card__actions,
+.task-card:focus-visible .task-card__actions,
+.task-card.is-cursor .task-card__actions {
   opacity: 1;
-}
-
-/* A hidden box takes no room: the title starts at the card's edge at rest. */
-.task-card:not(:hover, :focus-within, .is-selecting, .is-selected) .task-card__select {
-  position: absolute;
-  pointer-events: none;
+  pointer-events: auto;
 }
 
 .task-card__meta {

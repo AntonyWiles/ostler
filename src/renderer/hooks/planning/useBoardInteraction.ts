@@ -69,6 +69,18 @@ export function useBoardInteraction(
   const setBoardSortDir = (sortDir: BoardSortDir) => boardView.setOptions({ sortDir })
   const boardCardFields = boardView.options.cardFields
   const setBoardCardFields = (cardFields: string[]) => boardView.setOptions({ cardFields })
+  // Columns this view leaves out for now, from the toolbar's Columns: the
+  // project's own columns (Project settings › Board) are not changed.
+  const boardHiddenColumns = boardView.options.hiddenColumns
+  const setBoardHiddenColumns = (hiddenColumns: PlanningWorkItemStatus[]) =>
+    boardView.setOptions({ hiddenColumns })
+  const shownColumns = useMemo(() => {
+    const shown = columns.filter((column) => !boardHiddenColumns.includes(column.status))
+    // Never an empty board: with every column hidden, all of them show.
+    return shown.length > 0 ? shown : columns
+  }, [columns, boardHiddenColumns])
+  const boardShowBoxes = boardView.options.showBoxes
+  const setBoardShowBoxes = (showBoxes: boolean) => boardView.setOptions({ showBoxes })
 
   const toggleLaneCollapsed = (laneId: string) =>
     setCollapsedLaneIds((current) =>
@@ -190,6 +202,10 @@ export function useBoardInteraction(
     boardView,
     /** The Board's columns for this project, in order, in its words. */
     columns,
+    /** The columns the Board shows: `columns` without those this view hides. */
+    shownColumns,
+    boardHiddenColumns,
+    setBoardHiddenColumns,
     /** This project's status words and the statuses its pickers offer. */
     statusWords,
     setColumnWipLimit,
@@ -214,6 +230,9 @@ export function useBoardInteraction(
     setBoardSortDir,
     boardCardFields,
     setBoardCardFields,
+    /** Whether every card shows its selection box, from the toolbar; off by default. */
+    boardShowBoxes,
+    setBoardShowBoxes,
     boardHideDone: boardView.hideDone,
     setBoardHideDone: boardView.setHideDone,
     collapsedLaneIds,
@@ -247,6 +266,14 @@ export interface BoardViewOptions {
   sortDir: BoardSortDir
   /** The custom fields shown on cards, by id, in this order (R2.2). None by default. */
   cardFields: string[]
+  /**
+   * Every card shows its selection box. Off by default: a box that appeared
+   * on hover moved the card's title, so with this off the boxes show only
+   * once something is selected (Ctrl and a click, or a column's Select all).
+   */
+  showBoxes: boolean
+  /** Columns this view leaves out, from the toolbar's Columns. None by default. */
+  hiddenColumns: PlanningWorkItemStatus[]
 }
 
 const BOARD_GROUPS: readonly BoardGroupBy[] = [
@@ -275,6 +302,16 @@ export const BOARD_VIEW_SPEC: TaskViewSpec<BoardViewOptions> = {
       sortDir: value.sortDir === 'desc' ? 'desc' : 'asc',
       cardFields: Array.isArray(value.cardFields)
         ? [...new Set(value.cardFields.filter((id): id is string => typeof id === 'string'))]
+        : [],
+      showBoxes: value.showBoxes === true,
+      hiddenColumns: Array.isArray(value.hiddenColumns)
+        ? [
+            ...new Set(
+              value.hiddenColumns.filter((status): status is PlanningWorkItemStatus =>
+                (TASK_STATUSES as readonly string[]).includes(status as string)
+              )
+            )
+          ]
         : []
     }
   }

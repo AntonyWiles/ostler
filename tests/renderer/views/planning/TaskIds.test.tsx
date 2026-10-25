@@ -55,19 +55,19 @@ const shell = (ui: ReactElement) => (
 afterEach(() => __resetDismissableStackForTests())
 
 describe('task IDs on cards', () => {
-  it('shows the ID, small, and says it after the title', async () => {
+  it('says the ID after the title, without showing it on the card', async () => {
     const { api } = projectApi()
     const ws = await renderPlanningWorkspace({ api })
     render(shell(<PlanningCard item={item()} ws={ws} />))
-    await screen.findByText('SHOP-12')
-    expect(screen.getByRole('article', { name: 'Fix the login, SHOP-12' })).toBeTruthy()
+    await screen.findByRole('article', { name: 'Fix the login, SHOP-12' })
+    expect(screen.queryByText('SHOP-12')).toBeNull()
   })
 
   it('copies the ID and the branch name from its menu', async () => {
     const { api, copyText } = projectApi()
     const ws = await renderPlanningWorkspace({ api })
     render(shell(<PlanningCard item={item()} ws={ws} />))
-    await screen.findByText('SHOP-12')
+    await screen.findByRole('article', { name: 'Fix the login, SHOP-12' })
     const more = () => fireEvent.click(screen.getByRole('button', { name: /More actions/ }))
     more()
     fireEvent.click(screen.getByRole('menuitem', { name: /Copy ID/ }))

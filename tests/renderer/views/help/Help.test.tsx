@@ -189,6 +189,8 @@ describe('the shortcut overlay (P8.1)', () => {
 
   it('shows a shortcut in a tooltip as keycaps from the same table', () => {
     render(<IconButton label="Collapse sidebar" icon={X} shortcut="Ctrl+B" />)
+    // Keyboard focus: a tooltip opens on focus that follows a key.
+    fireEvent.keyDown(window, { key: 'Tab' })
     fireEvent.focus(screen.getByRole('button', { name: 'Collapse sidebar' }))
     const tooltip = screen.getByRole('tooltip')
     expect(within(tooltip).getByText('Ctrl plus B')).toBeTruthy()

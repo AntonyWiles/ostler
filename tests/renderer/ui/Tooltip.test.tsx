@@ -58,14 +58,37 @@ describe('Tooltip', () => {
     expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
   })
 
-  it('opens at once on focus, closes on Escape and on blur', () => {
+  it('opens at once on keyboard focus, closes on Escape and on blur', () => {
     const trigger = setup()
+    fireEvent.keyDown(window, { key: 'Tab' })
     fireEvent.focus(trigger)
     expect(screen.getByRole('tooltip')).toBeInTheDocument()
     fireEvent.keyDown(trigger, { key: 'Escape' })
     expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
     fireEvent.focus(trigger)
     fireEvent.blur(trigger)
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
+  })
+
+  it('opens nothing for focus the page gives itself, or after a click', () => {
+    const trigger = setup()
+    // As a window opens, or comes back and puts focus where it was.
+    fireEvent.blur(window)
+    fireEvent.focus(trigger)
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
+    fireEvent.blur(trigger)
+    fireEvent.keyDown(window, { key: 'Tab' })
+    fireEvent.pointerDown(trigger)
+    fireEvent.focus(trigger)
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
+  })
+
+  it('closes when the window loses focus', () => {
+    const trigger = setup()
+    fireEvent.keyDown(window, { key: 'Tab' })
+    fireEvent.focus(trigger)
+    expect(screen.getByRole('tooltip')).toBeInTheDocument()
+    fireEvent.blur(window)
     expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
   })
 

@@ -20,7 +20,6 @@ import { PersonAvatar } from './AssigneeField'
 import { taskMenuItems } from './task-menu'
 import { taskAccessibleName, useTaskId, useTaskIdMenuItems } from './task-id'
 import { useStickyTaskMenuItems } from '../../shell/sticky-task'
-import { taskIdLabel } from '@shared/task-key'
 import {
   Badge,
   Button,
@@ -41,15 +40,12 @@ import {
   Clock,
   Ellipsis,
   FileDiff,
-  GripVertical,
   Icon,
   Link2,
   ListChecks,
   MessageSquare,
   ListTree,
-  PanelRightOpen,
   Paperclip,
-  Pencil,
   Timer,
   Undo2
 } from '../../ui/icons'
@@ -67,7 +63,6 @@ import { checklistDateLabel, nextDatedChecklistItem } from '@shared/planning/che
 import { formatIsoDateShort, todayIsoDate } from '@shared/dates'
 import { formatDateTime, formatList } from '@shared/format'
 import { pinEntries, usePins } from '../../pins/PinsProvider'
-import { CardEditor, type CardEditField } from './CardEditors'
 import { TitleEditor } from './inline-editors'
 
 const PILLS: Record<AgentPill, { word: string; tone: BadgeTone }> = {
@@ -99,15 +94,17 @@ const INTERACTIVE =
 
 /**
  * A task on the Board: a two-line title, one
- * meta row, up to three labels and, while agents are on, an agent pill. Its
- * actions (Open, More) and the selection box appear on hover or focus, so a
- * card at rest shows at most one button: the contextual one when a human
- * decision is waiting. Everything else is in the More and right-click menu.
+ * meta row, up to three labels and, while agents are on, an agent pill.
+ * Nothing appears over it on hover, so the title stays readable: a card shows
+ * at most one button, the contextual one when a human decision is waiting.
+ * Everything else is in the right-click menu, and in the More button the
+ * keyboard reaches. Its ID is in its name and its menu, not on the card.
  *
- * It moves by its grip, so the rest of the card is free to click: a chip
- * (priority, due date, assignee, checklist, time, labels) edits that field
- * in place, Rename or E or F2 edits the title, and anywhere else opens the
- * drawer.
+ * The whole card is the drag handle and one click opens it in the drawer;
+ * fields are edited there or in the List, not on the card. Ctrl and a click
+ * selects it, and the selection boxes show only while something is selected
+ * or the Board's toolbar asks for them (`showBoxes`). E or F2 still renames
+ * it in place from the keyboard.
  *
  * Cards render in their hundreds: no IPC and nothing heavy in here.
  */
@@ -116,6 +113,7 @@ export function PlanningCard({
   ws,
   selected = false,
   selecting = false,
+  showBoxes = false,
   focused,
   dragging = false,
   subtaskCount = 0,
@@ -128,6 +126,8 @@ export function PlanningCard({
   dragging?: boolean
   /** Something on the board is selected, so every card shows its box. */
   selecting?: boolean
+  /** The Board's toolbar shows the selection boxes even with nothing selected. */
+  showBoxes?: boolean
   /** The board's keyboard cursor is on this card. */
   focused?: boolean
   subtaskCount?: number
@@ -173,7 +173,7 @@ export function PlanningCard({
   const checklistDone = item.checkedCriteria.length
   // Built when a menu opens, not for each of hundreds of cards on every render (P9.1).
   const pins = usePins()
-  // The task's ID (N9.8a): on the card, in its name, and Copy ID in its menus.
+  // The task's ID (N9.8a): in the card's name, and Copy ID in its menus.
   const taskId = useTaskId(item)
   const taskIdItems = useTaskIdMenuItems(item)
   // Pin to desktop (N5.8b).
@@ -214,21 +214,17 @@ export function PlanningCard({
 
   const contextual = features.agents ? contextualAction() : null
 
-  // One field edited in place at a time, hung from the chip that opened it.
-  const [editing, setEditing] = useState<CardEditField | null>(null)
   const [renaming, setRenaming] = useState(false)
-  const editAnchor = useRef<HTMLElement | null>(null)
-  const edit = (field: CardEditField) => (event: MouseEvent<HTMLElement>) => {
-    editAnchor.current = event.currentTarget
-    setEditing(field)
-  }
   const editable = !item.archivedAt && !item.deletedAt
   // A queued-but-unclaimed card can still be dragged: dropping it on
   // Blocked holds its queue entry and dragging it back releases it. Once
   // an agent has it, or it is finished, the move is no longer the
   // board's to make.
   const canDrag =
-    !ws.busy && (!item.linkedHarnessTaskId || status === 'ready' || status === 'blocked')
+    !renaming &&
+    !ws.busy &&
+    (!item.linkedHarnessTaskId || status === 'ready' || status === 'blocked')
+  const boxShown = Boolean(onToggle) && (showBoxes || selecting || selected)
 
   /**
    * The one button a card may show at rest: a decision only a person can
@@ -299,22 +295,21 @@ export function PlanningCard({
     // A click in an editor's pop-up reaches here through React, not the page.
     if (!event.currentTarget.contains(event.target as Node)) return
     if ((event.target as HTMLElement).closest(INTERACTIVE)) return
+    // Ctrl and a click adds the card to the selection, or takes it out.
+    if (onToggle && (event.ctrlKey || event.metaKey)) {
+      onToggle(!selected)
+      return
+    }
     ws.openWorkItem(item)
   }
 
-  // The drag starts on the grip and the whole card goes with the pointer. A
-  // drag that starts anywhere else (a link's own drag) is not the card's.
+  // The whole card is the drag source. A drag that starts on something
+  // inside it (a link's own drag) is not the card's.
   const onDragStart = (event: DragEvent<HTMLElement>) => {
-    const target = event.target as HTMLElement
-    if (target !== event.currentTarget && !target.closest('.task-card__grip')) return
+    if (event.target !== event.currentTarget) return
     ws.setDraggingWorkItemId(item.id)
     event.dataTransfer.effectAllowed = 'move'
     event.dataTransfer.setData('text/plain', item.id)
-    const card = cardRef.current
-    if (card && target !== card && typeof event.dataTransfer.setDragImage === 'function') {
-      const box = card.getBoundingClientRect()
-      event.dataTransfer.setDragImage(card, event.clientX - box.left, event.clientY - box.top)
-    }
   }
 
   const stopRenaming = () => {
@@ -332,32 +327,21 @@ export function PlanningCard({
     }
   }
 
-  /** A chip that edits its field in place; plain text on a task that cannot change. */
-  const chip = (field: CardEditField, className: string, title: string, body: ReactNode) =>
-    editable ? (
-      <button
-        type="button"
-        className={`task-card__edit ${className}`}
-        title={title}
-        aria-haspopup={field === 'priority' ? 'menu' : 'dialog'}
-        aria-expanded={editing === field}
-        onClick={edit(field)}
-      >
-        {body}
-      </button>
-    ) : (
-      <span className={className} title={title}>
-        {body}
-      </span>
-    )
+  /** A fact on the card, named on hover. */
+  const chip = (className: string, title: string, body: ReactNode) => (
+    <span className={className} title={title}>
+      {body}
+    </span>
+  )
 
   const className = [
     'task-card',
     'ostler-planning-card',
+    canDrag && 'is-draggable',
     dragging && 'is-dragging',
     focused && 'ostler-planning-card--focused is-cursor',
     selected && 'is-selected',
-    selecting && 'is-selecting',
+    boxShown && 'is-selecting',
     hidden && 'is-hidden-now'
   ]
     .filter(Boolean)
@@ -381,6 +365,7 @@ export function PlanningCard({
         // Focusable for the j/k cursor, not a Tab stop of its own: Tab
         // reaches its buttons.
         tabIndex={-1}
+        draggable={canDrag || undefined}
         data-status={status}
         data-work-item-id={item.id}
         // Slides to its new place when the board reorders (useReorderMotion).
@@ -395,18 +380,8 @@ export function PlanningCard({
         }}
       >
         {/* The keyboard moves a card with Shift or Alt and the arrow keys. */}
-        {canDrag && (
-          <span
-            className="task-card__grip"
-            draggable
-            aria-hidden="true"
-            title={t('tasks:planningCard.dragToMove')}
-          >
-            <Icon icon={GripVertical} />
-          </span>
-        )}
         <div className="task-card__top">
-          {onToggle && (
+          {onToggle && boxShown && (
             <Checkbox
               label={null}
               aria-label={t('tasks:planningCard.select', { itemTitle: item.title })}
@@ -431,20 +406,6 @@ export function PlanningCard({
             </h3>
           )}
           <div className="task-card__actions">
-            {editable && !renaming && (
-              <IconButton
-                label={t('tasks:planningCard.rename', { itemTitle: item.title })}
-                icon={Pencil}
-                size="sm"
-                onClick={() => setRenaming(true)}
-              />
-            )}
-            <IconButton
-              label={t('tasks:planningCard.open', { itemTitle: item.title })}
-              icon={PanelRightOpen}
-              size="sm"
-              onClick={() => ws.openWorkItem(item)}
-            />
             <Menu
               label={t('tasks:planningCard.moreActions', { itemTitle: item.title })}
               items={menuItems}
@@ -462,11 +423,6 @@ export function PlanningCard({
         </div>
 
         <div className="task-card__meta">
-          {taskId && (
-            <span className="task-card__id" aria-hidden="true">
-              {taskIdLabel(taskId)}
-            </span>
-          )}
           {hidden && (
             <Badge className="task-card__hidden">
               {hidden.kind === 'triage'
@@ -479,14 +435,12 @@ export function PlanningCard({
           {taskType && <TaskTypeIcon type={taskType} />}
           {item.priority !== 'medium' &&
             chip(
-              'priority',
               'task-card__priority',
               t('views:listCells.priority2', { itemTitle: item.title }),
               <PriorityIcon priority={item.priority} />
             )}
           {due &&
             chip(
-              'due',
               `task-card__due is-${due.tone}`,
               rangeTitle ?? due.title,
               <>
@@ -505,14 +459,12 @@ export function PlanningCard({
           )}
           {assignee &&
             chip(
-              'assignee',
               'task-card__assignee',
               t('tasks:planningCard.assigned', { assigneeName: assignee.name }),
               <PersonAvatar person={assignee} />
             )}
           {checklistTotal > 0 &&
             chip(
-              'checklist',
               `task-card__checklist${checklistDone === checklistTotal ? ' is-complete' : ''}`,
               t('tasks:planningCard.checklistDone', { checklistDone, checklistTotal }),
               <>
@@ -551,7 +503,6 @@ export function PlanningCard({
           )}
           {(time || timing) &&
             chip(
-              'estimate',
               `task-card__time${time?.over ? ' is-over' : ''}${timing ? ' is-timing' : ''}`,
               [timing ? t('tasks:time.timerRunning') : '', time?.text ?? '']
                 .filter(Boolean)
@@ -644,7 +595,6 @@ export function PlanningCard({
             )}
             {item.labels.length > 0 &&
               chip(
-                'labels',
                 'task-card__labels',
                 t('views:listCells.labels', { itemTitle: item.title }),
                 <>
@@ -681,17 +631,6 @@ export function PlanningCard({
               {contextual.label}
             </Button>
           </div>
-        )}
-        {editing && (
-          <CardEditor
-            field={editing}
-            anchor={editAnchor}
-            item={item}
-            ws={ws}
-            done={status === 'done'}
-            estimateUnit={estimateUnit}
-            onClose={() => setEditing(null)}
-          />
         )}
       </article>
     </ContextMenu>

@@ -169,5 +169,9 @@
   },
   "focus": {
     "finished": "Fokus beendet: {{task}}"
+  },
+  "textMenu": {
+    "noSuggestions": "Keine Rechtschreibvorschläge",
+    "addToDictionary": "Zum Wörterbuch hinzufügen"
   }
 }

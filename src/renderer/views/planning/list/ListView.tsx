@@ -53,7 +53,8 @@ import {
   X
 } from '../../../ui/icons'
 import { SCORE_COLUMN_IDS, ideaActionsColumn, scoreColumn } from '../ideas/idea-columns'
-import { TaskBulkBar } from '../TaskBulkBar'
+import { TaskBulkBar, TaskToolbarRow } from '../TaskBulkBar'
+import { frequentLabels } from '@shared/planning/frequent-labels'
 import { TaskFilterFields } from '../TaskFilterFields'
 import { HiddenTasksNote } from '../HiddenTasksNote'
 import {
@@ -405,6 +406,7 @@ export function ListView({
     () => [...new Set(ws.workItems.flatMap((item) => item.labels))].sort(),
     [ws.workItems]
   )
+  const usualLabels = useMemo(() => frequentLabels(ws.workItems), [ws.workItems])
 
   const columnsById = listColumns({
     ws,
@@ -417,6 +419,7 @@ export function ListView({
     collapsedParents,
     toggleParent: (id) => setCollapsedParents((current) => toggle(current, id)),
     knownLabels,
+    usualLabels,
     markHidden: !someday
   })
   const fieldColumnsById = fieldListColumns(
@@ -430,6 +433,7 @@ export function ListView({
       collapsedParents,
       toggleParent: (id) => setCollapsedParents((current) => toggle(current, id)),
       knownLabels,
+      usualLabels,
       markHidden: !someday
     },
     ws.fields
@@ -684,57 +688,54 @@ export function ListView({
     return false
   }
 
-  const toolbar =
-    someday && selectedIds.length === 0 ? (
-      <Toolbar label={t('tasks:someday.viewTitle')} className="task-toolbar" end={toolbarEnd}>
-        <span className="task-toolbar__count" aria-live="polite">
-          {t('tasks:someday.viewCount', { count: filtered.length })}
-        </span>
-      </Toolbar>
-    ) : selectedIds.length > 0 ? (
-      <TaskBulkBar ws={ws} selectedIds={selectedIds} onClear={() => setSelectedIds([])} />
-    ) : (
-      <Toolbar
-        label={t('views:listView.listFilters')}
-        className="task-toolbar"
-        end={
-          <>
-            <span className="task-toolbar__count" aria-live="polite">
-              {t('views:listView.tasks', {
-                filteredCount: filtered.length,
-                workItemCount: ws.workItems.length
-              })}
-            </span>
-            <HiddenTasksNote hidden={hidden} />
-            <ColumnPicker
-              settings={settings}
-              fields={ws.fields}
-              onChange={(columns) => update({ columns })}
-            />
-            <ListViewOptions
-              manual={manual}
-              onManual={() => update({ sort: [] })}
-              groupBy={settings.groupBy}
-              onGroupBy={(groupBy) => update({ groupBy })}
-              hideDone={filters.hideDone}
-              onHideDone={filters.setHideDone}
-              fields={ws.fields}
-              hasTypes={ws.taskTypes.length > 0}
-            />
-            <IconButton
-              icon={Replace}
-              variant="secondary"
-              label={t('navigation:projectWorkspace.findReplace')}
-              shortcut={shortcut('find-replace').keys}
-              onClick={() => ws.setFindReplaceOpen(true)}
-            />
-            {toolbarEnd}
-          </>
-        }
-      >
-        <TaskFilterFields filters={filters} ws={ws} workItems={ws.workItems} />
-      </Toolbar>
-    )
+  const filterBar = someday ? (
+    <Toolbar label={t('tasks:someday.viewTitle')} className="task-toolbar" end={toolbarEnd}>
+      <span className="task-toolbar__count" aria-live="polite">
+        {t('tasks:someday.viewCount', { count: filtered.length })}
+      </span>
+    </Toolbar>
+  ) : (
+    <Toolbar
+      label={t('views:listView.listFilters')}
+      className="task-toolbar"
+      end={
+        <>
+          <span className="task-toolbar__count" aria-live="polite">
+            {t('views:listView.tasks', {
+              filteredCount: filtered.length,
+              workItemCount: ws.workItems.length
+            })}
+          </span>
+          <HiddenTasksNote hidden={hidden} />
+          <ColumnPicker
+            settings={settings}
+            fields={ws.fields}
+            onChange={(columns) => update({ columns })}
+          />
+          <ListViewOptions
+            manual={manual}
+            onManual={() => update({ sort: [] })}
+            groupBy={settings.groupBy}
+            onGroupBy={(groupBy) => update({ groupBy })}
+            hideDone={filters.hideDone}
+            onHideDone={filters.setHideDone}
+            fields={ws.fields}
+            hasTypes={ws.taskTypes.length > 0}
+          />
+          <IconButton
+            icon={Replace}
+            variant="secondary"
+            label={t('navigation:projectWorkspace.findReplace')}
+            shortcut={shortcut('find-replace').keys}
+            onClick={() => ws.setFindReplaceOpen(true)}
+          />
+          {toolbarEnd}
+        </>
+      }
+    >
+      <TaskFilterFields filters={filters} ws={ws} workItems={ws.workItems} />
+    </Toolbar>
+  )
 
   let body: ReactNode
   if (ws.loading && ws.workItems.length === 0) {
@@ -827,7 +828,14 @@ export function ListView({
 
   return (
     <div className="list-view" aria-busy={ws.loading}>
-      {toolbar}
+      <TaskToolbarRow
+        toolbar={filterBar}
+        bulkBar={
+          selectedIds.length > 0 ? (
+            <TaskBulkBar ws={ws} selectedIds={selectedIds} onClear={() => setSelectedIds([])} />
+          ) : null
+        }
+      />
       {body}
     </div>
   )

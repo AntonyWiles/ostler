@@ -19,6 +19,8 @@ describe('IconButton', () => {
 
   it('shows its label as a tooltip on focus', () => {
     render(<IconButton label="Close" icon={X} />)
+    // Keyboard focus: a tooltip opens on focus that follows a key.
+    fireEvent.keyDown(window, { key: 'Tab' })
     fireEvent.focus(screen.getByRole('button', { name: 'Close' }))
     expect(screen.getByRole('tooltip')).toHaveTextContent('Close')
   })

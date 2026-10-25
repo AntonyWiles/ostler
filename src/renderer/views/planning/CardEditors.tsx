@@ -8,6 +8,7 @@ import type { PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
 import { Checkbox, MenuList, Popover } from '../../ui'
 import { AssigneeField } from './AssigneeField'
 import { TaskLabelsField } from './TaskLabelsField'
+import { frequentLabels } from '@shared/planning/frequent-labels'
 import { DateEditor, EstimateEditor, priorityMenuEntries } from './inline-editors'
 import { t } from '@shared/i18n'
 
@@ -137,6 +138,7 @@ function LabelsEditor({
     () => [...new Set(ws.workItems.flatMap((task) => task.labels))].sort(),
     [ws.workItems]
   )
+  const frequent = useMemo(() => frequentLabels(ws.workItems), [ws.workItems])
   return (
     <CardPopover
       anchor={anchor}
@@ -146,6 +148,7 @@ function LabelsEditor({
       <TaskLabelsField
         labels={item.labels}
         known={known}
+        frequent={frequent}
         colorOf={ws.labelColor}
         onChange={(labels) => void ws.updateWorkItemInline(item, { labels })}
       />

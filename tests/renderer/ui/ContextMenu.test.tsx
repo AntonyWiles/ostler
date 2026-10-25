@@ -57,4 +57,20 @@ describe('ContextMenu', () => {
     expect(onRename).toHaveBeenCalledOnce()
     expect(screen.queryByRole('menu')).not.toBeInTheDocument()
   })
+
+  it('leaves a right-click in a text field to the field, for its spelling suggestions', () => {
+    render(
+      <ContextMenu label="Task actions" items={[{ label: 'Rename', onSelect: () => {} }]}>
+        <div tabIndex={-1}>
+          <input aria-label="Title" />
+          <span>Card</span>
+        </div>
+      </ContextMenu>
+    )
+    const field = screen.getByRole('textbox', { name: 'Title' })
+    expect(fireEvent.contextMenu(field)).toBe(true)
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+    expect(fireEvent.contextMenu(screen.getByText('Card'))).toBe(false)
+    expect(screen.getByRole('menu', { name: 'Task actions' })).toBeInTheDocument()
+  })
 })

@@ -176,5 +176,9 @@
   },
   "focus": {
     "finished": "Foco concluído: {{task}}"
+  },
+  "textMenu": {
+    "noSuggestions": "Nenhuma sugestão de ortografia",
+    "addToDictionary": "Adicionar ao dicionário"
   }
 }

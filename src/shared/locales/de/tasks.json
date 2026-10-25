@@ -116,7 +116,14 @@
     "created": "Erstellt",
     "ascending": "Aufsteigend",
     "descending": "Absteigend",
-    "fieldsOnCards": "Felder auf Karten"
+    "fieldsOnCards": "Felder auf Karten",
+    "showBoxes": "Auswahlkästchen anzeigen",
+    "columns": "Spalten",
+    "columnsHidden_one": "Spalten · {{count}} ausgeblendet",
+    "columnsHidden_other": "Spalten · {{count}} ausgeblendet",
+    "columnsShown": "Spalten auf diesem Board",
+    "showAllColumns": "Alle anzeigen",
+    "columnsHint": "Nur diese Ansicht ändert sich. Um Spalten umzubenennen oder für das ganze Projekt auszublenden, nutze „Board anpassen“."
   },
   "boardView": {
     "sortedHint": "Sortiert nach {{sort}}. Wählen Sie „Manuelle Reihenfolge“, um die Karten von Hand anzuordnen.",
@@ -181,6 +188,11 @@
   "createRecordModal": {
     "in": "{{description}} In {{selectedProjectName}}.",
     "cancel": "Abbrechen",
+    "minimise": "Minimieren",
+    "taskPutAside": "Neue Aufgabe, beiseitegelegt",
+    "newTaskNamed": "Neue Aufgabe: {{title}}",
+    "carryOn": "Weitermachen",
+    "discard": "Verwerfen",
     "goalTitle": "Zieltitel",
     "whatOutcomeAfter": "Welches Ergebnis streben Sie an?",
     "outcome": "Ergebnis",
@@ -196,9 +208,6 @@
     "status": "Status",
     "priority": "Priorität",
     "milestone": "Meilenstein",
-    "labels": "Labels",
-    "separateLabelsCommas": "Trennen Sie Labels mit Kommas.",
-    "frontendReleaseDocumentation": "Frontend, Release, Dokumentation",
     "checklist": "Checkliste",
     "oneThingCheckPer": "Ein Punkt zum Prüfen pro Zeile.",
     "handSameAgent": "An denselben Agenten übergeben",
@@ -216,7 +225,10 @@
     "stepProjectOnePerson": "Ein Schritt des Projekts, den eine Person oder ein Agent abschließen kann.",
     "createTask": "Aufgabe erstellen",
     "noGoal": "Kein Ziel",
-    "noMilestone": "Kein Meilenstein"
+    "noMilestone": "Kein Meilenstein",
+    "newMilestoneOption": "Neuer Meilenstein …",
+    "newMilestoneName": "Name des neuen Meilensteins",
+    "addMilestone": "Meilenstein hinzufügen"
   },
   "decisionFields": {
     "title": "Titel",
@@ -419,9 +431,6 @@
     "nextItem": "Als Nächstes: {{text}}, {{date}}",
     "actions": "Aktionen für {{itemTitle}}",
     "select": "{{itemTitle}} auswählen",
-    "open": "{{itemTitle}} öffnen",
-    "rename": "{{itemTitle}} umbenennen",
-    "dragToMove": "Zum Verschieben ziehen",
     "moreActions": "Weitere Aktionen für {{itemTitle}}",
     "overdue": "(überfällig)",
     "assigned": "Zugewiesen an {{assigneeName}}",
@@ -703,7 +712,8 @@
     "labels": "Labels",
     "addLabel": "Label hinzufügen",
     "typeCreateLabel": "Tippen, um ein Label zu erstellen",
-    "removeLabel": "Label {{label}} entfernen"
+    "removeLabel": "Label {{label}} entfernen",
+    "addThisLabel": "Label {{label}} hinzufügen"
   },
   "takeTurns": {
     "takeTurns": "Im Wechsel",

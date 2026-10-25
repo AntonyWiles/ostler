@@ -445,8 +445,16 @@ describe('the shared bulk bar', () => {
       value: { ...items().find((item) => item.id === id)!, ...patch }
     }))
     const { unmount } = renderView(items(), { updatePlanningWorkItem }, view)
-    fireEvent.click(await screen.findByRole('checkbox', { name: 'Select Write brief' }))
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Select Book venue' }))
+    // The Board selects with Ctrl and a click; its boxes are off by default.
+    if (view === 'board') {
+      fireEvent.click(await screen.findByRole('heading', { name: 'Write brief' }), {
+        ctrlKey: true
+      })
+      fireEvent.click(screen.getByRole('heading', { name: 'Book venue' }), { ctrlKey: true })
+    } else {
+      fireEvent.click(await screen.findByRole('checkbox', { name: 'Select Write brief' }))
+      fireEvent.click(screen.getByRole('checkbox', { name: 'Select Book venue' }))
+    }
     const bar = within(screen.getByRole('toolbar', { name: 'Bulk actions' }))
     expect(bar.getByText('2 selected')).toBeInTheDocument()
     fireEvent.change(bar.getByLabelText('Assign to'), { target: { value: 'ada' } })

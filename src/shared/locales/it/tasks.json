@@ -124,7 +124,15 @@
     "created": "Creata",
     "ascending": "Crescente",
     "descending": "Decrescente",
-    "fieldsOnCards": "Campi sulle schede"
+    "fieldsOnCards": "Campi sulle schede",
+    "showBoxes": "Mostra caselle di selezione",
+    "columns": "Colonne",
+    "columnsHidden_one": "Colonne · {{count}} nascosta",
+    "columnsHidden_many": "Colonne · {{count}} nascoste",
+    "columnsHidden_other": "Colonne · {{count}} nascoste",
+    "columnsShown": "Colonne di questa bacheca",
+    "showAllColumns": "Mostra tutte",
+    "columnsHint": "Cambia solo questa vista. Per rinominare le colonne o nasconderle per tutto il progetto, usa Personalizza board."
   },
   "boardView": {
     "sortedHint": "Ordinate per {{sort}}. Scegli Ordine manuale per disporre le schede a mano.",
@@ -193,6 +201,11 @@
   "createRecordModal": {
     "in": "{{description}} Nel progetto {{selectedProjectName}}.",
     "cancel": "Annulla",
+    "minimise": "Riduci a icona",
+    "taskPutAside": "Nuova attività, messa da parte",
+    "newTaskNamed": "Nuova attività: {{title}}",
+    "carryOn": "Continua",
+    "discard": "Scarta",
     "goalTitle": "Titolo dell’obiettivo",
     "whatOutcomeAfter": "Quale risultato vuoi ottenere?",
     "outcome": "Risultato",
@@ -208,9 +221,6 @@
     "status": "Stato",
     "priority": "Priorità",
     "milestone": "Traguardo",
-    "labels": "Etichette",
-    "separateLabelsCommas": "Separa le etichette con delle virgole.",
-    "frontendReleaseDocumentation": "frontend, rilascio, documentazione",
     "checklist": "Elenco di controllo",
     "oneThingCheckPer": "Una cosa da verificare per riga.",
     "handSameAgent": "Passa allo stesso agente",
@@ -228,7 +238,10 @@
     "stepProjectOnePerson": "Un passo del progetto che una persona o un agente può completare.",
     "createTask": "Crea attività",
     "noGoal": "Nessun obiettivo",
-    "noMilestone": "Nessun traguardo"
+    "noMilestone": "Nessun traguardo",
+    "newMilestoneOption": "Nuovo traguardo…",
+    "newMilestoneName": "Nome del nuovo traguardo",
+    "addMilestone": "Aggiungi traguardo"
   },
   "decisionFields": {
     "title": "Titolo",
@@ -440,9 +453,6 @@
     "nextItem": "Prossimo: {{text}}, {{date}}",
     "actions": "Azioni per {{itemTitle}}",
     "select": "Seleziona {{itemTitle}}",
-    "open": "Apri {{itemTitle}}",
-    "rename": "Rinomina {{itemTitle}}",
-    "dragToMove": "Trascina per spostare",
     "moreActions": "Altre azioni per {{itemTitle}}",
     "overdue": "(in ritardo)",
     "assigned": "Assegnata a {{assigneeName}}",
@@ -748,7 +758,8 @@
     "labels": "Etichette",
     "addLabel": "Aggiungi un’etichetta",
     "typeCreateLabel": "Scrivi per creare un’etichetta",
-    "removeLabel": "Rimuovi l’etichetta {{label}}"
+    "removeLabel": "Rimuovi l’etichetta {{label}}",
+    "addThisLabel": "Aggiungi l’etichetta {{label}}"
   },
   "takeTurns": {
     "takeTurns": "A turno",

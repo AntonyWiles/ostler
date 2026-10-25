@@ -505,18 +505,6 @@ button.task-library-list__open:hover .task-library-list__title {
   font-size: var(--text-caption);
 }
 
-.task-labels {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-150);
-}
-
-.task-labels__chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-100);
-}
-
 /* Subtasks */
 
 /* Only there to measure reorders from (useReorderMotion): no box of its own. */

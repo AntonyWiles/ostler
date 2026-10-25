@@ -22,6 +22,8 @@
       - group "Filters":
         - button "Add filter"
       - text: /\d+ of \d+ tasks/
+      - button "Columns"
+      - button "Show selection boxes"
       - button "View options"
       - button "Customise board"
     - region "To do":
@@ -30,9 +32,7 @@
       - button "Select all in To do"
       - button "New task in To do"
       - article /Pick the weekend, [A-Z]{2,5}-\d+/:
-        - checkbox "Select Pick the weekend"
         - heading "Pick the weekend" [level=3]
-        - button "Open Pick the weekend"
         - button "More actions for Pick the weekend"
     - region "In progress":
       - heading "In progress" [level=2]

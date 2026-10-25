@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { IterationField } from '../../iterations/IterationField'
 import { TaskTypeField } from '../../task-types/TaskTypeField'
 import type { PlanningPriority, PlanningWorkItemStatus, RendererProject } from '@shared/ostler-api'
@@ -11,6 +12,8 @@ import { MoreDetails } from './MoreDetails'
 import { SuccessCriteriaEditor } from './SuccessCriteriaEditor'
 import { TaskDueDateField, TaskEstimateField, TaskStartDateField } from './TaskScheduleFields'
 import { WaitsOnField } from './WaitsOnField'
+import { TaskLabelsField } from './TaskLabelsField'
+import { frequentLabels } from '@shared/planning/frequent-labels'
 import { CustomFieldInput } from './CustomFieldInput'
 import { TasksFromTextButton } from '../../components/tasks-from-text/TasksFromTextDialog'
 import { waitsOnChoices } from './TaskDependencies'
@@ -21,6 +24,7 @@ import { useTaskTemplates } from '../../task-templates/useTaskTemplates'
 import { templateFormValues } from '@shared/task-templates'
 import { fieldsForType, fillFromTypeTemplate, taskTypeOf } from '@shared/task-type-fields'
 import { todayIsoDate } from '@shared/dates'
+import { Maximize2, Minimize2 } from '../../ui/icons'
 import './planning-dialogs.css'
 import { t } from '@shared/i18n'
 
@@ -75,6 +79,133 @@ const COPY: Record<
 }
 
 const FORM_ID = 'create-planning-record'
+
+/** The form keeps a new task's labels as one comma-separated line. */
+const splitLabels = (text: string) =>
+  text
+    .split(',')
+    .map((label) => label.trim())
+    .filter(Boolean)
+
+/**
+ * New task put aside: a bar at the foot of the window with the task's title,
+ * to open it again as it was or discard it, while the person looks around
+ * the project.
+ */
+function MinimisedTask({ ws }: { ws: PlanningWorkspace }) {
+  const title = ws.itemTitle.trim()
+  return (
+    <section
+      className="create-task-minimised"
+      aria-label={t('tasks:createRecordModal.taskPutAside')}
+    >
+      <span className="create-task-minimised__title">
+        {title
+          ? t('tasks:createRecordModal.newTaskNamed', { title })
+          : t('tasks:createRecordModal.newTask')}
+      </span>
+      <Button
+        size="sm"
+        variant="primary"
+        icon={Maximize2}
+        onClick={() => ws.setCreateMinimised(false)}
+      >
+        {t('tasks:createRecordModal.carryOn')}
+      </Button>
+      <Button size="sm" variant="ghost" onClick={ws.closeCreate}>
+        {t('tasks:createRecordModal.discard')}
+      </Button>
+    </section>
+  )
+}
+
+const NEW_MILESTONE = 'new-milestone'
+
+/**
+ * A new task's milestone: one of the project's, or **New milestone…**, which
+ * names a new one in place and chooses it, so the task need not wait for a
+ * trip to Milestones. The rest of the milestone (outcome, date) is filled in
+ * later on Milestones.
+ */
+function NewTaskMilestoneField({ ws }: { ws: PlanningWorkspace }) {
+  const [naming, setNaming] = useState(false)
+  const [name, setName] = useState('')
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const stop = () => {
+    setNaming(false)
+    setName('')
+    setError(null)
+  }
+  const add = async () => {
+    const text = name.trim()
+    if (!text || saving) return
+    setSaving(true)
+    const result = await window.ostlerAPI.createPlanningMilestone(ws.projectId, { name: text })
+    setSaving(false)
+    if (!result.ok) {
+      setError(result.error)
+      return
+    }
+    await ws.loadPlanning()
+    ws.setItemMilestoneId(result.value.id)
+    stop()
+  }
+  if (naming)
+    return (
+      <div className="create-task__new-milestone">
+        <TextField
+          label={t('tasks:createRecordModal.newMilestoneName')}
+          autoFocus
+          value={name}
+          error={error ?? undefined}
+          placeholder={t('tasks:createRecordModal.meaningfulDeliveryPoint')}
+          onChange={(event) => setName(event.target.value)}
+          onKeyDown={(event) => {
+            // Enter adds the milestone; it does not create the task.
+            if (event.key === 'Enter') {
+              event.preventDefault()
+              void add()
+            }
+            if (event.key === 'Escape') {
+              event.preventDefault()
+              event.stopPropagation()
+              stop()
+            }
+          }}
+        />
+        <Button
+          variant="secondary"
+          loading={saving}
+          disabled={!name.trim()}
+          onClick={() => void add()}
+        >
+          {t('tasks:createRecordModal.addMilestone')}
+        </Button>
+        <Button variant="ghost" onClick={stop}>
+          {t('tasks:createRecordModal.cancel')}
+        </Button>
+      </div>
+    )
+  return (
+    <Select
+      label={t('tasks:createRecordModal.milestone')}
+      value={ws.itemMilestoneId}
+      onChange={(event) => {
+        if (event.target.value === NEW_MILESTONE) setNaming(true)
+        else ws.setItemMilestoneId(event.target.value)
+      }}
+      options={[
+        { value: '', label: t('tasks:createRecordModal.noMilestone') },
+        ...ws.milestones.map((milestone) => ({
+          value: milestone.id,
+          label: milestone.name
+        })),
+        { value: NEW_MILESTONE, label: t('tasks:createRecordModal.newMilestoneOption') }
+      ]}
+    />
+  )
+}
 
 /** The create dialog for goals, milestones, decisions and tasks. */
 export function CreateRecordModal({
@@ -139,6 +270,7 @@ export function CreateRecordModal({
   // The custom fields the chosen type shows (N2.7b); every field with no type.
   const typeFields = fieldsForType(ws.fields, taskTypeOf(ws.taskTypes, ws.itemTypeId))
   const copy = COPY[ws.createMode]
+  if (ws.createMode === 'work-item' && ws.createMinimised) return <MinimisedTask ws={ws} />
 
   const decision: DecisionDraftFields = {
     title: ws.decisionTitle,
@@ -179,6 +311,17 @@ export function CreateRecordModal({
       }
       footer={
         <>
+          {ws.createMode === 'work-item' && (
+            <Button
+              variant="ghost"
+              icon={Minimize2}
+              className="create-task__minimise"
+              disabled={ws.busy}
+              onClick={() => ws.setCreateMinimised(true)}
+            >
+              {t('tasks:createRecordModal.minimise')}
+            </Button>
+          )}
           <Button onClick={ws.closeCreate} disabled={ws.busy}>
             {t('tasks:createRecordModal.cancel')}
           </Button>
@@ -307,30 +450,19 @@ export function CreateRecordModal({
                 }))}
               />
             </div>
-            <Select
-              label={t('tasks:createRecordModal.milestone')}
-              value={ws.itemMilestoneId}
-              onChange={(event) => ws.setItemMilestoneId(event.target.value)}
-              options={[
-                { value: '', label: t('tasks:createRecordModal.noMilestone') },
-                ...ws.milestones.map((milestone) => ({
-                  value: milestone.id,
-                  label: milestone.name
-                }))
-              ]}
-            />
+            <NewTaskMilestoneField ws={ws} />
             <IterationField
               iterations={ws.iterations}
               value={ws.itemIterationId}
               onChange={ws.setItemIterationId}
             />
             <TaskTypeField types={ws.taskTypes} value={ws.itemTypeId} onChange={chooseType} />
-            <TextField
-              label={t('tasks:createRecordModal.labels')}
-              hint={t('tasks:createRecordModal.separateLabelsCommas')}
-              value={ws.itemLabels}
-              onChange={(event) => ws.setItemLabels(event.target.value)}
-              placeholder={t('tasks:createRecordModal.frontendReleaseDocumentation')}
+            <TaskLabelsField
+              labels={splitLabels(ws.itemLabels)}
+              known={[...new Set(ws.workItems.flatMap((item) => item.labels))].sort()}
+              frequent={frequentLabels(ws.workItems)}
+              colorOf={ws.labelColor}
+              onChange={(labels) => ws.setItemLabels(labels.join(', '))}
             />
             <TextArea
               label={t('tasks:createRecordModal.checklist')}

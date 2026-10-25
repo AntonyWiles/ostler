@@ -204,6 +204,19 @@
   min-width: 0;
 }
 
+/* New milestone… in a new task: its name and Add, where the Milestone list was. */
+.create-task__new-milestone {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-200);
+}
+
+.create-task__new-milestone > .ui-field {
+  flex: 1 1 16rem;
+  min-width: 0;
+}
+
 /* A decision text field with Improve writing above it (N8.2). */
 .decision-text {
   display: flex;
@@ -214,4 +227,36 @@
 .decision-text__actions {
   display: flex;
   justify-content: flex-end;
+}
+
+/* New task's Minimise sits at the start of the footer, apart from Cancel and Create. */
+.create-task__minimise {
+  margin-right: auto;
+}
+
+/* New task put aside: a bar at the foot of the window, above the status bar. */
+.create-task-minimised {
+  position: fixed;
+  right: var(--space-600);
+  bottom: calc(var(--app-statusbar-height) + var(--space-300));
+  /* Over an open drawer, under dialogs. */
+  z-index: calc(var(--z-drawer) + 1);
+  display: flex;
+  align-items: center;
+  gap: var(--space-200);
+  max-width: min(calc(var(--space-1200) * 8), calc(100vw - var(--space-1200)));
+  padding: var(--space-200) var(--space-200) var(--space-200) var(--space-400);
+  background: var(--color-surface-raised);
+  border: var(--border-width) solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-lg);
+}
+
+.create-task-minimised__title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: var(--weight-medium);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }

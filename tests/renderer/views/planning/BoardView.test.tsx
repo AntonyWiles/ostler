@@ -195,7 +195,26 @@ describe('BoardView toolbar', () => {
     expect(setBoardHideDone).toHaveBeenCalledWith(true)
   })
 
-  it('replaces the toolbar with the bulk bar while tasks are selected', async () => {
+  /** Ctrl and a click selects a card: the boxes are off by default. */
+  const ctrlClick = (title: string) =>
+    fireEvent.click(screen.getByRole('heading', { name: title }), { ctrlKey: true })
+
+  it('shows no selection boxes until the toolbar asks for them', async () => {
+    const setBoardShowBoxes = vi.fn()
+    const ws = await createMockWorkspace([makeWorkItem('1', 'ready')], { setBoardShowBoxes })
+    const { rerender } = render(withFeatures(<BoardView ws={ws} />))
+    expect(screen.queryByRole('checkbox', { name: 'Select Item 1' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Show selection boxes' }))
+    expect(setBoardShowBoxes).toHaveBeenCalledWith(true)
+    rerender(withFeatures(<BoardView ws={{ ...ws, boardShowBoxes: true }} />))
+    expect(screen.getByRole('checkbox', { name: 'Select Item 1' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Show selection boxes' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    )
+  })
+
+  it('lays the bulk bar over the toolbar while tasks are selected, so nothing moves', async () => {
     const bulkUpdateWorkItems = vi.fn(async () => {})
     const deleteWorkItems = vi.fn(async () => {})
     const ws = await createMockWorkspace(
@@ -207,11 +226,15 @@ describe('BoardView toolbar', () => {
     )
     render(withFeatures(<BoardView ws={ws} />))
 
-    expect(screen.getByRole('toolbar', { name: 'Board filters' })).toBeTruthy()
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Select Item 1' }))
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Select Item 2' }))
+    const filters = screen.getByRole('toolbar', { name: 'Board filters' })
+    ctrlClick('Item 1')
+    ctrlClick('Item 2')
 
-    expect(screen.queryByRole('toolbar', { name: 'Board filters' })).toBeNull()
+    // Still in its place, keeping the row's height, but out of reach.
+    expect(filters.closest('.task-toolbar-row__filters')).toHaveAttribute('inert')
+    expect(screen.getByRole('toolbar', { name: 'Bulk actions' }).closest('.task-toolbar-row')).toBe(
+      filters.closest('.task-toolbar-row')
+    )
     const bar = within(screen.getByRole('toolbar', { name: 'Bulk actions' }))
     expect(bar.getByText('2 selected')).toBeTruthy()
 
@@ -224,7 +247,7 @@ describe('BoardView toolbar', () => {
     const ws = await createMockWorkspace([makeWorkItem('1', 'ready')], { deleteWorkItems })
     render(withFeatures(<BoardView ws={ws} />))
 
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Select Item 1' }))
+    ctrlClick('Item 1')
     fireEvent.click(screen.getByRole('button', { name: 'Move to recycle bin' }))
     expect(deleteWorkItems).toHaveBeenCalledWith([expect.objectContaining({ id: '1' })])
   })
@@ -232,12 +255,12 @@ describe('BoardView toolbar', () => {
   it('offers bulk queueing only while agents are on', async () => {
     const ws = await createMockWorkspace([makeWorkItem('1', 'ready')])
     const { unmount } = render(withFeatures(<BoardView ws={ws} />))
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Select Item 1' }))
+    ctrlClick('Item 1')
     expect(screen.queryByRole('button', { name: /for agent/ })).toBeNull()
     unmount()
 
     render(withFeatures(<BoardView ws={ws} />, true))
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Select Item 1' }))
+    ctrlClick('Item 1')
     expect(screen.getByRole('button', { name: 'Queue 1 for agent' })).toBeTruthy()
   })
 

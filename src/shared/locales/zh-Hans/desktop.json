@@ -162,5 +162,9 @@
   },
   "focus": {
     "finished": "专注已完成：{{task}}"
+  },
+  "textMenu": {
+    "noSuggestions": "没有拼写建议",
+    "addToDictionary": "添加到词典"
   }
 }

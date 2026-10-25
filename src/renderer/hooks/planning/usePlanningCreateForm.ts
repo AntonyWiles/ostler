@@ -19,6 +19,11 @@ const today = () => todayIsoDate()
  */
 export function usePlanningCreateForm() {
   const [createMode, setCreateMode] = useState<CreateMode>(null)
+  /**
+   * New task is put aside, as a bar at the foot of the window, so the person
+   * can look around the project and come back to it as they left it.
+   */
+  const [createMinimised, setCreateMinimised] = useState(false)
   const [goalTitle, setGoalTitle] = useState('')
   const [goalOutcome, setGoalOutcome] = useState('')
   const [milestoneName, setMilestoneName] = useState('')
@@ -101,11 +106,17 @@ export function usePlanningCreateForm() {
 
   const closeCreate = () => {
     setCreateMode(null)
+    setCreateMinimised(false)
     setBriefCreationDraft(null)
     resetCreateForm()
   }
 
   const openWorkItemCreate = (status: PlanningWorkItemStatus = 'backlog', milestoneId = '') => {
+    // A task put aside comes back as it was, rather than a blank one over it.
+    if (createMode === 'work-item' && createMinimised) {
+      setCreateMinimised(false)
+      return
+    }
     setItemStatus(status)
     setItemMilestoneId(milestoneId)
     setCreateMode('work-item')
@@ -135,6 +146,8 @@ export function usePlanningCreateForm() {
     setCreateMode,
     closeCreate,
     openWorkItemCreate,
+    createMinimised,
+    setCreateMinimised,
     goalTitle,
     setGoalTitle,
     goalOutcome,

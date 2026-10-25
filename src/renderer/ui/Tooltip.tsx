@@ -13,6 +13,7 @@ import {
 import { Portal } from './Portal'
 import { Kbd } from './Kbd'
 import { assignRef } from './assign-ref'
+import { lastInputWasKeyboard } from './input-modality'
 import { useAnchoredPosition } from './overlay/layer'
 import type { Placement } from './overlay/position'
 import './Tooltip.css'
@@ -47,8 +48,11 @@ export interface TooltipProps {
 }
 
 /**
- * A short label shown on hover (after 400 ms) and on focus (at once). Escape
- * closes it. Never put the only copy of essential information here.
+ * A short label shown on hover (after 400 ms) and on keyboard focus (at
+ * once). Focus the page gives itself, as a window opens or comes back, opens
+ * nothing: a tooltip shown then stayed until the pointer passed over its
+ * trigger. Escape, and the window losing focus, close it. Never put the only
+ * copy of essential information here.
  */
 export function Tooltip({
   content,
@@ -75,8 +79,13 @@ export function Tooltip({
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') setOpen(false)
     }
+    const onWindowBlur = () => setOpen(false)
     window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
+    window.addEventListener('blur', onWindowBlur)
+    return () => {
+      window.removeEventListener('keydown', onKeyDown)
+      window.removeEventListener('blur', onWindowBlur)
+    }
   }, [open])
 
   if (content === null || content === undefined || content === '') return children
@@ -104,7 +113,7 @@ export function Tooltip({
         onFocus: (event) => {
           props.onFocus?.(event)
           clear()
-          setOpen(true)
+          if (lastInputWasKeyboard()) setOpen(true)
         },
         onBlur: (event) => {
           props.onBlur?.(event)

@@ -116,7 +116,14 @@
     "created": "Created",
     "ascending": "Ascending",
     "descending": "Descending",
-    "fieldsOnCards": "Fields on cards"
+    "fieldsOnCards": "Fields on cards",
+    "showBoxes": "Show selection boxes",
+    "columns": "Columns",
+    "columnsHidden_one": "Columns · {{count}} hidden",
+    "columnsHidden_other": "Columns · {{count}} hidden",
+    "columnsShown": "Columns on this board",
+    "showAllColumns": "Show all",
+    "columnsHint": "Only this view changes. To rename columns or hide them for the whole project, use Customise board."
   },
   "boardView": {
     "sortedHint": "Sorted by {{sort}}. Choose Manual order to arrange cards by hand.",
@@ -183,6 +190,11 @@
   "createRecordModal": {
     "in": "{{description}} In {{selectedProjectName}}.",
     "cancel": "Cancel",
+    "minimise": "Minimise",
+    "taskPutAside": "New task, put aside",
+    "newTaskNamed": "New task: {{title}}",
+    "carryOn": "Carry on",
+    "discard": "Discard",
     "goalTitle": "Goal title",
     "whatOutcomeAfter": "What outcome are you after?",
     "outcome": "Outcome",
@@ -198,9 +210,6 @@
     "status": "Status",
     "priority": "Priority",
     "milestone": "Milestone",
-    "labels": "Labels",
-    "separateLabelsCommas": "Separate labels with commas.",
-    "frontendReleaseDocumentation": "frontend, release, documentation",
     "checklist": "Checklist",
     "oneThingCheckPer": "One thing to check per line.",
     "handSameAgent": "Hand on to the same agent",
@@ -218,7 +227,10 @@
     "stepProjectOnePerson": "A step of the project that one person or agent can finish.",
     "createTask": "Create task",
     "noGoal": "No goal",
-    "noMilestone": "No milestone"
+    "noMilestone": "No milestone",
+    "newMilestoneOption": "New milestone…",
+    "newMilestoneName": "New milestone's name",
+    "addMilestone": "Add milestone"
   },
   "decisionFields": {
     "title": "Title",
@@ -421,9 +433,6 @@
     "nextItem": "Next: {{text}}, {{date}}",
     "actions": "Actions for {{itemTitle}}",
     "select": "Select {{itemTitle}}",
-    "open": "Open {{itemTitle}}",
-    "rename": "Rename {{itemTitle}}",
-    "dragToMove": "Drag to move",
     "moreActions": "More actions for {{itemTitle}}",
     "overdue": "(overdue)",
     "assigned": "Assigned to {{assigneeName}}",
@@ -708,7 +717,8 @@
     "labels": "Labels",
     "addLabel": "Add a label",
     "typeCreateLabel": "Type to create a label",
-    "removeLabel": "Remove label {{label}}"
+    "removeLabel": "Remove label {{label}}",
+    "addThisLabel": "Add label {{label}}"
   },
   "takeTurns": {
     "takeTurns": "Take turns",

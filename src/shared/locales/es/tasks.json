@@ -124,7 +124,15 @@
     "created": "Creación",
     "ascending": "Ascendente",
     "descending": "Descendente",
-    "fieldsOnCards": "Campos en las tarjetas"
+    "fieldsOnCards": "Campos en las tarjetas",
+    "showBoxes": "Mostrar casillas de selección",
+    "columns": "Columnas",
+    "columnsHidden_one": "Columnas · {{count}} oculta",
+    "columnsHidden_many": "Columnas · {{count}} ocultas",
+    "columnsHidden_other": "Columnas · {{count}} ocultas",
+    "columnsShown": "Columnas en este tablero",
+    "showAllColumns": "Mostrar todas",
+    "columnsHint": "Solo cambia esta vista. Para cambiar el nombre de las columnas u ocultarlas en todo el proyecto, usa Personalizar tablero."
   },
   "boardView": {
     "sortedHint": "Ordenado por {{sort}}. Elige Orden manual para colocar las tarjetas a mano.",
@@ -193,6 +201,11 @@
   "createRecordModal": {
     "in": "{{description}} En {{selectedProjectName}}.",
     "cancel": "Cancelar",
+    "minimise": "Minimizar",
+    "taskPutAside": "Nueva tarea, apartada",
+    "newTaskNamed": "Nueva tarea: {{title}}",
+    "carryOn": "Continuar",
+    "discard": "Descartar",
     "goalTitle": "Título del objetivo",
     "whatOutcomeAfter": "¿Qué resultado buscas?",
     "outcome": "Resultado",
@@ -208,9 +221,6 @@
     "status": "Estado",
     "priority": "Prioridad",
     "milestone": "Hito",
-    "labels": "Etiquetas",
-    "separateLabelsCommas": "Separa las etiquetas con comas.",
-    "frontendReleaseDocumentation": "frontend, publicación, documentación",
     "checklist": "Lista de comprobación",
     "oneThingCheckPer": "Una cosa que comprobar por línea.",
     "handSameAgent": "Pasar al mismo agente",
@@ -228,7 +238,10 @@
     "stepProjectOnePerson": "Un paso del proyecto que una persona o un agente puede terminar.",
     "createTask": "Crear tarea",
     "noGoal": "Sin objetivo",
-    "noMilestone": "Sin hito"
+    "noMilestone": "Sin hito",
+    "newMilestoneOption": "Nuevo hito…",
+    "newMilestoneName": "Nombre del nuevo hito",
+    "addMilestone": "Añadir hito"
   },
   "decisionFields": {
     "title": "Título",
@@ -440,9 +453,6 @@
     "nextItem": "Siguiente: {{text}}, {{date}}",
     "actions": "Acciones para {{itemTitle}}",
     "select": "Seleccionar {{itemTitle}}",
-    "open": "Abrir {{itemTitle}}",
-    "rename": "Cambiar el nombre de {{itemTitle}}",
-    "dragToMove": "Arrastrar para mover",
     "moreActions": "Más acciones para {{itemTitle}}",
     "overdue": "(atrasada)",
     "assigned": "Asignada a {{assigneeName}}",
@@ -748,7 +758,8 @@
     "labels": "Etiquetas",
     "addLabel": "Agregar una etiqueta",
     "typeCreateLabel": "Escribe para crear una etiqueta",
-    "removeLabel": "Quitar la etiqueta {{label}}"
+    "removeLabel": "Quitar la etiqueta {{label}}",
+    "addThisLabel": "Añadir la etiqueta {{label}}"
   },
   "takeTurns": {
     "takeTurns": "Por turnos",

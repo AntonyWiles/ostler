@@ -15,6 +15,7 @@ import { popOutHash } from '@shared/pop-out'
 import { POP_OUT_MIN_SIZE, type PopOutPlace } from './pop-out-windows'
 import { stickyTaskHash, type StickyTaskRef } from '@shared/sticky-task'
 import { STICKY_MIN_SIZE } from './sticky-task-windows'
+import { attachTextMenu } from './desktop/text-menu'
 
 const isDev = process.env.NODE_ENV === 'development' || !!process.env['ELECTRON_RENDERER_URL']
 
@@ -108,6 +109,9 @@ export function createOstlerWindow(options: OstlerWindowOptions): BrowserWindow 
     if (offScreen) return
     win.webContents.focus()
   })
+
+  // Right-click in a text field: spelling suggestions, Cut, Copy and Paste.
+  attachTextMenu(win)
 
   // Prevent new window creation
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' as const }))

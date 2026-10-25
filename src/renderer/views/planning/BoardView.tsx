@@ -14,7 +14,7 @@ import { type PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
 import { MemoPlanningCard } from './PlanningCard'
 import { BoardColumnItems } from './BoardColumnItems'
 import { BoardFilterBar } from './BoardToolbar'
-import { TaskBulkBar } from './TaskBulkBar'
+import { TaskBulkBar, TaskToolbarRow } from './TaskBulkBar'
 import { useBoardKeyboardNav, type BoardPlaceMove } from '../../hooks/useBoardKeyboardNav'
 import {
   Badge,
@@ -157,7 +157,7 @@ interface Swimlane {
 
 /**
  * The Kanban board: one
- * toolbar row, replaced by the bulk bar while tasks are selected, then the
+ * toolbar row, covered by the bulk bar while tasks are selected, then the
  * columns or the swimlanes. `toolbarEnd` holds the view's own action at the
  * end of the toolbar (Suggest tasks, when AI is set up).
  */
@@ -268,14 +268,15 @@ export function BoardView({ ws, toolbarEnd }: { ws: PlanningWorkspace; toolbarEn
 
   const boardColumns = useMemo(
     () =>
-      ws.columns.map((column) => ({
+      ws.shownColumns.map((column) => ({
         status: column.status,
         items: ws.itemsByStatus.get(column.status) ?? []
       })),
-    [ws.columns, ws.itemsByStatus]
+    [ws.shownColumns, ws.itemsByStatus]
   )
-  // A project may hide columns (R2.4): the grid has as many as it shows.
-  const columnCount = { '--board-column-count': ws.columns.length } as CSSProperties
+  // A project may hide columns (R2.4), and a view more for now (Columns in
+  // the toolbar): the grid has as many as it shows.
+  const columnCount = { '--board-column-count': ws.shownColumns.length } as CSSProperties
   const focusedItemId = useBoardKeyboardNav({
     columns: boardColumns,
     enabled: ungrouped,
@@ -497,6 +498,7 @@ export function BoardView({ ws, toolbarEnd }: { ws: PlanningWorkspace; toolbarEn
                 dragging={item.id === ws.draggingWorkItemId}
                 selected={selectedSet.has(item.id)}
                 selecting={selecting}
+                showBoxes={ws.boardShowBoxes}
                 subtaskCount={subtaskCounts.get(item.id) ?? 0}
                 onToggle={(checked) => toggleSelected(item.id, checked)}
               />
@@ -514,11 +516,14 @@ export function BoardView({ ws, toolbarEnd }: { ws: PlanningWorkspace; toolbarEn
 
   return (
     <div ref={boardRef} className="board">
-      {selecting ? (
-        <TaskBulkBar ws={ws} selectedIds={selectedIds} onClear={() => setSelectedIds([])} />
-      ) : (
-        <BoardFilterBar ws={ws} end={toolbarEnd} />
-      )}
+      <TaskToolbarRow
+        toolbar={<BoardFilterBar ws={ws} end={toolbarEnd} />}
+        bulkBar={
+          selecting ? (
+            <TaskBulkBar ws={ws} selectedIds={selectedIds} onClear={() => setSelectedIds([])} />
+          ) : null
+        }
+      />
 
       {/* Under another sort a card cannot be placed by hand: say how to get that back. */}
       <p className="board__sort-hint" role="status">
@@ -587,7 +592,7 @@ export function BoardView({ ws, toolbarEnd }: { ws: PlanningWorkspace; toolbarEn
                 </header>
                 {!collapsed && (
                   <div className="board-lane__grid" style={columnCount}>
-                    {ws.columns.map((column) =>
+                    {ws.shownColumns.map((column) =>
                       renderColumn(
                         column.status,
                         lane.items.filter((item) => ws.projectedStatus(item) === column.status),

@@ -108,7 +108,13 @@
     "created": "作成日",
     "ascending": "昇順",
     "descending": "降順",
-    "fieldsOnCards": "カードに表示するフィールド"
+    "fieldsOnCards": "カードに表示するフィールド",
+    "showBoxes": "選択ボックスを表示",
+    "columns": "列",
+    "columnsHidden_other": "列 · {{count}} 件非表示",
+    "columnsShown": "このボードの列",
+    "showAllColumns": "すべて表示",
+    "columnsHint": "変わるのはこのビューだけです。列の名前を変えたりプロジェクト全体で非表示にしたりするには、「ボードをカスタマイズ」を使います。"
   },
   "boardView": {
     "sortedHint": "{{sort}}で並べ替えています。カードを手動で並べるには、手動の順序を選んでください。",
@@ -169,6 +175,11 @@
   "createRecordModal": {
     "in": "{{description}} 追加先: {{selectedProjectName}}。",
     "cancel": "キャンセル",
+    "minimise": "最小化",
+    "taskPutAside": "作成中のタスク（最小化中）",
+    "newTaskNamed": "新しいタスク: {{title}}",
+    "carryOn": "続ける",
+    "discard": "破棄",
     "goalTitle": "目標のタイトル",
     "whatOutcomeAfter": "どんな結果を目指しますか？",
     "outcome": "結果",
@@ -184,9 +195,6 @@
     "status": "ステータス",
     "priority": "優先度",
     "milestone": "マイルストーン",
-    "labels": "ラベル",
-    "separateLabelsCommas": "ラベルはカンマで区切ってください。",
-    "frontendReleaseDocumentation": "フロントエンド, リリース, ドキュメント",
     "checklist": "チェックリスト",
     "oneThingCheckPer": "1行に1項目ずつ入力してください。",
     "handSameAgent": "同じエージェントに引き継ぐ",
@@ -204,7 +212,10 @@
     "stepProjectOnePerson": "1人またはエージェントが完了できる、プロジェクトの手順です。",
     "createTask": "タスクを作成",
     "noGoal": "目標なし",
-    "noMilestone": "マイルストーンなし"
+    "noMilestone": "マイルストーンなし",
+    "newMilestoneOption": "新しいマイルストーン…",
+    "newMilestoneName": "新しいマイルストーンの名前",
+    "addMilestone": "マイルストーンを追加"
   },
   "decisionFields": {
     "title": "タイトル",
@@ -398,9 +409,6 @@
     "nextItem": "次: {{text}}、{{date}}",
     "actions": "{{itemTitle}}の操作",
     "select": "{{itemTitle}}を選択",
-    "open": "{{itemTitle}}を開く",
-    "rename": "{{itemTitle}}の名前を変更",
-    "dragToMove": "ドラッグして移動",
     "moreActions": "{{itemTitle}}のその他の操作",
     "overdue": "（期限切れ）",
     "assigned": "{{assigneeName}}に割り当て済み",
@@ -658,7 +666,8 @@
     "labels": "ラベル",
     "addLabel": "ラベルを追加",
     "typeCreateLabel": "入力してラベルを作成",
-    "removeLabel": "ラベル {{label}} を外す"
+    "removeLabel": "ラベル {{label}} を外す",
+    "addThisLabel": "ラベル {{label}} を付ける"
   },
   "takeTurns": {
     "takeTurns": "順番に担当",

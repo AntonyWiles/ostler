@@ -145,7 +145,9 @@ test('pops the Board out, a card moved there shows in the List, and it reopens a
   // Back to the List in the main window, then move the card in the pop-out.
   await main.getByRole('tab', { name: 'List' }).click()
   await expect(groupRows.filter({ hasText: 'Ready' })).toContainText('1')
-  await board.getByRole('button', { name: 'More actions for Book the venue', exact: true }).click()
+  await board
+    .getByRole('heading', { name: 'Book the venue', exact: true })
+    .click({ button: 'right' })
   await board.getByRole('menuitem', { name: 'Done' }).click()
   await expect(
     board.locator('.ostler-planning-column--done').getByText('Book the venue')

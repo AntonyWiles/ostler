@@ -162,5 +162,9 @@
   },
   "focus": {
     "finished": "集中を終了しました: {{task}}"
+  },
+  "textMenu": {
+    "noSuggestions": "スペルの候補はありません",
+    "addToDictionary": "辞書に追加"
   }
 }

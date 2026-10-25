@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import type { PlanningPriority, PlanningWorkItem, PlanningWorkItemStatus } from '@shared/ostler-api'
 import { type PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
 import { Button, DateField, Popover, Select, TextField, Toolbar, useToast } from '../../ui'
@@ -11,6 +11,25 @@ import { usePeople } from '../../context/PeopleContext'
 import { peopleOptions, PRIORITY_OPTIONS } from './task-options'
 import './TaskToolbar.css'
 import { t } from '@shared/i18n'
+
+/**
+ * A task view's toolbar row, with the bulk bar laid over it while tasks are
+ * selected. The filter row stays where it was, hidden and inert, so the row
+ * keeps its height and nothing below it moves when a selection starts or is
+ * cleared; the bulk bar keeps to that one row and scrolls sideways when it
+ * has more than fits.
+ */
+export function TaskToolbarRow({ toolbar, bulkBar }: { toolbar: ReactNode; bulkBar: ReactNode }) {
+  const selecting = bulkBar !== null && bulkBar !== undefined && bulkBar !== false
+  return (
+    <div className={`task-toolbar-row${selecting ? ' is-selecting' : ''}`}>
+      <div className="task-toolbar-row__filters" inert={selecting || undefined}>
+        {toolbar}
+      </div>
+      {selecting && <div className="task-toolbar-row__bulk">{bulkBar}</div>}
+    </div>
+  )
+}
 
 /**
  * Replaces the filter row while tasks are selected, on the Board and the List

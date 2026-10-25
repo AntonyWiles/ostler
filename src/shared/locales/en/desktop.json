@@ -181,5 +181,9 @@
   },
   "focus": {
     "finished": "Focus finished: {{task}}"
+  },
+  "textMenu": {
+    "noSuggestions": "No spelling suggestions",
+    "addToDictionary": "Add to dictionary"
   }
 }

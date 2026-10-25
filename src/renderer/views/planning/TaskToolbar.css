@@ -41,10 +41,44 @@
   line-height: var(--leading-caption);
 }
 
+/* The bulk bar lies over the filter row, which keeps its place hidden, so
+   starting or clearing a selection never moves what is below (TaskToolbarRow). */
+.task-toolbar-row {
+  position: relative;
+  min-width: 0;
+}
+
+.task-toolbar-row.is-selecting .task-toolbar-row__filters {
+  visibility: hidden;
+}
+
+.task-toolbar-row__bulk {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: flex-start;
+  min-width: 0;
+}
+
 .task-bulk-bar {
+  flex: 1;
+  flex-wrap: nowrap;
+  min-width: 0;
   padding: 0 var(--space-200);
+  overflow-x: auto;
   background: var(--color-surface-selected);
   border-radius: var(--radius-md);
+}
+
+/* One row however many actions it has: it scrolls sideways instead of
+   growing a second row. */
+.task-bulk-bar .ui-toolbar__items {
+  flex: 0 0 auto;
+  flex-wrap: nowrap;
+}
+
+.task-bulk-bar .ui-toolbar__items > * {
+  flex-shrink: 0;
 }
 
 .task-bulk-bar__count {

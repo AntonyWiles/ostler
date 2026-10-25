@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
 import { useOptionalSearchParams } from '../../hooks/useOptionalSearchParams'
-import { Button, IconButton, Popover, Toolbar } from '../../ui'
-import { Columns3Cog, SlidersHorizontal } from '../../ui/icons'
+import { Button, Checkbox, IconButton, Popover, Toolbar } from '../../ui'
+import { Columns3, Columns3Cog, ListChecks, SlidersHorizontal } from '../../ui/icons'
 import { TaskFilterFields } from './TaskFilterFields'
 import { HiddenTasksNote } from './HiddenTasksNote'
 import { BoardViewOptionsFields } from './board-layout/BoardViewOptionsFields'
@@ -43,6 +43,14 @@ export function BoardFilterBar({ ws, end }: { ws: PlanningWorkspace; end?: React
           <>
             <BoardTaskCount ws={ws} />
             <HiddenTasksNote hidden={ws.boardHidden} />
+            <BoardColumnsButton ws={ws} />
+            <IconButton
+              size="sm"
+              icon={ListChecks}
+              label={t('tasks:boardToolbar.showBoxes')}
+              pressed={ws.boardShowBoxes}
+              onClick={() => ws.setBoardShowBoxes(!ws.boardShowBoxes)}
+            />
             <Button
               ref={viewButtonRef}
               size="sm"
@@ -93,6 +101,79 @@ export function BoardFilterBar({ ws, end }: { ws: PlanningWorkspace; end?: React
       </Popover>
 
       <BoardLayoutEditor ws={ws} open={customising} onClose={() => setCustomising(false)} />
+    </>
+  )
+}
+
+/**
+ * Columns: which of the project's columns this view shows, one tick each,
+ * changed in a click and put back with Show all. The project's own columns
+ * (Project settings › Board) stay as they are; this is the view's, kept with
+ * it like its grouping. The last column shown cannot be hidden.
+ */
+function BoardColumnsButton({ ws }: { ws: PlanningWorkspace }) {
+  const buttonRef = useRef<HTMLButtonElement | null>(null)
+  const [open, setOpen] = useState(false)
+  const hidden = ws.columns.filter((column) => ws.boardHiddenColumns.includes(column.status))
+  const shownCount = ws.columns.length - hidden.length
+  const toggle = (status: (typeof ws.columns)[number]['status'], show: boolean) =>
+    ws.setBoardHiddenColumns(
+      show
+        ? ws.boardHiddenColumns.filter((candidate) => candidate !== status)
+        : [...ws.boardHiddenColumns, status]
+    )
+  return (
+    <>
+      <Button
+        ref={buttonRef}
+        size="sm"
+        variant="ghost"
+        icon={Columns3}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        onClick={() => setOpen((current) => !current)}
+      >
+        {hidden.length > 0
+          ? t('tasks:boardToolbar.columnsHidden', { count: hidden.length })
+          : t('tasks:boardToolbar.columns')}
+      </Button>
+      <Popover
+        open={open}
+        onClose={() => setOpen(false)}
+        anchorRef={buttonRef}
+        label={t('tasks:boardToolbar.columnsShown')}
+        placement="bottom-end"
+        className="task-view-options"
+      >
+        <fieldset className="task-view-options__fields">
+          <legend className="task-view-options__legend">
+            {t('tasks:boardToolbar.columnsShown')}
+          </legend>
+          {ws.columns.map((column) => {
+            const shown = !ws.boardHiddenColumns.includes(column.status)
+            return (
+              <Checkbox
+                key={column.status}
+                label={column.label}
+                checked={shown}
+                disabled={shown && shownCount <= 1}
+                onChange={(event) => toggle(column.status, event.target.checked)}
+              />
+            )
+          })}
+        </fieldset>
+        {hidden.length > 0 && (
+          <Button
+            size="sm"
+            variant="ghost"
+            className="task-view-options__more"
+            onClick={() => ws.setBoardHiddenColumns([])}
+          >
+            {t('tasks:boardToolbar.showAllColumns')}
+          </Button>
+        )}
+        <p className="task-view-options__hint">{t('tasks:boardToolbar.columnsHint')}</p>
+      </Popover>
     </>
   )
 }

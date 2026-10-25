@@ -124,7 +124,15 @@
     "created": "Création",
     "ascending": "Croissant",
     "descending": "Décroissant",
-    "fieldsOnCards": "Champs sur les cartes"
+    "fieldsOnCards": "Champs sur les cartes",
+    "showBoxes": "Afficher les cases de sélection",
+    "columns": "Colonnes",
+    "columnsHidden_one": "Colonnes · {{count}} masquée",
+    "columnsHidden_many": "Colonnes · {{count}} masquées",
+    "columnsHidden_other": "Colonnes · {{count}} masquées",
+    "columnsShown": "Colonnes de ce kanban",
+    "showAllColumns": "Tout afficher",
+    "columnsHint": "Seule cette vue change. Pour renommer des colonnes ou les masquer pour tout le projet, utilisez Personnaliser le kanban."
   },
   "boardView": {
     "sortedHint": "Trié par {{sort}}. Choisissez Ordre manuel pour placer les cartes à la main.",
@@ -193,6 +201,11 @@
   "createRecordModal": {
     "in": "{{description}} Dans {{selectedProjectName}}.",
     "cancel": "Annuler",
+    "minimise": "Réduire",
+    "taskPutAside": "Nouvelle tâche, mise de côté",
+    "newTaskNamed": "Nouvelle tâche : {{title}}",
+    "carryOn": "Reprendre",
+    "discard": "Abandonner",
     "goalTitle": "Titre de l’objectif",
     "whatOutcomeAfter": "Quel résultat recherchez-vous ?",
     "outcome": "Résultat",
@@ -208,9 +221,6 @@
     "status": "Statut",
     "priority": "Priorité",
     "milestone": "Jalon",
-    "labels": "Étiquettes",
-    "separateLabelsCommas": "Séparez les étiquettes par des virgules.",
-    "frontendReleaseDocumentation": "frontend, mise en production, documentation",
     "checklist": "Liste de contrôle",
     "oneThingCheckPer": "Un élément à vérifier par ligne.",
     "handSameAgent": "Confier au même agent",
@@ -228,7 +238,10 @@
     "stepProjectOnePerson": "Une étape du projet qu’une personne ou un agent peut achever.",
     "createTask": "Créer la tâche",
     "noGoal": "Aucun objectif",
-    "noMilestone": "Aucun jalon"
+    "noMilestone": "Aucun jalon",
+    "newMilestoneOption": "Nouveau jalon…",
+    "newMilestoneName": "Nom du nouveau jalon",
+    "addMilestone": "Ajouter le jalon"
   },
   "decisionFields": {
     "title": "Titre",
@@ -440,9 +453,6 @@
     "nextItem": "Suivant : {{text}}, {{date}}",
     "actions": "Actions pour {{itemTitle}}",
     "select": "Sélectionner {{itemTitle}}",
-    "open": "Ouvrir {{itemTitle}}",
-    "rename": "Renommer {{itemTitle}}",
-    "dragToMove": "Faites glisser pour déplacer",
     "moreActions": "Autres actions pour {{itemTitle}}",
     "overdue": "(en retard)",
     "assigned": "Attribuée à {{assigneeName}}",
@@ -748,7 +758,8 @@
     "labels": "Étiquettes",
     "addLabel": "Ajouter une étiquette",
     "typeCreateLabel": "Saisissez pour créer une étiquette",
-    "removeLabel": "Retirer l’étiquette {{label}}"
+    "removeLabel": "Retirer l’étiquette {{label}}",
+    "addThisLabel": "Ajouter l’étiquette {{label}}"
   },
   "takeTurns": {
     "takeTurns": "Tour de rôle",
