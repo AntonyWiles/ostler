@@ -193,8 +193,10 @@ import type {
 } from './library-types'
 import type {
   CreateWhiteboardInput,
+  ExportWhiteboardFileResult,
   MakeWhiteboardTasksInput,
   MakeWhiteboardTasksResult,
+  SaveWhiteboardImageInput,
   UndoWhiteboardTasksInput,
   WhiteboardDocument,
   WhiteboardSaveInput,
@@ -1134,6 +1136,9 @@ export const IPC_CHANNELS = {
   WHITEBOARD_SAVE: 'ostler:whiteboard-save',
   MAKE_WHITEBOARD_TASKS: 'ostler:make-whiteboard-tasks',
   UNDO_WHITEBOARD_TASKS: 'ostler:undo-whiteboard-tasks',
+  SAVE_WHITEBOARD_IMAGE: 'ostler:save-whiteboard-image',
+  EXPORT_WHITEBOARD_FILE: 'ostler:export-whiteboard-file',
+  IMPORT_WHITEBOARD_FILE: 'ostler:import-whiteboard-file',
 
   // Subscriptions (main → renderer events)
   ON_WATCH_EVENT: 'ostler:on-watch-event',
@@ -3176,6 +3181,21 @@ export interface OstlerAPI {
   ): Promise<Result<MakeWhiteboardTasksResult>>
   /** The one undo for makeWhiteboardTasks: deletes its tasks and clears the links to them. */
   undoWhiteboardTasks(projectId: string, input: UndoWhiteboardTasksInput): Promise<Result<void>>
+  /**
+   * Export (prompt 16, D15): main asks where to save a PNG or SVG the renderer drew of the board
+   * and writes its bytes; the path, or null when cancelled.
+   */
+  saveWhiteboardImage(
+    projectId: string,
+    input: SaveWhiteboardImageInput
+  ): Promise<Result<string | null>>
+  /** Saves the stored board as a `.whiteboard.json` file with its pictures, where the person chooses. */
+  exportWhiteboardFile(
+    projectId: string,
+    whiteboardId: string
+  ): Promise<Result<ExportWhiteboardFileResult>>
+  /** Main's open dialog; the chosen whiteboard file becomes a new whiteboard. Null when cancelled. */
+  importWhiteboardFile(projectId: string): Promise<Result<LibraryItem | null>>
 
   // --- Subscriptions (returns unsubscribe function) ---
   onWatchEvent(callback: (event: WatchEvent) => void): () => void

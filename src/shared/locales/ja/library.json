@@ -700,7 +700,18 @@
       "titleLabel": "タイトル",
       "templateLegend": "テンプレート",
       "create": "作成",
-      "cancel": "キャンセル"
+      "cancel": "キャンセル",
+      "import": "ホワイトボードファイルをインポート…"
+    },
+    "export": {
+      "menu": "エクスポート",
+      "png": "PNG 画像",
+      "svg": "SVG 図形",
+      "file": "ホワイトボードファイル",
+      "saved": "{{name}} を保存しました",
+      "missingPictures_other": "{{count}} 枚の画像がこの PC にないため、含めませんでした。",
+      "pngFailed": "このホワイトボードの PNG 画像を作成できませんでした。",
+      "failed": "ホワイトボードはエクスポートされませんでした。{{error}}"
     }
   }
 }

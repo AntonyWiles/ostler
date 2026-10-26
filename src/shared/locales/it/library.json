@@ -758,7 +758,20 @@
       "titleLabel": "Titolo",
       "templateLegend": "Parti da",
       "create": "Crea",
-      "cancel": "Annulla"
+      "cancel": "Annulla",
+      "import": "Importa un file di lavagna…"
+    },
+    "export": {
+      "menu": "Esporta",
+      "png": "Immagine PNG",
+      "svg": "Disegno SVG",
+      "file": "File di lavagna",
+      "saved": "{{name}} salvato",
+      "missingPictures_one": "{{count}} immagine non è su questo PC, quindi è stata esclusa.",
+      "missingPictures_many": "{{count}} immagini non sono su questo PC, quindi sono state escluse.",
+      "missingPictures_other": "{{count}} immagini non sono su questo PC, quindi sono state escluse.",
+      "pngFailed": "Impossibile creare un’immagine PNG di questa lavagna.",
+      "failed": "La lavagna non è stata esportata. {{error}}"
     }
   }
 }

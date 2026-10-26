@@ -729,7 +729,19 @@
       "titleLabel": "Titel",
       "templateLegend": "Beginnen mit",
       "create": "Erstellen",
-      "cancel": "Abbrechen"
+      "cancel": "Abbrechen",
+      "import": "Whiteboard-Datei importieren…"
+    },
+    "export": {
+      "menu": "Exportieren",
+      "png": "PNG-Bild",
+      "svg": "SVG-Zeichnung",
+      "file": "Whiteboard-Datei",
+      "saved": "{{name}} gespeichert",
+      "missingPictures_one": "{{count}} Bild ist nicht auf diesem PC und wurde weggelassen.",
+      "missingPictures_other": "{{count}} Bilder sind nicht auf diesem PC und wurden weggelassen.",
+      "pngFailed": "Es konnte kein PNG-Bild dieses Whiteboards erstellt werden.",
+      "failed": "Das Whiteboard wurde nicht exportiert. {{error}}"
     }
   }
 }

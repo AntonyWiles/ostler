@@ -700,7 +700,18 @@
       "titleLabel": "标题",
       "templateLegend": "起点",
       "create": "创建",
-      "cancel": "取消"
+      "cancel": "取消",
+      "import": "导入白板文件…"
+    },
+    "export": {
+      "menu": "导出",
+      "png": "PNG 图片",
+      "svg": "SVG 绘图",
+      "file": "白板文件",
+      "saved": "已保存 {{name}}",
+      "missingPictures_other": "有 {{count}} 张图片不在此电脑上，因此未包含。",
+      "pngFailed": "无法为此白板生成 PNG 图片。",
+      "failed": "白板未导出。{{error}}"
     }
   }
 }

@@ -1036,6 +1036,22 @@
       "tooMany": "Créez au plus {{max}} tâches à la fois.",
       "badObject": "Un objet sélectionné n’est plus sur le tableau blanc, a déjà un lien ou n’a pas de texte. Sélectionnez à nouveau les objets.",
       "badMilestone": "Ce jalon est terminé, archivé ou n’est plus dans ce projet. Choisissez-en un autre."
+    },
+    "file": {
+      "too-large": "Ce fichier de tableau blanc dépasse 100 Mo, la taille maximale d’un fichier de tableau blanc.",
+      "not-json": "Ce fichier ne peut pas être lu comme un fichier de tableau blanc.",
+      "not-whiteboard": "Ce fichier n’est pas un fichier de tableau blanc.",
+      "newer-version": "Ce fichier de tableau blanc a été créé par une version plus récente de {{brand}}. Mettez {{brand}} à jour pour l’importer.",
+      "invalid": "Ce fichier de tableau blanc est endommagé et ne peut pas être importé.",
+      "untitled": "Tableau blanc importé",
+      "exportTitle": "Exporter le tableau blanc",
+      "exportButton": "Exporter",
+      "importTitle": "Importer un fichier de tableau blanc",
+      "importButton": "Importer",
+      "pngFilter": "Image PNG",
+      "svgFilter": "Dessin SVG",
+      "fileFilter": "Fichier de tableau blanc",
+      "imageTooLarge": "Cette image du tableau blanc dépasse 200 Mo et ne peut pas être enregistrée."
     }
   }
 }

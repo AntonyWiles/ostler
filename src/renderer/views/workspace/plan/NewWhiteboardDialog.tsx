@@ -77,6 +77,17 @@ export function NewWhiteboardDialog({
     else setError(result.error)
   }
 
+  /** Import a whiteboard file (prompt 16, D15): main's open dialog; the new board opens. */
+  const importFile = async () => {
+    if (busy) return
+    setBusy(true)
+    setError(null)
+    const result = await window.ostlerAPI.importWhiteboardFile(projectId)
+    setBusy(false)
+    if (!result.ok) setError(result.error)
+    else if (result.value) onCreated(result.value.id)
+  }
+
   return (
     <Dialog
       open
@@ -86,6 +97,9 @@ export function NewWhiteboardDialog({
       canDismiss={!busy}
       footer={
         <>
+          <Button variant="secondary" onClick={() => void importFile()} disabled={busy}>
+            {t('library:whiteboard.newDialog.import')}
+          </Button>
           <Button variant="ghost" onClick={onCancel} disabled={busy}>
             {t('library:whiteboard.newDialog.cancel')}
           </Button>

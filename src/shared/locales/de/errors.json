@@ -1029,6 +1029,22 @@
       "tooMany": "Erstellen Sie höchstens {{max}} Aufgaben auf einmal.",
       "badObject": "Ein ausgewähltes Objekt ist nicht mehr auf dem Whiteboard, hat schon einen Link oder hat keinen Text. Wählen Sie die Objekte erneut aus.",
       "badMilestone": "Dieser Meilenstein ist abgeschlossen, archiviert oder nicht mehr in diesem Projekt. Wählen Sie einen anderen."
+    },
+    "file": {
+      "too-large": "Diese Whiteboard-Datei ist größer als 100 MB, die Höchstgröße für eine Whiteboard-Datei.",
+      "not-json": "Diese Datei kann nicht als Whiteboard-Datei gelesen werden.",
+      "not-whiteboard": "Diese Datei ist keine Whiteboard-Datei.",
+      "newer-version": "Diese Whiteboard-Datei wurde mit einer neueren Version von {{brand}} erstellt. Aktualisieren Sie {{brand}}, um sie zu importieren.",
+      "invalid": "Diese Whiteboard-Datei ist beschädigt und kann nicht importiert werden.",
+      "untitled": "Importiertes Whiteboard",
+      "exportTitle": "Whiteboard exportieren",
+      "exportButton": "Exportieren",
+      "importTitle": "Whiteboard-Datei importieren",
+      "importButton": "Importieren",
+      "pngFilter": "PNG-Bild",
+      "svgFilter": "SVG-Zeichnung",
+      "fileFilter": "Whiteboard-Datei",
+      "imageTooLarge": "Dieses Bild des Whiteboards ist größer als 200 MB und kann nicht gespeichert werden."
     }
   }
 }

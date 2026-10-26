@@ -19,17 +19,20 @@ import {
   useWhiteboardDocument,
   type WhiteboardSaveState
 } from '../../../components/whiteboard/useWhiteboardDocument'
+import { exportViewBox, whiteboardPng, whiteboardSvg } from '../../../components/whiteboard/export'
 import {
   Button,
   Dialog,
   EmptyState,
   ErrorText,
   InlineAlert,
+  Menu,
   Spinner,
   TextField,
-  useAnnounce
+  useAnnounce,
+  useToast
 } from '../../../ui'
-import { ArrowLeft, Pencil, Presentation } from '../../../ui/icons'
+import { ArrowLeft, Download, Pencil, Presentation } from '../../../ui/icons'
 import {
   filesToImportInput,
   libraryFileUrl,
@@ -50,6 +53,19 @@ export interface PlanWhiteboardProps {
   milestones?: readonly PlanningMilestone[]
   /** Closes the board; its changes are already being saved. */
   onBack(): void
+}
+
+/** What Export makes (prompt 16, D15); prompt 17 adds Print and Save as PDF. */
+type ExportKind = 'png' | 'svg' | 'file'
+
+/** The name of a saved file, for its toast. */
+function fileNameOf(filePath: string): string {
+  return filePath.split(/[\\/]/).pop() || filePath
+}
+
+/** The error's own words, for the page's alert. */
+function messageOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error)
 }
 
 /** A Library picture as the editor takes it. */
@@ -131,6 +147,9 @@ export function PlanWhiteboard({
   const headingId = useId()
   const [renaming, setRenaming] = useState(false)
   const [pictureError, setPictureError] = useState<string | null>(null)
+  const [exporting, setExporting] = useState(false)
+  const [exportError, setExportError] = useState<string | null>(null)
+  const { toast } = useToast()
   const { flush } = doc
   const pictures = useMemo(() => libraryPictures(projectId, setPictureError), [projectId])
 
@@ -163,6 +182,58 @@ export function PlanWhiteboard({
     [flush, links, announce, navigate]
   )
   const onOpenLink = useCallback((url: string) => void openLink(url), [openLink])
+
+  /**
+   * Export (prompt 16, D15): the editor's changes are saved first; a PNG or
+   * SVG is drawn here and main saves its bytes, a whiteboard file is made by
+   * main from the stored board. A cancelled dialog says nothing.
+   */
+  const { objects } = doc
+  const exportBoard = useCallback(
+    async (kind: ExportKind) => {
+      setExporting(true)
+      setExportError(null)
+      try {
+        await flush()
+        let saved: string | null
+        let missingPictures = 0
+        if (kind === 'file') {
+          const result = await window.ostlerAPI.exportWhiteboardFile(projectId, whiteboardId)
+          if (!result.ok) throw new Error(result.error)
+          saved = result.value.path
+          missingPictures = result.value.missingPictures
+        } else {
+          const svg = await whiteboardSvg(objects, { projectId, links })
+          const box = exportViewBox(objects)
+          const bytes =
+            kind === 'svg'
+              ? new TextEncoder().encode(svg)
+              : await whiteboardPng(svg, box.width, box.height)
+          const result = await window.ostlerAPI.saveWhiteboardImage(projectId, {
+            whiteboardId,
+            kind,
+            bytes
+          })
+          if (!result.ok) throw new Error(result.error)
+          saved = result.value
+        }
+        if (saved === null) return
+        toast({
+          title: t('library:whiteboard.export.saved', { name: fileNameOf(saved) }),
+          body:
+            missingPictures > 0
+              ? t('library:whiteboard.export.missingPictures', { count: missingPictures })
+              : undefined,
+          tone: 'success'
+        })
+      } catch (error) {
+        setExportError(messageOf(error))
+      } finally {
+        setExporting(false)
+      }
+    },
+    [flush, objects, projectId, links, whiteboardId, toast]
+  )
   const imageUrl = useCallback(
     (imageItemId: string) => libraryItemFileUrl(projectId, imageItemId, 'file'),
     [projectId]
@@ -219,12 +290,43 @@ export function PlanWhiteboard({
             {t('views:planView.whiteboards.rename')}
           </Button>
         )}
+        <Menu
+          label={t('library:whiteboard.export.menu')}
+          placement="bottom-end"
+          items={[
+            {
+              label: t('library:whiteboard.export.png'),
+              disabled: exporting,
+              onSelect: () => void exportBoard('png')
+            },
+            {
+              label: t('library:whiteboard.export.svg'),
+              disabled: exporting,
+              onSelect: () => void exportBoard('svg')
+            },
+            {
+              label: t('library:whiteboard.export.file'),
+              disabled: exporting,
+              onSelect: () => void exportBoard('file')
+            }
+          ]}
+          renderTrigger={(trigger) => (
+            <Button {...trigger} variant="ghost" size="sm" icon={Download} loading={exporting}>
+              {t('library:whiteboard.export.menu')}
+            </Button>
+          )}
+        />
         <p className="plan-board__save" aria-live="polite" data-state={doc.saveState}>
           {doc.readOnly ? null : t(SAVE_STATE_KEY[doc.saveState])}
         </p>
       </div>
       {doc.saveState === 'failed' && doc.error && (
         <InlineAlert tone="danger">{doc.error}</InlineAlert>
+      )}
+      {exportError && (
+        <InlineAlert tone="danger" onDismiss={() => setExportError(null)}>
+          {t('library:whiteboard.export.failed', { error: exportError })}
+        </InlineAlert>
       )}
       {pictureError && (
         <InlineAlert tone="danger" onDismiss={() => setPictureError(null)}>

@@ -758,7 +758,20 @@
       "titleLabel": "Título",
       "templateLegend": "Empezar con",
       "create": "Crear",
-      "cancel": "Cancelar"
+      "cancel": "Cancelar",
+      "import": "Importar un archivo de pizarra…"
+    },
+    "export": {
+      "menu": "Exportar",
+      "png": "Imagen PNG",
+      "svg": "Dibujo SVG",
+      "file": "Archivo de pizarra",
+      "saved": "Se guardó {{name}}",
+      "missingPictures_one": "{{count}} imagen no está en este PC, así que se dejó fuera.",
+      "missingPictures_many": "{{count}} imágenes no están en este PC, así que se dejaron fuera.",
+      "missingPictures_other": "{{count}} imágenes no están en este PC, así que se dejaron fuera.",
+      "pngFailed": "No se pudo crear una imagen PNG de esta pizarra.",
+      "failed": "La pizarra no se exportó. {{error}}"
     }
   }
 }

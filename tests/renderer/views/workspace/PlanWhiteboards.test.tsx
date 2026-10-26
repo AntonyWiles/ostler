@@ -346,6 +346,41 @@ describe('Plan, Whiteboards', () => {
     expect(screen.getByRole('dialog', { name: 'New whiteboard' })).toBeInTheDocument()
   })
 
+  it('imports a whiteboard file, closes and opens the new board (prompt 16)', async () => {
+    const boards = [board('wb1', 'Whiteboard 1')]
+    const { api } = whiteboardApi(boards)
+    api.importWhiteboardFile = async () => {
+      const item = board('wb2', 'Launch plan')
+      boards.push(item)
+      return { ok: true, value: item }
+    }
+    await renderPlan(api)
+
+    const dialog = await openNewDialog()
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Import a whiteboard file…' }))
+
+    expect(await boardHeading('Launch plan')).toBeInTheDocument()
+    expect(where()).toBe('/projects/p1/plan?whiteboard=wb2')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('shows an import refusal in the dialog and keeps it open (prompt 16)', async () => {
+    const { api } = whiteboardApi([])
+    api.importWhiteboardFile = async () => ({
+      ok: false,
+      error: t('errors:whiteboard.file.not-whiteboard')
+    })
+    await renderPlan(api)
+
+    const dialog = await openNewDialog()
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Import a whiteboard file…' }))
+
+    expect(
+      await within(dialog).findByText("This file isn't a whiteboard file.")
+    ).toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: 'New whiteboard' })).toBeInTheDocument()
+  })
+
   it('says so when the whiteboard is not there, with a way back', async () => {
     const { api } = whiteboardApi([board('wb1', 'Ideas')], { missing: true })
     await renderPlan(api, '/projects/p1/plan?whiteboard=wb1')

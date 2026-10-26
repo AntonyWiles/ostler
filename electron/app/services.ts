@@ -113,6 +113,7 @@ import { registerContactsHandlers } from '../ipc/contacts-handlers'
 import { registerPlanningWorkflowHandlers } from '../ipc/planning-workflow-handlers'
 import { registerLibraryHandlers } from '../ipc/library-handlers'
 import { registerWhiteboardHandlers } from '../ipc/whiteboard-handlers'
+import { registerWhiteboardFileHandlers } from '../ipc/whiteboard-file-handlers'
 import { registerPeopleHandlers } from '../ipc/people-handlers'
 import { registerTasksFromTextHandlers } from '../ipc/tasks-from-text-handlers'
 import { registerFilterFromWordsHandlers } from '../ipc/filter-from-words-handlers'
@@ -1260,6 +1261,17 @@ function registerHandlers(): void {
     getTextProgress: () => libraryTextPass?.progress ?? null
   })
   registerWhiteboardHandlers({ libraryService, getProject })
+  registerWhiteboardFileHandlers({
+    libraryService,
+    getProject,
+    getMainWindow: dialogParent,
+    notifyLibraryChanged: (project) =>
+      sendToRenderer(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
+        projectId: project.id,
+        field: 'library',
+        data: null
+      })
+  })
 
   registerSystemHandlers({ configStore, database })
   registerAgentPromptHandlers({

@@ -1036,6 +1036,22 @@
       "tooMany": "Crie no máximo {{max}} tarefas de uma vez.",
       "badObject": "Um objeto selecionado não está mais no quadro branco, já tem vínculo ou não tem texto. Selecione os objetos de novo.",
       "badMilestone": "Esse marco está concluído, arquivado ou não está mais neste projeto. Escolha outro."
+    },
+    "file": {
+      "too-large": "Este arquivo de quadro branco tem mais de 100 MB, o máximo para um arquivo de quadro branco.",
+      "not-json": "Este arquivo não pode ser lido como arquivo de quadro branco.",
+      "not-whiteboard": "Este arquivo não é um arquivo de quadro branco.",
+      "newer-version": "Este arquivo de quadro branco foi criado por uma versão mais recente do {{brand}}. Atualize o {{brand}} para importá-lo.",
+      "invalid": "Este arquivo de quadro branco está danificado, por isso não pode ser importado.",
+      "untitled": "Quadro branco importado",
+      "exportTitle": "Exportar quadro branco",
+      "exportButton": "Exportar",
+      "importTitle": "Importar um arquivo de quadro branco",
+      "importButton": "Importar",
+      "pngFilter": "Imagem PNG",
+      "svgFilter": "Desenho SVG",
+      "fileFilter": "Arquivo de quadro branco",
+      "imageTooLarge": "Esta imagem do quadro branco tem mais de 200 MB, por isso não pode ser salva."
     }
   }
 }

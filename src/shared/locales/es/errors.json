@@ -1036,6 +1036,22 @@
       "tooMany": "Crea como máximo {{max}} tareas a la vez.",
       "badObject": "Un objeto seleccionado ya no está en la pizarra, ya tiene un enlace o no tiene texto. Vuelve a seleccionar los objetos.",
       "badMilestone": "Ese hito está completado, archivado o ya no está en este proyecto. Elige otro."
+    },
+    "file": {
+      "too-large": "Este archivo de pizarra ocupa más de 100 MB, el máximo para un archivo de pizarra.",
+      "not-json": "Este archivo no se puede leer como archivo de pizarra.",
+      "not-whiteboard": "Este archivo no es un archivo de pizarra.",
+      "newer-version": "Este archivo de pizarra se creó con una versión más reciente de {{brand}}. Actualiza {{brand}} para importarlo.",
+      "invalid": "Este archivo de pizarra está dañado, así que no se puede importar.",
+      "untitled": "Pizarra importada",
+      "exportTitle": "Exportar pizarra",
+      "exportButton": "Exportar",
+      "importTitle": "Importar un archivo de pizarra",
+      "importButton": "Importar",
+      "pngFilter": "Imagen PNG",
+      "svgFilter": "Dibujo SVG",
+      "fileFilter": "Archivo de pizarra",
+      "imageTooLarge": "Esta imagen de la pizarra ocupa más de 200 MB, así que no se puede guardar."
     }
   }
 }

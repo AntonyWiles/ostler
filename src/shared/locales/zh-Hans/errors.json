@@ -1022,6 +1022,22 @@
       "tooMany": "一次最多创建 {{max}} 个任务。",
       "badObject": "所选对象已不在白板上、已有链接或没有文字。请重新选择对象。",
       "badMilestone": "该里程碑已完成、已归档或已不在此项目中。请另选一个。"
+    },
+    "file": {
+      "too-large": "此白板文件大于 100 MB，超过了白板文件的上限。",
+      "not-json": "无法将此文件作为白板文件读取。",
+      "not-whiteboard": "此文件不是白板文件。",
+      "newer-version": "此白板文件由更新版本的 {{brand}} 创建。请更新 {{brand}} 后再导入。",
+      "invalid": "此白板文件已损坏，无法导入。",
+      "untitled": "导入的白板",
+      "exportTitle": "导出白板",
+      "exportButton": "导出",
+      "importTitle": "导入白板文件",
+      "importButton": "导入",
+      "pngFilter": "PNG 图片",
+      "svgFilter": "SVG 绘图",
+      "fileFilter": "白板文件",
+      "imageTooLarge": "此白板图片大于 200 MB，无法保存。"
     }
   }
 }

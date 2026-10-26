@@ -1030,6 +1030,22 @@
       "tooMany": "Make at most {{max}} tasks at a time.",
       "badObject": "A selected object is no longer on the whiteboard, already has a link or has no words. Select the objects again.",
       "badMilestone": "That milestone is complete, archived or no longer in this project. Choose another."
+    },
+    "file": {
+      "too-large": "This whiteboard file is larger than 100 MB, the most a whiteboard file can be.",
+      "not-json": "This file can't be read as a whiteboard file.",
+      "not-whiteboard": "This file isn't a whiteboard file.",
+      "newer-version": "This whiteboard file was made by a newer version of {{brand}}. Update {{brand}} to import it.",
+      "invalid": "This whiteboard file is damaged, so it can't be imported.",
+      "untitled": "Imported whiteboard",
+      "exportTitle": "Export whiteboard",
+      "exportButton": "Export",
+      "importTitle": "Import a whiteboard file",
+      "importButton": "Import",
+      "pngFilter": "PNG picture",
+      "svgFilter": "SVG drawing",
+      "fileFilter": "Whiteboard file",
+      "imageTooLarge": "This picture of the whiteboard is larger than 200 MB, so it can't be saved."
     }
   }
 }

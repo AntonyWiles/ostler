@@ -758,7 +758,20 @@
       "titleLabel": "Titre",
       "templateLegend": "Partir de",
       "create": "Créer",
-      "cancel": "Annuler"
+      "cancel": "Annuler",
+      "import": "Importer un fichier de tableau blanc…"
+    },
+    "export": {
+      "menu": "Exporter",
+      "png": "Image PNG",
+      "svg": "Dessin SVG",
+      "file": "Fichier de tableau blanc",
+      "saved": "{{name}} enregistré",
+      "missingPictures_one": "{{count}} image n’est pas sur ce PC, elle a donc été omise.",
+      "missingPictures_many": "{{count}} images ne sont pas sur ce PC, elles ont donc été omises.",
+      "missingPictures_other": "{{count}} images ne sont pas sur ce PC, elles ont donc été omises.",
+      "pngFailed": "Impossible de créer une image PNG de ce tableau blanc.",
+      "failed": "Le tableau blanc n’a pas été exporté. {{error}}"
     }
   }
 }

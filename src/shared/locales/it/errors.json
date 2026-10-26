@@ -1036,6 +1036,22 @@
       "tooMany": "Crea al massimo {{max}} attività alla volta.",
       "badObject": "Un oggetto selezionato non è più sulla lavagna, ha già un collegamento o non ha testo. Seleziona di nuovo gli oggetti.",
       "badMilestone": "Quel traguardo è completato, archiviato o non è più in questo progetto. Scegline un altro."
+    },
+    "file": {
+      "too-large": "Questo file di lavagna supera i 100 MB, la dimensione massima per un file di lavagna.",
+      "not-json": "Questo file non può essere letto come file di lavagna.",
+      "not-whiteboard": "Questo file non è un file di lavagna.",
+      "newer-version": "Questo file di lavagna è stato creato con una versione più recente di {{brand}}. Aggiorna {{brand}} per importarlo.",
+      "invalid": "Questo file di lavagna è danneggiato, quindi non può essere importato.",
+      "untitled": "Lavagna importata",
+      "exportTitle": "Esporta lavagna",
+      "exportButton": "Esporta",
+      "importTitle": "Importa un file di lavagna",
+      "importButton": "Importa",
+      "pngFilter": "Immagine PNG",
+      "svgFilter": "Disegno SVG",
+      "fileFilter": "File di lavagna",
+      "imageTooLarge": "Questa immagine della lavagna supera i 200 MB, quindi non può essere salvata."
     }
   }
 }

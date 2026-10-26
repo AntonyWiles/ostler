@@ -758,7 +758,20 @@
       "titleLabel": "Título",
       "templateLegend": "Começar com",
       "create": "Criar",
-      "cancel": "Cancelar"
+      "cancel": "Cancelar",
+      "import": "Importar um arquivo de quadro branco…"
+    },
+    "export": {
+      "menu": "Exportar",
+      "png": "Imagem PNG",
+      "svg": "Desenho SVG",
+      "file": "Arquivo de quadro branco",
+      "saved": "{{name}} salvo",
+      "missingPictures_one": "{{count}} imagem não está neste PC, por isso foi deixada de fora.",
+      "missingPictures_many": "{{count}} imagens não estão neste PC, por isso foram deixadas de fora.",
+      "missingPictures_other": "{{count}} imagens não estão neste PC, por isso foram deixadas de fora.",
+      "pngFailed": "Não foi possível criar uma imagem PNG deste quadro branco.",
+      "failed": "O quadro branco não foi exportado. {{error}}"
     }
   }
 }
