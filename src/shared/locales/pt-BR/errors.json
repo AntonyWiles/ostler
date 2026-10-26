@@ -1029,6 +1029,13 @@
     "tooManyObjects": "Um quadro branco pode conter no máximo {{max}} objetos.",
     "pictureNotInProject": "Essa imagem não está na Biblioteca deste projeto.",
     "cannotRestore": "As versões anteriores de um quadro branco são apenas esboços, então não podem ser restauradas.",
-    "idInUse": "Alguns destes objetos pertencem a outro quadro branco."
+    "idInUse": "Alguns destes objetos pertencem a outro quadro branco.",
+    "tasks": {
+      "archived": "Este quadro branco está arquivado. Restaure-o para criar tarefas a partir dele.",
+      "nothingToMake": "Primeiro selecione notas, formas ou nós do mapa mental com texto. Um objeto que já tem vínculo fica como está.",
+      "tooMany": "Crie no máximo {{max}} tarefas de uma vez.",
+      "badObject": "Um objeto selecionado não está mais no quadro branco, já tem vínculo ou não tem texto. Selecione os objetos de novo.",
+      "badMilestone": "Esse marco está concluído, arquivado ou não está mais neste projeto. Escolha outro."
+    }
   }
 }

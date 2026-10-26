@@ -499,7 +499,11 @@
       "unlinked": "Link removed",
       "linkOne": "Select one object to link it.",
       "linkKind": "Lines and drawings can’t have a link.",
-      "noLink": "Select one object with a link to open it."
+      "noLink": "Select one object with a link to open it.",
+      "tasksNothingSelected": "Select notes, shapes or mind-map nodes to make tasks from them.",
+      "tasksNone": "Only notes, shapes and mind-map nodes with words and no link make tasks.",
+      "tasksLinked_one": "{{count}} object linked to its task",
+      "tasksLinked_other": "{{count}} objects linked to their tasks"
     },
     "textBox": {
       "note": "Note text",
@@ -637,6 +641,28 @@
       "addCard": "Add card",
       "remove": "Remove link",
       "cancel": "Cancel"
+    },
+    "tasks": {
+      "button": "Make tasks",
+      "title": "Make tasks",
+      "description": "Each note, shape or mind-map node becomes a task, read as quick add reads it: the first line is the title, the rest the description. The objects then link to their tasks.",
+      "milestone": "Milestone",
+      "noMilestone": "No milestone",
+      "previewList": "Tasks to make",
+      "nothing": "Nothing selected can make a task.",
+      "leftOutLinked_one": "{{count}} object left out: already linked.",
+      "leftOutLinked_other": "{{count}} objects left out: already linked.",
+      "leftOutNoText_one": "{{count}} object left out: no text.",
+      "leftOutNoText_other": "{{count}} objects left out: no text.",
+      "leftOutKind_one": "{{count}} object left out: not a note, shape or mind-map node.",
+      "leftOutKind_other": "{{count}} objects left out: not a note, shape or mind-map node.",
+      "leftOutTooMany_one": "{{count}} more object left out: make at most {{max}} tasks at a time.",
+      "leftOutTooMany_other": "{{count}} more objects left out: make at most {{max}} tasks at a time.",
+      "make_one": "Make {{count}} task",
+      "make_other": "Make {{count}} tasks",
+      "cancel": "Cancel",
+      "made_one": "Made {{count}} task",
+      "made_other": "Made {{count}} tasks"
     }
   }
 }

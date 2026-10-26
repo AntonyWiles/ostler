@@ -1200,6 +1200,10 @@ const api: OstlerAPI = {
     ipcRenderer.invoke(IPC_CHANNELS.WHITEBOARD_GET, projectId, whiteboardId),
   saveWhiteboard: (projectId, whiteboardId, input) =>
     ipcRenderer.invoke(IPC_CHANNELS.WHITEBOARD_SAVE, projectId, whiteboardId, input),
+  makeWhiteboardTasks: (projectId, input) =>
+    ipcRenderer.invoke(IPC_CHANNELS.MAKE_WHITEBOARD_TASKS, projectId, input),
+  undoWhiteboardTasks: (projectId, input) =>
+    ipcRenderer.invoke(IPC_CHANNELS.UNDO_WHITEBOARD_TASKS, projectId, input),
 
   // --- Subscriptions ---
   onWatchEvent: (callback) => subscribe<WatchEvent>(IPC_CHANNELS.ON_WATCH_EVENT, callback),

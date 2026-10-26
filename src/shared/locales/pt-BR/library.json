@@ -519,7 +519,12 @@
       "unlinked": "Vínculo removido",
       "linkOne": "Selecione um único objeto para vinculá-lo.",
       "linkKind": "Linhas e desenhos não podem ter vínculo.",
-      "noLink": "Selecione um objeto com vínculo para abri-lo."
+      "noLink": "Selecione um objeto com vínculo para abri-lo.",
+      "tasksNothingSelected": "Selecione notas, formas ou nós do mapa mental para criar tarefas a partir deles.",
+      "tasksNone": "Só notas, formas e nós do mapa mental com texto e sem vínculo criam tarefas.",
+      "tasksLinked_one": "{{count}} objeto vinculado à sua tarefa",
+      "tasksLinked_many": "{{count}} objetos vinculados às suas tarefas",
+      "tasksLinked_other": "{{count}} objetos vinculados às suas tarefas"
     },
     "textBox": {
       "note": "Texto da nota",
@@ -657,6 +662,34 @@
       "addCard": "Adicionar cartão",
       "remove": "Remover vínculo",
       "cancel": "Cancelar"
+    },
+    "tasks": {
+      "button": "Criar tarefas",
+      "title": "Criar tarefas",
+      "description": "Cada nota, forma ou nó do mapa mental vira uma tarefa, lida como a adição rápida a lê: a primeira linha é o título e o resto, a descrição. Depois, os objetos ficam vinculados às suas tarefas.",
+      "milestone": "Marco",
+      "noMilestone": "Sem marco",
+      "previewList": "Tarefas a criar",
+      "nothing": "Nada do que foi selecionado pode criar uma tarefa.",
+      "leftOutLinked_one": "{{count}} objeto ficou de fora: já está vinculado.",
+      "leftOutLinked_many": "{{count}} objetos ficaram de fora: já estão vinculados.",
+      "leftOutLinked_other": "{{count}} objetos ficaram de fora: já estão vinculados.",
+      "leftOutNoText_one": "{{count}} objeto ficou de fora: não tem texto.",
+      "leftOutNoText_many": "{{count}} objetos ficaram de fora: não têm texto.",
+      "leftOutNoText_other": "{{count}} objetos ficaram de fora: não têm texto.",
+      "leftOutKind_one": "{{count}} objeto ficou de fora: não é nota, forma nem nó do mapa mental.",
+      "leftOutKind_many": "{{count}} objetos ficaram de fora: não são notas, formas nem nós do mapa mental.",
+      "leftOutKind_other": "{{count}} objetos ficaram de fora: não são notas, formas nem nós do mapa mental.",
+      "leftOutTooMany_one": "Mais {{count}} objeto ficou de fora: crie no máximo {{max}} tarefas de uma vez.",
+      "leftOutTooMany_many": "Mais {{count}} objetos ficaram de fora: crie no máximo {{max}} tarefas de uma vez.",
+      "leftOutTooMany_other": "Mais {{count}} objetos ficaram de fora: crie no máximo {{max}} tarefas de uma vez.",
+      "make_one": "Criar {{count}} tarefa",
+      "make_many": "Criar {{count}} tarefas",
+      "make_other": "Criar {{count}} tarefas",
+      "cancel": "Cancelar",
+      "made_one": "{{count}} tarefa criada",
+      "made_many": "{{count}} tarefas criadas",
+      "made_other": "{{count}} tarefas criadas"
     }
   }
 }

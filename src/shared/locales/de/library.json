@@ -498,7 +498,11 @@
       "unlinked": "Link entfernt",
       "linkOne": "Wählen Sie ein einzelnes Objekt aus, um es zu verknüpfen.",
       "linkKind": "Linien und Zeichnungen können keinen Link haben.",
-      "noLink": "Wählen Sie ein Objekt mit Link aus, um ihn zu öffnen."
+      "noLink": "Wählen Sie ein Objekt mit Link aus, um ihn zu öffnen.",
+      "tasksNothingSelected": "Wählen Sie Notizen, Formen oder Mindmap-Knoten aus, um daraus Aufgaben zu erstellen.",
+      "tasksNone": "Nur Notizen, Formen und Mindmap-Knoten mit Text und ohne Link ergeben Aufgaben.",
+      "tasksLinked_one": "{{count}} Objekt mit seiner Aufgabe verknüpft",
+      "tasksLinked_other": "{{count}} Objekte mit ihren Aufgaben verknüpft"
     },
     "textBox": {
       "note": "Notiztext",
@@ -636,6 +640,28 @@
       "addCard": "Karte hinzufügen",
       "remove": "Link entfernen",
       "cancel": "Abbrechen"
+    },
+    "tasks": {
+      "button": "Aufgaben erstellen",
+      "title": "Aufgaben erstellen",
+      "description": "Jede Notiz, jede Form und jeder Mindmap-Knoten wird zu einer Aufgabe, gelesen wie bei der Schnelleingabe: Die erste Zeile ist der Titel, der Rest die Beschreibung. Die Objekte werden dann mit ihren Aufgaben verknüpft.",
+      "milestone": "Meilenstein",
+      "noMilestone": "Kein Meilenstein",
+      "previewList": "Zu erstellende Aufgaben",
+      "nothing": "Aus der Auswahl lässt sich keine Aufgabe erstellen.",
+      "leftOutLinked_one": "{{count}} Objekt ausgelassen: bereits verknüpft.",
+      "leftOutLinked_other": "{{count}} Objekte ausgelassen: bereits verknüpft.",
+      "leftOutNoText_one": "{{count}} Objekt ausgelassen: kein Text.",
+      "leftOutNoText_other": "{{count}} Objekte ausgelassen: kein Text.",
+      "leftOutKind_one": "{{count}} Objekt ausgelassen: keine Notiz, keine Form und kein Mindmap-Knoten.",
+      "leftOutKind_other": "{{count}} Objekte ausgelassen: keine Notizen, Formen oder Mindmap-Knoten.",
+      "leftOutTooMany_one": "{{count}} weiteres Objekt ausgelassen: Erstellen Sie höchstens {{max}} Aufgaben auf einmal.",
+      "leftOutTooMany_other": "{{count}} weitere Objekte ausgelassen: Erstellen Sie höchstens {{max}} Aufgaben auf einmal.",
+      "make_one": "{{count}} Aufgabe erstellen",
+      "make_other": "{{count}} Aufgaben erstellen",
+      "cancel": "Abbrechen",
+      "made_one": "{{count}} Aufgabe erstellt",
+      "made_other": "{{count}} Aufgaben erstellt"
     }
   }
 }

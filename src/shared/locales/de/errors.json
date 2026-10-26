@@ -1022,6 +1022,13 @@
     "tooManyObjects": "Ein Whiteboard kann höchstens {{max}} Objekte enthalten.",
     "pictureNotInProject": "Dieses Bild ist nicht in der Bibliothek dieses Projekts.",
     "cannotRestore": "Frühere Versionen eines Whiteboards sind nur Gliederungen und können daher nicht wiederhergestellt werden.",
-    "idInUse": "Einige dieser Objekte gehören zu einem anderen Whiteboard."
+    "idInUse": "Einige dieser Objekte gehören zu einem anderen Whiteboard.",
+    "tasks": {
+      "archived": "Dieses Whiteboard ist archiviert. Stellen Sie es wieder her, um daraus Aufgaben zu erstellen.",
+      "nothingToMake": "Wählen Sie zuerst Notizen, Formen oder Mindmap-Knoten mit Text aus. Ein Objekt, das schon einen Link hat, bleibt, wie es ist.",
+      "tooMany": "Erstellen Sie höchstens {{max}} Aufgaben auf einmal.",
+      "badObject": "Ein ausgewähltes Objekt ist nicht mehr auf dem Whiteboard, hat schon einen Link oder hat keinen Text. Wählen Sie die Objekte erneut aus.",
+      "badMilestone": "Dieser Meilenstein ist abgeschlossen, archiviert oder nicht mehr in diesem Projekt. Wählen Sie einen anderen."
+    }
   }
 }

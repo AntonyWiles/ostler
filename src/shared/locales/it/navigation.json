@@ -280,7 +280,8 @@
     "picture": "Inserisci un’immagine",
     "paste-lines": "Incolla ogni riga come nota separata",
     "link": "Collega a un elemento o a una pagina web",
-    "open-link": "Apri il collegamento dell’oggetto selezionato"
+    "open-link": "Apri il collegamento dell’oggetto selezionato",
+    "make-tasks": "Crea attività dalla selezione"
   },
   "shortcuts": {
     "palette": "Riquadro dei comandi e ricerca",

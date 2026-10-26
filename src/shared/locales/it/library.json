@@ -519,7 +519,12 @@
       "unlinked": "Collegamento rimosso",
       "linkOne": "Seleziona un solo oggetto per collegarlo.",
       "linkKind": "Linee e disegni non possono avere un collegamento.",
-      "noLink": "Seleziona un oggetto con un collegamento per aprirlo."
+      "noLink": "Seleziona un oggetto con un collegamento per aprirlo.",
+      "tasksNothingSelected": "Seleziona note, forme o nodi della mappa mentale per crearne delle attività.",
+      "tasksNone": "Solo note, forme e nodi della mappa mentale con testo e senza collegamento creano attività.",
+      "tasksLinked_one": "{{count}} oggetto collegato alla sua attività",
+      "tasksLinked_many": "{{count}} oggetti collegati alle loro attività",
+      "tasksLinked_other": "{{count}} oggetti collegati alle loro attività"
     },
     "textBox": {
       "note": "Testo della nota",
@@ -657,6 +662,34 @@
       "addCard": "Aggiungi scheda",
       "remove": "Rimuovi collegamento",
       "cancel": "Annulla"
+    },
+    "tasks": {
+      "button": "Crea attività",
+      "title": "Crea attività",
+      "description": "Ogni nota, forma o nodo della mappa mentale diventa un’attività, letta come la legge l’aggiunta rapida: la prima riga è il titolo, il resto la descrizione. Poi gli oggetti vengono collegati alle loro attività.",
+      "milestone": "Traguardo",
+      "noMilestone": "Nessun traguardo",
+      "previewList": "Attività da creare",
+      "nothing": "Nulla di ciò che è selezionato può creare un’attività.",
+      "leftOutLinked_one": "{{count}} oggetto escluso: già collegato.",
+      "leftOutLinked_many": "{{count}} oggetti esclusi: già collegati.",
+      "leftOutLinked_other": "{{count}} oggetti esclusi: già collegati.",
+      "leftOutNoText_one": "{{count}} oggetto escluso: nessun testo.",
+      "leftOutNoText_many": "{{count}} oggetti esclusi: nessun testo.",
+      "leftOutNoText_other": "{{count}} oggetti esclusi: nessun testo.",
+      "leftOutKind_one": "{{count}} oggetto escluso: non è una nota, una forma o un nodo della mappa mentale.",
+      "leftOutKind_many": "{{count}} oggetti esclusi: non sono note, forme o nodi della mappa mentale.",
+      "leftOutKind_other": "{{count}} oggetti esclusi: non sono note, forme o nodi della mappa mentale.",
+      "leftOutTooMany_one": "{{count}} altro oggetto escluso: crea al massimo {{max}} attività alla volta.",
+      "leftOutTooMany_many": "Altri {{count}} oggetti esclusi: crea al massimo {{max}} attività alla volta.",
+      "leftOutTooMany_other": "Altri {{count}} oggetti esclusi: crea al massimo {{max}} attività alla volta.",
+      "make_one": "Crea {{count}} attività",
+      "make_many": "Crea {{count}} attività",
+      "make_other": "Crea {{count}} attività",
+      "cancel": "Annulla",
+      "made_one": "Creata {{count}} attività",
+      "made_many": "Create {{count}} attività",
+      "made_other": "Create {{count}} attività"
     }
   }
 }

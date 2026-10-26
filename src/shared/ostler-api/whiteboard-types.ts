@@ -7,3 +7,9 @@ export type {
   WhiteboardSaveInput,
   WhiteboardSaveResult
 } from '../whiteboard/model'
+export type {
+  MakeWhiteboardTasksInput,
+  MakeWhiteboardTasksResult,
+  UndoWhiteboardTasksInput,
+  WhiteboardTaskDraft
+} from '../whiteboard/tasks'

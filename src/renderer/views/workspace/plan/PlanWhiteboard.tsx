@@ -1,6 +1,11 @@
 import { useCallback, useId, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import type { ImportLibraryResult, LibraryItem, Result } from '@shared/ostler-api'
+import type {
+  ImportLibraryResult,
+  LibraryItem,
+  PlanningMilestone,
+  Result
+} from '@shared/ostler-api'
 import { BRAND } from '@shared/brand'
 import { t } from '@shared/i18n'
 import { itemLinkTarget } from '@shared/item-links'
@@ -41,6 +46,8 @@ const SAVE_STATE_KEY: Record<WhiteboardSaveState, string> = {
 export interface PlanWhiteboardProps {
   projectId: string
   whiteboardId: string
+  /** The project's milestones: Make tasks offers the planned and active ones (prompt 13). */
+  milestones?: readonly PlanningMilestone[]
   /** Closes the board; its changes are already being saved. */
   onBack(): void
 }
@@ -112,7 +119,12 @@ function libraryPictures(
  * Back to the plan, the title, Rename, the save state and the editor. Loaded with
  * `React.lazy` (D28), so the editor is not part of the Plan's first load.
  */
-export function PlanWhiteboard({ projectId, whiteboardId, onBack }: PlanWhiteboardProps) {
+export function PlanWhiteboard({
+  projectId,
+  whiteboardId,
+  milestones,
+  onBack
+}: PlanWhiteboardProps) {
   const doc = useWhiteboardDocument(projectId, whiteboardId)
   const navigate = useNavigate()
   const announce = useAnnounce()
@@ -232,6 +244,9 @@ export function PlanWhiteboard({ projectId, whiteboardId, onBack }: PlanWhiteboa
           pictures={pictures}
           pictureTitles={doc.pictureTitles}
           onOpenLink={onOpenLink}
+          whiteboardId={whiteboardId}
+          milestones={milestones}
+          flush={flush}
         />
       </div>
       {renaming && (

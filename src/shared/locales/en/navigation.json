@@ -280,7 +280,8 @@
     "picture": "Insert a picture",
     "paste-lines": "Paste each line as its own note",
     "link": "Link to an item or web page",
-    "open-link": "Open the selected object’s link"
+    "open-link": "Open the selected object’s link",
+    "make-tasks": "Make tasks from the selection"
   },
   "shortcuts": {
     "palette": "Command palette and search",

@@ -1023,6 +1023,13 @@
     "tooManyObjects": "A whiteboard can hold at most {{max}} objects.",
     "pictureNotInProject": "That picture is not in this project's Library.",
     "cannotRestore": "A whiteboard's earlier versions are outlines only, so they can't be restored.",
-    "idInUse": "Some of these objects belong to another whiteboard."
+    "idInUse": "Some of these objects belong to another whiteboard.",
+    "tasks": {
+      "archived": "This whiteboard is archived. Restore it to make tasks from it.",
+      "nothingToMake": "Select notes, shapes or mind-map nodes with words first. An object that already has a link stays as it is.",
+      "tooMany": "Make at most {{max}} tasks at a time.",
+      "badObject": "A selected object is no longer on the whiteboard, already has a link or has no words. Select the objects again.",
+      "badMilestone": "That milestone is complete, archived or no longer in this project. Choose another."
+    }
   }
 }

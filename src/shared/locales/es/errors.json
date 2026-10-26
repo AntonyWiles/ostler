@@ -1029,6 +1029,13 @@
     "tooManyObjects": "Una pizarra puede contener como máximo {{max}} objetos.",
     "pictureNotInProject": "Esa imagen no está en la Biblioteca de este proyecto.",
     "cannotRestore": "Las versiones anteriores de una pizarra son solo esquemas, así que no se pueden restaurar.",
-    "idInUse": "Algunos de estos objetos pertenecen a otra pizarra."
+    "idInUse": "Algunos de estos objetos pertenecen a otra pizarra.",
+    "tasks": {
+      "archived": "Esta pizarra está archivada. Restáurala para crear tareas a partir de ella.",
+      "nothingToMake": "Primero selecciona notas, formas o nodos del mapa mental con texto. Un objeto que ya tiene un enlace se queda como está.",
+      "tooMany": "Crea como máximo {{max}} tareas a la vez.",
+      "badObject": "Un objeto seleccionado ya no está en la pizarra, ya tiene un enlace o no tiene texto. Vuelve a seleccionar los objetos.",
+      "badMilestone": "Ese hito está completado, archivado o ya no está en este proyecto. Elige otro."
+    }
   }
 }

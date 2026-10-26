@@ -280,7 +280,8 @@
     "picture": "Insertar una imagen",
     "paste-lines": "Pegar cada línea como una nota",
     "link": "Enlazar con un elemento o una página web",
-    "open-link": "Abrir el enlace del objeto seleccionado"
+    "open-link": "Abrir el enlace del objeto seleccionado",
+    "make-tasks": "Crear tareas a partir de la selección"
   },
   "shortcuts": {
     "palette": "Paleta de comandos y búsqueda",

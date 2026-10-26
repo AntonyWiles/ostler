@@ -70,6 +70,30 @@ export function isTaskableLine(line: string): boolean {
 }
 
 /**
+ * One task from a line's words, read with quick add's grammar (`#label`,
+ * `@person`, `!high`, dates; never a project), and assigned to Me when it
+ * names nobody, as quick add does. The one reading of a line: Make a task
+ * from a line and Make tasks on a whiteboard both use it.
+ */
+export function draftFromWords(
+  words: string,
+  description: string,
+  context: QuickAddContext
+): Omit<LineTaskDraft, 'line'> {
+  const plain = words.trim()
+  const parsed = parseQuickAdd(plain, { ...context, projects: [] })
+  return {
+    title: parsed.title || plain,
+    description,
+    labels: parsed.labels,
+    // No @person: Me, as quick add does.
+    assigneeId: captureAssigneeId(parsed.assigneeId, quickAddMeId(context.people)),
+    priority: parsed.priority,
+    dueDate: parsed.dueDate
+  }
+}
+
+/**
  * The tasks lines `from`..`to` make. `each`: one per line that can make a
  * task, each read with quick add's grammar (`#label`, `@person`, `!high`,
  * dates), and assigned to Me when it names nobody, as quick add does.
@@ -88,22 +112,10 @@ export function lineTaskDrafts(
   for (let index = Math.max(0, from); index <= Math.min(to, lines.length - 1); index++) {
     if (isTaskableLine(lines[index])) picked.push(index)
   }
-  const draftOf = (line: number, description: string): LineTaskDraft => {
-    const parsed = parseQuickAdd(noteLineParts(lines[line]).words.trim(), {
-      ...context,
-      projects: []
-    })
-    return {
-      title: parsed.title || noteLineParts(lines[line]).words.trim(),
-      description,
-      labels: parsed.labels,
-      // No @person: Me, as quick add does.
-      assigneeId: captureAssigneeId(parsed.assigneeId, quickAddMeId(context.people)),
-      priority: parsed.priority,
-      dueDate: parsed.dueDate,
-      line
-    }
-  }
+  const draftOf = (line: number, description: string): LineTaskDraft => ({
+    ...draftFromWords(noteLineParts(lines[line]).words, description, context),
+    line
+  })
   if (mode === 'each') return picked.map((line) => draftOf(line, ''))
   if (picked.length === 0) return []
   const first = picked[0]

@@ -280,7 +280,8 @@
     "picture": "Bild einfügen",
     "paste-lines": "Jede Zeile als eigene Notiz einfügen",
     "link": "Mit einem Element oder einer Webseite verknüpfen",
-    "open-link": "Link des ausgewählten Objekts öffnen"
+    "open-link": "Link des ausgewählten Objekts öffnen",
+    "make-tasks": "Aufgaben aus der Auswahl erstellen"
   },
   "shortcuts": {
     "palette": "Befehlspalette und Suche",

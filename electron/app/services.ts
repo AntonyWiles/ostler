@@ -118,6 +118,7 @@ import { registerTasksFromTextHandlers } from '../ipc/tasks-from-text-handlers'
 import { registerFilterFromWordsHandlers } from '../ipc/filter-from-words-handlers'
 import { registerNoteActionsHandlers } from '../ipc/note-actions-handlers'
 import { registerLineTasksHandlers } from '../ipc/line-tasks-handlers'
+import { registerWhiteboardTasksHandlers } from '../ipc/whiteboard-tasks-handlers'
 import { registerWritingHelpHandlers } from '../ipc/writing-help-handlers'
 import { registerHomeHandlers } from '../ipc/home-handlers'
 import { registerSearchHandlers } from '../ipc/search-handlers'
@@ -1093,6 +1094,23 @@ function registerHandlers(): void {
       })
   })
   registerLineTasksHandlers({
+    planningService,
+    libraryService,
+    getProject,
+    notifyPlanningChanged: (project) =>
+      sendToRenderer(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
+        projectId: project.id,
+        field: 'planning',
+        data: null
+      }),
+    notifyLibraryChanged: (project) =>
+      sendToRenderer(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
+        projectId: project.id,
+        field: 'library',
+        data: null
+      })
+  })
+  registerWhiteboardTasksHandlers({
     planningService,
     libraryService,
     getProject,

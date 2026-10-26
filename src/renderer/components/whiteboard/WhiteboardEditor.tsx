@@ -11,8 +11,10 @@ import {
   type ReactNode,
   type SVGProps
 } from 'react'
+import { BRAND } from '@shared/brand'
 import { t } from '@shared/i18n'
-import type { ItemLinkInfo } from '@shared/ostler-api'
+import { itemLinkUrl } from '@shared/item-links'
+import type { ItemLinkInfo, PlanningMilestone } from '@shared/ostler-api'
 import {
   WHITEBOARD_SHORTCUTS,
   whiteboardShortcutLabelKey,
@@ -99,6 +101,7 @@ import {
   type PastedText
 } from '@shared/whiteboard/paste-rules'
 import { ERASER_RADIUS, eraseHits, penFromPoints } from '@shared/whiteboard/strokes'
+import { isTaskableObject, type MakeWhiteboardTasksResult } from '@shared/whiteboard/tasks'
 import {
   Button,
   IconButton,
@@ -134,6 +137,7 @@ import { isTypingTarget } from '../../utils/dom'
 import { canvasMeasure } from './measure'
 import { ConnectToDialog } from './ConnectToDialog'
 import { LinkDialog } from './LinkDialog'
+import { MakeWhiteboardTasksDialog } from './MakeWhiteboardTasksDialog'
 import { objectName } from './object-names'
 import { PictureLibraryDialog } from './PictureLibraryDialog'
 import {
@@ -189,6 +193,15 @@ export interface WhiteboardEditorProps {
    * the web address. Without it links show but do not open.
    */
   onOpenLink?(url: string): void
+  /**
+   * Make tasks (prompt 13, D17): the board's id, the project's milestones and
+   * the host's save, which runs before the tasks are made and after the
+   * objects are linked to them. Without `whiteboardId`, `projectId` and
+   * `flush`, Make tasks is not offered.
+   */
+  whiteboardId?: string
+  milestones?: readonly PlanningMilestone[]
+  flush?(): Promise<void>
 }
 
 export type WhiteboardToolId =
@@ -356,6 +369,8 @@ const DISTRIBUTE_ITEMS: readonly { axis: DistributeAxis; label: string }[] = [
   { axis: 'horizontal', label: 'library:whiteboard.arrange.distributeHorizontally' },
   { axis: 'vertical', label: 'library:whiteboard.arrange.distributeVertically' }
 ]
+
+const NO_MILESTONES: readonly PlanningMilestone[] = []
 
 /** A new object id (letters, digits and `-`: a valid whiteboard id). */
 const newId = () => crypto.randomUUID()
@@ -593,7 +608,10 @@ export function WhiteboardEditor({
   projectId = null,
   pictures,
   pictureTitles,
-  onOpenLink
+  onOpenLink,
+  whiteboardId,
+  milestones = NO_MILESTONES,
+  flush
 }: WhiteboardEditorProps) {
   const announce = useAnnounce()
   const history = useWhiteboardHistory(objects, version, onChange)
@@ -647,6 +665,8 @@ export function WhiteboardEditor({
   const pictureButtonRef = useRef<HTMLButtonElement | null>(null)
   /** The Link dialog (prompt 12): for one object, or to place a new card. */
   const [linking, setLinking] = useState<{ id: string } | { card: true } | null>(null)
+  /** The Make tasks dialog (prompt 13) is open. */
+  const [makingTasks, setMakingTasks] = useState(false)
   /** Files are being dragged over the board: the drop hint shows. */
   const [dropHint, setDropHint] = useState(false)
   /** Until when a paste makes one note per line: set by Ctrl+Shift+V (D16). */
@@ -672,6 +692,7 @@ export function WhiteboardEditor({
     setAttachRect(null)
     setConnectFrom(null)
     setLinking(null)
+    setMakingTasks(false)
     dragRef.current = null
     editRef.current = null
     setEditingId(null)
@@ -1437,6 +1458,51 @@ export function WhiteboardEditor({
 
   const linkingObject = linking !== null && 'id' in linking ? present.get(linking.id) : undefined
 
+  // --- Make tasks (prompt 13, D17, D27) -------------------------------------
+
+  /** Make tasks is offered: the board can change and the host can make tasks. */
+  const tasksHost =
+    !readOnly && projectId !== null && whiteboardId !== undefined && flush !== undefined
+      ? { projectId, whiteboardId, flush }
+      : null
+  const canMakeTasks = tasksHost !== null && selectedObjects.some(isTaskableObject)
+
+  /** `K` and the style bar's button: the dialog, or why there is nothing to make. */
+  const openMakeTasks = () => {
+    if (tasksHost === null) return
+    if (canMakeTasks) {
+      setMakingTasks(true)
+      return
+    }
+    announce(
+      t(
+        selected.size === 0
+          ? 'library:whiteboard.announce.tasksNothingSelected'
+          : 'library:whiteboard.announce.tasksNone'
+      )
+    )
+  }
+
+  /** The tasks are made: each object links to its task, as one undo step, saved at once. */
+  const linkToTasks = (made: MakeWhiteboardTasksResult['made']) => {
+    if (tasksHost === null) return
+    const now = new Map(listRef.current.map((object) => [object.id, object]))
+    const linked: WhiteboardObjectInput[] = []
+    for (const { objectId, taskId } of made) {
+      const object = now.get(objectId)
+      if (!object) continue
+      const url = itemLinkUrl(
+        { kind: 'task', projectId: tasksHost.projectId, id: taskId },
+        BRAND.urlScheme
+      )
+      linked.push({ ...object, link: url })
+    }
+    if (linked.length === 0) return
+    history.commit(linked)
+    announce(t('library:whiteboard.announce.tasksLinked', { count: linked.length }))
+    void tasksHost.flush()
+  }
+
   /** Files dragged over the board: only pictures can go on it, and only while it can change. */
   const canDrop = (event: DragEvent<HTMLDivElement>) =>
     pictures !== undefined && !readOnly && carriesFiles(event.dataTransfer)
@@ -1960,6 +2026,12 @@ export function WhiteboardEditor({
       return
     }
 
+    if (!event.shiftKey && key === keysOf('make-tasks').toLowerCase() && tasksHost) {
+      handled()
+      openMakeTasks()
+      return
+    }
+
     if (!event.shiftKey && key === keysOf('connect-to').toLowerCase() && connectSource) {
       handled()
       setConnectFrom(connectSource.id)
@@ -2325,14 +2397,28 @@ export function WhiteboardEditor({
               objects={selectedObjects}
               onPick={pickStyle}
               extra={
-                connectSource ? (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => setConnectFrom(connectSource.id)}
-                  >
-                    {t('library:whiteboard.connectTo.button')}
-                  </Button>
+                connectSource || canMakeTasks ? (
+                  <>
+                    {connectSource && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => setConnectFrom(connectSource.id)}
+                      >
+                        {t('library:whiteboard.connectTo.button')}
+                      </Button>
+                    )}
+                    {canMakeTasks && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        aria-keyshortcuts={keysOf('make-tasks')}
+                        onClick={openMakeTasks}
+                      >
+                        {t('library:whiteboard.tasks.button')}
+                      </Button>
+                    )}
+                  </>
                 ) : undefined
               }
             />
@@ -2358,6 +2444,17 @@ export function WhiteboardEditor({
           canRemove={linkingObject !== undefined && linkingObject.link !== null}
           onChoose={chooseLink}
           onClose={() => setLinking(null)}
+        />
+      )}
+      {makingTasks && tasksHost && (
+        <MakeWhiteboardTasksDialog
+          projectId={tasksHost.projectId}
+          whiteboardId={tasksHost.whiteboardId}
+          objects={selectedObjects}
+          milestones={milestones}
+          flush={tasksHost.flush}
+          onMade={linkToTasks}
+          onClose={() => setMakingTasks(false)}
         />
       )}
       {connectFrom !== null && present.has(connectFrom) && (

@@ -150,6 +150,7 @@ function PlanPage(props: PlanStepProps) {
             key={openBoard}
             projectId={project.id}
             whiteboardId={openBoard}
+            milestones={props.ws.milestones}
             onBack={backToPlan}
           />
         </Suspense>

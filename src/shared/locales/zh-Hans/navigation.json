@@ -280,7 +280,8 @@
     "picture": "插入图片",
     "paste-lines": "将每一行粘贴为单独的便笺",
     "link": "链接到条目或网页",
-    "open-link": "打开所选对象的链接"
+    "open-link": "打开所选对象的链接",
+    "make-tasks": "从所选内容创建任务"
   },
   "shortcuts": {
     "palette": "命令面板和搜索",

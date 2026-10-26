@@ -1029,6 +1029,13 @@
     "tooManyObjects": "Una lavagna può contenere al massimo {{max}} oggetti.",
     "pictureNotInProject": "Quell’immagine non è nella Libreria di questo progetto.",
     "cannotRestore": "Le versioni precedenti di una lavagna sono solo schemi, quindi non si possono ripristinare.",
-    "idInUse": "Alcuni di questi oggetti appartengono a un’altra lavagna."
+    "idInUse": "Alcuni di questi oggetti appartengono a un’altra lavagna.",
+    "tasks": {
+      "archived": "Questa lavagna è archiviata. Ripristinala per crearne delle attività.",
+      "nothingToMake": "Seleziona prima note, forme o nodi della mappa mentale con testo. Un oggetto che ha già un collegamento resta com’è.",
+      "tooMany": "Crea al massimo {{max}} attività alla volta.",
+      "badObject": "Un oggetto selezionato non è più sulla lavagna, ha già un collegamento o non ha testo. Seleziona di nuovo gli oggetti.",
+      "badMilestone": "Quel traguardo è completato, archiviato o non è più in questo progetto. Scegline un altro."
+    }
   }
 }

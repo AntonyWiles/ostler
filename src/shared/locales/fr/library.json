@@ -519,7 +519,12 @@
       "unlinked": "Lien supprimé",
       "linkOne": "Sélectionnez un seul objet pour le lier.",
       "linkKind": "Les lignes et les dessins ne peuvent pas avoir de lien.",
-      "noLink": "Sélectionnez un objet avec un lien pour l’ouvrir."
+      "noLink": "Sélectionnez un objet avec un lien pour l’ouvrir.",
+      "tasksNothingSelected": "Sélectionnez des notes, des formes ou des nœuds de carte mentale pour en faire des tâches.",
+      "tasksNone": "Seuls les notes, formes et nœuds de carte mentale avec du texte et sans lien créent des tâches.",
+      "tasksLinked_one": "{{count}} objet lié à sa tâche",
+      "tasksLinked_many": "{{count}} objets liés à leurs tâches",
+      "tasksLinked_other": "{{count}} objets liés à leurs tâches"
     },
     "textBox": {
       "note": "Texte de la note",
@@ -657,6 +662,34 @@
       "addCard": "Ajouter la carte",
       "remove": "Supprimer le lien",
       "cancel": "Annuler"
+    },
+    "tasks": {
+      "button": "Créer des tâches",
+      "title": "Créer des tâches",
+      "description": "Chaque note, forme ou nœud de carte mentale devient une tâche, lue comme le fait l’ajout rapide : la première ligne est le titre, le reste la description. Les objets sont ensuite liés à leurs tâches.",
+      "milestone": "Jalon",
+      "noMilestone": "Aucun jalon",
+      "previewList": "Tâches à créer",
+      "nothing": "Rien dans la sélection ne peut créer de tâche.",
+      "leftOutLinked_one": "{{count}} objet laissé de côté : déjà lié.",
+      "leftOutLinked_many": "{{count}} objets laissés de côté : déjà liés.",
+      "leftOutLinked_other": "{{count}} objets laissés de côté : déjà liés.",
+      "leftOutNoText_one": "{{count}} objet laissé de côté : aucun texte.",
+      "leftOutNoText_many": "{{count}} objets laissés de côté : aucun texte.",
+      "leftOutNoText_other": "{{count}} objets laissés de côté : aucun texte.",
+      "leftOutKind_one": "{{count}} objet laissé de côté : ni une note, ni une forme, ni un nœud de carte mentale.",
+      "leftOutKind_many": "{{count}} objets laissés de côté : ni des notes, ni des formes, ni des nœuds de carte mentale.",
+      "leftOutKind_other": "{{count}} objets laissés de côté : ni des notes, ni des formes, ni des nœuds de carte mentale.",
+      "leftOutTooMany_one": "{{count}} objet de plus laissé de côté : créez au plus {{max}} tâches à la fois.",
+      "leftOutTooMany_many": "{{count}} objets de plus laissés de côté : créez au plus {{max}} tâches à la fois.",
+      "leftOutTooMany_other": "{{count}} objets de plus laissés de côté : créez au plus {{max}} tâches à la fois.",
+      "make_one": "Créer {{count}} tâche",
+      "make_many": "Créer {{count}} tâches",
+      "make_other": "Créer {{count}} tâches",
+      "cancel": "Annuler",
+      "made_one": "{{count}} tâche créée",
+      "made_many": "{{count}} tâches créées",
+      "made_other": "{{count}} tâches créées"
     }
   }
 }

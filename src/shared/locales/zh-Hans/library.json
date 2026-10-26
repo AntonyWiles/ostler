@@ -477,7 +477,10 @@
       "unlinked": "已移除链接",
       "linkOne": "选择一个对象以添加链接。",
       "linkKind": "线条和绘图不能有链接。",
-      "noLink": "选择一个带链接的对象以打开链接。"
+      "noLink": "选择一个带链接的对象以打开链接。",
+      "tasksNothingSelected": "请选择便笺、形状或思维导图节点来创建任务。",
+      "tasksNone": "只有带文字且没有链接的便笺、形状和思维导图节点才能创建任务。",
+      "tasksLinked_other": "{{count}} 个对象已链接到其任务"
     },
     "textBox": {
       "note": "便签文字",
@@ -615,6 +618,22 @@
       "addCard": "添加卡片",
       "remove": "移除链接",
       "cancel": "取消"
+    },
+    "tasks": {
+      "button": "创建任务",
+      "title": "创建任务",
+      "description": "每张便笺、每个形状或思维导图节点都会变成一个任务，按快速添加的方式读取：第一行是标题，其余是描述。随后这些对象会链接到各自的任务。",
+      "milestone": "里程碑",
+      "noMilestone": "无里程碑",
+      "previewList": "要创建的任务",
+      "nothing": "所选内容中没有可以创建任务的对象。",
+      "leftOutLinked_other": "{{count}} 个对象未包含：已有链接。",
+      "leftOutNoText_other": "{{count}} 个对象未包含：没有文字。",
+      "leftOutKind_other": "{{count}} 个对象未包含：不是便笺、形状或思维导图节点。",
+      "leftOutTooMany_other": "另有 {{count}} 个对象未包含：一次最多创建 {{max}} 个任务。",
+      "make_other": "创建 {{count}} 个任务",
+      "cancel": "取消",
+      "made_other": "已创建 {{count}} 个任务"
     }
   }
 }

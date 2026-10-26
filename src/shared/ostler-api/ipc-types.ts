@@ -193,6 +193,9 @@ import type {
 } from './library-types'
 import type {
   CreateWhiteboardInput,
+  MakeWhiteboardTasksInput,
+  MakeWhiteboardTasksResult,
+  UndoWhiteboardTasksInput,
   WhiteboardDocument,
   WhiteboardSaveInput,
   WhiteboardSaveResult
@@ -1129,6 +1132,8 @@ export const IPC_CHANNELS = {
   WHITEBOARD_CREATE: 'ostler:whiteboard-create',
   WHITEBOARD_GET: 'ostler:whiteboard-get',
   WHITEBOARD_SAVE: 'ostler:whiteboard-save',
+  MAKE_WHITEBOARD_TASKS: 'ostler:make-whiteboard-tasks',
+  UNDO_WHITEBOARD_TASKS: 'ostler:undo-whiteboard-tasks',
 
   // Subscriptions (main → renderer events)
   ON_WATCH_EVENT: 'ostler:on-watch-event',
@@ -3161,6 +3166,16 @@ export interface OstlerAPI {
     whiteboardId: string,
     input: WhiteboardSaveInput
   ): Promise<Result<WhiteboardSaveResult>>
+  /**
+   * Make tasks from whiteboard objects (prompt 13, D17): one task per object, in an optional
+   * milestone, with the whiteboard as each task's source. The editor links the objects.
+   */
+  makeWhiteboardTasks(
+    projectId: string,
+    input: MakeWhiteboardTasksInput
+  ): Promise<Result<MakeWhiteboardTasksResult>>
+  /** The one undo for makeWhiteboardTasks: deletes its tasks and clears the links to them. */
+  undoWhiteboardTasks(projectId: string, input: UndoWhiteboardTasksInput): Promise<Result<void>>
 
   // --- Subscriptions (returns unsubscribe function) ---
   onWatchEvent(callback: (event: WatchEvent) => void): () => void
