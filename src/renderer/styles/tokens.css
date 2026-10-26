@@ -77,6 +77,44 @@
   --annotation-blue: #1d6fe5;
   --annotation-green: #1f9d48;
   --annotation-black: #111111;
+
+  /* Whiteboards (docs/plans/whiteboards, D9): the board is paper, the same in every theme.
+     --whiteboard-<name> is ink, strokes and the solid fill, and reaches 4.5:1 on the paper;
+     -light is a light fill (sticky notes) under --whiteboard-ink; --whiteboard-on-<name> is
+     text on the solid fill. tests/unit/whiteboard-tokens.test.ts checks every pair. */
+  --whiteboard-paper: #ffffff;
+  --whiteboard-grid: #c4c8ce;
+  --whiteboard-ink: #1f2328;
+  --whiteboard-black: #1f2328;
+  --whiteboard-black-light: #e6e8eb;
+  --whiteboard-on-black: #ffffff;
+  --whiteboard-grey: #5f6368;
+  --whiteboard-grey-light: #eceff1;
+  --whiteboard-on-grey: #ffffff;
+  --whiteboard-red: #c62828;
+  --whiteboard-red-light: #ffcdd2;
+  --whiteboard-on-red: #ffffff;
+  --whiteboard-orange: #b45309;
+  --whiteboard-orange-light: #ffe0b2;
+  --whiteboard-on-orange: #ffffff;
+  --whiteboard-yellow: #856a00;
+  --whiteboard-yellow-light: #fff59d;
+  --whiteboard-on-yellow: #ffffff;
+  --whiteboard-green: #2e7d32;
+  --whiteboard-green-light: #c8e6c9;
+  --whiteboard-on-green: #ffffff;
+  --whiteboard-teal: #00796b;
+  --whiteboard-teal-light: #b2dfdb;
+  --whiteboard-on-teal: #ffffff;
+  --whiteboard-blue: #1565c0;
+  --whiteboard-blue-light: #bbdefb;
+  --whiteboard-on-blue: #ffffff;
+  --whiteboard-purple: #6a1b9a;
+  --whiteboard-purple-light: #e1bee7;
+  --whiteboard-on-purple: #ffffff;
+  --whiteboard-pink: #ad1457;
+  --whiteboard-pink-light: #f8bbd0;
+  --whiteboard-on-pink: #ffffff;
 }
 
 /* ─── Density ────────────────────────────────────────────────────────────── */
@@ -291,6 +329,41 @@
     --annotation-blue: #0000ff;
     --annotation-green: #00ff00;
     --annotation-black: #000000;
+
+    /* Whiteboards: paper and light fills are Canvas, ink and colours CanvasText. */
+    --whiteboard-paper: Canvas;
+    --whiteboard-grid: GrayText;
+    --whiteboard-ink: CanvasText;
+    --whiteboard-black: CanvasText;
+    --whiteboard-black-light: Canvas;
+    --whiteboard-on-black: Canvas;
+    --whiteboard-grey: CanvasText;
+    --whiteboard-grey-light: Canvas;
+    --whiteboard-on-grey: Canvas;
+    --whiteboard-red: CanvasText;
+    --whiteboard-red-light: Canvas;
+    --whiteboard-on-red: Canvas;
+    --whiteboard-orange: CanvasText;
+    --whiteboard-orange-light: Canvas;
+    --whiteboard-on-orange: Canvas;
+    --whiteboard-yellow: CanvasText;
+    --whiteboard-yellow-light: Canvas;
+    --whiteboard-on-yellow: Canvas;
+    --whiteboard-green: CanvasText;
+    --whiteboard-green-light: Canvas;
+    --whiteboard-on-green: Canvas;
+    --whiteboard-teal: CanvasText;
+    --whiteboard-teal-light: Canvas;
+    --whiteboard-on-teal: Canvas;
+    --whiteboard-blue: CanvasText;
+    --whiteboard-blue-light: Canvas;
+    --whiteboard-on-blue: Canvas;
+    --whiteboard-purple: CanvasText;
+    --whiteboard-purple-light: Canvas;
+    --whiteboard-on-purple: Canvas;
+    --whiteboard-pink: CanvasText;
+    --whiteboard-pink-light: Canvas;
+    --whiteboard-on-pink: Canvas;
   }
 }
 
