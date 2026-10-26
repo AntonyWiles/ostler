@@ -192,6 +192,12 @@ import type {
   WorkItemSource
 } from './library-types'
 import type {
+  CreateWhiteboardInput,
+  WhiteboardDocument,
+  WhiteboardSaveInput,
+  WhiteboardSaveResult
+} from './whiteboard-types'
+import type {
   HarnessApplyResult,
   HarnessProjectState,
   HarnessGuidance,
@@ -1118,6 +1124,11 @@ export const IPC_CHANNELS = {
   LIBRARY_LIST_ITEM_ATTACHMENTS: 'ostler:library-list-item-attachments',
   LIBRARY_GET_AI_CONTEXT_SUMMARY: 'ostler:library-get-ai-context-summary',
   LIBRARY_TEXT_PROGRESS: 'ostler:library-text-progress',
+
+  // Whiteboards (Library items of kind 'whiteboard')
+  WHITEBOARD_CREATE: 'ostler:whiteboard-create',
+  WHITEBOARD_GET: 'ostler:whiteboard-get',
+  WHITEBOARD_SAVE: 'ostler:whiteboard-save',
 
   // Subscriptions (main → renderer events)
   ON_WATCH_EVENT: 'ostler:on-watch-event',
@@ -3128,6 +3139,21 @@ export interface OstlerAPI {
     selectedItemIds?: string[],
     use?: LibraryContextUse
   ): Promise<Result<LibraryAiContextSummary>>
+
+  // --- Whiteboards (Library items of kind 'whiteboard') ---
+  /** Makes a whiteboard, with any first objects; the Library lists change. */
+  createWhiteboard(
+    projectId: string,
+    input: CreateWhiteboardInput
+  ): Promise<Result<WhiteboardDocument>>
+  /** A whiteboard and its objects, back to front. */
+  getWhiteboard(projectId: string, whiteboardId: string): Promise<Result<WhiteboardDocument>>
+  /** One save from the editor; no Library broadcast, so the editor does not reload itself. */
+  saveWhiteboard(
+    projectId: string,
+    whiteboardId: string,
+    input: WhiteboardSaveInput
+  ): Promise<Result<WhiteboardSaveResult>>
 
   // --- Subscriptions (returns unsubscribe function) ---
   onWatchEvent(callback: (event: WatchEvent) => void): () => void

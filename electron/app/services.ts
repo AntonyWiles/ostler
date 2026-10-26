@@ -112,6 +112,7 @@ import { registerBillingHandlers } from '../ipc/billing-handlers'
 import { registerContactsHandlers } from '../ipc/contacts-handlers'
 import { registerPlanningWorkflowHandlers } from '../ipc/planning-workflow-handlers'
 import { registerLibraryHandlers } from '../ipc/library-handlers'
+import { registerWhiteboardHandlers } from '../ipc/whiteboard-handlers'
 import { registerPeopleHandlers } from '../ipc/people-handlers'
 import { registerTasksFromTextHandlers } from '../ipc/tasks-from-text-handlers'
 import { registerFilterFromWordsHandlers } from '../ipc/filter-from-words-handlers'
@@ -1240,6 +1241,7 @@ function registerHandlers(): void {
     getProject,
     getTextProgress: () => libraryTextPass?.progress ?? null
   })
+  registerWhiteboardHandlers({ libraryService, getProject })
 
   registerSystemHandlers({ configStore, database })
   registerAgentPromptHandlers({
