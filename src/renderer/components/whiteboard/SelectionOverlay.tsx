@@ -7,6 +7,18 @@ import {
 
 /** A resize handle's side, in screen pixels. */
 export const HANDLE_SIZE = 8
+/**
+ * An object smaller than this on screen, both ways, shows no resize handles:
+ * they would cover it, and a drag on it must move it. Zooming in, or Alt and
+ * the arrow keys, still resize it.
+ */
+export const HANDLES_MIN_SPAN = 3 * HANDLE_SIZE
+
+/** True when `rect` (board units) is big enough at `zoom` for its handles to leave it grabbable. */
+export function hasRoomForHandles(rect: Rect, zoom: number): boolean {
+  return rect.width * zoom >= HANDLES_MIN_SPAN || rect.height * zoom >= HANDLES_MIN_SPAN
+}
+
 /** The gap between an object and its dashed selection box, in screen pixels. */
 const SELECTION_GAP = 3
 

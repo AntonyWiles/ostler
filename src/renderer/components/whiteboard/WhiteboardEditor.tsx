@@ -158,7 +158,7 @@ import {
   type WhiteboardPictureSource
 } from './picture-source'
 import { ConnectorPart, FramePart, PenPart, ShapePart } from './scene-parts'
-import { HANDLE_SIZE, SelectionOverlay } from './SelectionOverlay'
+import { HANDLE_SIZE, SelectionOverlay, hasRoomForHandles } from './SelectionOverlay'
 import { SHAPE_ICONS, fitTextHeight, type StyleControl } from './style-controls'
 import { StyleBar } from './StyleBar'
 import { TextEditor, isTextEditable } from './TextEditor'
@@ -2303,7 +2303,12 @@ export function WhiteboardEditor({
     : null
   const handleObject = single ? (shownById.get(single.id) ?? single) : null
   const handlesFor =
-    handleObject && handleObject.kind !== 'connector' && !readOnly ? objectRect(handleObject) : null
+    handleObject &&
+    handleObject.kind !== 'connector' &&
+    !readOnly &&
+    hasRoomForHandles(handleObject, viewport.zoom)
+      ? objectRect(handleObject)
+      : null
   /** A single selected connector shows a handle at each end instead (prompt 10). */
   const endsFor: [Point, Point] | null =
     handleObject?.kind === 'connector' && !readOnly

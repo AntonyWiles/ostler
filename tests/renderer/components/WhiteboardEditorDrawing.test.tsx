@@ -123,6 +123,53 @@ describe('the drawing tools', () => {
     expect(toolButton('Pen').getAttribute('aria-pressed')).toBe('true')
   })
 
+  it('makes a dot of the stroke’s width from a click, which a drag then moves', () => {
+    const board = renderEditor()
+    key({ key: 'p' })
+    click(board, [100, 100])
+    const [dot] = all()
+    if (dot.kind !== 'pen') throw new Error('not a pen')
+    expect(dot).toMatchObject({ x: 100, y: 100, width: 0, height: 0 })
+    // Two equal points: a round-capped line of no length, drawn as a dot the stroke's width.
+    const path = document.querySelector('[data-object-id] path')!
+    expect(path.getAttribute('d')).toBe('M 100 100 L 100 100')
+    expect(path.getAttribute('stroke-linecap')).toBe('round')
+    expect(path.getAttribute('stroke-width')).toBe('4')
+
+    // Selected, it shows no handles to cover it, and a drag on it moves it.
+    key({ key: 'v' })
+    click(board, [100, 100])
+    expect(screen.getByRole('button', { name: 'Drawing' }).getAttribute('aria-pressed')).toBe(
+      'true'
+    )
+    expect(document.querySelector('[data-handle]')).toBeNull()
+    drag(board, [
+      [100, 100],
+      [140, 130],
+      [160, 150]
+    ])
+    expect(latest().get(dot.id)).toMatchObject({ x: 160, y: 150 })
+    expect(announced()).toBe('Moved')
+  })
+
+  it('keeps resize handles on a drawing big enough for them', () => {
+    const board = renderEditor({
+      objects: [
+        object({
+          id: 'line',
+          kind: 'pen',
+          x: 100,
+          y: 100,
+          width: 100,
+          height: 0,
+          data: { points: [0, 0, 100, 0], stroke: 'medium', marker: false }
+        })
+      ]
+    })
+    click(board, [150, 100])
+    expect(document.querySelectorAll('[data-handle]')).toHaveLength(8)
+  })
+
   it('draws a marker stroke with marker set, yellow and thick', () => {
     const board = renderEditor()
     key({ key: 'm' })
