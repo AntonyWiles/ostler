@@ -71,7 +71,9 @@ export function TextEditor({ object, viewport, onText, onDone }: TextEditorProps
           : object.data.align === 'end'
             ? 'right'
             : 'left'
-        : 'left'
+        : object.kind === 'shape'
+          ? 'center'
+          : 'left'
   }
 
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {

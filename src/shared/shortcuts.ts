@@ -236,7 +236,13 @@ export const WHITEBOARD_SHORTCUTS = [
   { id: 'bring-forward', keys: 'Ctrl+]' },
   { id: 'send-backward', keys: 'Ctrl+[' },
   { id: 'bring-to-front', keys: 'Ctrl+Shift+]' },
-  { id: 'send-to-back', keys: 'Ctrl+Shift+[' }
+  { id: 'send-to-back', keys: 'Ctrl+Shift+[' },
+  { id: 'pen', keys: 'P' },
+  { id: 'marker', keys: 'M' },
+  { id: 'eraser', keys: 'E' },
+  { id: 'shape', keys: 'S' },
+  { id: 'frame', keys: 'F' },
+  { id: 'draw-square', keys: 'Shift+drag' }
 ] as const
 
 export type WhiteboardShortcutId = (typeof WHITEBOARD_SHORTCUTS)[number]['id']

@@ -268,7 +268,13 @@
     "bring-forward": "Bring forward",
     "send-backward": "Send backward",
     "bring-to-front": "Bring to front",
-    "send-to-back": "Send to back"
+    "send-to-back": "Send to back",
+    "pen": "Pen",
+    "marker": "Marker",
+    "eraser": "Eraser: rub out drawings",
+    "shape": "Shape; press again for the next shape",
+    "frame": "Frame",
+    "draw-square": "Draw a square or a circle"
   },
   "shortcuts": {
     "palette": "Command palette and search",

@@ -121,8 +121,28 @@
 .wb-editor__board--note,
 .wb-editor__board--note .wb-object,
 .wb-editor__board--text,
-.wb-editor__board--text .wb-object {
+.wb-editor__board--text .wb-object,
+.wb-editor__board--shape,
+.wb-editor__board--shape .wb-object,
+.wb-editor__board--frame,
+.wb-editor__board--frame .wb-object,
+.wb-editor__board--pen,
+.wb-editor__board--pen .wb-object,
+.wb-editor__board--marker,
+.wb-editor__board--marker .wb-object,
+.wb-editor__board--eraser,
+.wb-editor__board--eraser .wb-object {
   cursor: crosshair;
+}
+
+/* A stroke the eraser has touched, until the drag ends and it goes. */
+.wb-object--erasing {
+  opacity: 0.25;
+}
+
+/* A stroke, shape or frame being drawn: not yet an object. */
+.wb-editor__drawing {
+  pointer-events: none;
 }
 
 .wb-editor__board--panning,

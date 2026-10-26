@@ -438,7 +438,9 @@
       "zoom": "ズーム {{percent}}%",
       "placed": {
         "note": "メモを追加しました",
-        "text": "テキストを追加しました"
+        "text": "テキストを追加しました",
+        "shape": "{{shape}}を追加しました",
+        "frame": "フレームを追加しました"
       },
       "styled": "{{control}}: {{value}}",
       "toFront": "最前面へ移動しました",
@@ -453,7 +455,10 @@
       "copied_other": "{{count}} 個のオブジェクトをコピーしました",
       "cut_other": "{{count}} 個のオブジェクトを切り取りました",
       "pasted_other": "{{count}} 個のオブジェクトを貼り付けました",
-      "picturesLeftOut": "別のプロジェクトの画像は含めませんでした。"
+      "picturesLeftOut": "別のプロジェクトの画像は含めませんでした。",
+      "drawn": "描画を追加しました",
+      "erased_other": "描画を {{count}} 個消しました",
+      "shapeChosen": "図形: {{shape}}"
     },
     "textBox": {
       "note": "メモのテキスト",
@@ -466,7 +471,10 @@
       "bar": "スタイル",
       "colour": "色",
       "textSize": "文字サイズ",
-      "align": "配置"
+      "align": "配置",
+      "shape": "図形",
+      "fill": "塗りつぶし",
+      "stroke": "線の太さ"
     },
     "colours": {
       "black": "黒",
@@ -490,6 +498,16 @@
       "start": "先頭",
       "middle": "中央",
       "end": "末尾"
+    },
+    "fills": {
+      "none": "なし",
+      "light": "淡色",
+      "solid": "単色"
+    },
+    "strokes": {
+      "thin": "細い",
+      "medium": "普通",
+      "thick": "太い"
     },
     "arrange": {
       "menu": "整列",

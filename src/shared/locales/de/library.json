@@ -449,7 +449,9 @@
       "zoom": "Zoom {{percent}} %",
       "placed": {
         "note": "Notiz hinzugefügt",
-        "text": "Text hinzugefügt"
+        "text": "Text hinzugefügt",
+        "shape": "{{shape}} hinzugefügt",
+        "frame": "Rahmen hinzugefügt"
       },
       "styled": "{{control}}: {{value}}",
       "toFront": "In den Vordergrund gebracht",
@@ -469,7 +471,11 @@
       "cut_other": "{{count}} Objekte ausgeschnitten",
       "pasted_one": "{{count}} Objekt eingefügt",
       "pasted_other": "{{count}} Objekte eingefügt",
-      "picturesLeftOut": "Bilder aus einem anderen Projekt wurden weggelassen."
+      "picturesLeftOut": "Bilder aus einem anderen Projekt wurden weggelassen.",
+      "drawn": "Zeichnung hinzugefügt",
+      "erased_one": "{{count}} Zeichnung radiert",
+      "erased_other": "{{count}} Zeichnungen radiert",
+      "shapeChosen": "Form: {{shape}}"
     },
     "textBox": {
       "note": "Notiztext",
@@ -482,7 +488,10 @@
       "bar": "Stil",
       "colour": "Farbe",
       "textSize": "Textgröße",
-      "align": "Ausrichtung"
+      "align": "Ausrichtung",
+      "shape": "Form",
+      "fill": "Füllung",
+      "stroke": "Linienstärke"
     },
     "colours": {
       "black": "Schwarz",
@@ -506,6 +515,16 @@
       "start": "Anfang",
       "middle": "Mitte",
       "end": "Ende"
+    },
+    "fills": {
+      "none": "Keine",
+      "light": "Hell",
+      "solid": "Voll"
+    },
+    "strokes": {
+      "thin": "Dünn",
+      "medium": "Mittel",
+      "thick": "Dick"
     },
     "arrange": {
       "menu": "Anordnen",

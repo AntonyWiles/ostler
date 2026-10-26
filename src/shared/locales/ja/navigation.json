@@ -268,7 +268,13 @@
     "bring-forward": "前面へ移動",
     "send-backward": "背面へ移動",
     "bring-to-front": "最前面へ移動",
-    "send-to-back": "最背面へ移動"
+    "send-to-back": "最背面へ移動",
+    "pen": "ペン",
+    "marker": "マーカー",
+    "eraser": "消しゴム: 描画を消す",
+    "shape": "図形 (もう一度押すと次の図形)",
+    "frame": "フレーム",
+    "draw-square": "正方形または円を描く"
   },
   "shortcuts": {
     "palette": "コマンドパレットと検索",

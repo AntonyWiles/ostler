@@ -268,7 +268,13 @@
     "bring-forward": "Trazer uma camada para a frente",
     "send-backward": "Enviar uma camada para trás",
     "bring-to-front": "Trazer para a frente",
-    "send-to-back": "Enviar para trás"
+    "send-to-back": "Enviar para trás",
+    "pen": "Caneta",
+    "marker": "Marcador",
+    "eraser": "Borracha: apagar desenhos",
+    "shape": "Forma; pressione de novo para a próxima forma",
+    "frame": "Quadro",
+    "draw-square": "Desenhar um quadrado ou um círculo"
   },
   "shortcuts": {
     "palette": "Paleta de comandos e pesquisa",

@@ -438,7 +438,9 @@
       "zoom": "缩放 {{percent}}%",
       "placed": {
         "note": "已添加便签",
-        "text": "已添加文字"
+        "text": "已添加文字",
+        "shape": "已添加{{shape}}",
+        "frame": "已添加框架"
       },
       "styled": "{{control}}：{{value}}",
       "toFront": "已置于顶层",
@@ -453,7 +455,10 @@
       "copied_other": "已复制 {{count}} 个对象",
       "cut_other": "已剪切 {{count}} 个对象",
       "pasted_other": "已粘贴 {{count}} 个对象",
-      "picturesLeftOut": "未包含来自其他项目的图片。"
+      "picturesLeftOut": "未包含来自其他项目的图片。",
+      "drawn": "已添加绘图",
+      "erased_other": "已擦除 {{count}} 个绘图",
+      "shapeChosen": "形状：{{shape}}"
     },
     "textBox": {
       "note": "便签文字",
@@ -466,7 +471,10 @@
       "bar": "样式",
       "colour": "颜色",
       "textSize": "文字大小",
-      "align": "对齐"
+      "align": "对齐",
+      "shape": "形状",
+      "fill": "填充",
+      "stroke": "线条粗细"
     },
     "colours": {
       "black": "黑色",
@@ -490,6 +498,16 @@
       "start": "开头",
       "middle": "居中",
       "end": "末尾"
+    },
+    "fills": {
+      "none": "无",
+      "light": "浅色",
+      "solid": "实色"
+    },
+    "strokes": {
+      "thin": "细",
+      "medium": "中",
+      "thick": "粗"
     },
     "arrange": {
       "menu": "排列",

@@ -268,7 +268,13 @@
     "bring-forward": "Eine Ebene nach vorne",
     "send-backward": "Eine Ebene nach hinten",
     "bring-to-front": "In den Vordergrund",
-    "send-to-back": "In den Hintergrund"
+    "send-to-back": "In den Hintergrund",
+    "pen": "Stift",
+    "marker": "Marker",
+    "eraser": "Radierer: Zeichnungen wegradieren",
+    "shape": "Form; erneut drücken für die nächste Form",
+    "frame": "Rahmen",
+    "draw-square": "Ein Quadrat oder einen Kreis zeichnen"
   },
   "shortcuts": {
     "palette": "Befehlspalette und Suche",

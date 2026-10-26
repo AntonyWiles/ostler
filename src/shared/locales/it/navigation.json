@@ -268,7 +268,13 @@
     "bring-forward": "Porta avanti",
     "send-backward": "Porta indietro",
     "bring-to-front": "Porta in primo piano",
-    "send-to-back": "Porta in secondo piano"
+    "send-to-back": "Porta in secondo piano",
+    "pen": "Penna",
+    "marker": "Evidenziatore",
+    "eraser": "Gomma: cancella i disegni",
+    "shape": "Forma; premi di nuovo per la forma successiva",
+    "frame": "Cornice",
+    "draw-square": "Disegna un quadrato o un cerchio"
   },
   "shortcuts": {
     "palette": "Riquadro dei comandi e ricerca",

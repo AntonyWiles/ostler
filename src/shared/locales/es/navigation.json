@@ -268,7 +268,13 @@
     "bring-forward": "Traer hacia delante",
     "send-backward": "Enviar hacia atrás",
     "bring-to-front": "Traer al frente",
-    "send-to-back": "Enviar al fondo"
+    "send-to-back": "Enviar al fondo",
+    "pen": "Bolígrafo",
+    "marker": "Rotulador",
+    "eraser": "Borrador: borrar dibujos",
+    "shape": "Forma; pulsa otra vez para la forma siguiente",
+    "frame": "Marco",
+    "draw-square": "Dibujar un cuadrado o un círculo"
   },
   "shortcuts": {
     "palette": "Paleta de comandos y búsqueda",

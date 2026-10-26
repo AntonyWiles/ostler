@@ -450,7 +450,9 @@
       "zoom": "Zoom {{percent}}%",
       "placed": {
         "note": "Note added",
-        "text": "Text added"
+        "text": "Text added",
+        "shape": "{{shape}} added",
+        "frame": "Frame added"
       },
       "styled": "{{control}}: {{value}}",
       "toFront": "Brought to front",
@@ -470,7 +472,11 @@
       "cut_other": "Cut {{count}} objects",
       "pasted_one": "Pasted {{count}} object",
       "pasted_other": "Pasted {{count}} objects",
-      "picturesLeftOut": "Pictures from another project were left out."
+      "picturesLeftOut": "Pictures from another project were left out.",
+      "drawn": "Drawing added",
+      "erased_one": "{{count}} drawing erased",
+      "erased_other": "{{count}} drawings erased",
+      "shapeChosen": "Shape: {{shape}}"
     },
     "textBox": {
       "note": "Note text",
@@ -483,7 +489,10 @@
       "bar": "Style",
       "colour": "Colour",
       "textSize": "Text size",
-      "align": "Alignment"
+      "align": "Alignment",
+      "shape": "Shape",
+      "fill": "Fill",
+      "stroke": "Line width"
     },
     "colours": {
       "black": "Black",
@@ -507,6 +516,16 @@
       "start": "Start",
       "middle": "Middle",
       "end": "End"
+    },
+    "fills": {
+      "none": "None",
+      "light": "Light",
+      "solid": "Solid"
+    },
+    "strokes": {
+      "thin": "Thin",
+      "medium": "Medium",
+      "thick": "Thick"
     },
     "arrange": {
       "menu": "Arrange",

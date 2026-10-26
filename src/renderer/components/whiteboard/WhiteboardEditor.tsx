@@ -32,6 +32,7 @@ import {
   expandToGroups,
   fitRect,
   hitTest,
+  MIN_OBJECT_SIZE,
   moveObjects,
   nextZ,
   nextZoomStep,
@@ -39,6 +40,7 @@ import {
   objectRect,
   objectsInRect,
   rectCentre,
+  rectContains,
   rectsIntersect,
   resizeBy,
   resizeObject,
@@ -64,11 +66,18 @@ import {
 import {
   WHITEBOARD_DEFAULT_SIZES,
   WHITEBOARD_LIMITS,
+  WHITEBOARD_SHAPES,
   defaultObject,
-  type WhiteboardObjectInput
+  type PenObject,
+  type ShapeObject,
+  type WhiteboardColour,
+  type WhiteboardObjectInput,
+  type WhiteboardShape,
+  type WhiteboardStroke
 } from '@shared/whiteboard/model'
 import { readingOrder } from '@shared/whiteboard/outline'
 import { classifyPastedText, copiedObjectsText } from '@shared/whiteboard/paste-rules'
+import { ERASER_RADIUS, eraseHits, penFromPoints } from '@shared/whiteboard/strokes'
 import {
   Button,
   IconButton,
@@ -80,8 +89,13 @@ import {
 } from '../../ui'
 import {
   ChevronDown,
+  Eraser,
+  Frame,
   Hand,
+  Highlighter,
   MousePointer2,
+  Pen,
+  RectangleHorizontal,
   Redo2,
   Scan,
   StickyNote,
@@ -94,8 +108,9 @@ import {
 import { isTypingTarget } from '../../utils/dom'
 import { canvasMeasure } from './measure'
 import { objectName } from './object-names'
+import { FramePart, PenPart, ShapePart } from './scene-parts'
 import { SelectionOverlay } from './SelectionOverlay'
-import { fitTextHeight, type StyleControl } from './style-controls'
+import { SHAPE_ICONS, fitTextHeight, type StyleControl } from './style-controls'
 import { StyleBar } from './StyleBar'
 import { TextEditor, isTextEditable } from './TextEditor'
 import { useViewport } from './useViewport'
@@ -128,7 +143,8 @@ export interface WhiteboardEditorProps {
   projectId?: string | null
 }
 
-export type WhiteboardToolId = 'select' | 'hand' | 'note' | 'text'
+export type WhiteboardToolId =
+  'select' | 'hand' | 'note' | 'text' | 'shape' | 'frame' | 'pen' | 'marker' | 'eraser'
 
 interface ToolDefinition {
   id: WhiteboardToolId & WhiteboardShortcutId
@@ -142,13 +158,39 @@ const TOOLS: readonly ToolDefinition[] = [
   { id: 'select', icon: MousePointer2, edits: false },
   { id: 'hand', icon: Hand, edits: false },
   { id: 'note', icon: StickyNote, edits: true },
-  { id: 'text', icon: Type, edits: true }
+  { id: 'text', icon: Type, edits: true },
+  { id: 'shape', icon: RectangleHorizontal, edits: true },
+  { id: 'frame', icon: Frame, edits: true },
+  { id: 'pen', icon: Pen, edits: true },
+  { id: 'marker', icon: Highlighter, edits: true },
+  { id: 'eraser', icon: Eraser, edits: true }
 ]
 
 /** The tools that place an object with a click or Enter, and the kind each places. */
 type PlacingTool = 'note' | 'text'
 const isPlacingTool = (tool: WhiteboardToolId): tool is PlacingTool =>
   tool === 'note' || tool === 'text'
+
+/** The tools that place with a click or Enter, or draw the object's box with a drag (prompt 09). */
+type BoxTool = 'shape' | 'frame'
+const isBoxTool = (tool: WhiteboardToolId): tool is BoxTool => tool === 'shape' || tool === 'frame'
+
+/** The tools that draw freehand strokes. */
+type InkTool = 'pen' | 'marker'
+const isInkTool = (tool: WhiteboardToolId): tool is InkTool => tool === 'pen' || tool === 'marker'
+
+/** The colour and stroke the next pen or marker stroke draws with. */
+interface Ink {
+  colour: WhiteboardColour
+  stroke: WhiteboardStroke
+}
+const DEFAULT_INKS: Record<InkTool, Ink> = {
+  pen: { colour: 'black', stroke: 'medium' },
+  marker: { colour: 'yellow', stroke: 'thick' }
+}
+
+/** A press that moves less than this many screen pixels is a click, not a drag. */
+const CLICK_SLOP = 4
 
 /** Duplicates and pasted copies land this far right and down of what they copy. */
 const COPY_OFFSET = 20
@@ -219,6 +261,9 @@ type Drag =
   | { kind: 'box'; start: Point; additive: boolean }
   | { kind: 'move'; start: Point; anchor: Point; ids: ReadonlySet<string> }
   | { kind: 'resize'; id: string; handle: ResizeHandle; start: Rect }
+  | { kind: 'ink'; tool: InkTool; points: Point[] }
+  | { kind: 'erase'; last: Point; hits: Set<string> }
+  | { kind: 'draw-box'; tool: BoxTool; start: Point; startClient: Point }
 
 interface Modifiers {
   altKey: boolean
@@ -229,16 +274,65 @@ function sameSet(a: ReadonlySet<string>, b: ReadonlySet<string>): boolean {
   return a.size === b.size && [...a].every((id) => b.has(id))
 }
 
+const area = (rect: Rect) => rect.width * rect.height
+const centreBox = (object: WhiteboardObjectInput): Rect => ({
+  ...rectCentre(objectRect(object)),
+  width: 0,
+  height: 0
+})
+
+/**
+ * `ids` plus what every moving frame holds (prompt 09): each object whose
+ * centre lies inside a moving frame and not inside a smaller frame that stays
+ * put. A frame inside a moving frame moves too, and so does what it holds. A
+ * mind map moves only when its central idea is inside.
+ */
+function withFrameContents(
+  objects: readonly WhiteboardObjectInput[],
+  ids: ReadonlySet<string>
+): Set<string> {
+  const moving = new Set(ids)
+  const frames = objects.filter((object) => object.kind === 'frame')
+  let grew = frames.some((frame) => moving.has(frame.id))
+  while (grew) {
+    grew = false
+    for (const frame of frames) {
+      if (!moving.has(frame.id)) continue
+      const rect = objectRect(frame)
+      for (const object of objects) {
+        if (moving.has(object.id)) continue
+        const centre = centreBox(object)
+        if (!rectContains(rect, centre)) continue
+        if (isMindmap(object) && mindMapRoot(objects, object.id)?.id !== object.id) continue
+        const held = frames.some(
+          (other) =>
+            other.id !== object.id &&
+            other.id !== frame.id &&
+            !moving.has(other.id) &&
+            area(objectRect(other)) < area(rect) &&
+            rectContains(objectRect(other), centre)
+        )
+        if (held) continue
+        moving.add(object.id)
+        grew = true
+      }
+    }
+  }
+  return moving
+}
+
 /**
  * Copies of the selection moved by dx, dy. D18: a mind map's central idea
  * moves its whole map; any other mind-map node stays where its map puts it.
+ * A frame takes what it holds with it (`withFrameContents`).
  */
 function moveSelection(
   objects: readonly WhiteboardObjectInput[],
-  ids: ReadonlySet<string>,
+  selection: ReadonlySet<string>,
   dx: number,
   dy: number
 ): WhiteboardObjectInput[] {
+  const ids = withFrameContents(objects, selection)
   const plain = new Set<string>()
   const roots: string[] = []
   for (const object of objects) {
@@ -301,6 +395,30 @@ function copiesOf(
   return moved.map((object) => refreshed.get(object.id) ?? object)
 }
 
+/** A pen object for a stroke under way (or the pen tool's settings): never on the board. */
+function inkPreview(points: readonly Point[], ink: Ink, marker: boolean): PenObject {
+  return {
+    id: 'drawing',
+    kind: 'pen',
+    x: 0,
+    y: 0,
+    width: 0,
+    height: 0,
+    z: 0,
+    colour: ink.colour,
+    text: '',
+    link: null,
+    groupId: null,
+    data: { points: points.flatMap((point) => [point.x, point.y]), stroke: ink.stroke, marker }
+  }
+}
+
+/** The Shape tool's settings, as a shape the style bar can read. */
+function toolShape(shape: WhiteboardShape): ShapeObject {
+  const object = defaultObject('shape', { id: 'shape-tool', x: 0, y: 0, z: 0 }) as ShapeObject
+  return { ...object, data: { ...object.data, shape } }
+}
+
 /**
  * The whiteboard editor (plan `docs/plans/whiteboards/`, prompt 05): a board
  * that pans, zooms, selects, moves, resizes, deletes, undoes and redoes, by
@@ -348,6 +466,24 @@ export function WhiteboardEditor({
   /** The object whose words are in the text box, if any; the ref is read by handlers. */
   const [editingId, setEditingId] = useState<string | null>(null)
   const editRef = useRef<EditSession | null>(null)
+  /** What the pen and the marker draw with next; kept for the session. */
+  const [inks, setInks] = useState<Record<InkTool, Ink>>(DEFAULT_INKS)
+  /** The shape the Shape tool places next. */
+  const [shapeKind, setShapeKind] = useState<WhiteboardShape>('rectangle')
+  /** The stroke being drawn, in board units; nothing is committed until release. */
+  const [inkPoints, setInkPoints] = useState<readonly Point[] | null>(null)
+  /** Strokes the eraser has touched in this drag: faded until release deletes them. */
+  const [erasing, setErasing] = useState<ReadonlySet<string>>(() => new Set())
+  /** The shape or frame whose box is being dragged out. */
+  const [draft, setDraft] = useState<WhiteboardObjectInput | null>(null)
+  /** The animation frame that draws the stroke under way next, if one is due. */
+  const inkFrame = useRef<number | null>(null)
+  useEffect(
+    () => () => {
+      if (inkFrame.current !== null) cancelAnimationFrame(inkFrame.current)
+    },
+    []
+  )
 
   // A new version is a new board: nothing selected, no drag, no text box.
   useEffect(() => {
@@ -355,6 +491,9 @@ export function WhiteboardEditor({
     setSelection(selectionRef.current)
     setPreview(null)
     setBox(null)
+    setInkPoints(null)
+    setErasing(new Set())
+    setDraft(null)
     dragRef.current = null
     editRef.current = null
     setEditingId(null)
@@ -513,6 +652,135 @@ export function WhiteboardEditor({
     const centre = rectCentre(view.viewBox)
     const size = WHITEBOARD_DEFAULT_SIZES[kind]
     place(kind, snapPoint({ x: centre.x - size.width / 2, y: centre.y - size.height / 2 }))
+  }
+
+  // --- Shapes, frames, pen, marker and eraser (prompt 09) ------------------
+
+  /** A new shape (the current one) or frame of the D29 size, its top-left at `at`. */
+  const newBoxObject = (kind: BoxTool, at: Point): WhiteboardObjectInput => {
+    const object = defaultObject(kind, { id: newId(), x: at.x, y: at.y, z: nextZ(list) })
+    return object.kind === 'shape'
+      ? { ...object, data: { ...object.data, shape: shapeKind } }
+      : object
+  }
+
+  /** Puts a new shape or frame on the board; the tool goes back to Select with it selected. */
+  const placeBox = (object: WhiteboardObjectInput) => {
+    history.commit([object])
+    select(new Set([object.id]), { announce: false })
+    setTool('select')
+    announce(
+      object.kind === 'shape'
+        ? t('library:whiteboard.announce.placed.shape', {
+            shape: t(`library:whiteboard.shapes.${object.data.shape}`)
+          })
+        : t('library:whiteboard.announce.placed.frame')
+    )
+    setFocusId(object.id)
+  }
+
+  /** The keyboard path (D14): a shape or frame in the middle of the view, snapped. */
+  const placeBoxInView = (kind: BoxTool) => {
+    const centre = rectCentre(view.viewBox)
+    const size = WHITEBOARD_DEFAULT_SIZES[kind]
+    placeBox(
+      newBoxObject(kind, snapPoint({ x: centre.x - size.width / 2, y: centre.y - size.height / 2 }))
+    )
+  }
+
+  /**
+   * The box a shape or frame drag draws: corners on the grid unless Alt is
+   * held, a square (or circle) with Shift, never smaller than MIN_OBJECT_SIZE.
+   */
+  const draggedBox = (start: Point, point: Point, keys: Modifiers): Rect => {
+    const from = keys.altKey ? start : snapPoint(start)
+    let to = keys.altKey ? point : snapPoint(point)
+    if (keys.shiftKey) {
+      const side = Math.max(Math.abs(to.x - from.x), Math.abs(to.y - from.y))
+      to = {
+        x: from.x + (to.x < from.x ? -side : side),
+        y: from.y + (to.y < from.y ? -side : side)
+      }
+    }
+    const rect = normaliseRect(from, to)
+    return {
+      ...rect,
+      width: Math.max(rect.width, MIN_OBJECT_SIZE),
+      height: Math.max(rect.height, MIN_OBJECT_SIZE)
+    }
+  }
+
+  /** The shape or frame a box drag makes at `point`, or null while it is still a click. */
+  const draftAt = (
+    drag: Extract<Drag, { kind: 'draw-box' }>,
+    client: Point,
+    point: Point,
+    keys: Modifiers
+  ): WhiteboardObjectInput | null => {
+    const moved = Math.hypot(client.x - drag.startClient.x, client.y - drag.startClient.y)
+    if (moved < CLICK_SLOP) return null
+    const rect = draggedBox(drag.start, point, keys)
+    return { ...newBoxObject(drag.tool, rect), ...rect }
+  }
+
+  /** The Shape tool's next shape (S again, or the tool's button again). */
+  const nextShape = () => {
+    const next =
+      WHITEBOARD_SHAPES[(WHITEBOARD_SHAPES.indexOf(shapeKind) + 1) % WHITEBOARD_SHAPES.length]
+    setShapeKind(next)
+    announce(
+      t('library:whiteboard.announce.shapeChosen', {
+        shape: t(`library:whiteboard.shapes.${next}`)
+      })
+    )
+  }
+
+  /** Picks a tool; picking the Shape tool while it is chosen moves on to the next shape. */
+  const chooseTool = (id: WhiteboardToolId) => {
+    if (id === 'shape' && tool === 'shape') nextShape()
+    else setTool(id)
+  }
+
+  /** The eraser reaches this far round its path: the same on screen at any zoom. */
+  const eraserRadius = () => ERASER_RADIUS / viewport.zoom
+
+  /** Release of a pen or marker stroke: the one commit that makes it. */
+  const finishInk = (drag: Extract<Drag, { kind: 'ink' }>) => {
+    const ink = inks[drag.tool]
+    const pen = penFromPoints(drag.points, {
+      id: newId(),
+      z: nextZ(list),
+      colour: ink.colour,
+      stroke: ink.stroke,
+      marker: drag.tool === 'marker'
+    })
+    history.commit([pen])
+    announce(t('library:whiteboard.announce.drawn'))
+  }
+
+  /** Release of the eraser: every touched stroke goes in one commit. */
+  const finishErase = (hits: ReadonlySet<string>) => {
+    if (hits.size === 0) return
+    history.commit(detachMissing(list, hits), [...hits])
+    const left = new Set([...selectionRef.current].filter((id) => !hits.has(id)))
+    select(left, { announce: false })
+    announce(t('library:whiteboard.announce.erased', { count: hits.size }))
+  }
+
+  /** The style bar's settings for what a drawing tool makes next. */
+  const pickToolStyle = (control: StyleControl, value: string) => {
+    if (isInkTool(tool)) {
+      const key = control.id === 'colour' ? 'colour' : 'stroke'
+      setInks((current) => ({ ...current, [tool]: { ...current[tool], [key]: value } }))
+    } else if (control.id === 'shape') {
+      setShapeKind(value as WhiteboardShape)
+    }
+    announce(
+      t('library:whiteboard.announce.styled', {
+        control: t(control.labelKey),
+        value: t(control.optionLabelKey(value))
+      })
+    )
   }
 
   /** One editing session is one undo step: its first change commits, the rest amend. */
@@ -760,6 +1028,28 @@ export function WhiteboardEditor({
       place(tool, event.altKey ? point : snapPoint(point))
       return
     }
+    if (isInkTool(tool) && !readOnly) {
+      event.preventDefault()
+      capture()
+      dragRef.current = { kind: 'ink', tool, points: [point] }
+      setInkPoints([point])
+      return
+    }
+    if (tool === 'eraser' && !readOnly) {
+      event.preventDefault()
+      capture()
+      // A click rubs out what is under it; a drag, everything its path crosses.
+      const hits = new Set(eraseHits(list, [point], eraserRadius()))
+      dragRef.current = { kind: 'erase', last: point, hits }
+      setErasing(hits)
+      return
+    }
+    if (isBoxTool(tool) && !readOnly) {
+      event.preventDefault()
+      capture()
+      dragRef.current = { kind: 'draw-box', tool, start: point, startClient: clientPoint(event) }
+      return
+    }
     const handle =
       event.target instanceof Element
         ? event.target.closest('[data-handle]')?.getAttribute('data-handle')
@@ -809,7 +1099,40 @@ export function WhiteboardEditor({
       drag.last = now
       return
     }
+    if (drag.kind === 'ink') {
+      // Every point the pointer passed through since the last event, for a smooth line.
+      const native = event.nativeEvent as PointerEvent
+      const coalesced =
+        typeof native.getCoalescedEvents === 'function' ? native.getCoalescedEvents() : []
+      for (const passed of coalesced.length > 0 ? coalesced : [native]) {
+        drag.points.push(view.toBoard(clientPoint(passed)))
+      }
+      // The live line is drawn at most once a frame, however fast the events come.
+      if (inkFrame.current === null) {
+        inkFrame.current = requestAnimationFrame(() => {
+          inkFrame.current = null
+          if (dragRef.current === drag) setInkPoints([...drag.points])
+        })
+      }
+      return
+    }
     const point = view.toBoard(clientPoint(event))
+    if (drag.kind === 'erase') {
+      const fresh = eraseHits(
+        list.filter((object) => !drag.hits.has(object.id)),
+        [drag.last, point],
+        eraserRadius()
+      )
+      drag.last = point
+      if (fresh.length === 0) return
+      for (const id of fresh) drag.hits.add(id)
+      setErasing(new Set(drag.hits))
+      return
+    }
+    if (drag.kind === 'draw-box') {
+      setDraft(draftAt(drag, clientPoint(event), point, event))
+      return
+    }
     if (drag.kind === 'box') {
       setBox(normaliseRect(drag.start, point))
       return
@@ -824,8 +1147,27 @@ export function WhiteboardEditor({
     setPreview(null)
     setBox(null)
     setPanning(false)
+    setInkPoints(null)
+    setErasing(new Set())
+    setDraft(null)
     if (!drag || cancelled || drag.kind === 'pan') return
     const point = view.toBoard(clientPoint(event))
+    if (drag.kind === 'ink') {
+      const last = drag.points[drag.points.length - 1]
+      if (last.x !== point.x || last.y !== point.y) drag.points.push(point)
+      finishInk(drag)
+      return
+    }
+    if (drag.kind === 'erase') {
+      for (const id of eraseHits(list, [drag.last, point], eraserRadius())) drag.hits.add(id)
+      finishErase(drag.hits)
+      return
+    }
+    if (drag.kind === 'draw-box') {
+      const drawn = draftAt(drag, clientPoint(event), point, event)
+      placeBox(drawn ?? newBoxObject(drag.tool, event.altKey ? point : snapPoint(point)))
+      return
+    }
     if (drag.kind === 'box') {
       const inside = objectsInRect(list, normaliseRect(drag.start, point)).map(
         (object) => object.id
@@ -848,7 +1190,9 @@ export function WhiteboardEditor({
 
   /** A double-click on an object with words opens them for editing. */
   const onDoubleClick = (event: ReactMouseEvent<HTMLDivElement>) => {
-    if (readOnly || editRef.current) return
+    if (readOnly || editRef.current || isInkTool(tool) || tool === 'eraser' || isBoxTool(tool)) {
+      return
+    }
     const point = view.toBoard(clientPoint(event))
     const hit = hitTest(list, point, HIT_TOLERANCE / viewport.zoom, whiteboardPreciseHit(present))
     if (!hit || !isTextEditable(hit)) return
@@ -956,6 +1300,11 @@ export function WhiteboardEditor({
         placeInView(tool)
         return
       }
+      if (isBoxTool(tool)) {
+        handled()
+        placeBoxInView(tool)
+        return
+      }
       const id = target?.closest('[data-object-id]')?.getAttribute('data-object-id')
       const object = id ? present.get(id) : undefined
       if (object && isTextEditable(object)) {
@@ -976,7 +1325,7 @@ export function WhiteboardEditor({
       const picked = toolForKey(event.key, tools)
       if (picked) {
         handled()
-        setTool(picked)
+        chooseTool(picked)
         return
       }
     }
@@ -993,7 +1342,7 @@ export function WhiteboardEditor({
       deleteSelected()
       return
     }
-    if (event.key === 'Escape' && onBoard && isPlacingTool(tool)) {
+    if (event.key === 'Escape' && onBoard && tool !== 'select' && tool !== 'hand') {
       handled()
       setTool('select')
       return
@@ -1038,7 +1387,7 @@ export function WhiteboardEditor({
     'aria-label': objectName(object, present, links),
     'aria-pressed': selected.has(object.id),
     tabIndex: object.id === tabStop ? 0 : -1,
-    className: 'wb-object',
+    className: erasing.has(object.id) ? 'wb-object wb-object--erasing' : 'wb-object',
     onFocus: () => {
       if (!selectionRef.current.has(object.id)) {
         select(expandToGroups(list, [object.id]), { announce: false })
@@ -1056,6 +1405,28 @@ export function WhiteboardEditor({
   const percent = Math.round(viewport.zoom * 100)
   const activeTool = spaceHeld || panning ? 'hand' : tool
   const editingObject = editingId === null ? null : (present.get(editingId) ?? null)
+
+  /** The stroke, shape or frame being drawn, not yet on the board; hidden from assistive technology. */
+  const inkTool: InkTool = isInkTool(tool) ? tool : 'pen'
+  const drawingPreview =
+    inkPoints || draft ? (
+      <g className="wb-editor__drawing" aria-hidden="true">
+        {inkPoints && (
+          <PenPart object={inkPreview(inkPoints, inks[inkTool], inkTool === 'marker')} />
+        )}
+        {draft?.kind === 'shape' && <ShapePart object={draft} measure={measure} />}
+        {draft?.kind === 'frame' && <FramePart object={draft} measure={measure} />}
+      </g>
+    ) : null
+
+  /** While a drawing tool is chosen, the style bar sets what it makes next. */
+  const toolStyle: { object: WhiteboardObjectInput; only: readonly string[] } | null = readOnly
+    ? null
+    : isInkTool(tool)
+      ? { object: inkPreview([], inks[tool], tool === 'marker'), only: ['colour', 'stroke'] }
+      : tool === 'shape'
+        ? { object: toolShape(shapeKind), only: ['shape'] }
+        : null
 
   /** The Arrange menu, built when it opens. */
   const arrangeEntries = (): MenuEntry[] => {
@@ -1175,11 +1546,11 @@ export function WhiteboardEditor({
         {tools.map((entry) => (
           <IconButton
             key={entry.id}
-            icon={entry.icon}
+            icon={entry.id === 'shape' ? SHAPE_ICONS[shapeKind] : entry.icon}
             label={label(entry.id)}
             shortcut={keysOf(entry.id)}
             pressed={tool === entry.id}
-            onClick={() => setTool(entry.id)}
+            onClick={() => chooseTool(entry.id)}
           />
         ))}
       </div>
@@ -1224,12 +1595,15 @@ export function WhiteboardEditor({
             grid={viewport.zoom >= GRID_MIN_ZOOM}
             interactive
             overlay={
-              <SelectionOverlay
-                selected={selectedRects}
-                box={box}
-                handlesFor={handlesFor}
-                zoom={viewport.zoom}
-              />
+              <>
+                {drawingPreview}
+                <SelectionOverlay
+                  selected={selectedRects}
+                  box={box}
+                  handlesFor={handlesFor}
+                  zoom={viewport.zoom}
+                />
+              </>
             }
           />
         </div>
@@ -1241,8 +1615,11 @@ export function WhiteboardEditor({
             onDone={finishEditing}
           />
         )}
-        {!readOnly && selectedObjects.length > 0 && (
-          <StyleBar objects={selectedObjects} onPick={pickStyle} />
+        {toolStyle ? (
+          <StyleBar objects={[toolStyle.object]} only={toolStyle.only} onPick={pickToolStyle} />
+        ) : (
+          !readOnly &&
+          selectedObjects.length > 0 && <StyleBar objects={selectedObjects} onPick={pickStyle} />
         )}
         <span ref={afterRef} tabIndex={-1} className="wb-editor__after" data-skip-target="" />
       </div>

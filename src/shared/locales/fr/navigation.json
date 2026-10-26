@@ -268,7 +268,13 @@
     "bring-forward": "Avancer d'un plan",
     "send-backward": "Reculer d'un plan",
     "bring-to-front": "Mettre au premier plan",
-    "send-to-back": "Mettre à l'arrière-plan"
+    "send-to-back": "Mettre à l'arrière-plan",
+    "pen": "Stylo",
+    "marker": "Surligneur",
+    "eraser": "Gomme : effacer des dessins",
+    "shape": "Forme ; appuyez à nouveau pour la forme suivante",
+    "frame": "Cadre",
+    "draw-square": "Dessiner un carré ou un cercle"
   },
   "shortcuts": {
     "palette": "Palette de commandes et recherche",

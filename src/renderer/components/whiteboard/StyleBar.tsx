@@ -8,6 +8,8 @@ export interface StyleBarProps {
   objects: readonly WhiteboardObjectInput[]
   /** Sets one control's value on every selected object (one commit). */
   onPick(control: StyleControl, value: string): void
+  /** Only these controls (by id): a drawing tool's settings for what it makes next. */
+  only?: readonly string[]
 }
 
 /**
@@ -16,8 +18,8 @@ export interface StyleBarProps {
  * `STYLE_CONTROLS`. Swatches are buttons with their colour's name and
  * `aria-pressed`; the rest are segmented controls.
  */
-export function StyleBar({ objects, onPick }: StyleBarProps) {
-  const controls = controlsFor(objects)
+export function StyleBar({ objects, onPick, only }: StyleBarProps) {
+  const controls = controlsFor(objects, only)
   if (controls.length === 0) return null
   return (
     <div className="wb-style-bar" role="toolbar" aria-label={t('library:whiteboard.style.bar')}>
@@ -57,7 +59,8 @@ export function StyleBar({ objects, onPick }: StyleBarProps) {
             value={value ?? ''}
             options={control.options.map((option) => ({
               value: option,
-              label: t(control.optionLabelKey(option))
+              label: t(control.optionLabelKey(option)),
+              icon: control.optionIcon?.(option)
             }))}
             onChange={(option) => onPick(control, option)}
           />

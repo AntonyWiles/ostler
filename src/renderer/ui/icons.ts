@@ -182,6 +182,8 @@ export { ClipboardPaste } from 'lucide-react'
 export { ImageOff } from 'lucide-react'
 // The whiteboard editor's Hand tool, zoom and fit.
 export { Hand, Scan, ZoomIn, ZoomOut } from 'lucide-react'
+// The whiteboard editor's drawing tools and shape picker.
+export { Diamond, Eraser, Frame, Pen, RectangleHorizontal, Squircle, Triangle } from 'lucide-react'
 
 /** The curated project icons (N5.1) not used elsewhere; see project-icon-glyphs.ts. */
 export {

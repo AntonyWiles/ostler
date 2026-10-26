@@ -1,18 +1,39 @@
 import {
+  SHAPE_FILLS,
   TEXT_ALIGNS,
   TEXT_SIZE_UNITS,
   WHITEBOARD_COLOURS,
+  WHITEBOARD_SHAPES,
+  WHITEBOARD_STROKES,
   WHITEBOARD_TEXT_SIZES,
-  type WhiteboardObjectInput
+  type WhiteboardObjectInput,
+  type WhiteboardShape
 } from '@shared/whiteboard/model'
 import { autoTextHeight, type MeasureText } from '@shared/whiteboard/text-layout'
+import {
+  Circle,
+  Diamond,
+  RectangleHorizontal,
+  Squircle,
+  Triangle,
+  type LucideIcon
+} from '../../ui/icons'
+
+/** Each shape's icon: in the shape picker and on the Shape tool's button (prompt 09). */
+export const SHAPE_ICONS: Record<WhiteboardShape, LucideIcon> = {
+  rectangle: RectangleHorizontal,
+  rounded: Squircle,
+  ellipse: Circle,
+  diamond: Diamond,
+  triangle: Triangle
+}
 
 /**
  * The style bar's controls (plan `docs/plans/whiteboards/`, prompt 06). Each
  * entry says which objects it applies to (by what their `data` holds), how to
  * read its value and how to write a new one. The bar shows an entry only when
- * it applies to every selected object. Later prompts add fill, stroke, dashes,
- * arrow heads and route by adding entries here.
+ * it applies to every selected object. Prompt 09 added shape, fill and
+ * stroke; later prompts add dashes, arrow heads and route here.
  */
 export interface StyleControl {
   id: string
@@ -22,6 +43,8 @@ export interface StyleControl {
   labelKey: string
   options: readonly string[]
   optionLabelKey(option: string): string
+  /** An icon shown beside each option's name (the shape picker). */
+  optionIcon?(option: string): LucideIcon
   applies(object: WhiteboardObjectInput): boolean
   read(object: WhiteboardObjectInput): string
   /** A copy with the value set; `measure` re-wraps text whose height follows its words. */
@@ -83,13 +106,56 @@ export const STYLE_CONTROLS: readonly StyleControl[] = [
     read: (object) => String(dataField(object, 'align')),
     write: (object, value) =>
       ({ ...object, data: { ...object.data, align: value } }) as WhiteboardObjectInput
+  },
+  {
+    id: 'shape',
+    view: 'segmented',
+    labelKey: 'library:whiteboard.style.shape',
+    options: WHITEBOARD_SHAPES,
+    optionLabelKey: (option) => `library:whiteboard.shapes.${option}`,
+    optionIcon: (option) => SHAPE_ICONS[option as WhiteboardShape],
+    applies: (object) => object.kind === 'shape',
+    read: (object) => String(dataField(object, 'shape')),
+    write: (object, value) =>
+      ({ ...object, data: { ...object.data, shape: value } }) as WhiteboardObjectInput
+  },
+  {
+    id: 'fill',
+    view: 'segmented',
+    labelKey: 'library:whiteboard.style.fill',
+    options: SHAPE_FILLS,
+    optionLabelKey: (option) => `library:whiteboard.fills.${option}`,
+    applies: (object) => object.kind === 'shape',
+    read: (object) => String(dataField(object, 'fill')),
+    write: (object, value) =>
+      ({ ...object, data: { ...object.data, fill: value } }) as WhiteboardObjectInput
+  },
+  {
+    id: 'stroke',
+    view: 'segmented',
+    labelKey: 'library:whiteboard.style.stroke',
+    options: WHITEBOARD_STROKES,
+    optionLabelKey: (option) => `library:whiteboard.strokes.${option}`,
+    applies: (object) => typeof dataField(object, 'stroke') === 'string',
+    read: (object) => String(dataField(object, 'stroke')),
+    write: (object, value) =>
+      ({ ...object, data: { ...object.data, stroke: value } }) as WhiteboardObjectInput
   }
 ]
 
-/** The controls that apply to every one of `objects` (none for an empty list). */
-export function controlsFor(objects: readonly WhiteboardObjectInput[]): StyleControl[] {
+/**
+ * The controls that apply to every one of `objects` (none for an empty list),
+ * limited to the ids in `only` when it is given.
+ */
+export function controlsFor(
+  objects: readonly WhiteboardObjectInput[],
+  only?: readonly string[]
+): StyleControl[] {
   if (objects.length === 0) return []
-  return STYLE_CONTROLS.filter((control) => objects.every((object) => control.applies(object)))
+  return STYLE_CONTROLS.filter(
+    (control) =>
+      (!only || only.includes(control.id)) && objects.every((object) => control.applies(object))
+  )
 }
 
 /** The value every object shares, or null when they differ. */

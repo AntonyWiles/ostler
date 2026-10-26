@@ -460,7 +460,9 @@
       "zoom": "Zoom {{percent}} %",
       "placed": {
         "note": "Nota añadida",
-        "text": "Texto añadido"
+        "text": "Texto añadido",
+        "shape": "Se añadió: {{shape}}",
+        "frame": "Marco añadido"
       },
       "styled": "{{control}}: {{value}}",
       "toFront": "Traído al frente",
@@ -485,7 +487,12 @@
       "pasted_one": "{{count}} objeto pegado",
       "pasted_many": "{{count}} objetos pegados",
       "pasted_other": "{{count}} objetos pegados",
-      "picturesLeftOut": "Se omitieron las imágenes de otro proyecto."
+      "picturesLeftOut": "Se omitieron las imágenes de otro proyecto.",
+      "drawn": "Dibujo añadido",
+      "erased_one": "{{count}} dibujo borrado",
+      "erased_many": "{{count}} de dibujos borrados",
+      "erased_other": "{{count}} dibujos borrados",
+      "shapeChosen": "Forma: {{shape}}"
     },
     "textBox": {
       "note": "Texto de la nota",
@@ -498,7 +505,10 @@
       "bar": "Estilo",
       "colour": "Color",
       "textSize": "Tamaño del texto",
-      "align": "Alineación"
+      "align": "Alineación",
+      "shape": "Forma",
+      "fill": "Relleno",
+      "stroke": "Grosor de línea"
     },
     "colours": {
       "black": "Negro",
@@ -522,6 +532,16 @@
       "start": "Inicio",
       "middle": "Centro",
       "end": "Final"
+    },
+    "fills": {
+      "none": "Ninguno",
+      "light": "Claro",
+      "solid": "Sólido"
+    },
+    "strokes": {
+      "thin": "Fino",
+      "medium": "Medio",
+      "thick": "Grueso"
     },
     "arrange": {
       "menu": "Organizar",

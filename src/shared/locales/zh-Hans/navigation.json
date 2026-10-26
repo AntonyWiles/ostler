@@ -268,7 +268,13 @@
     "bring-forward": "上移一层",
     "send-backward": "下移一层",
     "bring-to-front": "置于顶层",
-    "send-to-back": "置于底层"
+    "send-to-back": "置于底层",
+    "pen": "钢笔",
+    "marker": "马克笔",
+    "eraser": "橡皮擦：擦除绘图",
+    "shape": "形状；再按一次切换到下一个形状",
+    "frame": "框架",
+    "draw-square": "绘制正方形或圆形"
   },
   "shortcuts": {
     "palette": "命令面板和搜索",
