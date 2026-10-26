@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { LibraryItem } from '@shared/ostler-api'
 import { fitRect, objectRect, unionRect, type Rect } from '@shared/whiteboard/geometry'
-import type { WhiteboardObject } from '@shared/whiteboard/model'
+import type { WhiteboardObject, WhiteboardObjectInput } from '@shared/whiteboard/model'
 import { t } from '@shared/i18n'
 import { Skeleton } from '../../../ui'
 import { WhiteboardScene } from '../../../components/whiteboard/WhiteboardScene'
@@ -10,16 +10,19 @@ import { libraryItemFileUrl } from './libraryUi'
 /** The board area the preview is fitted to, in screen pixels; CSS gives the preview its height. */
 const PREVIEW_SIZE = { width: 480, height: 240 }
 
-/** The board area that shows every object, fitted to the preview's shape. */
-export function previewViewBox(objects: readonly WhiteboardObject[]): Rect | null {
+/** The board area that shows every object, fitted to the preview's shape (`size`, screen pixels). */
+export function previewViewBox(
+  objects: readonly WhiteboardObjectInput[],
+  size: { width: number; height: number } = PREVIEW_SIZE
+): Rect | null {
   const bounds = unionRect(objects.map(objectRect))
   if (!bounds) return null
-  const view = fitRect(bounds, PREVIEW_SIZE)
+  const view = fitRect(bounds, size)
   return {
     x: view.x,
     y: view.y,
-    width: PREVIEW_SIZE.width / view.zoom,
-    height: PREVIEW_SIZE.height / view.zoom
+    width: size.width / view.zoom,
+    height: size.height / view.zoom
   }
 }
 

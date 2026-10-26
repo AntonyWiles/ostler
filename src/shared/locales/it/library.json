@@ -708,6 +708,57 @@
     },
     "mindMap": {
       "applyToMap": "Applica a tutta la mappa"
+    },
+    "templates": {
+      "blank": {
+        "name": "Vuota",
+        "description": "Una lavagna vuota per partire da zero."
+      },
+      "brainstorm": {
+        "name": "Brainstorming",
+        "description": "Una mappa mentale attorno al tuo progetto, con tre idee per iniziare.",
+        "mainIdea": "Idea principale",
+        "idea": "Idea {{number}}"
+      },
+      "retrospective": {
+        "name": "Retrospettiva",
+        "description": "Guardate indietro insieme: cosa è andato bene, cosa si può migliorare e cosa provare dopo.",
+        "title": "Retrospettiva",
+        "wentWell": "Cosa è andato bene",
+        "couldBeBetter": "Cosa si può migliorare",
+        "tryNext": "Cosa proveremo dopo"
+      },
+      "kick-off": {
+        "name": "Avvio del progetto",
+        "description": "Concordate l’obiettivo, per chi è, cosa è incluso e cosa no, i rischi e i prossimi passi.",
+        "title": "{{name}}: avvio",
+        "goal": "Obiettivo",
+        "audience": "Per chi è",
+        "inScope": "Cosa è incluso",
+        "outOfScope": "Cosa è escluso",
+        "risks": "Rischi",
+        "nextSteps": "Prossimi passi"
+      },
+      "journey": {
+        "name": "Mappa del percorso",
+        "description": "Segui qualcuno attraverso cinque fasi: cosa fa, pensa e prova in ognuna.",
+        "title": "Mappa del percorso",
+        "discover": "Scoprire",
+        "choose": "Scegliere",
+        "start": "Iniziare",
+        "use": "Usare",
+        "share": "Condividere",
+        "doing": "Fa",
+        "thinking": "Pensa",
+        "feeling": "Prova"
+      }
+    },
+    "newDialog": {
+      "title": "Nuova lavagna",
+      "titleLabel": "Titolo",
+      "templateLegend": "Parti da",
+      "create": "Crea",
+      "cancel": "Annulla"
     }
   }
 }

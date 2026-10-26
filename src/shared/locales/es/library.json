@@ -708,6 +708,57 @@
     },
     "mindMap": {
       "applyToMap": "Aplicar a todo el mapa"
+    },
+    "templates": {
+      "blank": {
+        "name": "En blanco",
+        "description": "Una pizarra vacía para empezar desde cero."
+      },
+      "brainstorm": {
+        "name": "Lluvia de ideas",
+        "description": "Un mapa mental en torno a tu proyecto, con tres ideas para arrancar.",
+        "mainIdea": "Idea principal",
+        "idea": "Idea {{number}}"
+      },
+      "retrospective": {
+        "name": "Retrospectiva",
+        "description": "Mirad atrás juntos: qué fue bien, qué podría mejorar y qué probar a continuación.",
+        "title": "Retrospectiva",
+        "wentWell": "Qué fue bien",
+        "couldBeBetter": "Qué podría mejorar",
+        "tryNext": "Qué probaremos ahora"
+      },
+      "kick-off": {
+        "name": "Arranque del proyecto",
+        "description": "Acordad el objetivo, para quién es, qué entra y qué no, los riesgos y los próximos pasos.",
+        "title": "{{name}}: arranque",
+        "goal": "Objetivo",
+        "audience": "Para quién es",
+        "inScope": "Qué entra",
+        "outOfScope": "Qué no entra",
+        "risks": "Riesgos",
+        "nextSteps": "Próximos pasos"
+      },
+      "journey": {
+        "name": "Mapa de recorrido",
+        "description": "Acompaña a alguien por cinco etapas: qué hace, piensa y siente en cada una.",
+        "title": "Mapa de recorrido",
+        "discover": "Descubrir",
+        "choose": "Elegir",
+        "start": "Empezar",
+        "use": "Usar",
+        "share": "Compartir",
+        "doing": "Hace",
+        "thinking": "Piensa",
+        "feeling": "Siente"
+      }
+    },
+    "newDialog": {
+      "title": "Nueva pizarra",
+      "titleLabel": "Título",
+      "templateLegend": "Empezar con",
+      "create": "Crear",
+      "cancel": "Cancelar"
     }
   }
 }

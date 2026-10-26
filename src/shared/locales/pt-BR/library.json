@@ -708,6 +708,57 @@
     },
     "mindMap": {
       "applyToMap": "Aplicar ao mapa inteiro"
+    },
+    "templates": {
+      "blank": {
+        "name": "Em branco",
+        "description": "Um quadro vazio para começar do zero."
+      },
+      "brainstorm": {
+        "name": "Brainstorming",
+        "description": "Um mapa mental em torno do seu projeto, com três ideias para começar.",
+        "mainIdea": "Ideia principal",
+        "idea": "Ideia {{number}}"
+      },
+      "retrospective": {
+        "name": "Retrospectiva",
+        "description": "Olhem para trás juntos: o que deu certo, o que pode melhorar e o que tentar a seguir.",
+        "title": "Retrospectiva",
+        "wentWell": "O que deu certo",
+        "couldBeBetter": "O que pode melhorar",
+        "tryNext": "O que vamos tentar a seguir"
+      },
+      "kick-off": {
+        "name": "Início do projeto",
+        "description": "Combinem o objetivo, para quem é, o que entra e o que fica de fora, os riscos e os próximos passos.",
+        "title": "{{name}}: início",
+        "goal": "Objetivo",
+        "audience": "Para quem é",
+        "inScope": "O que entra",
+        "outOfScope": "O que fica de fora",
+        "risks": "Riscos",
+        "nextSteps": "Próximos passos"
+      },
+      "journey": {
+        "name": "Mapa da jornada",
+        "description": "Acompanhe alguém por cinco etapas: o que faz, pensa e sente em cada uma.",
+        "title": "Mapa da jornada",
+        "discover": "Descobrir",
+        "choose": "Escolher",
+        "start": "Começar",
+        "use": "Usar",
+        "share": "Compartilhar",
+        "doing": "Faz",
+        "thinking": "Pensa",
+        "feeling": "Sente"
+      }
+    },
+    "newDialog": {
+      "title": "Novo quadro branco",
+      "titleLabel": "Título",
+      "templateLegend": "Começar com",
+      "create": "Criar",
+      "cancel": "Cancelar"
     }
   }
 }

@@ -708,6 +708,57 @@
     },
     "mindMap": {
       "applyToMap": "Appliquer à toute la carte"
+    },
+    "templates": {
+      "blank": {
+        "name": "Vierge",
+        "description": "Un tableau vide pour partir de zéro."
+      },
+      "brainstorm": {
+        "name": "Remue-méninges",
+        "description": "Une carte mentale autour de votre projet, avec trois idées pour démarrer.",
+        "mainIdea": "Idée principale",
+        "idea": "Idée {{number}}"
+      },
+      "retrospective": {
+        "name": "Rétrospective",
+        "description": "Faites le point ensemble : ce qui a bien marché, ce qui pourrait être mieux et ce que vous allez essayer.",
+        "title": "Rétrospective",
+        "wentWell": "Ce qui a bien marché",
+        "couldBeBetter": "Ce qui pourrait être mieux",
+        "tryNext": "Ce que nous allons essayer"
+      },
+      "kick-off": {
+        "name": "Lancement de projet",
+        "description": "Fixez l’objectif, le public, ce qui est inclus ou non, les risques et les prochaines étapes.",
+        "title": "{{name}} : lancement",
+        "goal": "Objectif",
+        "audience": "Pour qui",
+        "inScope": "Ce qui est inclus",
+        "outOfScope": "Ce qui ne l’est pas",
+        "risks": "Risques",
+        "nextSteps": "Prochaines étapes"
+      },
+      "journey": {
+        "name": "Parcours utilisateur",
+        "description": "Suivez quelqu’un à travers cinq étapes : ce qu’il fait, pense et ressent à chacune.",
+        "title": "Parcours utilisateur",
+        "discover": "Découvrir",
+        "choose": "Choisir",
+        "start": "Commencer",
+        "use": "Utiliser",
+        "share": "Partager",
+        "doing": "Ce qu’il fait",
+        "thinking": "Ce qu’il pense",
+        "feeling": "Ce qu’il ressent"
+      }
+    },
+    "newDialog": {
+      "title": "Nouveau tableau blanc",
+      "titleLabel": "Titre",
+      "templateLegend": "Partir de",
+      "create": "Créer",
+      "cancel": "Annuler"
     }
   }
 }

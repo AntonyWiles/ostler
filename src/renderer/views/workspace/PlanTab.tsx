@@ -77,9 +77,9 @@ export function PlanTab({ project, ws, features, suggestTasks }: ProjectViewProp
  * Mounts once loaded, so the page opens on the first open step and then stays where it is put.
  * `?whiteboard=<id>` opens that whiteboard over the whole page (D4); it stays open when the
  * parameter goes (the task drawer's route drops it) until Back to the plan.
- * `?newWhiteboard=1` shows the Whiteboards pane and runs its New whiteboard action once, then
- * replaces the parameter with `?whiteboard=<new id>`: every way of making a whiteboard goes
- * through that one action.
+ * `?newWhiteboard=1` shows the Whiteboards pane with its New whiteboard dialog open; Create
+ * replaces the parameter with `?whiteboard=<new id>` and Cancel removes it: every way of making
+ * a whiteboard goes through that one dialog.
  */
 function PlanPage(props: PlanStepProps) {
   const { progress, project } = props
@@ -108,7 +108,7 @@ function PlanPage(props: PlanStepProps) {
     setOpenBoard(whiteboardId)
     navigate(whiteboardPath(project.id, whiteboardId), options)
   }
-  /** `?newWhiteboard=1` is used up: the new board replaces it, or it goes when making one failed. */
+  /** `?newWhiteboard=1` is used up: the new board replaces it, or it goes on Cancel. */
   const newWhiteboardDone = (whiteboardId: string | null) => {
     if (whiteboardId) {
       openWhiteboard(whiteboardId, { replace: true })
@@ -231,10 +231,11 @@ function PlanPage(props: PlanStepProps) {
         ) : (
           <PlanWhiteboards
             projectId={project.id}
+            projectName={project.name}
             list={whiteboards}
             onOpen={openWhiteboard}
-            createNow={askedNew}
-            onCreatedNow={newWhiteboardDone}
+            askNew={askedNew}
+            onAskNewDone={newWhiteboardDone}
           />
         )}
       </section>

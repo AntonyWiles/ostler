@@ -679,6 +679,57 @@
     },
     "mindMap": {
       "applyToMap": "Auf die ganze Mindmap anwenden"
+    },
+    "templates": {
+      "blank": {
+        "name": "Leer",
+        "description": "Ein leeres Board, um bei null anzufangen."
+      },
+      "brainstorm": {
+        "name": "Brainstorming",
+        "description": "Eine Mindmap rund um Ihr Projekt, mit drei Ideen für den Anfang.",
+        "mainIdea": "Hauptidee",
+        "idea": "Idee {{number}}"
+      },
+      "retrospective": {
+        "name": "Retrospektive",
+        "description": "Gemeinsam zurückblicken: was gut lief, was besser sein könnte und was Sie als Nächstes ausprobieren.",
+        "title": "Retrospektive",
+        "wentWell": "Was gut lief",
+        "couldBeBetter": "Was besser sein könnte",
+        "tryNext": "Was wir als Nächstes ausprobieren"
+      },
+      "kick-off": {
+        "name": "Projekt-Kick-off",
+        "description": "Ziel, Zielgruppe, was dazugehört und was nicht, Risiken und nächste Schritte festlegen.",
+        "title": "{{name}}: Kick-off",
+        "goal": "Ziel",
+        "audience": "Für wen",
+        "inScope": "Was dazugehört",
+        "outOfScope": "Was nicht dazugehört",
+        "risks": "Risiken",
+        "nextSteps": "Nächste Schritte"
+      },
+      "journey": {
+        "name": "Customer Journey",
+        "description": "Begleiten Sie jemanden durch fünf Phasen: was er jeweils tut, denkt und fühlt.",
+        "title": "Customer Journey",
+        "discover": "Entdecken",
+        "choose": "Auswählen",
+        "start": "Loslegen",
+        "use": "Nutzen",
+        "share": "Weiterempfehlen",
+        "doing": "Tun",
+        "thinking": "Denken",
+        "feeling": "Fühlen"
+      }
+    },
+    "newDialog": {
+      "title": "Neues Whiteboard",
+      "titleLabel": "Titel",
+      "templateLegend": "Beginnen mit",
+      "create": "Erstellen",
+      "cancel": "Abbrechen"
     }
   }
 }

@@ -650,6 +650,57 @@
     },
     "mindMap": {
       "applyToMap": "マップ全体に適用"
+    },
+    "templates": {
+      "blank": {
+        "name": "白紙",
+        "description": "何もないボードから始めます。"
+      },
+      "brainstorm": {
+        "name": "ブレインストーミング",
+        "description": "プロジェクトを中心にしたマインドマップ。最初のアイデアが 3 つ入っています。",
+        "mainIdea": "メインのアイデア",
+        "idea": "アイデア {{number}}"
+      },
+      "retrospective": {
+        "name": "振り返り",
+        "description": "よかったこと、改善できること、次に試すことをみんなで振り返ります。",
+        "title": "振り返り",
+        "wentWell": "よかったこと",
+        "couldBeBetter": "改善できること",
+        "tryNext": "次に試すこと"
+      },
+      "kick-off": {
+        "name": "プロジェクトのキックオフ",
+        "description": "目標、対象者、やること・やらないこと、リスク、次のステップを決めます。",
+        "title": "{{name}}：キックオフ",
+        "goal": "目標",
+        "audience": "対象者",
+        "inScope": "やること",
+        "outOfScope": "やらないこと",
+        "risks": "リスク",
+        "nextSteps": "次のステップ"
+      },
+      "journey": {
+        "name": "カスタマージャーニーマップ",
+        "description": "5 つの段階を通して、その人が何をし、何を考え、どう感じるかをたどります。",
+        "title": "カスタマージャーニーマップ",
+        "discover": "知る",
+        "choose": "選ぶ",
+        "start": "始める",
+        "use": "使う",
+        "share": "広める",
+        "doing": "行動",
+        "thinking": "思考",
+        "feeling": "感情"
+      }
+    },
+    "newDialog": {
+      "title": "新しいホワイトボード",
+      "titleLabel": "タイトル",
+      "templateLegend": "テンプレート",
+      "create": "作成",
+      "cancel": "キャンセル"
     }
   }
 }

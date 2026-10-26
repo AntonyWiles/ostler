@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { LibraryItem } from '@shared/ostler-api'
 import { t } from '@shared/i18n'
 import { Button, EmptyState, InlineAlert, Spinner } from '../../../ui'
 import { Plus, Presentation } from '../../../ui/icons'
 import { relativeTime } from '../../project-detail/library/libraryUi'
+import { NewWhiteboardDialog } from './NewWhiteboardDialog'
 
 export interface PlanWhiteboardList {
   /** The project's whiteboards that are not archived, newest first. */
@@ -67,46 +68,36 @@ export function nextWhiteboardTitle(titles: readonly string[]): string {
 
 export interface PlanWhiteboardsProps {
   projectId: string
+  /** The project's name, for the templates that use it. */
+  projectName: string
   list: PlanWhiteboardList
   onOpen(whiteboardId: string): void
-  /** Run New whiteboard once, as soon as the list is loaded (`?newWhiteboard=1`). */
-  createNow?: boolean
-  /** After `createNow`'s board is made (its id), or making it failed (null). */
-  onCreatedNow?(whiteboardId: string | null): void
+  /** Open New whiteboard as soon as the list is loaded (`?newWhiteboard=1`). */
+  askNew?: boolean
+  /** `askNew`'s dialog closed: the new board's id, or null when it was cancelled. */
+  onAskNewDone?(whiteboardId: string | null): void
 }
 
 /** The Plan's Whiteboards pane: the project's whiteboards, and New whiteboard. */
 export function PlanWhiteboards({
   projectId,
+  projectName,
   list,
   onOpen,
-  createNow = false,
-  onCreatedNow
+  askNew = false,
+  onAskNewDone
 }: PlanWhiteboardsProps) {
-  const [creating, setCreating] = useState(false)
-  const [createError, setCreateError] = useState<string | null>(null)
+  const [opened, setOpened] = useState(false)
+  /** The one New whiteboard dialog, opened by the button or by `askNew`. */
+  const dialogOpen = opened || (askNew && list.loaded)
 
-  /** The one New whiteboard action; the new board's id, or null when it failed. */
-  const create = async (): Promise<string | null> => {
-    setCreating(true)
-    setCreateError(null)
-    const title = nextWhiteboardTitle(list.items.map((item) => item.title))
-    const result = await window.ostlerAPI.createWhiteboard(projectId, { title })
-    setCreating(false)
-    if (result.ok) return result.value.item.id
-    setCreateError(result.error)
-    return null
+  const closeDialog = (whiteboardId: string | null) => {
+    setOpened(false)
+    if (askNew) onAskNewDone?.(whiteboardId)
+    else if (whiteboardId) onOpen(whiteboardId)
   }
 
-  const createdNow = useRef(false)
-  useEffect(() => {
-    if (!createNow) createdNow.current = false
-    if (!createNow || !list.loaded || createdNow.current) return
-    createdNow.current = true
-    void create().then((id) => onCreatedNow?.(id))
-  }, [createNow, list.loaded])
-
-  const error = createError ?? list.error
+  const error = list.error
   return (
     <div className="plan-step">
       {error && <InlineAlert tone="danger">{error}</InlineAlert>}
@@ -145,16 +136,21 @@ export function PlanWhiteboards({
         <Button
           variant={list.loaded && list.items.length === 0 ? 'primary' : 'secondary'}
           icon={Plus}
-          loading={creating}
-          onClick={() =>
-            void create().then((id) => {
-              if (id) onOpen(id)
-            })
-          }
+          disabled={!list.loaded}
+          onClick={() => setOpened(true)}
         >
           {t('views:planView.whiteboards.new')}
         </Button>
       </div>
+      {dialogOpen && (
+        <NewWhiteboardDialog
+          projectId={projectId}
+          projectName={projectName}
+          defaultTitle={nextWhiteboardTitle(list.items.map((item) => item.title))}
+          onCreated={(whiteboardId) => closeDialog(whiteboardId)}
+          onCancel={() => closeDialog(null)}
+        />
+      )}
     </div>
   )
 }

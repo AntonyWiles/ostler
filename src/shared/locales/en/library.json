@@ -680,6 +680,59 @@
     },
     "mindMap": {
       "applyToMap": "Apply to the whole map"
+    },
+    "templates": {
+      "blank": {
+        "name": "Blank",
+        "description": "An empty board to start from scratch."
+      },
+      "brainstorm": {
+        "name": "Brainstorm",
+        "description": "A mind map around your project, with three ideas to get going.",
+        "mainIdea": "Main idea",
+        "idea": "Idea {{number}}",
+        "idea_comment": "A mind-map idea waiting to be renamed. {{number}} is 1, 2 or 3."
+      },
+      "retrospective": {
+        "name": "Retrospective",
+        "description": "Look back together: what went well, what could be better and what to try next.",
+        "title": "Retrospective",
+        "wentWell": "What went well",
+        "couldBeBetter": "What could be better",
+        "tryNext": "What we'll try next"
+      },
+      "kick-off": {
+        "name": "Project kick-off",
+        "description": "Agree the goal, who it is for, what is in and out, the risks and the next steps.",
+        "title": "{{name}}: kick-off",
+        "title_comment": "The board's heading. {{name}} is the project's name.",
+        "goal": "Goal",
+        "audience": "Who it's for",
+        "inScope": "What's in",
+        "outOfScope": "What's out",
+        "risks": "Risks",
+        "nextSteps": "Next steps"
+      },
+      "journey": {
+        "name": "Journey map",
+        "description": "Follow someone through five stages, with what they do, think and feel at each.",
+        "title": "Journey map",
+        "discover": "Discover",
+        "choose": "Choose",
+        "start": "Start",
+        "use": "Use",
+        "share": "Share",
+        "doing": "Doing",
+        "thinking": "Thinking",
+        "feeling": "Feeling"
+      }
+    },
+    "newDialog": {
+      "title": "New whiteboard",
+      "titleLabel": "Title",
+      "templateLegend": "Start from",
+      "create": "Create",
+      "cancel": "Cancel"
     }
   }
 }

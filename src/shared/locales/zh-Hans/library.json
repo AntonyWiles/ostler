@@ -650,6 +650,57 @@
     },
     "mindMap": {
       "applyToMap": "应用到整个导图"
+    },
+    "templates": {
+      "blank": {
+        "name": "空白",
+        "description": "从一块空白白板开始。"
+      },
+      "brainstorm": {
+        "name": "头脑风暴",
+        "description": "以你的项目为中心的思维导图，附带三个起步想法。",
+        "mainIdea": "核心想法",
+        "idea": "想法 {{number}}"
+      },
+      "retrospective": {
+        "name": "回顾",
+        "description": "一起回顾：哪些做得好，哪些可以更好，接下来尝试什么。",
+        "title": "回顾",
+        "wentWell": "做得好的",
+        "couldBeBetter": "可以更好的",
+        "tryNext": "接下来要尝试的"
+      },
+      "kick-off": {
+        "name": "项目启动",
+        "description": "明确目标、面向谁、做什么和不做什么、风险以及后续步骤。",
+        "title": "{{name}}：项目启动",
+        "goal": "目标",
+        "audience": "面向谁",
+        "inScope": "要做的",
+        "outOfScope": "不做的",
+        "risks": "风险",
+        "nextSteps": "后续步骤"
+      },
+      "journey": {
+        "name": "用户旅程图",
+        "description": "跟随一个人走过五个阶段，看他在每个阶段做什么、想什么、感受如何。",
+        "title": "用户旅程图",
+        "discover": "发现",
+        "choose": "选择",
+        "start": "开始",
+        "use": "使用",
+        "share": "分享",
+        "doing": "行为",
+        "thinking": "想法",
+        "feeling": "感受"
+      }
+    },
+    "newDialog": {
+      "title": "新建白板",
+      "titleLabel": "标题",
+      "templateLegend": "起点",
+      "create": "创建",
+      "cancel": "取消"
     }
   }
 }

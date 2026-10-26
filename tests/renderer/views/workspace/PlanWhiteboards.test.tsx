@@ -13,7 +13,11 @@ import type {
   RendererProject
 } from '@shared/ostler-api'
 import { t } from '@shared/i18n'
-import { cleanWhiteboardObject, type WhiteboardObjectInput } from '@shared/whiteboard/model'
+import {
+  cleanWhiteboardObject,
+  type CreateWhiteboardInput,
+  type WhiteboardObjectInput
+} from '@shared/whiteboard/model'
 import { RENDERER_DEFAULT_CONFIG } from '../../fixtures/ostler-api'
 import { renderPlanningWorkspace } from '../../fixtures/planning-workspace'
 
@@ -66,6 +70,7 @@ function whiteboardApi(
 ) {
   const listeners = new Set<(update: ProjectStateUpdate) => void>()
   const created: string[] = []
+  const inputs: CreateWhiteboardInput[] = []
   const api: Partial<OstlerAPI> = {
     getConfig: async () => ({ ok: true, value: RENDERER_DEFAULT_CONFIG }),
     listLibraryItems: async () => ({ ok: true, value: [...boards] }),
@@ -73,6 +78,7 @@ function whiteboardApi(
       const item = board(`wb${boards.length + 1}`, input.title)
       boards.push(item)
       created.push(input.title)
+      inputs.push(input)
       for (const listener of listeners) {
         listener({ projectId: 'p1', field: 'library', data: null } as ProjectStateUpdate)
       }
@@ -102,7 +108,7 @@ function whiteboardApi(
       return () => listeners.delete(listener)
     }
   }
-  return { api, created }
+  return { api, created, inputs }
 }
 
 /** Shows where the app is, and drops the query as the task drawer's route does. */
@@ -141,6 +147,18 @@ async function renderPlan(api: Partial<OstlerAPI>, entry = '/projects/p1/plan') 
 const where = () => screen.getByTestId('where').textContent
 const entry = () => screen.getByRole('button', { name: /^Whiteboards/ })
 const boardHeading = (name: string) => screen.findByRole('heading', { level: 2, name })
+const newDialog = () => screen.findByRole('dialog', { name: 'New whiteboard' })
+/** New whiteboard, then Create in its dialog. */
+async function makeWhiteboard() {
+  fireEvent.click(await screen.findByRole('button', { name: 'New whiteboard' }))
+  fireEvent.click(within(await newDialog()).getByRole('button', { name: 'Create' }))
+}
+/** The Whiteboards pane, then New whiteboard: its dialog. */
+async function openNewDialog() {
+  fireEvent.click(entry())
+  fireEvent.click(await screen.findByRole('button', { name: 'New whiteboard' }))
+  return newDialog()
+}
 
 describe('Plan, Whiteboards', () => {
   it('lists the Whiteboards entry below the steps, not as a step', async () => {
@@ -168,12 +186,12 @@ describe('Plan, Whiteboards', () => {
     expect(screen.getByRole('heading', { level: 2, name: 'Whiteboards' })).toBeInTheDocument()
     expect(await screen.findByRole('heading', { name: 'No whiteboards yet' })).toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole('button', { name: 'New whiteboard' }))
+    await makeWhiteboard()
     expect(await boardHeading('Whiteboard 1')).toBeInTheDocument()
     expect(where()).toBe('/projects/p1/plan?whiteboard=wb1')
 
     fireEvent.click(screen.getByRole('button', { name: 'Back to the plan' }))
-    fireEvent.click(await screen.findByRole('button', { name: 'New whiteboard' }))
+    await makeWhiteboard()
     expect(await boardHeading('Whiteboard 2')).toBeInTheDocument()
     expect(created).toEqual(['Whiteboard 1', 'Whiteboard 2'])
 
@@ -234,9 +252,14 @@ describe('Plan, Whiteboards', () => {
     expect(screen.getByRole('heading', { level: 2, name: 'Ideas' })).toBeInTheDocument()
   })
 
-  it('makes one whiteboard and opens it for ?newWhiteboard=1', async () => {
+  it('opens the New whiteboard dialog for ?newWhiteboard=1, and Create opens the board', async () => {
     const { api, created } = whiteboardApi([board('wb1', 'Whiteboard 1')])
     await renderPlan(api, '/projects/p1/plan?newWhiteboard=1')
+
+    const dialog = await newDialog()
+    expect(entry()).toHaveAttribute('aria-current', 'true')
+    expect(within(dialog).getByRole('textbox', { name: 'Title' })).toHaveValue('Whiteboard 2')
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Create' }))
 
     expect(await boardHeading('Whiteboard 2')).toBeInTheDocument()
     expect(where()).toBe('/projects/p1/plan?whiteboard=wb2')
@@ -245,7 +268,82 @@ describe('Plan, Whiteboards', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Back to the plan' }))
     expect(entry()).toHaveAttribute('aria-current', 'true')
     expect(await screen.findByRole('button', { name: 'Open Whiteboard 2' })).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(created).toEqual(['Whiteboard 2'])
+  })
+
+  it('removes ?newWhiteboard=1 on Cancel and makes nothing', async () => {
+    const { api, created } = whiteboardApi([])
+    await renderPlan(api, '/projects/p1/plan?newWhiteboard=1')
+
+    fireEvent.click(within(await newDialog()).getByRole('button', { name: 'Cancel' }))
+
+    expect(where()).toBe('/projects/p1/plan')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(entry()).toHaveAttribute('aria-current', 'true')
+    expect(created).toEqual([])
+  })
+
+  it('opens New whiteboard with the default title and the five templates, Blank chosen', async () => {
+    const { api } = whiteboardApi([board('wb1', 'Whiteboard 1')])
+    await renderPlan(api)
+
+    const dialog = await openNewDialog()
+    expect(within(dialog).getByRole('textbox', { name: 'Title' })).toHaveValue('Whiteboard 2')
+    const group = within(dialog).getByRole('group', { name: 'Start from' })
+    expect(within(group).getAllByRole('radio')).toHaveLength(5)
+    for (const name of [
+      'Blank',
+      'Brainstorm',
+      'Retrospective',
+      'Project kick-off',
+      'Journey map'
+    ]) {
+      expect(within(group).getByRole('radio', { name })).toBeInTheDocument()
+    }
+    expect(within(group).getByRole('radio', { name: 'Blank' })).toBeChecked()
+    expect(within(group).getByRole('radio', { name: 'Retrospective' })).toHaveAccessibleDescription(
+      'Look back together: what went well, what could be better and what to try next.'
+    )
+  })
+
+  it('makes a Retrospective board with its title and three frames', async () => {
+    const { api, inputs } = whiteboardApi([])
+    await renderPlan(api)
+
+    const dialog = await openNewDialog()
+    fireEvent.click(within(dialog).getByRole('radio', { name: 'Retrospective' }))
+    expect(within(dialog).getByRole('radio', { name: 'Retrospective' })).toBeChecked()
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Create' }))
+
+    expect(await boardHeading('Whiteboard 1')).toBeInTheDocument()
+    expect(inputs).toHaveLength(1)
+    const objects = inputs[0].objects ?? []
+    expect(objects.map((object) => object.kind).sort()).toEqual(['frame', 'frame', 'frame', 'text'])
+    expect(objects.find((object) => object.kind === 'text')?.text).toBe('Retrospective')
+  })
+
+  it('makes nothing on Cancel', async () => {
+    const { api, created } = whiteboardApi([])
+    await renderPlan(api)
+
+    fireEvent.click(within(await openNewDialog()).getByRole('button', { name: 'Cancel' }))
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(where()).toBe('/projects/p1/plan')
+    expect(created).toEqual([])
+  })
+
+  it('shows a refusal in the dialog and keeps it open', async () => {
+    const { api } = whiteboardApi([])
+    api.createWhiteboard = async () => ({ ok: false, error: 'The title is too long.' })
+    await renderPlan(api)
+
+    const dialog = await openNewDialog()
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Create' }))
+
+    expect(await within(dialog).findByText('The title is too long.')).toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: 'New whiteboard' })).toBeInTheDocument()
   })
 
   it('says so when the whiteboard is not there, with a way back', async () => {
