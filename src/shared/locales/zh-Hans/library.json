@@ -419,7 +419,12 @@
       "idea": "想法：{{text}}",
       "ideaEmpty": "空想法",
       "inGroup": "{{name}}，在组中",
-      "pictureTitled": "图片：{{title}}"
+      "pictureTitled": "图片：{{title}}",
+      "linked": "{{name}}，链接到{{kind}}“{{title}}”",
+      "linkedStatus": "{{name}}，链接到{{kind}}“{{title}}”，{{status}}",
+      "linkedUntitled": "{{name}}，链接到{{kind}}",
+      "linkedDeleted": "{{name}}，链接到已删除的条目",
+      "linkedWeb": "{{name}}，链接到 {{host}}"
     },
     "shapes": {
       "rectangle": "矩形",
@@ -467,7 +472,12 @@
       "pastedLines_other": "已添加 {{count}} 张便笺",
       "linesLeftOut_other": "另有 {{count}} 行未包含。",
       "picturesAdded_other": "已添加 {{count}} 张图片",
-      "notPictures_other": "{{count}} 个文件未包含：白板上只能放图片。"
+      "notPictures_other": "{{count}} 个文件未包含：白板上只能放图片。",
+      "linked": "已添加链接",
+      "unlinked": "已移除链接",
+      "linkOne": "选择一个对象以添加链接。",
+      "linkKind": "线条和绘图不能有链接。",
+      "noLink": "选择一个带链接的对象以打开链接。"
     },
     "textBox": {
       "note": "便签文字",
@@ -580,6 +590,31 @@
       "none": "此项目的资料库中还没有图片。",
       "dropHint": "拖放图片以将其放到白板上",
       "failed": "无法添加图片：{{error}}"
+    },
+    "linkKinds": {
+      "task": "任务",
+      "milestone": "里程碑",
+      "decision": "决策",
+      "library": "资料库条目"
+    },
+    "link": {
+      "title": "链接到条目或网页",
+      "description": "将 {{name}} 链接到任务、里程碑、决策、资料库条目或网页。",
+      "cardLinkDescription": "选择 {{name}} 显示的条目。",
+      "cardTitle": "添加卡片",
+      "cardDescription": "卡片显示一个任务、里程碑、决策或资料库条目，其标题和状态始终保持最新。",
+      "search": "查找条目",
+      "searchHint": "输入以查找此项目中的任务、里程碑、决策或资料库条目。",
+      "results": "找到的条目",
+      "noMatches": "没有匹配项。",
+      "searchFailed": "无法搜索：{{error}}",
+      "web": "网址",
+      "webHint": "以 http:// 或 https:// 开头的地址",
+      "webInvalid": "请输入以 http:// 或 https:// 开头的网址。",
+      "link": "链接",
+      "addCard": "添加卡片",
+      "remove": "移除链接",
+      "cancel": "取消"
     }
   }
 }

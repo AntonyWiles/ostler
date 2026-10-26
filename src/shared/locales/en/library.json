@@ -429,7 +429,12 @@
       "idea": "Idea: {{text}}",
       "ideaEmpty": "Empty idea",
       "inGroup": "{{name}}, in a group",
-      "pictureTitled": "Picture: {{title}}"
+      "pictureTitled": "Picture: {{title}}",
+      "linked": "{{name}}, linked to {{kind}} {{title}}",
+      "linkedStatus": "{{name}}, linked to {{kind}} {{title}}, {{status}}",
+      "linkedUntitled": "{{name}}, linked to a {{kind}}",
+      "linkedDeleted": "{{name}}, linked to a deleted item",
+      "linkedWeb": "{{name}}, linked to {{host}}"
     },
     "shapes": {
       "rectangle": "Rectangle",
@@ -489,7 +494,12 @@
       "picturesAdded_one": "{{count}} picture added",
       "picturesAdded_other": "{{count}} pictures added",
       "notPictures_one": "{{count}} file left out: only pictures go on a whiteboard.",
-      "notPictures_other": "{{count}} files left out: only pictures go on a whiteboard."
+      "notPictures_other": "{{count}} files left out: only pictures go on a whiteboard.",
+      "linked": "Link added",
+      "unlinked": "Link removed",
+      "linkOne": "Select one object to link it.",
+      "linkKind": "Lines and drawings can’t have a link.",
+      "noLink": "Select one object with a link to open it."
     },
     "textBox": {
       "note": "Note text",
@@ -602,6 +612,31 @@
       "none": "This project’s Library has no pictures yet.",
       "dropHint": "Drop pictures to put them on the board",
       "failed": "Couldn’t add the pictures: {{error}}"
+    },
+    "linkKinds": {
+      "task": "task",
+      "milestone": "milestone",
+      "decision": "decision",
+      "library": "Library item"
+    },
+    "link": {
+      "title": "Link to an item or web page",
+      "description": "Links {{name}} to a task, milestone, decision, Library item or web page.",
+      "cardLinkDescription": "Choose the item {{name}} shows.",
+      "cardTitle": "Add a card",
+      "cardDescription": "A card shows a task, milestone, decision or Library item, with its title and status kept up to date.",
+      "search": "Find an item",
+      "searchHint": "Type to find a task, milestone, decision or Library item in this project.",
+      "results": "Items found",
+      "noMatches": "Nothing matches.",
+      "searchFailed": "Couldn’t search: {{error}}",
+      "web": "Web address",
+      "webHint": "An address starting with http:// or https://",
+      "webInvalid": "Enter a web address that starts with http:// or https://.",
+      "link": "Link",
+      "addCard": "Add card",
+      "remove": "Remove link",
+      "cancel": "Cancel"
     }
   }
 }

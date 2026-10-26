@@ -278,7 +278,9 @@
     "connector": "Linea o freccia",
     "connect-to": "Collega l’oggetto selezionato a un altro",
     "picture": "Inserisci un’immagine",
-    "paste-lines": "Incolla ogni riga come nota separata"
+    "paste-lines": "Incolla ogni riga come nota separata",
+    "link": "Collega a un elemento o a una pagina web",
+    "open-link": "Apri il collegamento dell’oggetto selezionato"
   },
   "shortcuts": {
     "palette": "Riquadro dei comandi e ricerca",

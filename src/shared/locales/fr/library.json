@@ -437,7 +437,12 @@
       "idea": "Idée : {{text}}",
       "ideaEmpty": "Idée vide",
       "inGroup": "{{name}}, dans un groupe",
-      "pictureTitled": "Image : {{title}}"
+      "pictureTitled": "Image : {{title}}",
+      "linked": "{{name}}, lié à {{kind}} {{title}}",
+      "linkedStatus": "{{name}}, lié à {{kind}} {{title}}, {{status}}",
+      "linkedUntitled": "{{name}}, lié à {{kind}}",
+      "linkedDeleted": "{{name}}, lié à un élément supprimé",
+      "linkedWeb": "{{name}}, lié à {{host}}"
     },
     "shapes": {
       "rectangle": "Rectangle",
@@ -509,7 +514,12 @@
       "picturesAdded_other": "{{count}} images ajoutées",
       "notPictures_one": "{{count}} fichier laissé de côté : un tableau blanc n’accepte que des images.",
       "notPictures_many": "{{count}} fichiers laissés de côté : un tableau blanc n’accepte que des images.",
-      "notPictures_other": "{{count}} fichiers laissés de côté : un tableau blanc n’accepte que des images."
+      "notPictures_other": "{{count}} fichiers laissés de côté : un tableau blanc n’accepte que des images.",
+      "linked": "Lien ajouté",
+      "unlinked": "Lien supprimé",
+      "linkOne": "Sélectionnez un seul objet pour le lier.",
+      "linkKind": "Les lignes et les dessins ne peuvent pas avoir de lien.",
+      "noLink": "Sélectionnez un objet avec un lien pour l’ouvrir."
     },
     "textBox": {
       "note": "Texte de la note",
@@ -622,6 +632,31 @@
       "none": "La Bibliothèque de ce projet n’a pas encore d’images.",
       "dropHint": "Déposez des images pour les placer sur le tableau",
       "failed": "Impossible d’ajouter les images : {{error}}"
+    },
+    "linkKinds": {
+      "task": "tâche",
+      "milestone": "jalon",
+      "decision": "décision",
+      "library": "élément de la Bibliothèque"
+    },
+    "link": {
+      "title": "Lier à un élément ou à une page web",
+      "description": "Lie {{name}} à une tâche, un jalon, une décision, un élément de la Bibliothèque ou une page web.",
+      "cardLinkDescription": "Choisissez l’élément que montre {{name}}.",
+      "cardTitle": "Ajouter une carte",
+      "cardDescription": "Une carte montre une tâche, un jalon, une décision ou un élément de la Bibliothèque, avec son titre et son statut toujours à jour.",
+      "search": "Trouver un élément",
+      "searchHint": "Saisissez pour trouver une tâche, un jalon, une décision ou un élément de la Bibliothèque de ce projet.",
+      "results": "Éléments trouvés",
+      "noMatches": "Aucun résultat.",
+      "searchFailed": "Impossible de rechercher : {{error}}",
+      "web": "Adresse web",
+      "webHint": "Une adresse commençant par http:// ou https://",
+      "webInvalid": "Saisissez une adresse web commençant par http:// ou https://.",
+      "link": "Lier",
+      "addCard": "Ajouter la carte",
+      "remove": "Supprimer le lien",
+      "cancel": "Annuler"
     }
   }
 }

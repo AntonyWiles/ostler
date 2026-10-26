@@ -14,6 +14,9 @@ import {
   expandRect,
   expandToGroups,
   fitRect,
+  LINK_BADGE_INSET,
+  LINK_BADGE_SIZE,
+  linkBadgeRect,
   hitTest,
   moveObjects,
   nextZ,
@@ -429,5 +432,45 @@ describe('zoom and the viewport', () => {
 
     const huge = fitRect({ x: 0, y: 0, width: 1e6, height: 1e6 }, { width: 800, height: 600 })
     expect(huge.zoom).toBe(ZOOM_MIN)
+  })
+})
+
+describe('linkBadgeRect (prompt 12)', () => {
+  const ITEM =
+    'ostler://task/11111111-1111-4111-8111-111111111111/22222222-2222-4222-8222-222222222222'
+
+  it('puts the badge inside the top-right corner, 4 units in, 20 across', () => {
+    const linked = { ...note('n', 100, 50, 1, 200), link: 'https://example.com' }
+    expect(LINK_BADGE_SIZE).toBe(20)
+    expect(LINK_BADGE_INSET).toBe(4)
+    expect(linkBadgeRect(linked)).toEqual({ x: 276, y: 54, width: 20, height: 20 })
+  })
+
+  it('gives every linkable kind a badge, item links and web links alike', () => {
+    for (const kind of ['note', 'text', 'shape', 'frame'] as const) {
+      const object = { ...defaultObject(kind, { id: kind, x: 0, y: 0, z: 1 }), link: ITEM }
+      expect(linkBadgeRect(object)).not.toBeNull()
+    }
+  })
+
+  it('is null for an unlinked object, a card, a connector and a pen stroke', () => {
+    expect(linkBadgeRect(note('n', 0, 0, 1))).toBeNull()
+    const card: WhiteboardObjectInput = {
+      id: 'c',
+      kind: 'card',
+      x: 0,
+      y: 0,
+      width: 280,
+      height: 72,
+      z: 1,
+      colour: 'black',
+      text: '',
+      link: ITEM,
+      groupId: null,
+      data: {}
+    }
+    expect(linkBadgeRect(card)).toBeNull()
+    expect(linkBadgeRect({ ...connector('l'), link: 'https://example.com' })).toBeNull()
+    expect(linkBadgeRect({ ...pen('p'), link: 'https://example.com' })).toBeNull()
   })
 })

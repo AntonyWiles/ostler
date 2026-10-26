@@ -278,7 +278,9 @@
     "connector": "Linie oder Pfeil",
     "connect-to": "Ausgewähltes Objekt mit einem anderen verbinden",
     "picture": "Bild einfügen",
-    "paste-lines": "Jede Zeile als eigene Notiz einfügen"
+    "paste-lines": "Jede Zeile als eigene Notiz einfügen",
+    "link": "Mit einem Element oder einer Webseite verknüpfen",
+    "open-link": "Link des ausgewählten Objekts öffnen"
   },
   "shortcuts": {
     "palette": "Befehlspalette und Suche",

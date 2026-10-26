@@ -437,7 +437,12 @@
       "idea": "Ideia: {{text}}",
       "ideaEmpty": "Ideia vazia",
       "inGroup": "{{name}}, em um grupo",
-      "pictureTitled": "Imagem: {{title}}"
+      "pictureTitled": "Imagem: {{title}}",
+      "linked": "{{name}}, vinculado a {{kind}} {{title}}",
+      "linkedStatus": "{{name}}, vinculado a {{kind}} {{title}}, {{status}}",
+      "linkedUntitled": "{{name}}, vinculado a {{kind}}",
+      "linkedDeleted": "{{name}}, vinculado a um item excluído",
+      "linkedWeb": "{{name}}, vinculado a {{host}}"
     },
     "shapes": {
       "rectangle": "Retângulo",
@@ -509,7 +514,12 @@
       "picturesAdded_other": "{{count}} imagens adicionadas",
       "notPictures_one": "{{count}} arquivo ficou de fora: só imagens vão para um quadro branco.",
       "notPictures_many": "{{count}} arquivos ficaram de fora: só imagens vão para um quadro branco.",
-      "notPictures_other": "{{count}} arquivos ficaram de fora: só imagens vão para um quadro branco."
+      "notPictures_other": "{{count}} arquivos ficaram de fora: só imagens vão para um quadro branco.",
+      "linked": "Vínculo adicionado",
+      "unlinked": "Vínculo removido",
+      "linkOne": "Selecione um único objeto para vinculá-lo.",
+      "linkKind": "Linhas e desenhos não podem ter vínculo.",
+      "noLink": "Selecione um objeto com vínculo para abri-lo."
     },
     "textBox": {
       "note": "Texto da nota",
@@ -622,6 +632,31 @@
       "none": "A Biblioteca deste projeto ainda não tem imagens.",
       "dropHint": "Solte as imagens para colocá-las no quadro",
       "failed": "Não foi possível adicionar as imagens: {{error}}"
+    },
+    "linkKinds": {
+      "task": "tarefa",
+      "milestone": "marco",
+      "decision": "decisão",
+      "library": "item da Biblioteca"
+    },
+    "link": {
+      "title": "Vincular a um item ou página da web",
+      "description": "Vincula {{name}} a uma tarefa, marco, decisão, item da Biblioteca ou página da web.",
+      "cardLinkDescription": "Escolha o item que {{name}} mostra.",
+      "cardTitle": "Adicionar um cartão",
+      "cardDescription": "Um cartão mostra uma tarefa, marco, decisão ou item da Biblioteca, com título e status sempre atualizados.",
+      "search": "Encontrar um item",
+      "searchHint": "Digite para encontrar uma tarefa, marco, decisão ou item da Biblioteca deste projeto.",
+      "results": "Itens encontrados",
+      "noMatches": "Nada corresponde.",
+      "searchFailed": "Não foi possível pesquisar: {{error}}",
+      "web": "Endereço da web",
+      "webHint": "Um endereço que começa com http:// ou https://",
+      "webInvalid": "Digite um endereço da web que comece com http:// ou https://.",
+      "link": "Vincular",
+      "addCard": "Adicionar cartão",
+      "remove": "Remover vínculo",
+      "cancel": "Cancelar"
     }
   }
 }

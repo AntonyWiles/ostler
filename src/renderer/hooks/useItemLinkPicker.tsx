@@ -41,12 +41,41 @@ function linkWords(title: string): string {
   return title.replace(/([[\]\\])/g, '\\$1')
 }
 
-interface Option {
+/** One item a link can point at: a search hit of a kind links take. */
+export interface LinkTargetOption {
   kind: LinkTargetKind
   id: string
   projectId: string
   title: string
 }
+
+/** How long after typing stops a link-target search runs. */
+export const LINK_SEARCH_DELAY_MS = SEARCH_DELAY_MS
+
+/**
+ * The project's tasks, milestones, decisions and Library items matching
+ * `query`, best first (at most eight): the one search behind every link
+ * picker, the `[[` picker and the whiteboard's Link dialog alike. Rejects
+ * with the search's error when it fails.
+ */
+export async function searchLinkTargets(
+  projectId: string,
+  query: string
+): Promise<LinkTargetOption[]> {
+  const result = await window.ostlerAPI.search(query, {
+    projectId,
+    types: [...KINDS],
+    limit: LIMIT
+  })
+  if (!result.ok) throw new Error(result.error)
+  return result.value
+    .filter((hit): hit is SearchResult & { type: LinkTargetKind } =>
+      (KINDS as readonly string[]).includes(hit.type)
+    )
+    .map((hit) => ({ kind: hit.type, id: hit.id, projectId: hit.projectId, title: hit.title }))
+}
+
+type Option = LinkTargetOption
 
 export interface ItemLinkPicker {
   /** Spread on the textarea: its keys, caret moves and accessible relations. */
@@ -124,24 +153,15 @@ export function useItemLinkPicker({
     }
     let live = true
     const timer = window.setTimeout(() => {
-      void window.ostlerAPI
-        .search(query, { projectId, types: [...KINDS], limit: LIMIT })
-        .then((result) => {
-          if (!live || !result.ok) return
-          setOptions(
-            result.value
-              .filter((hit): hit is SearchResult & { type: LinkTargetKind } =>
-                (KINDS as readonly string[]).includes(hit.type)
-              )
-              .map((hit) => ({
-                kind: hit.type,
-                id: hit.id,
-                projectId: hit.projectId,
-                title: hit.title
-              }))
-          )
+      searchLinkTargets(projectId, query).then(
+        (found) => {
+          if (!live) return
+          setOptions(found)
           setActive(0)
-        })
+        },
+        // A failed search leaves the list as it was.
+        () => {}
+      )
     }, SEARCH_DELAY_MS)
     return () => {
       live = false

@@ -278,7 +278,9 @@
     "connector": "Linha ou seta",
     "connect-to": "Conectar o objeto selecionado a outro",
     "picture": "Inserir uma imagem",
-    "paste-lines": "Colar cada linha como uma nota"
+    "paste-lines": "Colar cada linha como uma nota",
+    "link": "Vincular a um item ou página da web",
+    "open-link": "Abrir o vínculo do objeto selecionado"
   },
   "shortcuts": {
     "palette": "Paleta de comandos e pesquisa",

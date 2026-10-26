@@ -1,4 +1,4 @@
-import { WHITEBOARD_GRID, type WhiteboardObjectInput } from './model'
+import { WHITEBOARD_GRID, isLinkable, type WhiteboardObjectInput } from './model'
 
 /**
  * Whiteboard geometry (plan `docs/plans/whiteboards/`, prompt 02a): the pure
@@ -210,6 +210,29 @@ export function expandToGroups(
     if (object.groupId !== null && groups.has(object.groupId)) result.add(object.id)
   }
   return result
+}
+
+// --- Link badges (prompt 12) ------------------------------------------------
+
+/** A link badge's side, in board units. */
+export const LINK_BADGE_SIZE = 20
+/** How far inside the object's top-right corner the badge sits. */
+export const LINK_BADGE_INSET = 4
+
+/**
+ * The box of a linked object's link badge, inside its top-right corner; null
+ * for an object without a link, a card (its link is its content), a
+ * connector and a pen stroke. The scene draws the badge here and the editor
+ * opens the link when it is clicked, so both read this one box.
+ */
+export function linkBadgeRect(object: WhiteboardObjectInput): Rect | null {
+  if (object.link === null || object.kind === 'card' || !isLinkable(object)) return null
+  return {
+    x: object.x + object.width - LINK_BADGE_INSET - LINK_BADGE_SIZE,
+    y: object.y + LINK_BADGE_INSET,
+    width: LINK_BADGE_SIZE,
+    height: LINK_BADGE_SIZE
+  }
 }
 
 // --- Snapping, moving and resizing ------------------------------------------

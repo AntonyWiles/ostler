@@ -16,6 +16,8 @@ import { useFlushOnQuit } from '../../shell/flush-on-quit'
 
 /** D12: a change is saved this long after the last one. */
 export const WHITEBOARD_SAVE_DELAY_MS = 800
+/** Linked items are resolved again this long after the last planning or Library change. */
+export const LINK_REFRESH_DELAY_MS = 300
 
 export type WhiteboardDocumentStatus = 'loading' | 'ready' | 'missing' | 'error'
 export type WhiteboardSaveState = 'saved' | 'saving' | 'unsaved' | 'failed'
@@ -91,6 +93,8 @@ export function useWhiteboardDocument(
   const [refs, setRefs] = useState<ItemLinkRef[]>([])
   const [linksKey, setLinksKey] = useState('')
   const [linkRefresh, setLinkRefresh] = useState(0)
+  /** Counts the planning and Library changes that may have changed a linked item. */
+  const [linkTick, setLinkTick] = useState(0)
   const [links, setLinks] = useState<ReadonlyMap<string, ItemLinkInfo>>(NO_LINKS)
   const [picturesKey, setPicturesKey] = useState('')
   const [pictureTitles, setPictureTitles] = useState<ReadonlyMap<string, string>>(NO_TITLES)
@@ -289,6 +293,25 @@ export function useWhiteboardDocument(
     }
   }, [projectId])
 
+  // A task, milestone, decision or Library item may change anywhere (prompt 12): the
+  // titles and statuses are resolved again 300 ms after the last such change.
+  useEffect(() => {
+    let wait: ReturnType<typeof setTimeout> | null = null
+    const stop = window.ostlerAPI.onProjectStateChange((update) => {
+      if (update.projectId !== projectId) return
+      if (update.field !== 'planning' && update.field !== 'library') return
+      if (wait !== null) clearTimeout(wait)
+      wait = setTimeout(() => {
+        wait = null
+        setLinkTick((n) => n + 1)
+      }, LINK_REFRESH_DELAY_MS)
+    })
+    return () => {
+      stop()
+      if (wait !== null) clearTimeout(wait)
+    }
+  }, [projectId])
+
   // The linked items' live titles: after load, when the set changes, and after a change elsewhere.
   useEffect(() => {
     if (refs.length === 0) {
@@ -304,7 +327,7 @@ export function useWhiteboardDocument(
       current = false
     }
     // `linksKey` stands for `refs`.
-  }, [linksKey, linkRefresh])
+  }, [linksKey, linkRefresh, linkTick])
 
   // The pictures' Library titles, for their spoken names: as for links.
   useEffect(() => {

@@ -8,7 +8,14 @@ import {
   connectorPath,
   trimForHeads
 } from '@shared/whiteboard/connectors'
-import { FRAME_TITLE_BAND, objectRect, type Point, type Rect } from '@shared/whiteboard/geometry'
+import {
+  FRAME_TITLE_BAND,
+  LINK_BADGE_SIZE,
+  linkBadgeRect,
+  objectRect,
+  type Point,
+  type Rect
+} from '@shared/whiteboard/geometry'
 import { branchPath } from '@shared/whiteboard/mind-map'
 import {
   STROKE_UNITS,
@@ -36,7 +43,7 @@ import {
   type MeasureText
 } from '@shared/whiteboard/text-layout'
 import { ITEM_LINK_ICONS, itemKindLabel } from '../../ui/ItemLinkChip'
-import { ImageOff, type LucideIcon } from '../../ui/icons'
+import { ExternalLink, ImageOff, type LucideIcon } from '../../ui/icons'
 
 /**
  * One small drawing per object kind (docs/plans/whiteboards, prompt 04a),
@@ -563,6 +570,53 @@ export function MindMapBranches({
     ]
   })
   return branches.length > 0 ? <g className="wb-branches">{branches}</g> : null
+}
+
+/** The link badge's icon, inside the badge's border. */
+const BADGE_ICON = 14
+/** A task link's status dot on the badge, 6 units across. */
+const BADGE_STATUS_DOT = 3
+
+/**
+ * The link badge of a linked object that is not a card (prompt 12): the
+ * linked kind's icon, or ExternalLink for a web address, in `linkBadgeRect`,
+ * on paper with a grey border. A task link adds its status dot at the badge's
+ * bottom-right; a link to a deleted item is drawn grey.
+ */
+export function LinkBadge({
+  object,
+  context
+}: {
+  object: WhiteboardObjectInput
+  context: PartContext
+}) {
+  const box = linkBadgeRect(object)
+  if (box === null || object.link === null) return null
+  const target = objectLinkTarget(object)
+  const info = target ? context.links?.get(object.link) : undefined
+  const gone = info !== undefined && !info.exists
+  const status = target?.kind === 'task' && !gone ? info?.status : undefined
+  const inset = (LINK_BADGE_SIZE - BADGE_ICON) / 2
+  return (
+    <g data-link-badge="" className={gone ? 'wb-link-badge is-deleted' : 'wb-link-badge'}>
+      <rect {...box} className="wb-paper wb-stroke-grey" strokeWidth={BORDER} />
+      <BoardIcon
+        icon={target ? ITEM_LINK_ICONS[target.kind] : ExternalLink}
+        at={{ x: box.x + inset, y: box.y + inset }}
+        size={BADGE_ICON}
+        className={gone ? 'wb-icon-grey' : 'wb-icon-ink'}
+      />
+      {status && (
+        <circle
+          cx={box.x + box.width - BADGE_STATUS_DOT}
+          cy={box.y + box.height - BADGE_STATUS_DOT}
+          r={BADGE_STATUS_DOT}
+          className={`wb-status-${status}`}
+          data-status={status}
+        />
+      )}
+    </g>
+  )
 }
 
 /** The drawing of one object of any kind. */

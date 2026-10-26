@@ -37,6 +37,7 @@ import {
   expandToGroups,
   fitRect,
   hitTest,
+  linkBadgeRect,
   MIN_OBJECT_SIZE,
   moveObjects,
   nextZ,
@@ -44,6 +45,7 @@ import {
   normaliseRect,
   objectRect,
   objectsInRect,
+  pointInRect,
   rectCentre,
   rectContains,
   rectsIntersect,
@@ -74,6 +76,7 @@ import {
   WHITEBOARD_SHAPES,
   defaultColour,
   defaultObject,
+  isLinkable,
   type CardObject,
   type ConnectorEnd,
   type ConnectorHead,
@@ -113,6 +116,7 @@ import {
   Hand,
   Highlighter,
   Image as ImageIcon,
+  Link2,
   MousePointer2,
   MoveUpRight,
   Pen,
@@ -129,6 +133,7 @@ import {
 import { isTypingTarget } from '../../utils/dom'
 import { canvasMeasure } from './measure'
 import { ConnectToDialog } from './ConnectToDialog'
+import { LinkDialog } from './LinkDialog'
 import { objectName } from './object-names'
 import { PictureLibraryDialog } from './PictureLibraryDialog'
 import {
@@ -178,6 +183,12 @@ export interface WhiteboardEditorProps {
   pictures?: WhiteboardPictureSource
   /** The Library titles of the board's pictures, by image item id: a picture's spoken name. */
   pictureTitles?: ReadonlyMap<string, string>
+  /**
+   * Opens an object's link (prompt 12): `O`, a click on a link badge, a
+   * double-click or Enter on a card. The host navigates to the item or opens
+   * the web address. Without it links show but do not open.
+   */
+  onOpenLink?(url: string): void
 }
 
 export type WhiteboardToolId =
@@ -581,7 +592,8 @@ export function WhiteboardEditor({
   barEnd,
   projectId = null,
   pictures,
-  pictureTitles
+  pictureTitles,
+  onOpenLink
 }: WhiteboardEditorProps) {
   const announce = useAnnounce()
   const history = useWhiteboardHistory(objects, version, onChange)
@@ -633,6 +645,8 @@ export function WhiteboardEditor({
   const [pictureMenuOpen, setPictureMenuOpen] = useState(false)
   const [libraryOpen, setLibraryOpen] = useState(false)
   const pictureButtonRef = useRef<HTMLButtonElement | null>(null)
+  /** The Link dialog (prompt 12): for one object, or to place a new card. */
+  const [linking, setLinking] = useState<{ id: string } | { card: true } | null>(null)
   /** Files are being dragged over the board: the drop hint shows. */
   const [dropHint, setDropHint] = useState(false)
   /** Until when a paste makes one note per line: set by Ctrl+Shift+V (D16). */
@@ -657,6 +671,7 @@ export function WhiteboardEditor({
     setDraft(null)
     setAttachRect(null)
     setConnectFrom(null)
+    setLinking(null)
     dragRef.current = null
     editRef.current = null
     setEditingId(null)
@@ -1222,27 +1237,30 @@ export function WhiteboardEditor({
     return snapPoint({ x: centre.x - size.width / 2, y: centre.y - size.height / 2 })
   }
 
+  /** A new card (D29: 280 × 72) showing the item `url` links to, in the middle of the view. */
+  const cardInView = (url: string): CardObject => {
+    const size = WHITEBOARD_DEFAULT_SIZES.card
+    return {
+      id: newId(),
+      kind: 'card',
+      ...inViewMiddle(size),
+      ...size,
+      z: nextZ(list),
+      colour: defaultColour('card'),
+      text: '',
+      link: url,
+      groupId: null,
+      data: {}
+    }
+  }
+
   /** D16: pasted text as objects (a card, a linked note, notes per line or one note). */
   const pasteText = (pasted: Exclude<PastedText, { kind: 'objects' | 'nothing' }>) => {
     const z = nextZ(list)
     switch (pasted.kind) {
-      case 'item-link': {
-        const size = WHITEBOARD_DEFAULT_SIZES.card
-        const card: CardObject = {
-          id: newId(),
-          kind: 'card',
-          ...inViewMiddle(size),
-          ...size,
-          z,
-          colour: defaultColour('card'),
-          text: '',
-          link: pasted.url,
-          groupId: null,
-          data: {}
-        }
-        addCopies([card], t('library:whiteboard.announce.pastedCard'))
+      case 'item-link':
+        addCopies([cardInView(pasted.url)], t('library:whiteboard.announce.pastedCard'))
         return
-      }
       case 'web-link': {
         // An address too long to keep as a link is still kept as words.
         const link = pasted.url.length <= WHITEBOARD_LIMITS.linkChars ? pasted.url : null
@@ -1359,6 +1377,65 @@ export function WhiteboardEditor({
     { label: t('library:whiteboard.picture.fromFile'), onSelect: fromFile },
     { label: t('library:whiteboard.picture.fromLibrary'), onSelect: () => setLibraryOpen(true) }
   ]
+
+  // --- Links and cards (prompt 12, D10, D27) --------------------------------
+
+  /** Why the Link tool cannot work on the selection now, or null when it can. */
+  const linkRefusal: string | null =
+    selected.size > 1
+      ? 'library:whiteboard.announce.linkOne'
+      : single !== null && !isLinkable(single)
+        ? 'library:whiteboard.announce.linkKind'
+        : null
+
+  /** The Link tool: links the one selected object, or with nothing selected places a card. */
+  const openLinkTool = () => {
+    if (readOnly) return
+    if (linkRefusal !== null) {
+      announce(t(linkRefusal))
+      return
+    }
+    setLinking(single ? { id: single.id } : { card: true })
+  }
+
+  /** The Link dialog's answer: the object's new link (one undo step), or a new card. */
+  const chooseLink = (url: string | null) => {
+    const asked = linking
+    setLinking(null)
+    if (asked === null) return
+    if ('card' in asked) {
+      if (url === null) return
+      const card = cardInView(url)
+      addCopies([card], t('library:whiteboard.announce.pastedCard'))
+      setFocusId(card.id)
+      return
+    }
+    const object = present.get(asked.id)
+    if (!object) return
+    setFocusId(object.id)
+    if (object.link === url) return
+    history.commit([{ ...object, link: url }])
+    announce(
+      t(
+        url === null ? 'library:whiteboard.announce.unlinked' : 'library:whiteboard.announce.linked'
+      )
+    )
+  }
+
+  /** Opens an object's link through the host; false when there is nothing to open. */
+  const openLink = (object: WhiteboardObjectInput | null | undefined): boolean => {
+    if (!onOpenLink || !object || object.link === null || !isLinkable(object)) return false
+    onOpenLink(object.link)
+    return true
+  }
+
+  /** True when `point` (board units) is on the link badge of `object`. */
+  const onBadge = (object: WhiteboardObjectInput | null, point: Point) => {
+    const badge = object ? linkBadgeRect(object) : null
+    return badge !== null && pointInRect(point, badge)
+  }
+
+  const linkingObject = linking !== null && 'id' in linking ? present.get(linking.id) : undefined
 
   /** Files dragged over the board: only pictures can go on it, and only while it can change. */
   const canDrop = (event: DragEvent<HTMLDivElement>) =>
@@ -1547,6 +1624,11 @@ export function WhiteboardEditor({
       return
     }
     const hit = hitTest(list, point, HIT_TOLERANCE / viewport.zoom, whiteboardPreciseHit(present))
+    // A click on a link badge opens the link and leaves the selection as it is.
+    if (!event.shiftKey && onBadge(hit, point) && openLink(hit)) {
+      event.preventDefault()
+      return
+    }
     capture()
     if (hit) {
       const group = expandToGroups(list, [hit.id])
@@ -1699,10 +1781,9 @@ export function WhiteboardEditor({
     )
   }
 
-  /** A double-click on an object with words opens them for editing. */
+  /** A double-click on an object with words opens them for editing; on a card, its link. */
   const onDoubleClick = (event: ReactMouseEvent<HTMLDivElement>) => {
     if (
-      readOnly ||
       editRef.current ||
       isInkTool(tool) ||
       tool === 'eraser' ||
@@ -1713,7 +1794,16 @@ export function WhiteboardEditor({
     }
     const point = view.toBoard(clientPoint(event))
     const hit = hitTest(list, point, HIT_TOLERANCE / viewport.zoom, whiteboardPreciseHit(present))
-    if (!hit || !isTextEditable(hit)) return
+    // A card has no words to edit: it opens. A badge's two clicks have opened its link already.
+    if (hit?.kind === 'card') {
+      if (openLink(hit)) event.preventDefault()
+      return
+    }
+    if (onOpenLink && onBadge(hit, point)) {
+      event.preventDefault()
+      return
+    }
+    if (readOnly || !hit || !isTextEditable(hit)) return
     event.preventDefault()
     select(new Set([hit.id]), { announce: false })
     startEditing(hit.id, false)
@@ -1819,22 +1909,26 @@ export function WhiteboardEditor({
       return
     }
 
-    if (event.key === 'Enter' && onBoard && !readOnly) {
+    if (event.key === 'Enter' && onBoard) {
       // With Note or Text chosen, Enter places one in the middle of the view (D14);
-      // otherwise it opens the focused object's words.
-      if (isPlacingTool(tool)) {
+      // otherwise it opens the focused object's words, or a card's link.
+      if (isPlacingTool(tool) && !readOnly) {
         handled()
         placeInView(tool)
         return
       }
-      if (isBoxTool(tool)) {
+      if (isBoxTool(tool) && !readOnly) {
         handled()
         placeBoxInView(tool)
         return
       }
       const id = target?.closest('[data-object-id]')?.getAttribute('data-object-id')
-      const object = id ? present.get(id) : undefined
-      if (object && isTextEditable(object)) {
+      const object = id ? present.get(id) : (single ?? undefined)
+      if (object?.kind === 'card') {
+        if (openLink(object)) handled()
+        return
+      }
+      if (object && isTextEditable(object) && !readOnly) {
         handled()
         select(new Set([object.id]), { announce: false })
         startEditing(object.id, false)
@@ -1851,6 +1945,18 @@ export function WhiteboardEditor({
     if (!event.shiftKey && key === keysOf('picture').toLowerCase() && pictures && !readOnly) {
       handled()
       setPictureMenuOpen(true)
+      return
+    }
+
+    if (!event.shiftKey && key === keysOf('link').toLowerCase() && !readOnly) {
+      handled()
+      openLinkTool()
+      return
+    }
+
+    if (!event.shiftKey && key === keysOf('open-link').toLowerCase() && onOpenLink) {
+      handled()
+      if (!openLink(single)) announce(t('library:whiteboard.announce.noLink'))
       return
     }
 
@@ -2126,6 +2232,15 @@ export function WhiteboardEditor({
             />
           </>
         )}
+        {!readOnly && (
+          <IconButton
+            icon={Link2}
+            label={label('link')}
+            shortcut={keysOf('link')}
+            disabled={linkRefusal !== null}
+            onClick={openLinkTool}
+          />
+        )}
       </div>
 
       <div className="wb-editor__stage">
@@ -2230,6 +2345,19 @@ export function WhiteboardEditor({
           load={pictures.listLibraryPictures}
           onInsert={fromLibrary}
           onClose={() => setLibraryOpen(false)}
+        />
+      )}
+      {linking !== null && ('card' in linking || linkingObject) && (
+        <LinkDialog
+          mode={'card' in linking ? 'card' : 'link'}
+          itemsOnly={linkingObject?.kind === 'card'}
+          projectId={projectId}
+          objectName={
+            linkingObject ? objectName(linkingObject, present, links, pictureTitles) : undefined
+          }
+          canRemove={linkingObject !== undefined && linkingObject.link !== null}
+          onChoose={chooseLink}
+          onClose={() => setLinking(null)}
         />
       )}
       {connectFrom !== null && present.has(connectFrom) && (

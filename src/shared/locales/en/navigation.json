@@ -278,7 +278,9 @@
     "connector": "Line or arrow",
     "connect-to": "Connect the selected object to another",
     "picture": "Insert a picture",
-    "paste-lines": "Paste each line as its own note"
+    "paste-lines": "Paste each line as its own note",
+    "link": "Link to an item or web page",
+    "open-link": "Open the selected object’s link"
   },
   "shortcuts": {
     "palette": "Command palette and search",

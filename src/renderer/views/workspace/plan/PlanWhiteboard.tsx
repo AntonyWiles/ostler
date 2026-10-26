@@ -1,6 +1,10 @@
 import { useCallback, useId, useMemo, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import type { ImportLibraryResult, LibraryItem, Result } from '@shared/ostler-api'
+import { BRAND } from '@shared/brand'
 import { t } from '@shared/i18n'
+import { itemLinkTarget } from '@shared/item-links'
+import { itemPath } from '../../../navigation/paths'
 import { WhiteboardEditor } from '../../../components/whiteboard/WhiteboardEditor'
 import type {
   PictureRef,
@@ -10,7 +14,16 @@ import {
   useWhiteboardDocument,
   type WhiteboardSaveState
 } from '../../../components/whiteboard/useWhiteboardDocument'
-import { Button, Dialog, EmptyState, ErrorText, InlineAlert, Spinner, TextField } from '../../../ui'
+import {
+  Button,
+  Dialog,
+  EmptyState,
+  ErrorText,
+  InlineAlert,
+  Spinner,
+  TextField,
+  useAnnounce
+} from '../../../ui'
 import { ArrowLeft, Pencil, Presentation } from '../../../ui/icons'
 import {
   filesToImportInput,
@@ -101,6 +114,8 @@ function libraryPictures(
  */
 export function PlanWhiteboard({ projectId, whiteboardId, onBack }: PlanWhiteboardProps) {
   const doc = useWhiteboardDocument(projectId, whiteboardId)
+  const navigate = useNavigate()
+  const announce = useAnnounce()
   const headingId = useId()
   const [renaming, setRenaming] = useState(false)
   const [pictureError, setPictureError] = useState<string | null>(null)
@@ -111,6 +126,31 @@ export function PlanWhiteboard({ projectId, whiteboardId, onBack }: PlanWhiteboa
     void flush()
     onBack()
   }, [flush, onBack])
+
+  /**
+   * Opens an object's link (prompt 12): saves first, then an item that still
+   * exists opens where it lives (a task in its drawer, over this board), a
+   * deleted item is announced, and a web address opens in the browser.
+   */
+  const { links } = doc
+  const openLink = useCallback(
+    async (url: string) => {
+      await flush()
+      const target = itemLinkTarget(url, BRAND.urlScheme)
+      if (!target) {
+        void window.ostlerAPI.openExternalLink(url)
+        return
+      }
+      const info = links.get(url)
+      if (info && !info.exists) {
+        announce(t('common:itemLinks.deletedItem'))
+        return
+      }
+      navigate(itemPath(target.kind, target.projectId, target.id))
+    },
+    [flush, links, announce, navigate]
+  )
+  const onOpenLink = useCallback((url: string) => void openLink(url), [openLink])
   const imageUrl = useCallback(
     (imageItemId: string) => libraryItemFileUrl(projectId, imageItemId, 'file'),
     [projectId]
@@ -191,6 +231,7 @@ export function PlanWhiteboard({ projectId, whiteboardId, onBack }: PlanWhiteboa
           projectId={projectId}
           pictures={pictures}
           pictureTitles={doc.pictureTitles}
+          onOpenLink={onOpenLink}
         />
       </div>
       {renaming && (

@@ -246,7 +246,9 @@ export const WHITEBOARD_SHORTCUTS = [
   { id: 'connector', keys: 'A' },
   { id: 'connect-to', keys: 'C' },
   { id: 'picture', keys: 'I' },
-  { id: 'paste-lines', keys: 'Ctrl+Shift+V' }
+  { id: 'paste-lines', keys: 'Ctrl+Shift+V' },
+  { id: 'link', keys: 'L' },
+  { id: 'open-link', keys: 'O' }
 ] as const
 
 export type WhiteboardShortcutId = (typeof WHITEBOARD_SHORTCUTS)[number]['id']

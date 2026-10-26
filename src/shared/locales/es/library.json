@@ -437,7 +437,12 @@
       "idea": "Idea: {{text}}",
       "ideaEmpty": "Idea vacía",
       "inGroup": "{{name}}, en un grupo",
-      "pictureTitled": "Imagen: {{title}}"
+      "pictureTitled": "Imagen: {{title}}",
+      "linked": "{{name}}, enlazado con {{kind}} {{title}}",
+      "linkedStatus": "{{name}}, enlazado con {{kind}} {{title}}, {{status}}",
+      "linkedUntitled": "{{name}}, enlazado con {{kind}}",
+      "linkedDeleted": "{{name}}, enlazado con un elemento eliminado",
+      "linkedWeb": "{{name}}, enlazado con {{host}}"
     },
     "shapes": {
       "rectangle": "Rectángulo",
@@ -509,7 +514,12 @@
       "picturesAdded_other": "{{count}} imágenes añadidas",
       "notPictures_one": "{{count}} archivo omitido: en una pizarra solo van imágenes.",
       "notPictures_many": "{{count}} archivos omitidos: en una pizarra solo van imágenes.",
-      "notPictures_other": "{{count}} archivos omitidos: en una pizarra solo van imágenes."
+      "notPictures_other": "{{count}} archivos omitidos: en una pizarra solo van imágenes.",
+      "linked": "Enlace añadido",
+      "unlinked": "Enlace quitado",
+      "linkOne": "Selecciona un solo objeto para enlazarlo.",
+      "linkKind": "Las líneas y los dibujos no pueden tener enlace.",
+      "noLink": "Selecciona un objeto con enlace para abrirlo."
     },
     "textBox": {
       "note": "Texto de la nota",
@@ -622,6 +632,31 @@
       "none": "La Biblioteca de este proyecto aún no tiene imágenes.",
       "dropHint": "Suelta las imágenes para ponerlas en la pizarra",
       "failed": "No se pudieron añadir las imágenes: {{error}}"
+    },
+    "linkKinds": {
+      "task": "tarea",
+      "milestone": "hito",
+      "decision": "decisión",
+      "library": "elemento de la Biblioteca"
+    },
+    "link": {
+      "title": "Enlazar con un elemento o una página web",
+      "description": "Enlaza {{name}} con una tarea, un hito, una decisión, un elemento de la Biblioteca o una página web.",
+      "cardLinkDescription": "Elige el elemento que muestra {{name}}.",
+      "cardTitle": "Añadir una tarjeta",
+      "cardDescription": "Una tarjeta muestra una tarea, un hito, una decisión o un elemento de la Biblioteca, con su título y su estado siempre al día.",
+      "search": "Buscar un elemento",
+      "searchHint": "Escribe para buscar una tarea, un hito, una decisión o un elemento de la Biblioteca de este proyecto.",
+      "results": "Elementos encontrados",
+      "noMatches": "No hay coincidencias.",
+      "searchFailed": "No se ha podido buscar: {{error}}",
+      "web": "Dirección web",
+      "webHint": "Una dirección que empieza por http:// o https://",
+      "webInvalid": "Escribe una dirección web que empiece por http:// o https://.",
+      "link": "Enlazar",
+      "addCard": "Añadir tarjeta",
+      "remove": "Quitar enlace",
+      "cancel": "Cancelar"
     }
   }
 }

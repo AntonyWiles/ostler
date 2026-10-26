@@ -262,6 +262,14 @@ export function isWebLink(link: string | null): boolean {
   return link !== null && webUrl(link) !== null
 }
 
+/**
+ * True for the kinds that can carry a link (prompt 12): every kind but
+ * connectors and pen strokes. A card's link is its whole content.
+ */
+export function isLinkable(object: { kind: WhiteboardObjectKind }): boolean {
+  return object.kind !== 'connector' && object.kind !== 'pen'
+}
+
 /** The item an object's link points at, or null (no link, or a web link). */
 export function objectLinkTarget(object: { link: string | null }): ItemLinkRef | null {
   return object.link === null ? null : itemLinkTarget(object.link, BRAND.urlScheme)

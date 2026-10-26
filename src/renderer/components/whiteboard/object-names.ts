@@ -1,6 +1,7 @@
 import { t } from '@shared/i18n'
 import type { ItemLinkInfo } from '@shared/ostler-api'
-import { objectLinkTarget, type WhiteboardObjectInput } from '@shared/whiteboard/model'
+import { taskStatusLabel } from '@shared/task-labels'
+import { isLinkable, objectLinkTarget, type WhiteboardObjectInput } from '@shared/whiteboard/model'
 import { itemKindLabel } from '../../ui/ItemLinkChip'
 
 /** D14: a spoken name holds at most this many characters of an object's own text. */
@@ -109,6 +110,43 @@ export function objectName(
   links?: ReadonlyMap<string, ItemLinkInfo>,
   pictures?: ReadonlyMap<string, string>
 ): string {
-  const name = ownName(object, byId, links, pictures, 0)
+  const name = withLink(object, ownName(object, byId, links, pictures, 0), links)
   return object.groupId === null ? name : t('library:whiteboard.names.inGroup', { name })
+}
+
+/** A web address's host ("example.com"); the address itself if it has none. */
+function webHost(link: string): string {
+  try {
+    return new URL(link).hostname || link
+  } catch {
+    return link
+  }
+}
+
+/**
+ * `name` with the object's link after it (prompt 12): ", linked to task Fix
+ * the header, In progress", ", linked to a deleted item" or ", linked to
+ * example.com". A card's link is already its name.
+ */
+function withLink(
+  object: WhiteboardObjectInput,
+  name: string,
+  links: ReadonlyMap<string, ItemLinkInfo> | undefined
+): string {
+  if (object.link === null || object.kind === 'card' || !isLinkable(object)) return name
+  const target = objectLinkTarget(object)
+  if (!target) return t('library:whiteboard.names.linkedWeb', { name, host: webHost(object.link) })
+  const info = links?.get(object.link)
+  if (info && !info.exists) return t('library:whiteboard.names.linkedDeleted', { name })
+  const kind = t(`library:whiteboard.linkKinds.${target.kind}`)
+  if (!info?.title) return t('library:whiteboard.names.linkedUntitled', { name, kind })
+  const title = spoken(info.title)
+  return target.kind === 'task' && info.status
+    ? t('library:whiteboard.names.linkedStatus', {
+        name,
+        kind,
+        title,
+        status: taskStatusLabel(info.status)
+      })
+    : t('library:whiteboard.names.linked', { name, kind, title })
 }

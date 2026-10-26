@@ -5,7 +5,7 @@ import { WHITEBOARD_GRID, objectsById, type WhiteboardObjectInput } from '@share
 import type { MeasureText } from '@shared/whiteboard/text-layout'
 import { appFontFamily } from '../markup/draw'
 import { canvasMeasure } from './measure'
-import { MindMapBranches, ObjectPart, type PartContext } from './scene-parts'
+import { LinkBadge, MindMapBranches, ObjectPart, type PartContext } from './scene-parts'
 import './WhiteboardScene.css'
 
 export interface WhiteboardSceneProps {
@@ -76,6 +76,7 @@ export function WhiteboardScene({
     hiddenIds?.has(object.id) ? null : (
       <g key={object.id} {...objectProps?.(object)} data-object-id={object.id}>
         <ObjectPart object={object} context={context} />
+        <LinkBadge object={object} context={context} />
       </g>
     )
 

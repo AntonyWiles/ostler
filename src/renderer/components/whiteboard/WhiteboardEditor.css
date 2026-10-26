@@ -281,6 +281,30 @@
   overflow-y: auto;
 }
 
+/* The Link dialog (LinkDialog.tsx, prompt 12): its results use the [[ picker's option classes. */
+.wb-link-dialog__search {
+  margin-bottom: var(--space-300);
+}
+
+.wb-link-dialog__results {
+  max-height: 40vh;
+  margin: var(--space-100) 0 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.wb-link-dialog__empty {
+  margin: var(--space-100) 0 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-body-sm);
+}
+
+/* A link badge on the board shows the pointer it opens with. */
+.wb-editor__board--select .wb-link-badge {
+  cursor: pointer;
+}
+
 /* The style bar (StyleBar.tsx, prompt 06): along the top of the board while something is selected. */
 .wb-style-bar {
   position: absolute;

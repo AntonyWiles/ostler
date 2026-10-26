@@ -428,7 +428,12 @@
       "idea": "Idee: {{text}}",
       "ideaEmpty": "Leere Idee",
       "inGroup": "{{name}}, in einer Gruppe",
-      "pictureTitled": "Bild: {{title}}"
+      "pictureTitled": "Bild: {{title}}",
+      "linked": "{{name}}, verknüpft mit {{kind}} {{title}}",
+      "linkedStatus": "{{name}}, verknüpft mit {{kind}} {{title}}, {{status}}",
+      "linkedUntitled": "{{name}}, verknüpft mit {{kind}}",
+      "linkedDeleted": "{{name}}, verknüpft mit einem gelöschten Element",
+      "linkedWeb": "{{name}}, verknüpft mit {{host}}"
     },
     "shapes": {
       "rectangle": "Rechteck",
@@ -488,7 +493,12 @@
       "picturesAdded_one": "{{count}} Bild hinzugefügt",
       "picturesAdded_other": "{{count}} Bilder hinzugefügt",
       "notPictures_one": "{{count}} Datei ausgelassen: Auf ein Whiteboard kommen nur Bilder.",
-      "notPictures_other": "{{count}} Dateien ausgelassen: Auf ein Whiteboard kommen nur Bilder."
+      "notPictures_other": "{{count}} Dateien ausgelassen: Auf ein Whiteboard kommen nur Bilder.",
+      "linked": "Link hinzugefügt",
+      "unlinked": "Link entfernt",
+      "linkOne": "Wählen Sie ein einzelnes Objekt aus, um es zu verknüpfen.",
+      "linkKind": "Linien und Zeichnungen können keinen Link haben.",
+      "noLink": "Wählen Sie ein Objekt mit Link aus, um ihn zu öffnen."
     },
     "textBox": {
       "note": "Notiztext",
@@ -601,6 +611,31 @@
       "none": "Die Bibliothek dieses Projekts enthält noch keine Bilder.",
       "dropHint": "Bilder hier ablegen, um sie aufs Whiteboard zu legen",
       "failed": "Die Bilder konnten nicht hinzugefügt werden: {{error}}"
+    },
+    "linkKinds": {
+      "task": "Aufgabe",
+      "milestone": "Meilenstein",
+      "decision": "Entscheidung",
+      "library": "Bibliothekselement"
+    },
+    "link": {
+      "title": "Mit einem Element oder einer Webseite verknüpfen",
+      "description": "Verknüpft {{name}} mit einer Aufgabe, einem Meilenstein, einer Entscheidung, einem Bibliothekselement oder einer Webseite.",
+      "cardLinkDescription": "Wählen Sie das Element, das {{name}} zeigt.",
+      "cardTitle": "Karte hinzufügen",
+      "cardDescription": "Eine Karte zeigt eine Aufgabe, einen Meilenstein, eine Entscheidung oder ein Bibliothekselement, mit stets aktuellem Titel und Status.",
+      "search": "Element suchen",
+      "searchHint": "Tippen, um eine Aufgabe, einen Meilenstein, eine Entscheidung oder ein Bibliothekselement in diesem Projekt zu finden.",
+      "results": "Gefundene Elemente",
+      "noMatches": "Nichts passt.",
+      "searchFailed": "Suche nicht möglich: {{error}}",
+      "web": "Webadresse",
+      "webHint": "Eine Adresse, die mit http:// oder https:// beginnt",
+      "webInvalid": "Geben Sie eine Webadresse ein, die mit http:// oder https:// beginnt.",
+      "link": "Verknüpfen",
+      "addCard": "Karte hinzufügen",
+      "remove": "Link entfernen",
+      "cancel": "Abbrechen"
     }
   }
 }

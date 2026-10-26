@@ -419,7 +419,12 @@
       "idea": "アイデア: {{text}}",
       "ideaEmpty": "空のアイデア",
       "inGroup": "{{name}} (グループ内)",
-      "pictureTitled": "画像: {{title}}"
+      "pictureTitled": "画像: {{title}}",
+      "linked": "{{name}}、{{kind}}「{{title}}」にリンク",
+      "linkedStatus": "{{name}}、{{kind}}「{{title}}」にリンク、{{status}}",
+      "linkedUntitled": "{{name}}、{{kind}}にリンク",
+      "linkedDeleted": "{{name}}、削除された項目にリンク",
+      "linkedWeb": "{{name}}、{{host}} にリンク"
     },
     "shapes": {
       "rectangle": "四角形",
@@ -467,7 +472,12 @@
       "pastedLines_other": "{{count}} 枚の付箋を追加しました",
       "linesLeftOut_other": "さらに {{count}} 行は含めませんでした。",
       "picturesAdded_other": "{{count}} 枚の画像を追加しました",
-      "notPictures_other": "{{count}} 個のファイルは含めませんでした: ホワイトボードに置けるのは画像だけです。"
+      "notPictures_other": "{{count}} 個のファイルは含めませんでした: ホワイトボードに置けるのは画像だけです。",
+      "linked": "リンクを追加しました",
+      "unlinked": "リンクを削除しました",
+      "linkOne": "リンクするオブジェクトを 1 つ選択してください。",
+      "linkKind": "線と描画にはリンクを設定できません。",
+      "noLink": "リンクを開くには、リンクのあるオブジェクトを 1 つ選択してください。"
     },
     "textBox": {
       "note": "メモのテキスト",
@@ -580,6 +590,31 @@
       "none": "このプロジェクトのライブラリにはまだ画像がありません。",
       "dropHint": "画像をドロップしてボードに置きます",
       "failed": "画像を追加できませんでした: {{error}}"
+    },
+    "linkKinds": {
+      "task": "タスク",
+      "milestone": "マイルストーン",
+      "decision": "意思決定",
+      "library": "ライブラリの項目"
+    },
+    "link": {
+      "title": "項目または Web ページにリンク",
+      "description": "{{name}} をタスク、マイルストーン、意思決定、ライブラリの項目、または Web ページにリンクします。",
+      "cardLinkDescription": "{{name}} に表示する項目を選択してください。",
+      "cardTitle": "カードを追加",
+      "cardDescription": "カードはタスク、マイルストーン、意思決定、ライブラリの項目を表示し、タイトルと状態を常に最新に保ちます。",
+      "search": "項目を検索",
+      "searchHint": "このプロジェクトのタスク、マイルストーン、意思決定、ライブラリの項目を入力して検索します。",
+      "results": "見つかった項目",
+      "noMatches": "一致するものはありません。",
+      "searchFailed": "検索できませんでした: {{error}}",
+      "web": "Web アドレス",
+      "webHint": "http:// または https:// で始まるアドレス",
+      "webInvalid": "http:// または https:// で始まる Web アドレスを入力してください。",
+      "link": "リンク",
+      "addCard": "カードを追加",
+      "remove": "リンクを削除",
+      "cancel": "キャンセル"
     }
   }
 }

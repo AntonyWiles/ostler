@@ -2,10 +2,13 @@
 import { act, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
+  LINK_REFRESH_DELAY_MS,
   useWhiteboardDocument,
   WHITEBOARD_SAVE_DELAY_MS
 } from '@renderer/components/whiteboard/useWhiteboardDocument'
 import type {
+  ItemLinkInfo,
+  ItemLinkRef,
   LibraryItem,
   ProjectStateUpdate,
   Result,
@@ -65,7 +68,12 @@ interface Fake {
   emit(update: Partial<ProjectStateUpdate>): void
 }
 
-function install(options: { viewer?: boolean } = {}): Fake {
+function install(
+  options: {
+    viewer?: boolean
+    resolveItemLinks?: (refs: ItemLinkRef[]) => Promise<Result<ItemLinkInfo[]>>
+  } = {}
+): Fake {
   const listeners = new Set<(update: ProjectStateUpdate) => void>()
   const fake: Fake = {
     stored: [A, B],
@@ -93,7 +101,7 @@ function install(options: { viewer?: boolean } = {}): Fake {
       ok: true,
       value: options.viewer ? ({ myRole: 'viewer' } as ShareState) : null
     }),
-    resolveItemLinks: async () => ({ ok: true, value: [] }),
+    resolveItemLinks: options.resolveItemLinks ?? (async () => ({ ok: true, value: [] })),
     onProjectStateChange: (listener) => {
       listeners.add(listener)
       return () => listeners.delete(listener)
@@ -315,5 +323,36 @@ describe('useWhiteboardDocument, who can change it', () => {
     const { result } = await open()
 
     expect(result.current.readOnly).toBe(false)
+  })
+})
+
+describe('useWhiteboardDocument, linked items (prompt 12)', () => {
+  const PROJECT = '11111111-2222-4333-8444-555555555555'
+  const TASK = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee'
+  const TASK_LINK = `ostler://task/${PROJECT}/${TASK}`
+
+  it('resolves the links again 300 ms after a planning change, so a task done elsewhere shows done', async () => {
+    let status: ItemLinkInfo['status'] = 'active'
+    const resolve = vi.fn(async (refs: ItemLinkRef[]) => ({
+      ok: true as const,
+      value: refs.map((ref) => ({ ...ref, exists: true, title: 'Fix the header', status }))
+    }))
+    const fake = install({ resolveItemLinks: resolve })
+    fake.stored = [{ ...A, link: TASK_LINK }, B]
+    const { result } = await open()
+    await settle()
+    const before = resolve.mock.calls.length
+    expect(result.current.links.get(TASK_LINK)?.status).toBe('active')
+
+    status = 'done'
+    fake.emit({ field: 'planning' })
+    fake.emit({ field: 'planning' })
+    fake.emit({ field: 'planning', projectId: 'p2' })
+    await wait(LINK_REFRESH_DELAY_MS - 1)
+    expect(resolve.mock.calls.length).toBe(before)
+    await wait(1)
+
+    expect(resolve.mock.calls.length).toBe(before + 1)
+    expect(result.current.links.get(TASK_LINK)?.status).toBe('done')
   })
 })

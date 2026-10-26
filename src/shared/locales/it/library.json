@@ -437,7 +437,12 @@
       "idea": "Idea: {{text}}",
       "ideaEmpty": "Idea vuota",
       "inGroup": "{{name}}, in un gruppo",
-      "pictureTitled": "Immagine: {{title}}"
+      "pictureTitled": "Immagine: {{title}}",
+      "linked": "{{name}}, collegato a {{kind}} {{title}}",
+      "linkedStatus": "{{name}}, collegato a {{kind}} {{title}}, {{status}}",
+      "linkedUntitled": "{{name}}, collegato a {{kind}}",
+      "linkedDeleted": "{{name}}, collegato a un elemento eliminato",
+      "linkedWeb": "{{name}}, collegato a {{host}}"
     },
     "shapes": {
       "rectangle": "Rettangolo",
@@ -509,7 +514,12 @@
       "picturesAdded_other": "{{count}} immagini aggiunte",
       "notPictures_one": "{{count}} file escluso: su una lavagna vanno solo immagini.",
       "notPictures_many": "{{count}} file esclusi: su una lavagna vanno solo immagini.",
-      "notPictures_other": "{{count}} file esclusi: su una lavagna vanno solo immagini."
+      "notPictures_other": "{{count}} file esclusi: su una lavagna vanno solo immagini.",
+      "linked": "Collegamento aggiunto",
+      "unlinked": "Collegamento rimosso",
+      "linkOne": "Seleziona un solo oggetto per collegarlo.",
+      "linkKind": "Linee e disegni non possono avere un collegamento.",
+      "noLink": "Seleziona un oggetto con un collegamento per aprirlo."
     },
     "textBox": {
       "note": "Testo della nota",
@@ -622,6 +632,31 @@
       "none": "La Libreria di questo progetto non ha ancora immagini.",
       "dropHint": "Rilascia le immagini per metterle sulla lavagna",
       "failed": "Impossibile aggiungere le immagini: {{error}}"
+    },
+    "linkKinds": {
+      "task": "attività",
+      "milestone": "traguardo",
+      "decision": "decisione",
+      "library": "elemento della Libreria"
+    },
+    "link": {
+      "title": "Collega a un elemento o a una pagina web",
+      "description": "Collega {{name}} a un’attività, un traguardo, una decisione, un elemento della Libreria o una pagina web.",
+      "cardLinkDescription": "Scegli l’elemento mostrato da {{name}}.",
+      "cardTitle": "Aggiungi una scheda",
+      "cardDescription": "Una scheda mostra un’attività, un traguardo, una decisione o un elemento della Libreria, con titolo e stato sempre aggiornati.",
+      "search": "Trova un elemento",
+      "searchHint": "Scrivi per trovare un’attività, un traguardo, una decisione o un elemento della Libreria di questo progetto.",
+      "results": "Elementi trovati",
+      "noMatches": "Nessuna corrispondenza.",
+      "searchFailed": "Impossibile cercare: {{error}}",
+      "web": "Indirizzo web",
+      "webHint": "Un indirizzo che inizia con http:// o https://",
+      "webInvalid": "Inserisci un indirizzo web che inizi con http:// o https://.",
+      "link": "Collega",
+      "addCard": "Aggiungi scheda",
+      "remove": "Rimuovi collegamento",
+      "cancel": "Annulla"
     }
   }
 }

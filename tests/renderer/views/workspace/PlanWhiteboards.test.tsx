@@ -1,17 +1,19 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
 import { PlanTab } from '@renderer/views/workspace/PlanTab'
 import { StaticFeaturesProvider } from '@renderer/navigation/features'
 import { StaticPeopleProvider } from '@renderer/context/PeopleContext'
 import type {
+  ItemLinkInfo,
   LibraryItem,
   OstlerAPI,
   ProjectStateUpdate,
   RendererProject
 } from '@shared/ostler-api'
 import { t } from '@shared/i18n'
+import { cleanWhiteboardObject, type WhiteboardObjectInput } from '@shared/whiteboard/model'
 import { RENDERER_DEFAULT_CONFIG } from '../../fixtures/ostler-api'
 import { renderPlanningWorkspace } from '../../fixtures/planning-workspace'
 
@@ -53,7 +55,15 @@ function board(id: string, title: string, updatedAt = '2026-10-26T10:00:00.000Z'
 }
 
 /** A Library holding whiteboards, made and opened through the fake API. */
-function whiteboardApi(boards: LibraryItem[], options: { missing?: boolean } = {}) {
+function whiteboardApi(
+  boards: LibraryItem[],
+  options: {
+    missing?: boolean
+    objects?: WhiteboardObjectInput[]
+    links?: ItemLinkInfo[]
+    openExternalLink?: OstlerAPI['openExternalLink']
+  } = {}
+) {
   const listeners = new Set<(update: ProjectStateUpdate) => void>()
   const created: string[] = []
   const api: Partial<OstlerAPI> = {
@@ -73,14 +83,20 @@ function whiteboardApi(boards: LibraryItem[], options: { missing?: boolean } = {
       if (!item || options.missing) {
         return { ok: false, error: t('errors:whiteboard.notAWhiteboard') }
       }
-      return { ok: true, value: { item, objects: [] } }
+      const objects = (options.objects ?? []).map((object) => ({
+        ...object,
+        createdAt: '',
+        updatedAt: ''
+      }))
+      return { ok: true, value: { item, objects } }
     },
     saveWhiteboard: async (_projectId, id) => ({
       ok: true,
       value: { item: boards.find((each) => each.id === id)!, savedAt: '' }
     }),
     getShareState: async () => ({ ok: true, value: null }),
-    resolveItemLinks: async () => ({ ok: true, value: [] }),
+    resolveItemLinks: async () => ({ ok: true, value: options.links ?? [] }),
+    ...(options.openExternalLink ? { openExternalLink: options.openExternalLink } : {}),
     onProjectStateChange: (listener) => {
       listeners.add(listener)
       return () => listeners.delete(listener)
@@ -242,5 +258,76 @@ describe('Plan, Whiteboards', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Back to the plan' }))
     expect(where()).toBe('/projects/p1/plan')
     expect(await screen.findByRole('button', { name: 'Open Ideas' })).toBeInTheDocument()
+  })
+})
+
+describe('Plan, opening a whiteboard object’s link (prompt 12)', () => {
+  const PROJECT = '11111111-2222-4333-8444-555555555555'
+  const TASK = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee'
+  const TASK_LINK = `ostler://task/${PROJECT}/${TASK}`
+  const note = (link: string) =>
+    cleanWhiteboardObject({
+      id: 'n',
+      kind: 'note',
+      x: 0,
+      y: 0,
+      width: 200,
+      height: 200,
+      z: 1,
+      text: 'Buy milk',
+      link
+    })
+  const taskInfo = (exists: boolean): ItemLinkInfo =>
+    ({
+      kind: 'task',
+      projectId: PROJECT,
+      id: TASK,
+      exists,
+      title: 'Fix the header'
+    }) as ItemLinkInfo
+
+  /** Presses O on the board's one note. */
+  async function openTheLink() {
+    const object = await screen.findByRole('button', { name: /^Note: Buy milk/ })
+    act(() => object.focus())
+    fireEvent.keyDown(object, { key: 'o' })
+  }
+
+  it('opens a linked task in its drawer, and the board stays open under it', async () => {
+    const { api } = whiteboardApi([board('wb1', 'Ideas')], {
+      objects: [note(TASK_LINK)],
+      links: [taskInfo(true)]
+    })
+    await renderPlan(api, '/projects/p1/plan?whiteboard=wb1')
+    await openTheLink()
+
+    await waitFor(() => expect(where()).toBe(`/projects/${PROJECT}/tasks/${TASK}`))
+    expect(screen.getByRole('heading', { level: 2, name: 'Ideas' })).toBeInTheDocument()
+  })
+
+  it('stays put for a deleted item', async () => {
+    const { api } = whiteboardApi([board('wb1', 'Ideas')], {
+      objects: [note(TASK_LINK)],
+      links: [taskInfo(false)]
+    })
+    await renderPlan(api, '/projects/p1/plan?whiteboard=wb1')
+    await screen.findByRole('button', { name: 'Note: Buy milk, linked to a deleted item' })
+    await openTheLink()
+    await act(async () => {})
+
+    expect(where()).toBe('/projects/p1/plan?whiteboard=wb1')
+  })
+
+  it('opens a web address in the browser', async () => {
+    const openExternalLink = vi.fn(async () => ({ ok: true as const, value: undefined }))
+    const { api } = whiteboardApi([board('wb1', 'Ideas')], {
+      objects: [note('https://example.com/plans')],
+      openExternalLink
+    })
+    await renderPlan(api, '/projects/p1/plan?whiteboard=wb1')
+    await openTheLink()
+
+    await waitFor(() => expect(openExternalLink).toHaveBeenCalledWith('https://example.com/plans'))
+    expect(where()).toBe('/projects/p1/plan?whiteboard=wb1')
   })
 })
