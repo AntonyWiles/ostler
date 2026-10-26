@@ -428,7 +428,8 @@
       "centralIdea": "中心想法：{{text}}",
       "centralIdeaEmpty": "空的中心想法",
       "ideaPlace": "{{name}}，第 {{level}} 层，第 {{position}} 个，共 {{total}} 个",
-      "branches_other": "{{name}}，{{count}} 个分支"
+      "branches_other": "{{name}}，{{count}} 个分支",
+      "numbered": "{{name}} {{number}}"
     },
     "shapes": {
       "rectangle": "矩形",

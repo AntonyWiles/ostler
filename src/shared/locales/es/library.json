@@ -448,7 +448,8 @@
       "ideaPlace": "{{name}}, nivel {{level}}, {{position}} de {{total}}",
       "branches_one": "{{name}}, {{count}} rama",
       "branches_many": "{{name}}, {{count}} de ramas",
-      "branches_other": "{{name}}, {{count}} ramas"
+      "branches_other": "{{name}}, {{count}} ramas",
+      "numbered": "{{name}} {{number}}"
     },
     "shapes": {
       "rectangle": "Rectángulo",

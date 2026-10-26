@@ -439,7 +439,8 @@
       "centralIdeaEmpty": "Empty central idea",
       "ideaPlace": "{{name}}, level {{level}}, {{position}} of {{total}}",
       "branches_one": "{{name}}, {{count}} branch",
-      "branches_other": "{{name}}, {{count}} branches"
+      "branches_other": "{{name}}, {{count}} branches",
+      "numbered": "{{name}} {{number}}"
     },
     "shapes": {
       "rectangle": "Rectangle",

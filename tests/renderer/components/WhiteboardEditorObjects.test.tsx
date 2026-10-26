@@ -415,8 +415,9 @@ describe('duplicating, copying and pasting', () => {
     expect(copyLine.kind === 'connector' && copyLine.data.to.objectId).toBe(copyB.id)
     const highest = Math.max(...BOARD.map((entry) => entry.z))
     expect(Math.min(...copies.map((entry) => entry.z))).toBeGreaterThan(highest)
-    // The copies are the selection now: the original (drawn first) is not.
-    const [original, copy] = screen.getAllByRole('button', { name: 'Note: Buy milk' })
+    // The copies are the selection now: the original (above it, so read first) is not.
+    const original = screen.getByRole('button', { name: 'Note: Buy milk 1' })
+    const copy = screen.getByRole('button', { name: 'Note: Buy milk 2' })
     expect(original.getAttribute('aria-pressed')).toBe('false')
     expect(copy.getAttribute('aria-pressed')).toBe('true')
     expect(announced()).toBe('Duplicated 3 objects')

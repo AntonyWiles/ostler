@@ -129,6 +129,39 @@ describe('objectName', () => {
     expect(nameOf(card)).toMatch(/^Card: \S/)
   })
 
+  it('numbers objects that would read alike, in reading order, and connector ends with them', () => {
+    const first = object({ id: 'r1', kind: 'shape', x: 300, y: 0 })
+    const second = object({ id: 'r2', kind: 'shape', x: 0, y: 300 })
+    const third = object({ id: 'r3', kind: 'shape', x: 0, y: 0 })
+    const frame = object({ id: 'f', kind: 'frame', x: 600, y: 600 })
+    const arrow = object({
+      id: 'a',
+      kind: 'connector',
+      data: {
+        from: { objectId: 'r1', x: 0, y: 0 },
+        to: { objectId: 'r2', x: 0, y: 0 },
+        startHead: 'none',
+        endHead: 'arrow'
+      }
+    })
+    const board = objectsById([first, second, third, frame, arrow])
+    // Top to bottom, then left to right.
+    expect(objectName(third, board)).toBe('Rectangle 1')
+    expect(objectName(first, board)).toBe('Rectangle 2')
+    expect(objectName(second, board)).toBe('Rectangle 3')
+    // A name only one object has stays as it is.
+    expect(objectName(frame, board)).toBe('Frame')
+    expect(objectName(arrow, board)).toBe('Arrow from Rectangle 2 to Rectangle 3')
+    // Words tell objects apart, so only the same words are numbered.
+    const named = objectsById([
+      object({ id: 'n1', kind: 'note', text: 'Venue', y: 0 }),
+      object({ id: 'n2', kind: 'note', text: 'Venue', y: 300 }),
+      object({ id: 'n3', kind: 'note', text: 'Band', y: 600 })
+    ])
+    expect(objectName(named.get('n2')!, named)).toBe('Note: Venue 2')
+    expect(objectName(named.get('n3')!, named)).toBe('Note: Band')
+  })
+
   it('adds ", in a group" for a grouped object', () => {
     expect(nameOf(object({ id: 'n', kind: 'note', text: 'One', groupId: 'g' }))).toBe(
       'Note: One, in a group'

@@ -2,6 +2,7 @@ import { t } from '@shared/i18n'
 import type { ItemLinkInfo } from '@shared/ostler-api'
 import { taskStatusLabel } from '@shared/task-labels'
 import { mindMapPlaces, type MindMapPlace } from '@shared/whiteboard/mind-map'
+import { readingOrder } from '@shared/whiteboard/outline'
 import {
   isLinkable,
   objectLinkTarget,
@@ -90,13 +91,18 @@ function withBranches(name: string, count: number): string {
   return count === 0 ? name : t('library:whiteboard.names.branches', { name, count })
 }
 
-/** The name of an object on its own, without ", in a group". */
-function ownName(
+type Links = ReadonlyMap<string, ItemLinkInfo> | undefined
+type Pictures = ReadonlyMap<string, string> | undefined
+
+/**
+ * The name of an object on its own, without its number, link or ", in a
+ * group". A connector names its ends by their full own names, numbers too.
+ */
+function baseName(
   object: WhiteboardObjectInput,
   byId: ReadonlyMap<string, WhiteboardObjectInput>,
-  links: ReadonlyMap<string, ItemLinkInfo> | undefined,
-  pictures: ReadonlyMap<string, string> | undefined,
-  depth: number
+  links: Links,
+  pictures: Pictures
 ): string {
   const text = spoken(object.text)
   switch (object.kind) {
@@ -119,9 +125,9 @@ function ownName(
         const line = firstLine(target.text)
         if (line) return line
         // An end stuck to another connector is named as a point: no names within names.
-        return depth > 0 || target.kind === 'connector'
+        return target.kind === 'connector'
           ? t('library:whiteboard.names.aPoint')
-          : ownName(target, byId, links, pictures, depth + 1)
+          : ownName(target, byId, links, pictures)
       }
       const { from, to, startHead, endHead } = object.data
       const key = startHead === 'arrow' || endHead === 'arrow' ? 'arrow' : 'line'
@@ -151,11 +157,81 @@ function ownName(
   }
 }
 
+/** Each object's number among those whose names would be the same, for one board state. */
+interface Numbers {
+  links: Links
+  pictures: Pictures
+  numbers: Map<string, number>
+}
+
+const numbersByBoard = new WeakMap<ReadonlyMap<string, WhiteboardObjectInput>, Numbers>()
+
+/** Numbers each run of the same name 1, 2, 3… in reading order; a name only one object has, none. */
+function numberRuns(
+  objects: readonly WhiteboardObjectInput[],
+  name: (object: WhiteboardObjectInput) => string,
+  into: Map<string, number>
+) {
+  const byName = new Map<string, string[]>()
+  for (const object of objects) {
+    const key = name(object)
+    byName.set(key, [...(byName.get(key) ?? []), object.id])
+  }
+  for (const ids of byName.values()) {
+    if (ids.length > 1) ids.forEach((id, index) => into.set(id, index + 1))
+  }
+}
+
+function numberOf(
+  object: WhiteboardObjectInput,
+  byId: ReadonlyMap<string, WhiteboardObjectInput>,
+  links: Links,
+  pictures: Pictures
+): number | undefined {
+  let found = numbersByBoard.get(byId)
+  if (!found || found.links !== links || found.pictures !== pictures) {
+    const numbers = new Map<string, number>()
+    found = { links, pictures, numbers }
+    numbersByBoard.set(byId, found)
+    const ordered = readingOrder([...byId.values()])
+    // Objects first, then connectors, which are named by their (numbered) ends.
+    numberRuns(
+      ordered.filter((entry) => entry.kind !== 'connector'),
+      (entry) => baseName(entry, byId, links, pictures),
+      numbers
+    )
+    numberRuns(
+      ordered.filter((entry) => entry.kind === 'connector'),
+      (entry) => baseName(entry, byId, links, pictures),
+      numbers
+    )
+  }
+  return found.numbers.get(object.id)
+}
+
+/**
+ * The name of an object on its own, without its link or ", in a group": its
+ * base name, numbered when other objects on the board would have the same
+ * one ("Rectangle 2"), so no two read alike.
+ */
+function ownName(
+  object: WhiteboardObjectInput,
+  byId: ReadonlyMap<string, WhiteboardObjectInput>,
+  links: Links,
+  pictures: Pictures
+): string {
+  const name = baseName(object, byId, links, pictures)
+  const number = byId.has(object.id) ? numberOf(object, byId, links, pictures) : undefined
+  return number === undefined ? name : t('library:whiteboard.names.numbered', { name, number })
+}
+
 /**
  * The spoken name of an object on a whiteboard (plan `docs/plans/whiteboards/`,
  * prompt 05, D14): its kind and its words, such as "Note: Buy milk" or "Arrow
  * from Start to End", with ", in a group" when it is grouped. Long text is cut
- * to its first 80 characters. `byId` names a connector's ends; `links` gives a
+ * to its first 80 characters. Objects whose names would be the same are
+ * numbered in reading order ("Rectangle 2"). `byId` is the board: it numbers
+ * them and names a connector's ends; `links` gives a
  * card its item's title; `pictures` gives a picture its Library title
  * ("Picture: Site photo"), by image item id (prompt 11).
  */
@@ -165,7 +241,7 @@ export function objectName(
   links?: ReadonlyMap<string, ItemLinkInfo>,
   pictures?: ReadonlyMap<string, string>
 ): string {
-  const name = withLink(object, ownName(object, byId, links, pictures, 0), links)
+  const name = withLink(object, ownName(object, byId, links, pictures), links)
   return object.groupId === null ? name : t('library:whiteboard.names.inGroup', { name })
 }
 

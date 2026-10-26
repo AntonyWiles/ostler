@@ -428,7 +428,8 @@
       "centralIdea": "中心のアイデア: {{text}}",
       "centralIdeaEmpty": "空の中心のアイデア",
       "ideaPlace": "{{name}}、レベル {{level}}、{{total}} 個中 {{position}} 個目",
-      "branches_other": "{{name}}、枝 {{count}} 本"
+      "branches_other": "{{name}}、枝 {{count}} 本",
+      "numbered": "{{name}} {{number}}"
     },
     "shapes": {
       "rectangle": "四角形",

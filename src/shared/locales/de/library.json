@@ -438,7 +438,8 @@
       "centralIdeaEmpty": "Leere zentrale Idee",
       "ideaPlace": "{{name}}, Ebene {{level}}, {{position}} von {{total}}",
       "branches_one": "{{name}}, {{count}} Zweig",
-      "branches_other": "{{name}}, {{count}} Zweige"
+      "branches_other": "{{name}}, {{count}} Zweige",
+      "numbered": "{{name}} {{number}}"
     },
     "shapes": {
       "rectangle": "Rechteck",
