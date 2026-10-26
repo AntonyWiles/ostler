@@ -211,7 +211,7 @@ test('builds, connects, links and makes tasks on a board by keyboard', async () 
   await expect(page.getByRole('heading', { name: 'Venue plan' })).toBeVisible()
   await expect(linked).toHaveCount(1)
 
-  // A second note, moved below the first; K, Make tasks.
+  // A second note, moved below the first; Make tasks from the style bar.
   await linked.click()
   await page.keyboard.press('n')
   await page.keyboard.press('Enter')
@@ -223,11 +223,18 @@ test('builds, connects, links and makes tasks on a board by keyboard', async () 
   const second = object(page, /^Note: Book the band Ask about dates/)
   await expect(second).toBeFocused()
   await press(page, 'Shift+ArrowDown', 30)
-  await page.keyboard.press('k')
+  // The style bar's Make tasks, which goes once the note is linked.
+  await page
+    .getByRole('toolbar', { name: 'Style' })
+    .getByRole('button', { name: 'Make tasks' })
+    .click()
   const make = page.getByRole('dialog', { name: 'Make tasks' })
   await make.getByRole('button', { name: 'Make 1 task' }).click()
   await expect(make).toHaveCount(0)
-  await expect(object(page, /^Note: Book the band Ask about dates, linked to task/)).toHaveCount(1)
+  const made = object(page, /^Note: Book the band Ask about dates, linked to task/)
+  await expect(made).toHaveCount(1)
+  // The button has gone with the note's last task: focus goes back to the note.
+  await expect(made).toBeFocused()
   const toast = page.locator('.ui-toast', { hasText: 'Made 1 task' })
   await expect(toast).toBeVisible()
 

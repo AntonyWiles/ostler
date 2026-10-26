@@ -173,6 +173,12 @@ import {
 import { WhiteboardScene } from './WhiteboardScene'
 import './WhiteboardEditor.css'
 
+/** Where focus goes back to when a dialog closes. */
+interface FocusBack {
+  objectId: string | null
+  control: HTMLElement | null
+}
+
 export interface WhiteboardEditorProps {
   /** The whiteboard's title: names the board for screen readers. */
   title: string
@@ -691,6 +697,9 @@ export function WhiteboardEditor({
   const [linking, setLinking] = useState<{ id: string } | { card: true } | null>(null)
   /** The Make tasks dialog (prompt 13) is open. */
   const [makingTasks, setMakingTasks] = useState(false)
+  /** Where focus goes back to when Make tasks closes: the control that opened it, or the object. */
+  const makeTasksFrom = useRef<FocusBack | null>(null)
+  const [focusBack, setFocusBack] = useState<FocusBack | null>(null)
   /** Files are being dragged over the board: the drop hint shows. */
   const [dropHint, setDropHint] = useState(false)
   /** Until when a paste makes one note per line: set by Ctrl+Shift+V (D16). */
@@ -1607,6 +1616,14 @@ export function WhiteboardEditor({
   const openMakeTasks = () => {
     if (tasksHost === null) return
     if (canMakeTasks) {
+      // The object that had focus, or else the first one tasks are made from.
+      const active = document.activeElement
+      const id = active?.closest('[data-object-id]')?.getAttribute('data-object-id')
+      makeTasksFrom.current = {
+        objectId:
+          id && selected.has(id) ? id : (selectedObjects.find(isTaskableObject)?.id ?? null),
+        control: active instanceof HTMLElement && !id ? active : null
+      }
       setMakingTasks(true)
       return
     }
@@ -1618,6 +1635,21 @@ export function WhiteboardEditor({
       )
     )
   }
+
+  const closeMakeTasks = () => {
+    setMakingTasks(false)
+    setFocusBack(makeTasksFrom.current)
+    makeTasksFrom.current = null
+  }
+
+  // Once the dialog has gone: the control, while it is still there, or else the object.
+  useEffect(() => {
+    if (!focusBack) return
+    setFocusBack(null)
+    const { control, objectId } = focusBack
+    if (control?.isConnected && !control.matches(':disabled')) control.focus()
+    else if (objectId !== null) setFocusId(objectId)
+  }, [focusBack])
 
   /** The tasks are made: each object links to its task, as one undo step, saved at once. */
   const linkToTasks = (made: MakeWhiteboardTasksResult['made']) => {
@@ -2661,7 +2693,7 @@ export function WhiteboardEditor({
           milestones={milestones}
           flush={tasksHost.flush}
           onMade={linkToTasks}
-          onClose={() => setMakingTasks(false)}
+          onClose={closeMakeTasks}
         />
       )}
       {connectFrom !== null && present.has(connectFrom) && (

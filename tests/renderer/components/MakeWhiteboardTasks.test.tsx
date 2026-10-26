@@ -193,6 +193,49 @@ describe('Make tasks on a whiteboard', () => {
     expect(latest().get('c')?.link).toBe(taskUrl(OLD))
   })
 
+  it('gives focus back to the object that opened it, after Make and after Cancel', async () => {
+    install()
+    renderEditor()
+    selectAll()
+    const venue = screen.getByRole('button', { name: /Call the venue/ })
+    expect(document.activeElement).toBe(venue)
+    key({ key: 'k' })
+    let dialog = await screen.findByRole('dialog', { name: 'Make tasks' })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(document.activeElement).toBe(venue)
+
+    key({ key: 'k' })
+    dialog = await screen.findByRole('dialog', { name: 'Make tasks' })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Make 2 tasks' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: /Call the venue/ }))
+    )
+  })
+
+  it('from the style bar: back to its button on Cancel, to the object once the button has gone', async () => {
+    install()
+    renderEditor()
+    selectAll()
+    const button = screen.getByRole('button', { name: 'Make tasks' })
+    focus(button)
+    fireEvent.click(button)
+    let dialog = await screen.findByRole('dialog', { name: 'Make tasks' })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(document.activeElement).toBe(button)
+
+    fireEvent.click(button)
+    dialog = await screen.findByRole('dialog', { name: 'Make tasks' })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Make 2 tasks' }))
+    // Everything selected is linked now, so the style bar no longer offers Make tasks.
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Make tasks' })).toBeNull())
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: /Call the venue/ }))
+    )
+  })
+
   it('the style bar offers Make tasks only while something selected can make one', async () => {
     install()
     renderEditor()
