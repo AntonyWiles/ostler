@@ -1,4 +1,9 @@
-import { RESIZE_HANDLES, type Rect, type ResizeHandle } from '@shared/whiteboard/geometry'
+import {
+  RESIZE_HANDLES,
+  type Point,
+  type Rect,
+  type ResizeHandle
+} from '@shared/whiteboard/geometry'
 
 /** A resize handle's side, in screen pixels. */
 export const HANDLE_SIZE = 8
@@ -12,6 +17,10 @@ export interface SelectionOverlayProps {
   box: Rect | null
   /** The one object to show resize handles for, or null for none. */
   handlesFor: Rect | null
+  /** A single selected connector's drawn start and end: a handle on each (prompt 10). */
+  ends?: readonly [Point, Point] | null
+  /** The object a connector end being dragged would stick to, outlined. */
+  attachTo?: Rect | null
   zoom: number
 }
 
@@ -34,12 +43,21 @@ function handleCentre(rect: Rect, handle: ResizeHandle): { x: number; y: number 
  * The whiteboard editor's selection (plan `docs/plans/whiteboards/`, prompt 05),
  * drawn in the scene's overlay slot in board units: a dashed box around each
  * selected object, the selection box while one is dragged, and eight resize
- * handles around a single resizable object. Every size is divided by the zoom,
+ * handles around a single resizable object, or a handle on each end of a
+ * single connector (prompt 10), with the object a dragged end would stick to
+ * outlined. Every size is divided by the zoom,
  * so lines stay one screen pixel wide at any zoom. Handles are for the mouse
  * only (keyboard resizing is Alt and the arrow keys), so all of it is hidden
  * from assistive technology.
  */
-export function SelectionOverlay({ selected, box, handlesFor, zoom }: SelectionOverlayProps) {
+export function SelectionOverlay({
+  selected,
+  box,
+  handlesFor,
+  ends = null,
+  attachTo = null,
+  zoom
+}: SelectionOverlayProps) {
   const line = 1 / zoom
   const gap = SELECTION_GAP / zoom
   const dash = `${4 / zoom} ${3 / zoom}`
@@ -85,6 +103,28 @@ export function SelectionOverlay({ selected, box, handlesFor, zoom }: SelectionO
             />
           )
         })}
+      {ends?.map((end, index) => (
+        <circle
+          key={index}
+          className="wb-handle wb-end-handle"
+          cx={end.x}
+          cy={end.y}
+          r={handle / 2 + line}
+          strokeWidth={line}
+          data-end={index === 0 ? 'from' : 'to'}
+        />
+      ))}
+      {attachTo && (
+        <rect
+          className="wb-attach-target"
+          x={attachTo.x - gap}
+          y={attachTo.y - gap}
+          width={attachTo.width + 2 * gap}
+          height={attachTo.height + 2 * gap}
+          strokeWidth={2 * line}
+          data-attach-target=""
+        />
+      )}
     </g>
   )
 }

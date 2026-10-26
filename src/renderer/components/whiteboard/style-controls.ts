@@ -1,4 +1,5 @@
 import {
+  CONNECTOR_ROUTES,
   SHAPE_FILLS,
   TEXT_ALIGNS,
   TEXT_SIZE_UNITS,
@@ -33,12 +34,15 @@ export const SHAPE_ICONS: Record<WhiteboardShape, LucideIcon> = {
  * entry says which objects it applies to (by what their `data` holds), how to
  * read its value and how to write a new one. The bar shows an entry only when
  * it applies to every selected object. Prompt 09 added shape, fill and
- * stroke; later prompts add dashes, arrow heads and route here.
+ * stroke; prompt 10 added a connector's line, arrow heads and dashes.
  */
 export interface StyleControl {
   id: string
-  /** Swatches for colours; a segmented control for everything else. */
-  view: 'swatches' | 'segmented'
+  /**
+   * Swatches for colours; a toggle button for an on/off setting (its options
+   * are 'false' and 'true'); a segmented control for everything else.
+   */
+  view: 'swatches' | 'segmented' | 'toggle'
   /** Names the control group. */
   labelKey: string
   options: readonly string[]
@@ -68,6 +72,17 @@ export function fitTextHeight(
 
 function dataField(object: WhiteboardObjectInput, field: string): unknown {
   return (object.data as Record<string, unknown>)[field]
+}
+
+/** The arrow-head choices: where a connector has heads, mapped to `startHead` and `endHead`. */
+export const ARROW_HEAD_CHOICES = ['none', 'end', 'start', 'both'] as const
+type ArrowHeadChoice = (typeof ARROW_HEAD_CHOICES)[number]
+
+function headsOf(object: WhiteboardObjectInput): ArrowHeadChoice {
+  if (object.kind !== 'connector') return 'none'
+  const start = object.data.startHead === 'arrow'
+  const end = object.data.endHead === 'arrow'
+  return start && end ? 'both' : start ? 'start' : end ? 'end' : 'none'
 }
 
 export const STYLE_CONTROLS: readonly StyleControl[] = [
@@ -129,6 +144,46 @@ export const STYLE_CONTROLS: readonly StyleControl[] = [
     read: (object) => String(dataField(object, 'fill')),
     write: (object, value) =>
       ({ ...object, data: { ...object.data, fill: value } }) as WhiteboardObjectInput
+  },
+  {
+    id: 'route',
+    view: 'segmented',
+    labelKey: 'library:whiteboard.style.route',
+    options: CONNECTOR_ROUTES,
+    optionLabelKey: (option) => `library:whiteboard.routes.${option}`,
+    applies: (object) => object.kind === 'connector',
+    read: (object) => String(dataField(object, 'route')),
+    write: (object, value) =>
+      ({ ...object, data: { ...object.data, route: value } }) as WhiteboardObjectInput
+  },
+  {
+    id: 'heads',
+    view: 'segmented',
+    labelKey: 'library:whiteboard.style.heads',
+    options: ARROW_HEAD_CHOICES,
+    optionLabelKey: (option) => `library:whiteboard.heads.${option}`,
+    applies: (object) => object.kind === 'connector',
+    read: headsOf,
+    write: (object, value) =>
+      ({
+        ...object,
+        data: {
+          ...object.data,
+          startHead: value === 'start' || value === 'both' ? 'arrow' : 'none',
+          endHead: value === 'end' || value === 'both' ? 'arrow' : 'none'
+        }
+      }) as WhiteboardObjectInput
+  },
+  {
+    id: 'dashed',
+    view: 'toggle',
+    labelKey: 'library:whiteboard.style.dashed',
+    options: ['false', 'true'],
+    optionLabelKey: (option) => `library:whiteboard.toggle.${option === 'true' ? 'on' : 'off'}`,
+    applies: (object) => object.kind === 'connector',
+    read: (object) => String(dataField(object, 'dashed')),
+    write: (object, value) =>
+      ({ ...object, data: { ...object.data, dashed: value === 'true' } }) as WhiteboardObjectInput
   },
   {
     id: 'stroke',

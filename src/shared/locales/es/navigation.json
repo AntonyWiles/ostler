@@ -274,7 +274,9 @@
     "eraser": "Borrador: borrar dibujos",
     "shape": "Forma; pulsa otra vez para la forma siguiente",
     "frame": "Marco",
-    "draw-square": "Dibujar un cuadrado o un círculo"
+    "draw-square": "Dibujar un cuadrado o un círculo",
+    "connector": "Línea o flecha",
+    "connect-to": "Conectar el objeto seleccionado con otro"
   },
   "shortcuts": {
     "palette": "Paleta de comandos y búsqueda",

@@ -274,7 +274,9 @@
     "eraser": "Radierer: Zeichnungen wegradieren",
     "shape": "Form; erneut drücken für die nächste Form",
     "frame": "Rahmen",
-    "draw-square": "Ein Quadrat oder einen Kreis zeichnen"
+    "draw-square": "Ein Quadrat oder einen Kreis zeichnen",
+    "connector": "Linie oder Pfeil",
+    "connect-to": "Ausgewähltes Objekt mit einem anderen verbinden"
   },
   "shortcuts": {
     "palette": "Befehlspalette und Suche",

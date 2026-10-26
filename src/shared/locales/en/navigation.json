@@ -274,7 +274,9 @@
     "eraser": "Eraser: rub out drawings",
     "shape": "Shape; press again for the next shape",
     "frame": "Frame",
-    "draw-square": "Draw a square or a circle"
+    "draw-square": "Draw a square or a circle",
+    "connector": "Line or arrow",
+    "connect-to": "Connect the selected object to another"
   },
   "shortcuts": {
     "palette": "Command palette and search",

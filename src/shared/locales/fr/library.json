@@ -492,14 +492,17 @@
       "erased_one": "{{count}} dessin effacé",
       "erased_many": "{{count}} de dessins effacés",
       "erased_other": "{{count}} dessins effacés",
-      "shapeChosen": "Forme : {{shape}}"
+      "shapeChosen": "Forme : {{shape}}",
+      "connected": "{{name}} ajoutée",
+      "endMoved": "Extrémité déplacée : {{name}}"
     },
     "textBox": {
       "note": "Texte de la note",
       "text": "Texte",
       "shape": "Texte de la forme",
       "frame": "Titre du cadre",
-      "mindmap": "Texte de l'idée"
+      "mindmap": "Texte de l'idée",
+      "connector": "Étiquette de la ligne"
     },
     "style": {
       "bar": "Style",
@@ -508,7 +511,10 @@
       "align": "Alignement",
       "shape": "Forme",
       "fill": "Remplissage",
-      "stroke": "Épaisseur du trait"
+      "stroke": "Épaisseur du trait",
+      "route": "Ligne",
+      "heads": "Pointes de flèche",
+      "dashed": "Pointillés"
     },
     "colours": {
       "black": "Noir",
@@ -564,6 +570,30 @@
       "card": "Carte",
       "frame": "Cadre",
       "mindmap": "Idée"
+    },
+    "routes": {
+      "straight": "Droite",
+      "elbow": "Coudée"
+    },
+    "heads": {
+      "none": "Aucune",
+      "end": "À la fin",
+      "start": "Au début",
+      "both": "Les deux"
+    },
+    "toggle": {
+      "on": "Activé",
+      "off": "Désactivé"
+    },
+    "connectTo": {
+      "button": "Relier à…",
+      "title": "Relier à un autre objet",
+      "description": "Trace une ligne de {{name}} jusqu’à l’objet choisi.",
+      "filter": "Filtrer",
+      "list": "Objets",
+      "none": "Aucun objet ne correspond au filtre.",
+      "connect": "Relier",
+      "cancel": "Annuler"
     }
   }
 }

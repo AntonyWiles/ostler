@@ -274,7 +274,9 @@
     "eraser": "Gomma: cancella i disegni",
     "shape": "Forma; premi di nuovo per la forma successiva",
     "frame": "Cornice",
-    "draw-square": "Disegna un quadrato o un cerchio"
+    "draw-square": "Disegna un quadrato o un cerchio",
+    "connector": "Linea o freccia",
+    "connect-to": "Collega l’oggetto selezionato a un altro"
   },
   "shortcuts": {
     "palette": "Riquadro dei comandi e ricerca",

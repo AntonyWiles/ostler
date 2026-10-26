@@ -1,11 +1,20 @@
 import { useEffect, useRef, type CSSProperties, type KeyboardEvent } from 'react'
 import { t } from '@shared/i18n'
-import { FRAME_TITLE_BAND, boardToScreen, type Viewport } from '@shared/whiteboard/geometry'
+import {
+  FRAME_TITLE_BAND,
+  boardToScreen,
+  type Point,
+  type Viewport
+} from '@shared/whiteboard/geometry'
 import { TEXT_SIZE_UNITS, type WhiteboardObjectInput } from '@shared/whiteboard/model'
 import { LINE_HEIGHT_RATIO, NOTE_PADDING, SHAPE_PADDING } from '@shared/whiteboard/text-layout'
 
 /** The kinds whose words are edited in place. */
-const EDITABLE_KINDS = new Set(['note', 'text', 'shape', 'frame', 'mindmap'])
+const EDITABLE_KINDS = new Set(['note', 'text', 'shape', 'frame', 'mindmap', 'connector'])
+
+/** A connector's label box, board units: this wide, centred on the label point (prompt 10). */
+const LABEL_BOX_WIDTH = 200
+const LABEL_BOX_PADDING = 4
 
 /** True when the object's words can be edited in a text box over the board. */
 export function isTextEditable(object: WhiteboardObjectInput): boolean {
@@ -22,6 +31,8 @@ function textMetrics(object: WhiteboardObjectInput): { fontSize: number; padding
       return { fontSize: TEXT_SIZE_UNITS[object.data.textSize], padding: SHAPE_PADDING }
     case 'text':
       return { fontSize: TEXT_SIZE_UNITS[object.data.textSize], padding: 0 }
+    case 'connector':
+      return { fontSize: TEXT_SIZE_UNITS.small, padding: LABEL_BOX_PADDING }
     default:
       return { fontSize: TEXT_SIZE_UNITS.small, padding: 8 }
   }
@@ -30,6 +41,8 @@ function textMetrics(object: WhiteboardObjectInput): { fontSize: number; padding
 export interface TextEditorProps {
   object: WhiteboardObjectInput
   viewport: Viewport
+  /** A connector's label point (`connectorLabelPoint`): its box is centred there. */
+  labelAt?: Point
   onText(text: string): void
   /** Escape, Ctrl+Enter or leaving the box. */
   onDone(how: 'key' | 'blur'): void
@@ -39,9 +52,10 @@ export interface TextEditorProps {
  * The text box laid over an object while its words are edited (plan
  * `docs/plans/whiteboards/`, prompt 06): exactly over the object in screen
  * coordinates, its font and padding scaled by the zoom. A frame's box covers
- * its title band. Enter is a new line; Escape and Ctrl+Enter finish.
+ * its title band; a connector's label box is centred on `labelAt` (prompt 10).
+ * Enter is a new line; Escape and Ctrl+Enter finish.
  */
-export function TextEditor({ object, viewport, onText, onDone }: TextEditorProps) {
+export function TextEditor({ object, viewport, labelAt, onText, onDone }: TextEditorProps) {
   const ref = useRef<HTMLTextAreaElement | null>(null)
   const done = useRef(false)
 
@@ -54,12 +68,23 @@ export function TextEditor({ object, viewport, onText, onDone }: TextEditorProps
 
   const { zoom } = viewport
   const { fontSize, padding } = textMetrics(object)
-  const at = boardToScreen(viewport, { x: object.x, y: object.y })
-  const height = object.kind === 'frame' ? FRAME_TITLE_BAND : object.height
+  const label = object.kind === 'connector'
+  const lines = Math.max(1, object.text.split('\n').length)
+  const width = label ? LABEL_BOX_WIDTH : object.width
+  const height = label
+    ? lines * fontSize * LINE_HEIGHT_RATIO + 2 * padding
+    : object.kind === 'frame'
+      ? FRAME_TITLE_BAND
+      : object.height
+  const centre = labelAt ?? { x: object.x + object.width / 2, y: object.y + object.height / 2 }
+  const at = boardToScreen(
+    viewport,
+    label ? { x: centre.x - width / 2, y: centre.y - height / 2 } : { x: object.x, y: object.y }
+  )
   const style: CSSProperties = {
     left: at.x,
     top: at.y,
-    width: object.width * zoom,
+    width: width * zoom,
     height: height * zoom,
     padding: padding * zoom,
     fontSize: fontSize * zoom,
@@ -71,7 +96,7 @@ export function TextEditor({ object, viewport, onText, onDone }: TextEditorProps
           : object.data.align === 'end'
             ? 'right'
             : 'left'
-        : object.kind === 'shape'
+        : object.kind === 'shape' || label
           ? 'center'
           : 'left'
   }

@@ -492,14 +492,17 @@
       "erased_one": "{{count}} disegno cancellato",
       "erased_many": "{{count}} di disegni cancellati",
       "erased_other": "{{count}} disegni cancellati",
-      "shapeChosen": "Forma: {{shape}}"
+      "shapeChosen": "Forma: {{shape}}",
+      "connected": "{{name}} aggiunta",
+      "endMoved": "Estremità spostata: {{name}}"
     },
     "textBox": {
       "note": "Testo della nota",
       "text": "Testo",
       "shape": "Testo della forma",
       "frame": "Titolo della cornice",
-      "mindmap": "Testo dell'idea"
+      "mindmap": "Testo dell'idea",
+      "connector": "Etichetta della linea"
     },
     "style": {
       "bar": "Stile",
@@ -508,7 +511,10 @@
       "align": "Allineamento",
       "shape": "Forma",
       "fill": "Riempimento",
-      "stroke": "Spessore della linea"
+      "stroke": "Spessore della linea",
+      "route": "Linea",
+      "heads": "Punte di freccia",
+      "dashed": "Tratteggiata"
     },
     "colours": {
       "black": "Nero",
@@ -564,6 +570,30 @@
       "card": "Scheda",
       "frame": "Cornice",
       "mindmap": "Idea"
+    },
+    "routes": {
+      "straight": "Dritta",
+      "elbow": "A gomito"
+    },
+    "heads": {
+      "none": "Nessuna",
+      "end": "Alla fine",
+      "start": "All’inizio",
+      "both": "Entrambe"
+    },
+    "toggle": {
+      "on": "Sì",
+      "off": "No"
+    },
+    "connectTo": {
+      "button": "Collega a…",
+      "title": "Collega a un altro oggetto",
+      "description": "Traccia una linea da {{name}} all’oggetto che scegli.",
+      "filter": "Filtra",
+      "list": "Oggetti",
+      "none": "Nessun oggetto corrisponde al filtro.",
+      "connect": "Collega",
+      "cancel": "Annulla"
     }
   }
 }

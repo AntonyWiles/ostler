@@ -1,6 +1,7 @@
+import type { ReactNode } from 'react'
 import { t } from '@shared/i18n'
 import type { WhiteboardObjectInput } from '@shared/whiteboard/model'
-import { SegmentedControl } from '../../ui'
+import { Button, SegmentedControl } from '../../ui'
 import { controlsFor, sharedValue, type StyleControl } from './style-controls'
 
 export interface StyleBarProps {
@@ -10,17 +11,20 @@ export interface StyleBarProps {
   onPick(control: StyleControl, value: string): void
   /** Only these controls (by id): a drawing tool's settings for what it makes next. */
   only?: readonly string[]
+  /** Shown after the controls: actions for the selection (Connect to…, prompt 10). */
+  extra?: ReactNode
 }
 
 /**
  * The style bar along the top of the board (plan `docs/plans/whiteboards/`,
  * prompt 06): only the controls that apply to every selected object, from
  * `STYLE_CONTROLS`. Swatches are buttons with their colour's name and
- * `aria-pressed`; the rest are segmented controls.
+ * `aria-pressed`, an on/off setting is one `aria-pressed` button, and the
+ * rest are segmented controls.
  */
-export function StyleBar({ objects, onPick, only }: StyleBarProps) {
+export function StyleBar({ objects, onPick, only, extra }: StyleBarProps) {
   const controls = controlsFor(objects, only)
-  if (controls.length === 0) return null
+  if (controls.length === 0 && !extra) return null
   return (
     <div className="wb-style-bar" role="toolbar" aria-label={t('library:whiteboard.style.bar')}>
       {controls.map((control) => {
@@ -51,6 +55,21 @@ export function StyleBar({ objects, onPick, only }: StyleBarProps) {
             </div>
           )
         }
+        if (control.view === 'toggle') {
+          const on = value === 'true'
+          return (
+            <Button
+              key={control.id}
+              variant="ghost"
+              size="sm"
+              className="wb-style-bar__toggle"
+              aria-pressed={on}
+              onClick={() => onPick(control, on ? 'false' : 'true')}
+            >
+              {label}
+            </Button>
+          )
+        }
         return (
           <SegmentedControl
             key={control.id}
@@ -66,6 +85,7 @@ export function StyleBar({ objects, onPick, only }: StyleBarProps) {
           />
         )
       })}
+      {extra}
     </div>
   )
 }

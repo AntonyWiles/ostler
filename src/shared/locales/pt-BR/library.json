@@ -492,14 +492,17 @@
       "erased_one": "{{count}} desenho apagado",
       "erased_many": "{{count}} de desenhos apagados",
       "erased_other": "{{count}} desenhos apagados",
-      "shapeChosen": "Forma: {{shape}}"
+      "shapeChosen": "Forma: {{shape}}",
+      "connected": "{{name}} adicionada",
+      "endMoved": "Extremidade movida: {{name}}"
     },
     "textBox": {
       "note": "Texto da nota",
       "text": "Texto",
       "shape": "Texto da forma",
       "frame": "Título do quadro",
-      "mindmap": "Texto da ideia"
+      "mindmap": "Texto da ideia",
+      "connector": "Rótulo da linha"
     },
     "style": {
       "bar": "Estilo",
@@ -508,7 +511,10 @@
       "align": "Alinhamento",
       "shape": "Forma",
       "fill": "Preenchimento",
-      "stroke": "Espessura da linha"
+      "stroke": "Espessura da linha",
+      "route": "Linha",
+      "heads": "Pontas de seta",
+      "dashed": "Tracejada"
     },
     "colours": {
       "black": "Preto",
@@ -564,6 +570,30 @@
       "card": "Cartão",
       "frame": "Quadro",
       "mindmap": "Ideia"
+    },
+    "routes": {
+      "straight": "Reta",
+      "elbow": "Em cotovelo"
+    },
+    "heads": {
+      "none": "Nenhuma",
+      "end": "No fim",
+      "start": "No início",
+      "both": "Ambas"
+    },
+    "toggle": {
+      "on": "Ativado",
+      "off": "Desativado"
+    },
+    "connectTo": {
+      "button": "Conectar a…",
+      "title": "Conectar a outro objeto",
+      "description": "Desenha uma linha de {{name}} até o objeto que você escolher.",
+      "filter": "Filtrar",
+      "list": "Objetos",
+      "none": "Nenhum objeto corresponde ao filtro.",
+      "connect": "Conectar",
+      "cancel": "Cancelar"
     }
   }
 }

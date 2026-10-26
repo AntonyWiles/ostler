@@ -131,7 +131,9 @@
 .wb-editor__board--marker,
 .wb-editor__board--marker .wb-object,
 .wb-editor__board--eraser,
-.wb-editor__board--eraser .wb-object {
+.wb-editor__board--eraser .wb-object,
+.wb-editor__board--connector,
+.wb-editor__board--connector .wb-object {
   cursor: crosshair;
 }
 
@@ -209,6 +211,29 @@
 .wb-handle--e,
 .wb-handle--w {
   cursor: ew-resize;
+}
+
+/* A selected connector's end handles (prompt 10): drag one to stick it elsewhere. */
+.wb-end-handle {
+  cursor: move;
+}
+
+/* The object a connector end being dragged would stick to. */
+.wb-attach-target {
+  fill: none;
+  stroke: var(--color-accent);
+}
+
+/* The style bar's Dashed button and Connect to… (prompt 10). */
+.wb-style-bar__toggle[aria-pressed='true'] {
+  background: var(--color-accent-subtle);
+}
+
+/* The Connect to dialog's list of objects: scrolls when the board is busy. */
+.wb-connect-to__list {
+  max-height: 50vh;
+  margin-top: var(--space-300);
+  overflow-y: auto;
 }
 
 /* The style bar (StyleBar.tsx, prompt 06): along the top of the board while something is selected. */
@@ -317,7 +342,8 @@
 
 @media (forced-colors: active) {
   .wb-selection,
-  .wb-handle {
+  .wb-handle,
+  .wb-attach-target {
     stroke: Highlight;
   }
 

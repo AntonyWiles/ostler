@@ -476,14 +476,17 @@
       "drawn": "Drawing added",
       "erased_one": "{{count}} drawing erased",
       "erased_other": "{{count}} drawings erased",
-      "shapeChosen": "Shape: {{shape}}"
+      "shapeChosen": "Shape: {{shape}}",
+      "connected": "{{name}} added",
+      "endMoved": "End moved: {{name}}"
     },
     "textBox": {
       "note": "Note text",
       "text": "Text",
       "shape": "Shape text",
       "frame": "Frame title",
-      "mindmap": "Idea text"
+      "mindmap": "Idea text",
+      "connector": "Line label"
     },
     "style": {
       "bar": "Style",
@@ -492,7 +495,10 @@
       "align": "Alignment",
       "shape": "Shape",
       "fill": "Fill",
-      "stroke": "Line width"
+      "stroke": "Line width",
+      "route": "Line",
+      "heads": "Arrow heads",
+      "dashed": "Dashed"
     },
     "colours": {
       "black": "Black",
@@ -548,6 +554,30 @@
       "card": "Card",
       "frame": "Frame",
       "mindmap": "Idea"
+    },
+    "routes": {
+      "straight": "Straight",
+      "elbow": "Elbow"
+    },
+    "heads": {
+      "none": "None",
+      "end": "At the end",
+      "start": "At the start",
+      "both": "Both"
+    },
+    "toggle": {
+      "on": "On",
+      "off": "Off"
+    },
+    "connectTo": {
+      "button": "Connect to…",
+      "title": "Connect to another object",
+      "description": "Draws a line from {{name}} to the object you choose.",
+      "filter": "Filter",
+      "list": "Objects",
+      "none": "No objects match the filter.",
+      "connect": "Connect",
+      "cancel": "Cancel"
     }
   }
 }

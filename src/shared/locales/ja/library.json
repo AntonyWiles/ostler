@@ -458,14 +458,17 @@
       "picturesLeftOut": "別のプロジェクトの画像は含めませんでした。",
       "drawn": "描画を追加しました",
       "erased_other": "描画を {{count}} 個消しました",
-      "shapeChosen": "図形: {{shape}}"
+      "shapeChosen": "図形: {{shape}}",
+      "connected": "{{name}} を追加しました",
+      "endMoved": "端を移動しました: {{name}}"
     },
     "textBox": {
       "note": "メモのテキスト",
       "text": "テキスト",
       "shape": "図形のテキスト",
       "frame": "フレームのタイトル",
-      "mindmap": "アイデアのテキスト"
+      "mindmap": "アイデアのテキスト",
+      "connector": "線のラベル"
     },
     "style": {
       "bar": "スタイル",
@@ -474,7 +477,10 @@
       "align": "配置",
       "shape": "図形",
       "fill": "塗りつぶし",
-      "stroke": "線の太さ"
+      "stroke": "線の太さ",
+      "route": "線",
+      "heads": "矢印",
+      "dashed": "破線"
     },
     "colours": {
       "black": "黒",
@@ -530,6 +536,30 @@
       "card": "カード",
       "frame": "フレーム",
       "mindmap": "アイデア"
+    },
+    "routes": {
+      "straight": "直線",
+      "elbow": "カギ線"
+    },
+    "heads": {
+      "none": "なし",
+      "end": "終点",
+      "start": "始点",
+      "both": "両方"
+    },
+    "toggle": {
+      "on": "オン",
+      "off": "オフ"
+    },
+    "connectTo": {
+      "button": "接続先…",
+      "title": "別のオブジェクトに接続",
+      "description": "{{name}} から選んだオブジェクトまで線を引きます。",
+      "filter": "絞り込み",
+      "list": "オブジェクト",
+      "none": "絞り込みに一致するオブジェクトはありません。",
+      "connect": "接続",
+      "cancel": "キャンセル"
     }
   }
 }

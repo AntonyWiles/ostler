@@ -18,7 +18,11 @@ import {
   type WhiteboardShortcutId
 } from '@shared/shortcuts'
 import {
+  ATTACH_TOLERANCE,
+  connectorGeometry,
+  connectorLabelPoint,
   detachMissing,
+  nearestAttachTarget,
   refreshConnectors,
   whiteboardPreciseHit
 } from '@shared/whiteboard/connectors'
@@ -68,6 +72,10 @@ import {
   WHITEBOARD_LIMITS,
   WHITEBOARD_SHAPES,
   defaultObject,
+  type ConnectorEnd,
+  type ConnectorHead,
+  type ConnectorObject,
+  type ConnectorRoute,
   type PenObject,
   type ShapeObject,
   type WhiteboardColour,
@@ -94,6 +102,7 @@ import {
   Hand,
   Highlighter,
   MousePointer2,
+  MoveUpRight,
   Pen,
   RectangleHorizontal,
   Redo2,
@@ -107,8 +116,9 @@ import {
 } from '../../ui/icons'
 import { isTypingTarget } from '../../utils/dom'
 import { canvasMeasure } from './measure'
+import { ConnectToDialog } from './ConnectToDialog'
 import { objectName } from './object-names'
-import { FramePart, PenPart, ShapePart } from './scene-parts'
+import { ConnectorPart, FramePart, PenPart, ShapePart } from './scene-parts'
 import { SelectionOverlay } from './SelectionOverlay'
 import { SHAPE_ICONS, fitTextHeight, type StyleControl } from './style-controls'
 import { StyleBar } from './StyleBar'
@@ -144,7 +154,16 @@ export interface WhiteboardEditorProps {
 }
 
 export type WhiteboardToolId =
-  'select' | 'hand' | 'note' | 'text' | 'shape' | 'frame' | 'pen' | 'marker' | 'eraser'
+  | 'select'
+  | 'hand'
+  | 'note'
+  | 'text'
+  | 'shape'
+  | 'frame'
+  | 'pen'
+  | 'marker'
+  | 'eraser'
+  | 'connector'
 
 interface ToolDefinition {
   id: WhiteboardToolId & WhiteboardShortcutId
@@ -163,7 +182,8 @@ const TOOLS: readonly ToolDefinition[] = [
   { id: 'frame', icon: Frame, edits: true },
   { id: 'pen', icon: Pen, edits: true },
   { id: 'marker', icon: Highlighter, edits: true },
-  { id: 'eraser', icon: Eraser, edits: true }
+  { id: 'eraser', icon: Eraser, edits: true },
+  { id: 'connector', icon: MoveUpRight, edits: true }
 ]
 
 /** The tools that place an object with a click or Enter, and the kind each places. */
@@ -188,6 +208,83 @@ const DEFAULT_INKS: Record<InkTool, Ink> = {
   pen: { colour: 'black', stroke: 'medium' },
   marker: { colour: 'yellow', stroke: 'thick' }
 }
+
+/** What the Connector tool draws next (prompt 10); kept for the session. */
+interface ConnectorStyle {
+  colour: WhiteboardColour
+  route: ConnectorRoute
+  startHead: ConnectorHead
+  endHead: ConnectorHead
+  stroke: WhiteboardStroke
+  dashed: boolean
+}
+const DEFAULT_CONNECTOR_STYLE: ConnectorStyle = {
+  colour: 'black',
+  route: 'straight',
+  startHead: 'none',
+  endHead: 'arrow',
+  stroke: 'medium',
+  dashed: false
+}
+/** The style bar's controls for the Connector tool. */
+const CONNECTOR_TOOL_CONTROLS = ['colour', 'route', 'heads', 'dashed', 'stroke'] as const
+
+/**
+ * A connector in `style` from one end to the other, its box and drawn ends
+ * worked out from the board (`refreshConnectors`). Never mutates `board`.
+ */
+function makeConnector(
+  board: readonly WhiteboardObjectInput[],
+  fields: { id: string; z: number; from: ConnectorEnd; to: ConnectorEnd; text?: string },
+  style: ConnectorStyle
+): ConnectorObject {
+  const { colour, ...data } = style
+  const connector: ConnectorObject = {
+    id: fields.id,
+    kind: 'connector',
+    x: 0,
+    y: 0,
+    width: 0,
+    height: 0,
+    z: fields.z,
+    colour,
+    text: fields.text ?? '',
+    link: null,
+    groupId: null,
+    data: { ...data, from: { ...fields.from }, to: { ...fields.to } }
+  }
+  const [fresh] = refreshConnectors([...board, connector], new Set([connector.id]))
+  return fresh ?? connector
+}
+
+/** The Connector tool's settings, as a connector the style bar can read. */
+function toolConnector(style: ConnectorStyle): ConnectorObject {
+  const end = { objectId: null, x: 0, y: 0 }
+  return makeConnector([], { id: 'connector-tool', z: 0, from: end, to: end }, style)
+}
+
+/** The style a connector (or the tool's stand-in) carries. */
+function connectorStyleOf(connector: ConnectorObject): ConnectorStyle {
+  const { route, startHead, endHead, stroke, dashed } = connector.data
+  return { colour: connector.colour, route, startHead, endHead, stroke, dashed }
+}
+
+/** True for a connector with an end stuck to an object on the board: it follows, never moves itself. */
+function isStuckConnector(
+  object: WhiteboardObjectInput,
+  byId: ReadonlyMap<string, WhiteboardObjectInput>
+): boolean {
+  if (object.kind !== 'connector') return false
+  const { from, to } = object.data
+  return (
+    (from.objectId !== null && byId.has(from.objectId)) ||
+    (to.objectId !== null && byId.has(to.objectId))
+  )
+}
+
+/** Objects a connector can stick to: not connectors or pen strokes (prompt 03a). */
+const isConnectable = (object: WhiteboardObjectInput) =>
+  object.kind !== 'connector' && object.kind !== 'pen'
 
 /** A press that moves less than this many screen pixels is a click, not a drag. */
 const CLICK_SLOP = 4
@@ -264,6 +361,8 @@ type Drag =
   | { kind: 'ink'; tool: InkTool; points: Point[] }
   | { kind: 'erase'; last: Point; hits: Set<string> }
   | { kind: 'draw-box'; tool: BoxTool; start: Point; startClient: Point }
+  | { kind: 'connect'; from: ConnectorEnd; startClient: Point; id: string }
+  | { kind: 'end'; id: string; end: 'from' | 'to'; startClient: Point }
 
 interface Modifiers {
   altKey: boolean
@@ -324,7 +423,8 @@ function withFrameContents(
 /**
  * Copies of the selection moved by dx, dy. D18: a mind map's central idea
  * moves its whole map; any other mind-map node stays where its map puts it.
- * A frame takes what it holds with it (`withFrameContents`).
+ * A frame takes what it holds with it (`withFrameContents`). A selected
+ * connector with a stuck end does not move: it follows its objects.
  */
 function moveSelection(
   objects: readonly WhiteboardObjectInput[],
@@ -332,7 +432,15 @@ function moveSelection(
   dx: number,
   dy: number
 ): WhiteboardObjectInput[] {
-  const ids = withFrameContents(objects, selection)
+  const byId = new Map(objects.map((object) => [object.id, object]))
+  // A connector with a stuck end follows its objects; it never moves on its own (prompt 10).
+  const own = new Set(
+    [...selection].filter((id) => {
+      const object = byId.get(id)
+      return object !== undefined && !isStuckConnector(object, byId)
+    })
+  )
+  const ids = withFrameContents(objects, own)
   const plain = new Set<string>()
   const roots: string[] = []
   for (const object of objects) {
@@ -476,6 +584,12 @@ export function WhiteboardEditor({
   const [erasing, setErasing] = useState<ReadonlySet<string>>(() => new Set())
   /** The shape or frame whose box is being dragged out. */
   const [draft, setDraft] = useState<WhiteboardObjectInput | null>(null)
+  /** What the Connector tool draws next (prompt 10). */
+  const [connectorStyle, setConnectorStyle] = useState<ConnectorStyle>(DEFAULT_CONNECTOR_STYLE)
+  /** The object a connector end being dragged would stick to, outlined. */
+  const [attachRect, setAttachRect] = useState<Rect | null>(null)
+  /** The object Connect to… joins from, while its dialog is open. */
+  const [connectFrom, setConnectFrom] = useState<string | null>(null)
   /** The animation frame that draws the stroke under way next, if one is due. */
   const inkFrame = useRef<number | null>(null)
   useEffect(
@@ -494,6 +608,8 @@ export function WhiteboardEditor({
     setInkPoints(null)
     setErasing(new Set())
     setDraft(null)
+    setAttachRect(null)
+    setConnectFrom(null)
     dragRef.current = null
     editRef.current = null
     setEditingId(null)
@@ -513,10 +629,13 @@ export function WhiteboardEditor({
     [selection, present]
   )
   const shown = useMemo(() => {
-    if (!preview) return list
-    const changed = new Map(preview.map((object) => [object.id, object]))
+    const changed = new Map((preview ?? []).map((object) => [object.id, object]))
+    // A connector whose label is in the text box keeps its line; only the label is hidden.
+    const editing = editingId === null ? undefined : present.get(editingId)
+    if (editing?.kind === 'connector') changed.set(editing.id, { ...editing, text: '' })
+    if (changed.size === 0) return list
     return list.map((object) => changed.get(object.id) ?? object)
-  }, [list, preview])
+  }, [list, preview, editingId, present])
   const shownById = useMemo(() => new Map(shown.map((object) => [object.id, object])), [shown])
   const order = useMemo(() => readingOrder(list), [list])
   const tabStop = order.find((object) => selected.has(object.id))?.id ?? order[0]?.id ?? null
@@ -527,8 +646,11 @@ export function WhiteboardEditor({
     [list, selected]
   )
   const hiddenIds = useMemo(
-    () => (editingId === null ? undefined : new Set([editingId])),
-    [editingId]
+    () =>
+      editingId === null || present.get(editingId)?.kind === 'connector'
+        ? undefined
+        : new Set([editingId]),
+    [editingId, present]
   )
 
   const select = (ids: ReadonlySet<string>, options: { announce?: boolean } = {}) => {
@@ -769,7 +891,10 @@ export function WhiteboardEditor({
 
   /** The style bar's settings for what a drawing tool makes next. */
   const pickToolStyle = (control: StyleControl, value: string) => {
-    if (isInkTool(tool)) {
+    if (tool === 'connector') {
+      const next = control.write(toolConnector(connectorStyle), value, measure)
+      if (next.kind === 'connector') setConnectorStyle(connectorStyleOf(next))
+    } else if (isInkTool(tool)) {
       const key = control.id === 'colour' ? 'colour' : 'stroke'
       setInks((current) => ({ ...current, [tool]: { ...current[tool], [key]: value } }))
     } else if (control.id === 'shape') {
@@ -782,6 +907,105 @@ export function WhiteboardEditor({
       })
     )
   }
+
+  // --- Lines and arrows (prompt 10) -----------------------------------------
+
+  /** A dropped end sticks to objects this near: the same on screen at any zoom. */
+  const attachTolerance = () => ATTACH_TOLERANCE / viewport.zoom
+
+  /**
+   * Where a connector end dropped at `point` goes: stuck to the object there
+   * (not one in `exclude`), or free at the point, snapped unless Alt is held.
+   */
+  const endAt = (
+    point: Point,
+    keys: Modifiers,
+    exclude: ReadonlySet<string>
+  ): { end: ConnectorEnd; target: WhiteboardObjectInput | null } => {
+    const target = nearestAttachTarget(list, point, attachTolerance(), exclude)
+    const at = target || keys.altKey ? point : snapPoint(point)
+    return { end: { objectId: target?.id ?? null, x: at.x, y: at.y }, target }
+  }
+
+  const movedFar = (startClient: Point, client: Point) =>
+    Math.hypot(client.x - startClient.x, client.y - startClient.y) >= CLICK_SLOP
+
+  /** The connector a Connector tool drag makes at `point`, or null while it is still a click. */
+  const connectDraft = (
+    drag: Extract<Drag, { kind: 'connect' }>,
+    client: Point,
+    point: Point,
+    keys: Modifiers
+  ): { connector: ConnectorObject; target: WhiteboardObjectInput | null } | null => {
+    if (!movedFar(drag.startClient, client)) return null
+    const exclude = new Set(drag.from.objectId === null ? [] : [drag.from.objectId])
+    const { end, target } = endAt(point, keys, exclude)
+    const connector = makeConnector(
+      list,
+      { id: drag.id, z: nextZ(list), from: drag.from, to: end },
+      connectorStyle
+    )
+    return { connector, target }
+  }
+
+  /** The selected connector with one end moved to `point`, or null while it is still a click. */
+  const endDraft = (
+    drag: Extract<Drag, { kind: 'end' }>,
+    client: Point,
+    point: Point,
+    keys: Modifiers
+  ): { connector: ConnectorObject; target: WhiteboardObjectInput | null } | null => {
+    const connector = present.get(drag.id)
+    if (connector?.kind !== 'connector' || !movedFar(drag.startClient, client)) return null
+    const other = connector.data[drag.end === 'from' ? 'to' : 'from']
+    const exclude = new Set(other.objectId === null ? [] : [other.objectId])
+    const { end, target } = endAt(point, keys, exclude)
+    const moved: ConnectorObject = { ...connector, data: { ...connector.data, [drag.end]: end } }
+    const [fresh] = refreshConnectors([...list, moved], new Set([moved.id]))
+    return { connector: fresh ?? moved, target }
+  }
+
+  /** Puts a new connector on the board in one commit and says what it joins. */
+  const addConnector = (connector: ConnectorObject) => {
+    history.commit([connector])
+    const after = new Map(present)
+    after.set(connector.id, connector)
+    announce(
+      t('library:whiteboard.announce.connected', { name: objectName(connector, after, links) })
+    )
+  }
+
+  /** Connect to… (D14): a line from the selected object to `targetId`, in the tool's style. */
+  const connectTo = (targetId: string) => {
+    const fromId = connectFrom
+    setConnectFrom(null)
+    const from = fromId === null ? undefined : present.get(fromId)
+    const target = present.get(targetId)
+    if (!from || !target) return
+    const centre = (object: WhiteboardObjectInput) => rectCentre(objectRect(object))
+    addConnector(
+      makeConnector(
+        list,
+        {
+          id: newId(),
+          z: nextZ(list),
+          from: { objectId: from.id, ...centre(from) },
+          to: { objectId: target.id, ...centre(target) }
+        },
+        connectorStyle
+      )
+    )
+    setFocusId(from.id)
+  }
+
+  const closeConnectTo = () => {
+    const fromId = connectFrom
+    setConnectFrom(null)
+    if (fromId !== null && present.has(fromId)) setFocusId(fromId)
+  }
+
+  /** The one selected object Connect to… would join from, or null. */
+  const connectSource = single && isConnectable(single) && !readOnly ? single : null
 
   /** One editing session is one undo step: its first change commits, the rest amend. */
   const editText = (text: string) => {
@@ -1050,6 +1274,29 @@ export function WhiteboardEditor({
       dragRef.current = { kind: 'draw-box', tool, start: point, startClient: clientPoint(event) }
       return
     }
+    if (tool === 'connector' && !readOnly) {
+      event.preventDefault()
+      capture()
+      // The start sticks to the object pressed on (or near), or is free there.
+      const { end } = endAt(point, event, new Set())
+      dragRef.current = { kind: 'connect', from: end, startClient: clientPoint(event), id: newId() }
+      return
+    }
+    const endHandle =
+      event.target instanceof Element
+        ? event.target.closest('[data-end]')?.getAttribute('data-end')
+        : null
+    if ((endHandle === 'from' || endHandle === 'to') && single?.kind === 'connector' && !readOnly) {
+      event.preventDefault()
+      capture()
+      dragRef.current = {
+        kind: 'end',
+        id: single.id,
+        end: endHandle,
+        startClient: clientPoint(event)
+      }
+      return
+    }
     const handle =
       event.target instanceof Element
         ? event.target.closest('[data-handle]')?.getAttribute('data-handle')
@@ -1133,6 +1380,16 @@ export function WhiteboardEditor({
       setDraft(draftAt(drag, clientPoint(event), point, event))
       return
     }
+    if (drag.kind === 'connect' || drag.kind === 'end') {
+      const drawn =
+        drag.kind === 'connect'
+          ? connectDraft(drag, clientPoint(event), point, event)
+          : endDraft(drag, clientPoint(event), point, event)
+      if (drag.kind === 'connect') setDraft(drawn?.connector ?? null)
+      else setPreview(drawn ? [drawn.connector] : null)
+      setAttachRect(drawn?.target ? objectRect(drawn.target) : null)
+      return
+    }
     if (drag.kind === 'box') {
       setBox(normaliseRect(drag.start, point))
       return
@@ -1150,6 +1407,7 @@ export function WhiteboardEditor({
     setInkPoints(null)
     setErasing(new Set())
     setDraft(null)
+    setAttachRect(null)
     if (!drag || cancelled || drag.kind === 'pan') return
     const point = view.toBoard(clientPoint(event))
     if (drag.kind === 'ink') {
@@ -1166,6 +1424,25 @@ export function WhiteboardEditor({
     if (drag.kind === 'draw-box') {
       const drawn = draftAt(drag, clientPoint(event), point, event)
       placeBox(drawn ?? newBoxObject(drag.tool, event.altKey ? point : snapPoint(point)))
+      return
+    }
+    if (drag.kind === 'connect') {
+      // A press and release without moving makes nothing; the tool stays chosen.
+      const drawn = connectDraft(drag, clientPoint(event), point, event)
+      if (drawn) addConnector(drawn.connector)
+      return
+    }
+    if (drag.kind === 'end') {
+      const drawn = endDraft(drag, clientPoint(event), point, event)
+      if (!drawn) return
+      history.commit([drawn.connector])
+      const after = new Map(present)
+      after.set(drawn.connector.id, drawn.connector)
+      announce(
+        t('library:whiteboard.announce.endMoved', {
+          name: objectName(drawn.connector, after, links)
+        })
+      )
       return
     }
     if (drag.kind === 'box') {
@@ -1190,7 +1467,14 @@ export function WhiteboardEditor({
 
   /** A double-click on an object with words opens them for editing. */
   const onDoubleClick = (event: ReactMouseEvent<HTMLDivElement>) => {
-    if (readOnly || editRef.current || isInkTool(tool) || tool === 'eraser' || isBoxTool(tool)) {
+    if (
+      readOnly ||
+      editRef.current ||
+      isInkTool(tool) ||
+      tool === 'eraser' ||
+      isBoxTool(tool) ||
+      tool === 'connector'
+    ) {
       return
     }
     const point = view.toBoard(clientPoint(event))
@@ -1229,6 +1513,8 @@ export function WhiteboardEditor({
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (isTypingTarget(event.target)) return
+    // Keys from the Connect to dialog arrive through its portal: they are not the board's.
+    if (!(event.target instanceof Node) || rootRef.current?.contains(event.target) !== true) return
     const target = event.target instanceof Element ? event.target : null
     const onBoard = target !== null && boardRef.current?.contains(target) === true
     const ctrl = event.ctrlKey || event.metaKey
@@ -1321,6 +1607,12 @@ export function WhiteboardEditor({
       return
     }
 
+    if (!event.shiftKey && key === keysOf('connect-to').toLowerCase() && connectSource) {
+      handled()
+      setConnectFrom(connectSource.id)
+      return
+    }
+
     if (!event.shiftKey) {
       const picked = toolForKey(event.key, tools)
       if (picked) {
@@ -1402,6 +1694,14 @@ export function WhiteboardEditor({
   const handleObject = single ? (shownById.get(single.id) ?? single) : null
   const handlesFor =
     handleObject && handleObject.kind !== 'connector' && !readOnly ? objectRect(handleObject) : null
+  /** A single selected connector shows a handle at each end instead (prompt 10). */
+  const endsFor: [Point, Point] | null =
+    handleObject?.kind === 'connector' && !readOnly
+      ? (() => {
+          const { start, end } = connectorGeometry(handleObject, shownById)
+          return [start, end]
+        })()
+      : null
   const percent = Math.round(viewport.zoom * 100)
   const activeTool = spaceHeld || panning ? 'hand' : tool
   const editingObject = editingId === null ? null : (present.get(editingId) ?? null)
@@ -1416,6 +1716,9 @@ export function WhiteboardEditor({
         )}
         {draft?.kind === 'shape' && <ShapePart object={draft} measure={measure} />}
         {draft?.kind === 'frame' && <FramePart object={draft} measure={measure} />}
+        {draft?.kind === 'connector' && (
+          <ConnectorPart object={draft} context={{ measure, imageUrl, links, byId: shownById }} />
+        )}
       </g>
     ) : null
 
@@ -1426,7 +1729,9 @@ export function WhiteboardEditor({
       ? { object: inkPreview([], inks[tool], tool === 'marker'), only: ['colour', 'stroke'] }
       : tool === 'shape'
         ? { object: toolShape(shapeKind), only: ['shape'] }
-        : null
+        : tool === 'connector'
+          ? { object: toolConnector(connectorStyle), only: CONNECTOR_TOOL_CONTROLS }
+          : null
 
   /** The Arrange menu, built when it opens. */
   const arrangeEntries = (): MenuEntry[] => {
@@ -1601,6 +1906,8 @@ export function WhiteboardEditor({
                   selected={selectedRects}
                   box={box}
                   handlesFor={handlesFor}
+                  ends={endsFor}
+                  attachTo={attachRect}
                   zoom={viewport.zoom}
                 />
               </>
@@ -1611,6 +1918,11 @@ export function WhiteboardEditor({
           <TextEditor
             object={editingObject}
             viewport={viewport}
+            labelAt={
+              editingObject.kind === 'connector'
+                ? connectorLabelPoint(connectorGeometry(editingObject, present).points)
+                : undefined
+            }
             onText={editText}
             onDone={finishEditing}
           />
@@ -1619,10 +1931,36 @@ export function WhiteboardEditor({
           <StyleBar objects={[toolStyle.object]} only={toolStyle.only} onPick={pickToolStyle} />
         ) : (
           !readOnly &&
-          selectedObjects.length > 0 && <StyleBar objects={selectedObjects} onPick={pickStyle} />
+          selectedObjects.length > 0 && (
+            <StyleBar
+              objects={selectedObjects}
+              onPick={pickStyle}
+              extra={
+                connectSource ? (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setConnectFrom(connectSource.id)}
+                  >
+                    {t('library:whiteboard.connectTo.button')}
+                  </Button>
+                ) : undefined
+              }
+            />
+          )
         )}
         <span ref={afterRef} tabIndex={-1} className="wb-editor__after" data-skip-target="" />
       </div>
+      {connectFrom !== null && present.has(connectFrom) && (
+        <ConnectToDialog
+          fromName={objectName(present.get(connectFrom) as WhiteboardObjectInput, present, links)}
+          candidates={order
+            .filter((object) => object.id !== connectFrom && isConnectable(object))
+            .map((object) => ({ id: object.id, name: objectName(object, present, links) }))}
+          onConnect={connectTo}
+          onClose={closeConnectTo}
+        />
+      )}
     </div>
   )
 }

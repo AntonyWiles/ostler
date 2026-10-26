@@ -475,14 +475,17 @@
       "drawn": "Zeichnung hinzugefügt",
       "erased_one": "{{count}} Zeichnung radiert",
       "erased_other": "{{count}} Zeichnungen radiert",
-      "shapeChosen": "Form: {{shape}}"
+      "shapeChosen": "Form: {{shape}}",
+      "connected": "{{name}} hinzugefügt",
+      "endMoved": "Ende verschoben: {{name}}"
     },
     "textBox": {
       "note": "Notiztext",
       "text": "Text",
       "shape": "Formtext",
       "frame": "Rahmentitel",
-      "mindmap": "Ideentext"
+      "mindmap": "Ideentext",
+      "connector": "Linienbeschriftung"
     },
     "style": {
       "bar": "Stil",
@@ -491,7 +494,10 @@
       "align": "Ausrichtung",
       "shape": "Form",
       "fill": "Füllung",
-      "stroke": "Linienstärke"
+      "stroke": "Linienstärke",
+      "route": "Linie",
+      "heads": "Pfeilspitzen",
+      "dashed": "Gestrichelt"
     },
     "colours": {
       "black": "Schwarz",
@@ -547,6 +553,30 @@
       "card": "Karte",
       "frame": "Rahmen",
       "mindmap": "Idee"
+    },
+    "routes": {
+      "straight": "Gerade",
+      "elbow": "Gewinkelt"
+    },
+    "heads": {
+      "none": "Keine",
+      "end": "Am Ende",
+      "start": "Am Anfang",
+      "both": "Beide"
+    },
+    "toggle": {
+      "on": "Ein",
+      "off": "Aus"
+    },
+    "connectTo": {
+      "button": "Verbinden mit…",
+      "title": "Mit einem anderen Objekt verbinden",
+      "description": "Zeichnet eine Linie von {{name}} zum gewählten Objekt.",
+      "filter": "Filter",
+      "list": "Objekte",
+      "none": "Kein Objekt passt zum Filter.",
+      "connect": "Verbinden",
+      "cancel": "Abbrechen"
     }
   }
 }

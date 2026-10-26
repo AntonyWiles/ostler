@@ -274,7 +274,9 @@
     "eraser": "Gomme : effacer des dessins",
     "shape": "Forme ; appuyez à nouveau pour la forme suivante",
     "frame": "Cadre",
-    "draw-square": "Dessiner un carré ou un cercle"
+    "draw-square": "Dessiner un carré ou un cercle",
+    "connector": "Ligne ou flèche",
+    "connect-to": "Relier l’objet sélectionné à un autre"
   },
   "shortcuts": {
     "palette": "Palette de commandes et recherche",

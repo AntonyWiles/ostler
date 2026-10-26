@@ -458,14 +458,17 @@
       "picturesLeftOut": "未包含来自其他项目的图片。",
       "drawn": "已添加绘图",
       "erased_other": "已擦除 {{count}} 个绘图",
-      "shapeChosen": "形状：{{shape}}"
+      "shapeChosen": "形状：{{shape}}",
+      "connected": "已添加{{name}}",
+      "endMoved": "已移动端点：{{name}}"
     },
     "textBox": {
       "note": "便签文字",
       "text": "文字",
       "shape": "形状文字",
       "frame": "框架标题",
-      "mindmap": "想法文字"
+      "mindmap": "想法文字",
+      "connector": "线条标签"
     },
     "style": {
       "bar": "样式",
@@ -474,7 +477,10 @@
       "align": "对齐",
       "shape": "形状",
       "fill": "填充",
-      "stroke": "线条粗细"
+      "stroke": "线条粗细",
+      "route": "线条",
+      "heads": "箭头",
+      "dashed": "虚线"
     },
     "colours": {
       "black": "黑色",
@@ -530,6 +536,30 @@
       "card": "卡片",
       "frame": "框架",
       "mindmap": "想法"
+    },
+    "routes": {
+      "straight": "直线",
+      "elbow": "折线"
+    },
+    "heads": {
+      "none": "无",
+      "end": "在终点",
+      "start": "在起点",
+      "both": "两端"
+    },
+    "toggle": {
+      "on": "开",
+      "off": "关"
+    },
+    "connectTo": {
+      "button": "连接到…",
+      "title": "连接到另一个对象",
+      "description": "从 {{name}} 画一条线到你选择的对象。",
+      "filter": "筛选",
+      "list": "对象",
+      "none": "没有与筛选条件匹配的对象。",
+      "connect": "连接",
+      "cancel": "取消"
     }
   }
 }

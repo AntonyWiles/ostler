@@ -274,7 +274,9 @@
     "eraser": "Borracha: apagar desenhos",
     "shape": "Forma; pressione de novo para a próxima forma",
     "frame": "Quadro",
-    "draw-square": "Desenhar um quadrado ou um círculo"
+    "draw-square": "Desenhar um quadrado ou um círculo",
+    "connector": "Linha ou seta",
+    "connect-to": "Conectar o objeto selecionado a outro"
   },
   "shortcuts": {
     "palette": "Paleta de comandos e pesquisa",

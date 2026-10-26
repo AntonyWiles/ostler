@@ -274,7 +274,9 @@
     "eraser": "橡皮擦：擦除绘图",
     "shape": "形状；再按一次切换到下一个形状",
     "frame": "框架",
-    "draw-square": "绘制正方形或圆形"
+    "draw-square": "绘制正方形或圆形",
+    "connector": "线条或箭头",
+    "connect-to": "将所选对象连接到另一个对象"
   },
   "shortcuts": {
     "palette": "命令面板和搜索",
