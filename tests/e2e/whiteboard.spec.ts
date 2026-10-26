@@ -28,8 +28,10 @@ test.afterEach(async () => {
   target = null
 })
 
-async function start(): Promise<{ page: Page; projectId: string; taskId: string }> {
-  target = await launchForAudit({ theme: 'light' })
+async function start(
+  options: { theme?: 'light' | 'dark'; viewport?: { width: number; height: number } } = {}
+): Promise<{ page: Page; projectId: string; taskId: string }> {
+  target = await launchForAudit({ theme: options.theme ?? 'light', viewport: options.viewport })
   const page = target.page
   await page.locator('main').first().waitFor()
   const { projectId, taskId } = await createSampleProject(page)
@@ -242,6 +244,45 @@ test('builds, connects, links and makes tasks on a board by keyboard', async () 
       return objects.find((entry) => entry.text.startsWith('Book the band'))?.link
     })
     .toBeNull()
+})
+
+/** The open board's page and the room it has, in CSS pixels. */
+async function boardWidths(page: Page) {
+  return page.evaluate(() => {
+    const boardPage = document.querySelector('.plan-page--board') as HTMLElement
+    const room = boardPage.closest('.ostler-workspace') as HTMLElement
+    const style = getComputedStyle(room)
+    const inner =
+      room.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
+    const editor = document.querySelector('.plan-board__editor') as HTMLElement
+    return {
+      room: Math.round(inner),
+      page: Math.round(boardPage.getBoundingClientRect().width),
+      editor: Math.round(editor.getBoundingClientRect().width)
+    }
+  })
+}
+
+test('an open board fills the page and keeps its width while objects are styled', async () => {
+  test.setTimeout(120_000)
+  const { page, projectId } = await start({ viewport: { width: 1440, height: 900 } })
+  const whiteboardId = await seedBoard(page, projectId, 'Wide board', [
+    { id: 'note-a', kind: 'note', x: 0, y: 0, width: 200, height: 200, z: 0, text: 'A note' }
+  ])
+  await openPath(page, `/projects/${projectId}/plan?whiteboard=${whiteboardId}`)
+  await expect(page.getByRole('heading', { name: 'Wide board' })).toBeVisible()
+
+  const empty = await boardWidths(page)
+  expect(empty.page).toBe(empty.room)
+  expect(empty.editor).toBe(empty.room)
+
+  // Selecting brings the Style bar; the board stays as wide as it was.
+  await object(page, 'Note: A note').click()
+  await expect(page.getByRole('toolbar', { name: 'Style' })).toBeVisible()
+  expect(await boardWidths(page)).toEqual(empty)
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('toolbar', { name: 'Style' })).toHaveCount(0)
+  expect(await boardWidths(page)).toEqual(empty)
 })
 
 test('copies between boards, pastes lines as notes, and keeps the board after a restart', async () => {

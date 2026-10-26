@@ -7,9 +7,10 @@
   min-width: 0;
 }
 
-/* The steps beside the pane once the workspace has the room. */
+/* The steps beside the pane once the workspace has the room. An open board
+   is not this layout: it fills the page at every width. */
 @container project-detail (min-width: 800px) {
-  .plan-page {
+  .plan-page:not(.plan-page--board) {
     grid-template-columns: minmax(0, 1fr) minmax(0, 3fr);
     align-items: start;
   }
