@@ -18,7 +18,8 @@ import { projectPath, settingsPath } from '../navigation/paths'
 import { isProjectViewId } from '../navigation/registry'
 import { Button, useAnnounce, useToast } from '../ui'
 import { Coachmark } from './Coachmark'
-import { canPointAt } from './targets'
+import { readSkipped, writeSkipped } from './skipped'
+import { canPointAt, tipsShouldWait } from './targets'
 import {
   ONE_TIME_TIPS,
   resolveTarget,
@@ -75,8 +76,13 @@ export function TipsProvider({ children }: { children: ReactNode }) {
   const [settings, setSettings] = useState<TipsSettings | null>(null)
   const [showing, setShowing] = useState<Showing | null>(null)
   const [pendingTour, setPendingTour] = useState(false)
-  // "Not now": until Ostler restarts.
-  const skipped = useRef(new Set<string>())
+  // "Not now": until Ostler restarts, through a reload of the window too.
+  const skipped = useRef<Set<string> | null>(null)
+  if (skipped.current === null) skipped.current = readSkipped()
+  const skip = useCallback((id: string) => {
+    skipped.current?.add(id)
+    if (skipped.current) writeSkipped(skipped.current)
+  }, [])
   const quietUntil = useRef(0)
 
   const match = matchPath('/projects/:projectId/:view/*', location.pathname)
@@ -132,7 +138,8 @@ export function TipsProvider({ children }: { children: ReactNode }) {
 
   const resetDismissed = useCallback(async () => {
     if (!settings) return
-    skipped.current.clear()
+    skipped.current?.clear()
+    writeSkipped(new Set())
     await save({ ...settings, dismissed: [] })
   }, [settings, save])
 
@@ -153,14 +160,14 @@ export function TipsProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (inSample || pendingTour) return
     setShowing((now) => {
-      if (now?.kind === 'tour') skipped.current.add(SAMPLE_TOUR_ID)
+      if (now?.kind === 'tour') skip(SAMPLE_TOUR_ID)
       return null
     })
-  }, [inSample, pendingTour])
+  }, [inSample, pendingTour, skip])
 
   const tourAnswered =
     !!settings &&
-    (settings.dismissed.includes(SAMPLE_TOUR_ID) || skipped.current.has(SAMPLE_TOUR_ID))
+    (settings.dismissed.includes(SAMPLE_TOUR_ID) || !!skipped.current?.has(SAMPLE_TOUR_ID))
 
   // Choose what to offer next, while nothing shows: the invitation, then one-off tips.
   useEffect(() => {
@@ -168,7 +175,8 @@ export function TipsProvider({ children }: { children: ReactNode }) {
     let candidate: string | null = null
     let since = 0
     const timer = window.setInterval(() => {
-      if (Date.now() < quietUntil.current) return
+      // Nothing is offered over work in hand, such as an open whiteboard.
+      if (Date.now() < quietUntil.current || tipsShouldWait()) return
       let next: Showing | null = null
       let key: string | null = null
       if (inSample && !tourAnswered) {
@@ -180,7 +188,7 @@ export function TipsProvider({ children }: { children: ReactNode }) {
       } else {
         for (const tip of ONE_TIME_TIPS) {
           if (!inSample && !tip.anywhere) continue
-          if (settings.dismissed.includes(tip.id) || skipped.current.has(tip.id)) continue
+          if (settings.dismissed.includes(tip.id) || skipped.current?.has(tip.id)) continue
           if (tip.view && tip.view !== view) continue
           const target = resolveTarget(tip.target)
           if (!target) continue
@@ -199,11 +207,11 @@ export function TipsProvider({ children }: { children: ReactNode }) {
     return () => window.clearInterval(timer)
   }, [showing, pendingTour, inSample, settings, tourAnswered, view])
 
-  // An invitation or tip goes (unsaved) when what it points at goes.
+  // An invitation or tip goes (unsaved) when what it points at goes, or work in hand opens.
   useEffect(() => {
     if (!showing || showing.kind === 'tour') return
     const timer = window.setInterval(() => {
-      if (!canPointAt(showing.target)) setShowing(null)
+      if (!canPointAt(showing.target) || tipsShouldWait()) setShowing(null)
     }, POLL_MS)
     return () => window.clearInterval(timer)
   }, [showing])
@@ -312,7 +320,7 @@ export function TipsProvider({ children }: { children: ReactNode }) {
         body={TOUR_INVITE.body()}
         closeLabel={t('onboarding:tips.close')}
         onClose={() => {
-          skipped.current.add(SAMPLE_TOUR_ID)
+          skip(SAMPLE_TOUR_ID)
           close()
         }}
         actions={
@@ -321,7 +329,7 @@ export function TipsProvider({ children }: { children: ReactNode }) {
               size="sm"
               variant="ghost"
               onClick={() => {
-                skipped.current.add(SAMPLE_TOUR_ID)
+                skip(SAMPLE_TOUR_ID)
                 close()
               }}
             >
@@ -363,7 +371,7 @@ export function TipsProvider({ children }: { children: ReactNode }) {
         body={tip.body()}
         closeLabel={t('onboarding:tips.close')}
         onClose={() => {
-          skipped.current.add(tip.id)
+          skip(tip.id)
           close()
         }}
         actions={
@@ -371,7 +379,7 @@ export function TipsProvider({ children }: { children: ReactNode }) {
             size="sm"
             variant="primary"
             onClick={() => {
-              skipped.current.add(tip.id)
+              skip(tip.id)
               close()
             }}
           >

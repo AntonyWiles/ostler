@@ -19,3 +19,14 @@ export function findTargets(selector: string): Element[] {
 export function findTarget(selector: string): Element | null {
   return findTargets(selector)[0] ?? null
 }
+
+/**
+ * Marks work in hand that a tip would sit over, such as an open whiteboard's
+ * editor: while one is on the page, no invitation or tip is offered, and one
+ * showing goes until it closes. A walkthrough the person started carries on.
+ */
+export const TIPS_WAIT_ATTRIBUTE = 'data-tips-wait'
+
+export function tipsShouldWait(): boolean {
+  return document.querySelector(`[${TIPS_WAIT_ATTRIBUTE}]`) !== null
+}

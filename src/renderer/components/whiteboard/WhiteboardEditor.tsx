@@ -2380,7 +2380,14 @@ export function WhiteboardEditor({
   }
 
   return (
-    <div ref={rootRef} className="wb-editor" onKeyDown={onKeyDown} onKeyUp={onKeyUp}>
+    <div
+      ref={rootRef}
+      className="wb-editor"
+      // Tips wait while a board is open, so none covers its controls.
+      data-tips-wait=""
+      onKeyDown={onKeyDown}
+      onKeyUp={onKeyUp}
+    >
       <div className="wb-editor__bar">
         <div
           className="wb-editor__bar-tools"

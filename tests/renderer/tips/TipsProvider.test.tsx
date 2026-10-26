@@ -23,6 +23,8 @@ vi.mock('@renderer/context/OstlerContext', () => ({
 
 /** Whether the page has a side panel open, with its resize grip. */
 let drawerOpen = false
+/** Whether the page has a whiteboard open, which tips wait for. */
+let boardOpen = false
 
 /** Everything the tour and the tips point at, on one page. */
 function Page() {
@@ -54,6 +56,7 @@ function Page() {
         Help
       </button>
       {drawerOpen && <span data-tour="drawer-resize" />}
+      {boardOpen && <div data-tips-wait="" />}
     </div>
   )
 }
@@ -101,7 +104,9 @@ describe('tips and the tour', () => {
   afterEach(() => {
     cleanup()
     drawerOpen = false
+    boardOpen = false
     window.localStorage.clear()
+    window.sessionStorage.clear()
     vi.useRealTimers()
     vi.restoreAllMocks()
   })
@@ -218,6 +223,44 @@ describe('tips and the tour', () => {
     await wait(TIP_COOLDOWN_MS + TIP_DELAY_MS * 3)
     expect(screen.queryByTestId('coachmark')).toBeNull()
     expect(updateConfig).not.toHaveBeenCalled()
+  })
+
+  it('"Not now" holds through a reload of the window, until Ostler starts again', async () => {
+    await setUp('/projects/sample/overview')
+    await wait(TIP_DELAY_MS + 700)
+    fireEvent.click(screen.getByRole('button', { name: 'Not now' }))
+    // A reload: everything is mounted afresh, in the same window.
+    cleanup()
+    await setUp('/projects/sample/overview')
+    await wait(TIP_COOLDOWN_MS + TIP_DELAY_MS * 3)
+    expect(screen.queryByTestId('coachmark')).toBeNull()
+    // A new start of Ostler has a new session: the invitation comes back.
+    cleanup()
+    window.sessionStorage.clear()
+    await setUp('/projects/sample/overview')
+    await wait(TIP_DELAY_MS + 700)
+    expect(screen.getByRole('region', { name: /take a quick tour/i })).toBeTruthy()
+  })
+
+  it('offers nothing while a whiteboard is open, and puts away what was showing', async () => {
+    boardOpen = true
+    await setUp('/projects/sample/overview')
+    await wait(TIP_DELAY_MS * 3)
+    expect(screen.queryByTestId('coachmark')).toBeNull()
+
+    // The board closes: the invitation comes; a board opening again puts it away, unsaved.
+    boardOpen = false
+    cleanup()
+    const { updateConfig } = await setUp('/projects/sample/overview')
+    await wait(TIP_DELAY_MS + 700)
+    expect(screen.getByRole('region', { name: /take a quick tour/i })).toBeTruthy()
+    const host = document.createElement('div')
+    host.setAttribute('data-tips-wait', '')
+    document.body.append(host)
+    await wait(1000)
+    expect(screen.queryByTestId('coachmark')).toBeNull()
+    expect(updateConfig).not.toHaveBeenCalled()
+    host.remove()
   })
 
   it('"Don\'t show this again" turns the invitation down for good', async () => {
