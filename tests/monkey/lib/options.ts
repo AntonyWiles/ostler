@@ -8,7 +8,7 @@ import * as path from 'path'
  * into these, so this is the one place their meaning and defaults live.
  */
 
-export type MonkeyMode = 'journey' | 'explore' | 'drive' | 'report'
+export type MonkeyMode = 'journey' | 'explore' | 'whiteboard' | 'drive' | 'report'
 /** Ostler AI: none, a local stand-in with canned answers, or the real provider. */
 export type AiMode = 'off' | 'fake' | 'live'
 /**
@@ -66,7 +66,7 @@ export const SCRATCH_ROOT =
     ? 'C:\\temp\\ostler-roadmap'
     : path.join(os.tmpdir(), 'ostler-roadmap')
 
-const MODES: readonly MonkeyMode[] = ['journey', 'explore', 'drive', 'report']
+const MODES: readonly MonkeyMode[] = ['journey', 'explore', 'whiteboard', 'drive', 'report']
 const AI_MODES: readonly AiMode[] = ['off', 'fake', 'live']
 const AGENT_MODES: readonly AgentMode[] = ['off', 'simulated', 'embedded', 'external']
 const SPEEDS: readonly Speed[] = ['instant', 'brisk', 'human']

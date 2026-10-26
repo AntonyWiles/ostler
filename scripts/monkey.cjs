@@ -17,6 +17,8 @@ const HELP = `Usage: npm run monkey -- [mode] [options]
 Modes
   journey   (default) carry the dummy project, Pomodoro Desk, from first run to finished milestones
   explore   a seeded random walk through every screen, pressing what nobody pressed yet
+  whiteboard  every whiteboard tool, drag, style, dialog and template, then a seeded random spell
+            on a board, with a burst of screenshots after every action and mid-drag shots
   drive     open Ostler and take commands over HTTP, for an AI overseer or a person with curl
   report    rewrite report.md and report.html for an existing run folder: npm run monkey -- report <folder>
 
@@ -66,7 +68,7 @@ const SWITCHES = {
   '--keep-open': 'MONKEY_KEEP_OPEN',
   '--on-screen': 'MONKEY_ON_SCREEN'
 }
-const MODES = ['journey', 'explore', 'drive', 'report']
+const MODES = ['journey', 'explore', 'whiteboard', 'drive', 'report']
 
 function run(command, args, env) {
   const result = spawnSync(command, args, { stdio: 'inherit', env, shell: false })

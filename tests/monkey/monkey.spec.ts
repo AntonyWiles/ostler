@@ -10,6 +10,7 @@ import { writeReview } from './lib/review'
 import { Session } from './lib/session'
 import { runExplore } from './journeys/explore'
 import { runJourney } from './journeys/dummy-app'
+import { runWhiteboard } from './journeys/whiteboard'
 
 /**
  * The monkey: Ostler used end to end through its window, the way a person
@@ -68,6 +69,7 @@ test('monkey', async () => {
     await session.start({ environment }, { ai })
     if (options.mode === 'journey') await runJourney(session, { fakeAi })
     if (options.mode === 'explore') await runExplore(session)
+    if (options.mode === 'whiteboard') await runWhiteboard(session, fakeAi)
     if (options.mode === 'drive' || options.keepOpen) {
       const drive = await startDriveServer(session, fakeAi)
       console.log(
