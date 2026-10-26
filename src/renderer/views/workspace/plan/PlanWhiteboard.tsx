@@ -1,4 +1,4 @@
-import { useCallback, useId, useMemo, useState } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import type {
   ImportLibraryResult,
@@ -7,9 +7,12 @@ import type {
   Result
 } from '@shared/ostler-api'
 import { BRAND } from '@shared/brand'
+import { PERF_MARKS } from '@shared/perf-marks'
 import { t } from '@shared/i18n'
 import { itemLinkTarget } from '@shared/item-links'
+import { useRenderedMark } from '../../../lib/perf-marks'
 import { itemPath } from '../../../navigation/paths'
+import { focusWithoutScroll } from '../../../shell/route-focus'
 import { WhiteboardEditor } from '../../../components/whiteboard/WhiteboardEditor'
 import type {
   PictureRef,
@@ -146,6 +149,7 @@ export function PlanWhiteboard({
   const navigate = useNavigate()
   const announce = useAnnounce()
   const headingId = useId()
+  const headingRef = useRef<HTMLHeadingElement | null>(null)
   const [renaming, setRenaming] = useState(false)
   const [pictureError, setPictureError] = useState<string | null>(null)
   const [exporting, setExporting] = useState(false)
@@ -270,6 +274,23 @@ export function PlanWhiteboard({
     [projectId]
   )
 
+  /** The editor is on screen with the board's objects. */
+  const shown = doc.status === 'ready' && doc.item !== null
+  // The perf suite's whiteboard open (docs/performance.md): the objects are drawn and painted.
+  useRenderedMark(PERF_MARKS.whiteboardRendered, shown, whiteboardId, {
+    objects: doc.objects.length
+  })
+  /**
+   * The board has opened: when focus was lost on the way (the dialog or button
+   * that opened it is gone), it goes to the board's title, as a new page's does.
+   */
+  useEffect(() => {
+    if (!shown) return
+    const active = document.activeElement
+    if (active instanceof HTMLElement && active !== document.body && active.isConnected) return
+    if (headingRef.current) focusWithoutScroll(headingRef.current)
+  }, [shown])
+
   const backButton = (
     <Button variant="ghost" icon={ArrowLeft} onClick={back}>
       {t('views:planView.whiteboards.back')}
@@ -313,7 +334,7 @@ export function PlanWhiteboard({
     <section className="plan-board" aria-labelledby={headingId}>
       <div className="plan-board__head">
         {backButton}
-        <h2 id={headingId} className="plan-board__title">
+        <h2 id={headingId} ref={headingRef} className="plan-board__title">
           {item.title}
         </h2>
         {!doc.readOnly && (

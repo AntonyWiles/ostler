@@ -25,6 +25,12 @@ export const BUDGETS = {
     budget: 50,
     unit: 'ms'
   },
+  whiteboardOpen: { label: 'Whiteboard, 2,000 objects: open', budget: 1_000, unit: 'ms' },
+  whiteboardDragLongTask: {
+    label: 'Whiteboard, 2,000 objects: longest task while dragging one object',
+    budget: 50,
+    unit: 'ms'
+  },
   search: { label: 'Search (slowest query)', budget: 150, unit: 'ms' },
   idleCpu: { label: 'Idle, agents off: average CPU', budget: 1, unit: '%' },
   idleMemory: { label: 'Idle, agents off: total private memory', budget: 400, unit: 'MB' },

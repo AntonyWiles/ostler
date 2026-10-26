@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { LibraryItem } from '@shared/ostler-api'
 import { t } from '@shared/i18n'
 import { Button, EmptyState, InlineAlert, Spinner } from '../../../ui'
@@ -76,6 +76,11 @@ export interface PlanWhiteboardsProps {
   askNew?: boolean
   /** `askNew`'s dialog closed: the new board's id, or null when it was cancelled. */
   onAskNewDone?(whiteboardId: string | null): void
+  /**
+   * The board just closed with Back to the plan: once the list is loaded, focus
+   * goes to its Open button (New whiteboard when it is gone), so it is not lost.
+   */
+  returnFocusTo?: string | null
 }
 
 /** The Plan's Whiteboards pane: the project's whiteboards, and New whiteboard. */
@@ -85,9 +90,20 @@ export function PlanWhiteboards({
   list,
   onOpen,
   askNew = false,
-  onAskNewDone
+  onAskNewDone,
+  returnFocusTo = null
 }: PlanWhiteboardsProps) {
   const [opened, setOpened] = useState(false)
+  const rootRef = useRef<HTMLDivElement | null>(null)
+
+  useEffect(() => {
+    const root = rootRef.current
+    if (returnFocusTo === null || !list.loaded || !root) return
+    const open = [...root.querySelectorAll<HTMLElement>('[data-whiteboard-id]')].find(
+      (button) => button.dataset.whiteboardId === returnFocusTo
+    )
+    ;(open ?? root.querySelector<HTMLElement>('[data-new-whiteboard]'))?.focus()
+  }, [returnFocusTo, list.loaded])
   /** The one New whiteboard dialog, opened by the button or by `askNew`. */
   const dialogOpen = opened || (askNew && list.loaded)
 
@@ -99,7 +115,7 @@ export function PlanWhiteboards({
 
   const error = list.error
   return (
-    <div className="plan-step">
+    <div className="plan-step" ref={rootRef}>
       {error && <InlineAlert tone="danger">{error}</InlineAlert>}
       {!list.loaded ? (
         <Spinner label={t('views:planView.whiteboards.loading')} />
@@ -120,6 +136,7 @@ export function PlanWhiteboards({
                   variant="ghost"
                   size="sm"
                   aria-label={t('views:planView.whiteboards.openNamed', { title: item.title })}
+                  data-whiteboard-id={item.id}
                   onClick={() => onOpen(item.id)}
                 >
                   {t('views:planView.whiteboards.open')}
@@ -137,6 +154,7 @@ export function PlanWhiteboards({
           variant={list.loaded && list.items.length === 0 ? 'primary' : 'secondary'}
           icon={Plus}
           disabled={!list.loaded}
+          data-new-whiteboard=""
           onClick={() => setOpened(true)}
         >
           {t('views:planView.whiteboards.new')}

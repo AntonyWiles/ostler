@@ -457,6 +457,106 @@ test('changes a setting, backs up and restores, by keyboard', async () => {
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
 })
 
+test('builds a whiteboard by keyboard', async () => {
+  test.setTimeout(120_000)
+  const page = await start()
+  const { projectId } = await createSampleProject(page)
+  await openPath(page, `/projects/${projectId}/plan`)
+
+  // Plan › Whiteboards › New whiteboard › Blank › Create.
+  const pane = page.getByRole('button', { name: /^Whiteboards/ })
+  await tabTo(page, pane)
+  await page.keyboard.press('Enter')
+  await expect(pane).toBeFocused()
+  await tabTo(page, page.getByRole('button', { name: 'New whiteboard' }))
+  await page.keyboard.press('Enter')
+  const dialog = page.getByRole('dialog', { name: 'New whiteboard' })
+  await expect(dialog.getByRole('textbox', { name: 'Title' })).toBeFocused()
+  await tabTo(page, dialog.getByRole('radio', { name: 'Blank' }))
+  await expect(dialog.getByRole('radio', { name: 'Blank' })).toBeChecked()
+  await tabTo(page, dialog.getByRole('button', { name: 'Create' }))
+  await page.keyboard.press('Enter')
+  await expect(dialog).toBeHidden()
+  // The board opens with focus on its title, where a new page puts it.
+  await expect(page.getByRole('heading', { name: 'Whiteboard 1' })).toBeFocused()
+
+  // The empty board is one Tab stop; N, Enter places a note and opens its words.
+  const board = page.getByRole('group', { name: 'Whiteboard: Whiteboard 1' })
+  const object = (name: string | RegExp) =>
+    board.getByRole('button', typeof name === 'string' ? { name, exact: true } : { name })
+  await tabTo(page, board)
+  await page.keyboard.press('n')
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('textbox', { name: 'Note text' })).toBeFocused()
+  await page.keyboard.type('Call the venue')
+  await page.keyboard.press('Control+Enter')
+  const note = object('Note: Call the venue')
+  await expect(note).toBeFocused()
+
+  // S, Enter: a rectangle, moved aside with Shift and the arrows.
+  await page.keyboard.press('s')
+  await page.keyboard.press('Enter')
+  const shape = object('Rectangle')
+  await expect(shape).toBeFocused()
+  for (let step = 0; step < 30; step++) await page.keyboard.press('Shift+ArrowRight')
+  await expect(shape).toBeFocused()
+
+  // Connect to…: from the rectangle to the note.
+  await page.keyboard.press('c')
+  const connect = page.getByRole('dialog', { name: 'Connect to another object' })
+  await expect(connect.getByRole('textbox', { name: 'Filter' })).toBeFocused()
+  await page.keyboard.type('venue')
+  await tabTo(page, connect.getByRole('radio', { name: 'Note: Call the venue' }))
+  await page.keyboard.press('Space')
+  await expect(connect.getByRole('radio', { name: 'Note: Call the venue' })).toBeChecked()
+  await tabTo(page, connect.getByRole('button', { name: 'Connect' }))
+  await page.keyboard.press('Enter')
+  await expect(connect).toBeHidden()
+  await expect(shape).toBeFocused()
+  await expect(object('Arrow from Rectangle to Call the venue')).toHaveCount(1)
+
+  // A mind map: B, Enter, a central idea, Tab for a child, Enter for the next idea.
+  await page.keyboard.press('b')
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('textbox', { name: 'Idea text' })).toBeFocused()
+  await page.keyboard.type('Launch')
+  await page.keyboard.press('Tab')
+  await expect(page.getByRole('textbox', { name: 'Idea text' })).toBeFocused()
+  await page.keyboard.type('Venue')
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('textbox', { name: 'Idea text' })).toBeFocused()
+  await page.keyboard.type('Band')
+  await page.keyboard.press('Escape')
+  const band = object(/^Idea: Band, level 1, 2 of 2/)
+  await expect(band).toBeFocused()
+
+  // Along the map with the arrows.
+  await page.keyboard.press('ArrowUp')
+  await expect(object(/^Idea: Venue, level 1, 1 of 2/)).toBeFocused()
+  await page.keyboard.press('ArrowLeft')
+  await expect(object('Central idea: Launch, 2 branches')).toBeFocused()
+  await page.keyboard.press('ArrowRight')
+  await expect(object(/^Idea: Venue, level 1, 1 of 2/)).toBeFocused()
+
+  // K on the note: Make tasks. The note comes before the map in reading order.
+  await tabTo(page, note, { back: true })
+  await page.keyboard.press('k')
+  const make = page.getByRole('dialog', { name: 'Make tasks' })
+  await expect(make).toBeVisible()
+  await tabTo(page, make.getByRole('button', { name: 'Make 1 task' }))
+  await page.keyboard.press('Enter')
+  await expect(make).toBeHidden()
+  const linked = object(/^Note: Call the venue, linked to task Call the venue/)
+  await expect(linked).toBeFocused()
+
+  // Back to the plan: the Whiteboards pane, with the new board in it.
+  await tabTo(page, page.getByRole('button', { name: 'Back to the plan' }), { back: true })
+  await page.keyboard.press('Enter')
+  const open = page.getByRole('button', { name: 'Open Whiteboard 1' })
+  await expect(open).toBeVisible()
+  await expect(open).toBeFocused()
+})
+
 test('reviews and accepts an agent run, by keyboard', async () => {
   test.setTimeout(120_000)
   // A scratch Git project for the agent to work in.

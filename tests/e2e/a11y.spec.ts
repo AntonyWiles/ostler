@@ -401,6 +401,150 @@ for (const mode of MODES) {
 
     expect(findings, describeFindings(findings)).toEqual([])
   })
+
+  test(`whiteboards, with something on them, pass axe (${mode})`, async () => {
+    test.setTimeout(180_000)
+    target = await launchForAudit({
+      theme: mode === 'dark' ? 'dark' : 'light',
+      density: mode === 'compact' ? 'compact' : 'comfortable',
+      // The sample project's tour invitation would fade in over the board mid-audit.
+      ui: { tips: { enabled: false, dismissed: [] } },
+      ...(mode === 'light' ? { viewport: BIG_WINDOW } : {})
+    })
+    if (mode === 'forced') await target.page.emulateMedia({ forcedColors: 'active' })
+    const page = target.page
+    await page.locator('main').first().waitFor()
+    const { projectId, taskId } = await createSampleProject(page)
+    const { boardId } = await seedWhiteboards(page, projectId, taskId)
+    const findings: Finding[] = []
+
+    // The Plan's Whiteboards pane with two boards.
+    await openPath(page, `/projects/${projectId}/plan`)
+    await page.getByRole('button', { name: /^Whiteboards/ }).click()
+    await expect(page.getByRole('button', { name: 'Open Launch board' })).toBeVisible()
+    findings.push(...(await audit(page, 'plan › whiteboards')))
+    const newBoard = page.getByRole('button', { name: 'New whiteboard' })
+    findings.push(
+      ...(await auditDialogFrom(page, newBoard, 'New whiteboard', 'new whiteboard', () =>
+        newBoard.click()
+      ))
+    )
+
+    // A board with a note, a shape, an arrow, a picture, a card and a mind map.
+    await openPath(page, `/projects/${projectId}/plan?whiteboard=${boardId}`)
+    const board = page.getByRole('group', { name: 'Whiteboard: Launch board' })
+    await expect(board.locator('[data-object-id]')).toHaveCount(8)
+    findings.push(...(await audit(page, 'whiteboard')))
+    // The note selected: the style bar shows.
+    const note = board.getByRole('button', { name: 'Note: Call the venue', exact: true })
+    await note.click()
+    await expect(page.getByRole('button', { name: 'Make tasks' })).toBeVisible()
+    findings.push(...(await audit(page, 'whiteboard › note selected')))
+    findings.push(
+      ...(await auditDialogFrom(page, note, 'Link to an item or web page', 'link', () =>
+        page.keyboard.press('l')
+      )),
+      ...(await auditDialogFrom(page, note, 'Make tasks', 'make tasks', () =>
+        page.keyboard.press('k')
+      ))
+    )
+
+    // The Library with the board selected: its preview.
+    await openPath(page, `/projects/${projectId}/library`)
+    await page.getByRole('option', { name: /Launch board/ }).click()
+    await expect(page.getByRole('img', { name: 'Preview of Launch board' })).toBeVisible()
+    findings.push(...(await audit(page, 'library › whiteboard')))
+
+    expect(findings, describeFindings(findings)).toEqual([])
+  })
+}
+
+/**
+ * Two whiteboards: "Launch board" with a note, a shape, an arrow between
+ * them, a picture, a card for a task and a mind map of three ideas, and an
+ * empty "Ideas".
+ */
+async function seedWhiteboards(page: Page, projectId: string, taskId: string) {
+  return page.evaluate(
+    async ({ projectId, taskId }) => {
+      const api = (globalThis as unknown as { ostlerAPI: OstlerAPI }).ostlerAPI
+      // A real 1x1 PNG, imported into the Library.
+      const png =
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='
+      const bytes = Uint8Array.from(atob(png), (char) => char.charCodeAt(0))
+      const imported = await api.importLibraryFiles(projectId, [
+        { fileName: 'Site photo.png', mimeType: 'image/png', bytes }
+      ])
+      if (!imported.ok) throw new Error(imported.error)
+      const box = (x: number, y: number, width: number, height: number) => ({
+        x,
+        y,
+        width,
+        height
+      })
+      const objects = [
+        { id: 'note', kind: 'note', ...box(0, 0, 200, 200), z: 0, text: 'Call the venue' },
+        { id: 'shape', kind: 'shape', ...box(320, 40, 160, 120), z: 1, text: 'Stage' },
+        {
+          id: 'arrow',
+          kind: 'connector',
+          ...box(200, 100, 120, 0),
+          z: 2,
+          data: {
+            from: { objectId: 'note', x: 200, y: 100 },
+            to: { objectId: 'shape', x: 320, y: 100 }
+          }
+        },
+        {
+          id: 'picture',
+          kind: 'image',
+          ...box(0, 260, 120, 120),
+          z: 3,
+          data: { imageItemId: imported.value[0].item.id }
+        },
+        {
+          id: 'card',
+          kind: 'card',
+          ...box(200, 280, 280, 72),
+          z: 4,
+          link: `ostler://task/${projectId}/${taskId}`
+        },
+        {
+          id: 'root',
+          kind: 'mindmap',
+          ...box(600, 120, 160, 60),
+          z: 5,
+          text: 'Launch',
+          data: { parentId: null, order: 0 }
+        },
+        {
+          id: 'venue',
+          kind: 'mindmap',
+          ...box(820, 60, 120, 40),
+          z: 6,
+          text: 'Venue',
+          data: { parentId: 'root', order: 0 }
+        },
+        {
+          id: 'band',
+          kind: 'mindmap',
+          ...box(820, 200, 120, 40),
+          z: 7,
+          text: 'Band',
+          data: { parentId: 'root', order: 1 }
+        }
+      ]
+      const board = await api.createWhiteboard(projectId, {
+        title: 'Launch board',
+        objects: objects as never
+      })
+      if (!board.ok) throw new Error(board.error)
+      const empty = await api.createWhiteboard(projectId, { title: 'Ideas' })
+      if (!empty.ok) throw new Error(empty.error)
+      return { boardId: board.value.item.id }
+    },
+    { projectId, taskId }
+  )
 }
 
 /** A project that lives only in Ostler, with an automation token the suite knows. */

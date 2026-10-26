@@ -23,6 +23,11 @@ export const PERF_MARKS = {
   workloadRendered: 'ostler:workload-rendered',
   /** Window: the Timeline across projects (N5.4) has its projects' milestones and has painted. Set on every load. */
   timelineOverviewRendered: 'ostler:timeline-overview-rendered',
+  /**
+   * Window: a whiteboard open on the Plan has its objects drawn and has painted
+   * (plan `docs/plans/whiteboards/`, prompt 19a). detail.key is the board's id.
+   */
+  whiteboardRendered: 'ostler:whiteboard-rendered',
   /** Window: a search request was sent, after typing settled (detail.key is the query). */
   searchStarted: 'ostler:search-started',
   /** Window: search results for a query are on screen. Set for every query. */

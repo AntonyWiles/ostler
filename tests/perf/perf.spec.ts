@@ -464,6 +464,109 @@ test.describe('one session on the scale dataset', () => {
     record('search', Math.max(...latencies), { runs: latencies })
   })
 
+  test('Whiteboard with 2,000 objects: open and drag', async () => {
+    test.setTimeout(180_000)
+    // A board of 2,000 notes in a grid, made through IPC within the upsert limit.
+    const projectName = 'Scale project 05'
+    const { projectId, whiteboardId } = await window.evaluate(async (name) => {
+      const config = await window.ostlerAPI.getConfig()
+      if (!config.ok) throw new Error(config.error)
+      const project = config.value.projects.find((entry) => entry.name === name)
+      if (!project) throw new Error(`No project ${name}`)
+      const created = await window.ostlerAPI.createWhiteboard(project.id, {
+        title: 'Perf whiteboard'
+      })
+      if (!created.ok) throw new Error(created.error)
+      const id = created.value.item.id
+      const columns = 50
+      const notes = Array.from({ length: 2_000 }, (_, index) => ({
+        id: `perf-note-${index}`,
+        kind: 'note' as const,
+        x: (index % columns) * 120,
+        y: Math.floor(index / columns) * 120,
+        width: 100,
+        height: 100,
+        z: index,
+        text: `Note ${index + 1}`
+      }))
+      for (let from = 0; from < notes.length; from += 1_000) {
+        const saved = await window.ostlerAPI.saveWhiteboard(project.id, id, {
+          upserts: notes.slice(from, from + 1_000) as never,
+          deletes: []
+        })
+        if (!saved.ok) throw new Error(saved.error)
+      }
+      return { projectId: project.id, whiteboardId: id }
+    }, projectName)
+
+    // Open: from the Plan's Open button to the board's mark, three times (the first loads
+    // the editor's code). The slowest is judged.
+    // The Plan, opened as a deep link does (the scale projects do not show its tab).
+    await window.evaluate((id) => {
+      window.location.hash = `/projects/${id}/plan`
+    }, projectId)
+    await window.reload({ waitUntil: 'domcontentloaded' })
+    await expect(window.getByRole('button', { name: /^Whiteboards/ })).toBeVisible({
+      timeout: 30_000
+    })
+    const runs: number[] = []
+    for (let round = 0; round < 3; round += 1) {
+      await window.getByRole('button', { name: /^Whiteboards/ }).click()
+      const open = window.locator(`[data-whiteboard-id="${whiteboardId}"]`)
+      await expect(open).toBeVisible()
+      runs.push(
+        await timeClickToMark(
+          window,
+          `[data-whiteboard-id="${whiteboardId}"]`,
+          PERF_MARKS.whiteboardRendered,
+          whiteboardId
+        )
+      )
+      const drawn = await window.locator('.wb-editor__board [data-object-id]').count()
+      expect(drawn).toBe(2_000)
+      if (round < 2) await window.getByRole('button', { name: 'Back to the plan' }).click()
+    }
+    record('whiteboardOpen', Math.max(...runs), { projectId, objects: 2_000, runs })
+
+    // Drag one note on screen 400 px across and down, one pointer move per frame.
+    const start = await window.evaluate(() => {
+      const board = document.querySelector('.wb-editor__board')?.getBoundingClientRect()
+      if (!board) throw new Error('No whiteboard')
+      for (const node of document.querySelectorAll('.wb-editor__board [data-object-id]')) {
+        const box = node.getBoundingClientRect()
+        const x = box.left + box.width / 2
+        const y = box.top + box.height / 2
+        if (
+          x > board.left + 40 &&
+          y > board.top + 40 &&
+          x < board.right - 450 &&
+          y < board.bottom - 250
+        ) {
+          return { x, y, id: node.getAttribute('data-object-id') }
+        }
+      }
+      throw new Error('No note on screen to drag')
+    })
+    const stop = await watchLongTasks(window)
+    const frame = () =>
+      window.evaluate(() => new Promise((resolve) => requestAnimationFrame(resolve)))
+    await window.mouse.move(start.x, start.y)
+    await window.mouse.down()
+    const steps = 40
+    for (let step = 1; step <= steps; step += 1) {
+      await window.mouse.move(start.x + step * 10, start.y + step * 5)
+      await frame()
+    }
+    await window.mouse.up()
+    const longTasks = await stop()
+    record('whiteboardDragLongTask', longTasks.length ? Math.max(...longTasks) : 0, {
+      objects: 2_000,
+      moves: steps,
+      longTasks
+    })
+    await window.getByRole('button', { name: 'Back to the plan' }).click()
+  })
+
   test('50 view switches: heap and listeners (leak audit)', async () => {
     test.setTimeout(240_000)
     const cdp = await window.context().newCDPSession(window)

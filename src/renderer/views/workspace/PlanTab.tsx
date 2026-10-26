@@ -103,6 +103,8 @@ function PlanPage(props: PlanStepProps) {
     if (asked) setOpenBoard(asked)
   }
   const whiteboards = usePlanWhiteboards(project.id)
+  /** The board Back to the plan closed: its Open button takes focus (D14). */
+  const [closedBoard, setClosedBoard] = useState<string | null>(null)
 
   const openWhiteboard = (whiteboardId: string, options?: { replace?: boolean }) => {
     setOpenBoard(whiteboardId)
@@ -124,6 +126,7 @@ function PlanPage(props: PlanStepProps) {
     )
   }
   const backToPlan = () => {
+    setClosedBoard(openBoard)
     setOpenBoard(null)
     setChosen(WHITEBOARDS)
     setParams(
@@ -236,6 +239,7 @@ function PlanPage(props: PlanStepProps) {
             onOpen={openWhiteboard}
             askNew={askedNew}
             onAskNewDone={newWhiteboardDone}
+            returnFocusTo={closedBoard}
           />
         )}
       </section>

@@ -267,6 +267,12 @@
   background: var(--color-surface-active);
 }
 
+/* On the chosen row's background, muted text would fall just under 4.5:1 (WCAG 1.4.3). */
+.ostler-library-row.active .ostler-library-row-kind,
+.ostler-library-row.active .ostler-library-row-updated {
+  color: var(--color-text-secondary);
+}
+
 .ostler-library-row.selected,
 .ostler-library-tile.selected,
 .ostler-library-banner.selected {
