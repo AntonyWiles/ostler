@@ -7,6 +7,7 @@ import {
   Link2,
   ListChecks,
   Milestone,
+  Presentation,
   Scale,
   Target,
   type LucideIcon
@@ -50,12 +51,14 @@ export function pinTitle(pin: PinView): string {
   return pin.title ?? t('common:pins.gone')
 }
 
-/** The kind's icon; a Library item's says whether it is a link, a file or a text. */
+/** The kind's icon; a Library item's says whether it is a link, a file, a whiteboard or a text. */
 export function pinIcon(pin: Pick<PinView, 'kind' | 'targetId' | 'libraryKind'>): LucideIcon {
   if (pin.kind === 'project-view') return projectView(pin.targetId)?.icon ?? Layers
   if (pin.kind === 'library') {
     if (pin.libraryKind === 'link') return Link2
     if (pin.libraryKind === 'document' || pin.libraryKind === 'image') return File
+    // The Plan's Whiteboards entry uses the same icon.
+    if (pin.libraryKind === 'whiteboard') return Presentation
     return FileText
   }
   return KIND_ICONS[pin.kind]

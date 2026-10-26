@@ -7,7 +7,7 @@ import type {
   UpdateLibraryItemInput
 } from '@shared/ostler-api'
 import { useNavigate } from 'react-router-dom'
-import { projectPath, taskPath } from '../../../navigation/paths'
+import { newWhiteboardPath, projectPath, taskPath, whiteboardPath } from '../../../navigation/paths'
 import { useDismissable } from '../../../hooks/useDismissable'
 import { isTypingTarget } from '../../../utils/dom'
 import { resolveShortcut, shortcut } from '../../../navigation/shortcuts'
@@ -165,6 +165,14 @@ export function LibraryPanel({ projectId, initialItemId, initialNewKind }: Libra
   }, [initialItemId])
 
   const byId = useMemo(() => new Map(allItems.map((item) => [item.id, item])), [allItems])
+
+  // A whiteboard is edited only in the Plan (D4): ?item=<whiteboard> (a link, a search
+  // result, a pin) goes on there, in place of this address.
+  const askedItem = initialItemId ? byId.get(initialItemId) : undefined
+  useEffect(() => {
+    if (askedItem?.kind === 'whiteboard')
+      navigate(whiteboardPath(projectId, askedItem.id), { replace: true })
+  }, [askedItem?.id, askedItem?.kind])
   const activeItem = activeId ? (byId.get(activeId) ?? null) : null
 
   // Deep-linking to an archived item shows the archive it lives in.
@@ -213,7 +221,8 @@ export function LibraryPanel({ projectId, initialItemId, initialNewKind }: Libra
   }
 
   const open = (item: LibraryItem) => {
-    if (isWrittenKind(item.kind)) setEditor({ kind: item.kind, item })
+    if (item.kind === 'whiteboard') navigate(whiteboardPath(projectId, item.id))
+    else if (isWrittenKind(item.kind)) setEditor({ kind: item.kind, item })
     else if (item.kind === 'link') setLinkModal({ item })
     else void window.ostlerAPI.openLibraryItemExternally(projectId, item.id).then(report)
   }
@@ -560,6 +569,10 @@ export function LibraryPanel({ projectId, initialItemId, initialNewKind }: Libra
                     label: t('library:libraryPanel.newMeetingNotes'),
                     onSelect: () => startNew('note', 'meeting')
                   },
+                  {
+                    label: t('views:planView.whiteboards.new'),
+                    onSelect: () => navigate(newWhiteboardPath(projectId))
+                  },
                   { type: 'separator' },
                   {
                     label: t('library:libraryPanel.addLink'),
@@ -707,9 +720,11 @@ export function LibraryPanel({ projectId, initialItemId, initialNewKind }: Libra
               onSetPrimary={setPrimary}
               onEdit={() => open(activeItem)}
               onOpen={() =>
-                void window.ostlerAPI
-                  .openLibraryItemExternally(projectId, activeItem.id)
-                  .then(report)
+                activeItem.kind === 'whiteboard'
+                  ? open(activeItem)
+                  : void window.ostlerAPI
+                      .openLibraryItemExternally(projectId, activeItem.id)
+                      .then(report)
               }
               onArchive={archiveActive}
               onDelete={deleteActive}

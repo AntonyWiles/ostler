@@ -48,6 +48,12 @@ export const LIBRARY_SECTIONS: { id: LibrarySection; label: string }[] = [
     get label() {
       return t('library:libraryUi.notes')
     }
+  },
+  {
+    id: 'whiteboard',
+    get label() {
+      return t('views:planView.whiteboards.name')
+    }
   }
 ]
 

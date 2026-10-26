@@ -218,6 +218,20 @@ describe('Plan, Whiteboards', () => {
     expect(screen.getByRole('heading', { level: 2, name: 'Ideas' })).toBeInTheDocument()
   })
 
+  it('makes one whiteboard and opens it for ?newWhiteboard=1', async () => {
+    const { api, created } = whiteboardApi([board('wb1', 'Whiteboard 1')])
+    await renderPlan(api, '/projects/p1/plan?newWhiteboard=1')
+
+    expect(await boardHeading('Whiteboard 2')).toBeInTheDocument()
+    expect(where()).toBe('/projects/p1/plan?whiteboard=wb2')
+    expect(created).toEqual(['Whiteboard 2'])
+
+    fireEvent.click(screen.getByRole('button', { name: 'Back to the plan' }))
+    expect(entry()).toHaveAttribute('aria-current', 'true')
+    expect(await screen.findByRole('button', { name: 'Open Whiteboard 2' })).toBeInTheDocument()
+    expect(created).toEqual(['Whiteboard 2'])
+  })
+
   it('says so when the whiteboard is not there, with a way back', async () => {
     const { api } = whiteboardApi([board('wb1', 'Ideas')], { missing: true })
     await renderPlan(api, '/projects/p1/plan?whiteboard=wb1')

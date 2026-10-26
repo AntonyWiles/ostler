@@ -728,3 +728,22 @@
   color: var(--color-text-secondary);
   font-size: var(--text-caption);
 }
+
+/* A whiteboard's preview: the whole board, at a fixed height. */
+.ostler-library-whiteboard {
+  height: 15rem;
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--whiteboard-paper);
+  overflow: hidden;
+}
+
+.ostler-library-whiteboard svg {
+  display: block;
+}
+
+.ostler-library-whiteboard--empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}

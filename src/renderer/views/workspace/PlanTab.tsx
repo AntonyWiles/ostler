@@ -2,7 +2,7 @@ import { Suspense, lazy, useId, useMemo, useState, type ComponentType } from 're
 import { useNavigate } from 'react-router-dom'
 import { planProgress, type PlanProgress, type PlanStep } from '@shared/planning/plan-steps'
 import { useOptionalSearchParams } from '../../hooks/useOptionalSearchParams'
-import { WHITEBOARD_PARAM, whiteboardPath } from '../../navigation/paths'
+import { NEW_WHITEBOARD_PARAM, WHITEBOARD_PARAM, whiteboardPath } from '../../navigation/paths'
 import type { ProjectViewProps } from '../../navigation/view-props'
 import { Icon, Spinner } from '../../ui'
 import { Check, Circle, Presentation } from '../../ui/icons'
@@ -77,6 +77,9 @@ export function PlanTab({ project, ws, features, suggestTasks }: ProjectViewProp
  * Mounts once loaded, so the page opens on the first open step and then stays where it is put.
  * `?whiteboard=<id>` opens that whiteboard over the whole page (D4); it stays open when the
  * parameter goes (the task drawer's route drops it) until Back to the plan.
+ * `?newWhiteboard=1` shows the Whiteboards pane and runs its New whiteboard action once, then
+ * replaces the parameter with `?whiteboard=<new id>`: every way of making a whiteboard goes
+ * through that one action.
  */
 function PlanPage(props: PlanStepProps) {
   const { progress, project } = props
@@ -84,7 +87,15 @@ function PlanPage(props: PlanStepProps) {
   const navigate = useNavigate()
   const [params, setParams] = useOptionalSearchParams()
   const asked = params.get(WHITEBOARD_PARAM)
-  const [chosen, setChosen] = useState<PlanPane>(() => progress.firstOpenStep)
+  const askedNew = params.get(NEW_WHITEBOARD_PARAM) === '1'
+  const [chosen, setChosen] = useState<PlanPane>(() =>
+    askedNew ? WHITEBOARDS : progress.firstOpenStep
+  )
+  const [seenNew, setSeenNew] = useState(askedNew)
+  if (askedNew !== seenNew) {
+    setSeenNew(askedNew)
+    if (askedNew) setChosen(WHITEBOARDS)
+  }
   const [openBoard, setOpenBoard] = useState<string | null>(asked)
   const [seen, setSeen] = useState<string | null>(asked)
   if (asked !== seen) {
@@ -93,9 +104,24 @@ function PlanPage(props: PlanStepProps) {
   }
   const whiteboards = usePlanWhiteboards(project.id)
 
-  const openWhiteboard = (whiteboardId: string) => {
+  const openWhiteboard = (whiteboardId: string, options?: { replace?: boolean }) => {
     setOpenBoard(whiteboardId)
-    navigate(whiteboardPath(project.id, whiteboardId))
+    navigate(whiteboardPath(project.id, whiteboardId), options)
+  }
+  /** `?newWhiteboard=1` is used up: the new board replaces it, or it goes when making one failed. */
+  const newWhiteboardDone = (whiteboardId: string | null) => {
+    if (whiteboardId) {
+      openWhiteboard(whiteboardId, { replace: true })
+      return
+    }
+    setParams(
+      (before) => {
+        const next = new URLSearchParams(before)
+        next.delete(NEW_WHITEBOARD_PARAM)
+        return next
+      },
+      { replace: true }
+    )
   }
   const backToPlan = () => {
     setOpenBoard(null)
@@ -202,7 +228,13 @@ function PlanPage(props: PlanStepProps) {
         {Pane ? (
           <Pane {...props} />
         ) : (
-          <PlanWhiteboards projectId={project.id} list={whiteboards} onOpen={openWhiteboard} />
+          <PlanWhiteboards
+            projectId={project.id}
+            list={whiteboards}
+            onOpen={openWhiteboard}
+            createNow={askedNew}
+            onCreatedNow={newWhiteboardDone}
+          />
         )}
       </section>
     </div>

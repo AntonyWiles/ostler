@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { LibraryItem } from '@shared/ostler-api'
 import { t } from '@shared/i18n'
 import { Button, EmptyState, InlineAlert, Spinner } from '../../../ui'
@@ -69,22 +69,42 @@ export interface PlanWhiteboardsProps {
   projectId: string
   list: PlanWhiteboardList
   onOpen(whiteboardId: string): void
+  /** Run New whiteboard once, as soon as the list is loaded (`?newWhiteboard=1`). */
+  createNow?: boolean
+  /** After `createNow`'s board is made (its id), or making it failed (null). */
+  onCreatedNow?(whiteboardId: string | null): void
 }
 
 /** The Plan's Whiteboards pane: the project's whiteboards, and New whiteboard. */
-export function PlanWhiteboards({ projectId, list, onOpen }: PlanWhiteboardsProps) {
+export function PlanWhiteboards({
+  projectId,
+  list,
+  onOpen,
+  createNow = false,
+  onCreatedNow
+}: PlanWhiteboardsProps) {
   const [creating, setCreating] = useState(false)
   const [createError, setCreateError] = useState<string | null>(null)
 
-  const create = async () => {
+  /** The one New whiteboard action; the new board's id, or null when it failed. */
+  const create = async (): Promise<string | null> => {
     setCreating(true)
     setCreateError(null)
     const title = nextWhiteboardTitle(list.items.map((item) => item.title))
     const result = await window.ostlerAPI.createWhiteboard(projectId, { title })
     setCreating(false)
-    if (result.ok) onOpen(result.value.item.id)
-    else setCreateError(result.error)
+    if (result.ok) return result.value.item.id
+    setCreateError(result.error)
+    return null
   }
+
+  const createdNow = useRef(false)
+  useEffect(() => {
+    if (!createNow) createdNow.current = false
+    if (!createNow || !list.loaded || createdNow.current) return
+    createdNow.current = true
+    void create().then((id) => onCreatedNow?.(id))
+  }, [createNow, list.loaded])
 
   const error = createError ?? list.error
   return (
@@ -126,7 +146,11 @@ export function PlanWhiteboards({ projectId, list, onOpen }: PlanWhiteboardsProp
           variant={list.loaded && list.items.length === 0 ? 'primary' : 'secondary'}
           icon={Plus}
           loading={creating}
-          onClick={() => void create()}
+          onClick={() =>
+            void create().then((id) => {
+              if (id) onOpen(id)
+            })
+          }
         >
           {t('views:planView.whiteboards.new')}
         </Button>

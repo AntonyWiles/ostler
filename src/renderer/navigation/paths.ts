@@ -108,6 +108,14 @@ export function whiteboardPath(projectId: string, whiteboardId: string): string 
   return projectPath(projectId, 'plan', { [WHITEBOARD_PARAM]: whiteboardId })
 }
 
+/** The Plan's hand-off that makes a new whiteboard with its one New whiteboard action, then opens it. */
+export const NEW_WHITEBOARD_PARAM = 'newWhiteboard'
+
+/** The Plan, making a new whiteboard (the Library's Add › New whiteboard comes here). */
+export function newWhiteboardPath(projectId: string): string {
+  return projectPath(projectId, 'plan', { [NEW_WHITEBOARD_PARAM]: '1' })
+}
+
 /** The Board's hand-off that opens Customise board. */
 export const CUSTOMISE_BOARD_PARAM = 'customise'
 

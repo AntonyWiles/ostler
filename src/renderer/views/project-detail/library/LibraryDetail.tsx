@@ -21,7 +21,7 @@ import {
   TextField,
   useConfirm
 } from '../../../ui'
-import { Archive, ExternalLink, ListPlus, Pencil, Trash2 } from '../../../ui/icons'
+import { Archive, ExternalLink, ListPlus, Pencil, Presentation, Trash2 } from '../../../ui/icons'
 import { IconButton } from '../../../ui/IconButton'
 import { isTaskableLine, noteLineParts, noteLines } from '@shared/note-line-tasks'
 import {
@@ -32,6 +32,7 @@ import { ATTACHED_BY_LABEL } from '../../planning/useWorkItemAttachments'
 import { NoteActionsButton } from '../../../components/note-actions/NoteActionsDialog'
 import { MarkUpCopyButton } from '../../../components/markup/MarkUpCopyButton'
 import { CloudFileLine } from './CloudFileLine'
+import { LibraryWhiteboardPreview } from './LibraryWhiteboardPreview'
 import { ACCESS_OPTIONS, KIND_LABEL, libraryFileUrl, parseTags, relativeTime } from './libraryUi'
 import { t } from '@shared/i18n'
 import { formatFileSize, formatNumber } from '@shared/format'
@@ -48,6 +49,7 @@ interface LibraryDetailProps {
   onUpdate(updates: UpdateLibraryItemInput): Promise<void>
   onSetPrimary(primary: boolean): Promise<void>
   onEdit(): void
+  /** Opens the file or link; a whiteboard opens in the Plan. */
   onOpen(): void
   onArchive(): Promise<void>
   onDelete(): Promise<void>
@@ -160,8 +162,10 @@ export function LibraryDetail({
     if (aiAccess !== item.aiAccess) void run(() => onUpdate({ aiAccess }))
   }
 
+  const isWhiteboard = item.kind === 'whiteboard'
   const canOpen = item.kind === 'link' ? Boolean(item.url) : Boolean(item.file)
-  const canEdit = item.kind !== 'image' && item.kind !== 'document'
+  // A whiteboard is edited only in the Plan: Open whiteboard, never Edit.
+  const canEdit = item.kind !== 'image' && item.kind !== 'document' && !isWhiteboard
 
   return (
     <aside className="ostler-library-detail" aria-label={t('library:libraryDetail.libraryItem')}>
@@ -187,7 +191,8 @@ export function LibraryDetail({
         {item.kind === 'link' && item.url && (
           <CloudFileLine item={item} onRename={(title) => void run(() => onUpdate({ title }))} />
         )}
-        {item.kind !== 'document' && item.body.trim() && (
+        {isWhiteboard && <LibraryWhiteboardPreview item={item} />}
+        {item.kind !== 'document' && !isWhiteboard && item.body.trim() && (
           <div className="ostler-library-markdown">
             <Markdown
               projectId={item.projectId}
@@ -402,6 +407,11 @@ export function LibraryDetail({
       </dl>
 
       <div className="ostler-library-actions">
+        {isWhiteboard && (
+          <Button variant="primary" size="sm" icon={Presentation} onClick={onOpen}>
+            {t('library:libraryDetail.openWhiteboard')}
+          </Button>
+        )}
         {canEdit && (
           <Button variant="secondary" size="sm" icon={Pencil} onClick={onEdit}>
             {t('library:libraryDetail.edit')}
