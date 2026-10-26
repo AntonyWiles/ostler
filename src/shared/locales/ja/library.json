@@ -711,7 +711,14 @@
       "saved": "{{name}} を保存しました",
       "missingPictures_other": "{{count}} 枚の画像がこの PC にないため、含めませんでした。",
       "pngFailed": "このホワイトボードの PNG 画像を作成できませんでした。",
-      "failed": "ホワイトボードはエクスポートされませんでした。{{error}}"
+      "failed": "ホワイトボードはエクスポートされませんでした。{{error}}",
+      "print": "印刷…",
+      "pdf": "PDFとして保存…"
+    },
+    "print": {
+      "printedAt": "{{date}}に印刷",
+      "saved": "PDF {{name}} を保存しました",
+      "failed": "ホワイトボードは印刷されませんでした。{{error}}"
     }
   }
 }

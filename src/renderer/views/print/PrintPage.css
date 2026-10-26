@@ -158,3 +158,12 @@ body:has(.print-page),
   font-size: var(--text-heading);
   font-weight: var(--weight-semibold);
 }
+
+/* A whiteboard (plan docs/plans/whiteboards/, prompt 17): the whole board at the page's width. */
+.whiteboard-print__board {
+  width: 100%;
+}
+
+.whiteboard-print__board > svg {
+  display: block;
+}

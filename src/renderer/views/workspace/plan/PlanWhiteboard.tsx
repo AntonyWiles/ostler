@@ -55,8 +55,9 @@ export interface PlanWhiteboardProps {
   onBack(): void
 }
 
-/** What Export makes (prompt 16, D15); prompt 17 adds Print and Save as PDF. */
+/** What Export makes (prompt 16, D15), and Print and Save as PDF (prompt 17). */
 type ExportKind = 'png' | 'svg' | 'file'
+type PrintOutput = 'printer' | 'pdf'
 
 /** The name of a saved file, for its toast. */
 function fileNameOf(filePath: string): string {
@@ -149,6 +150,7 @@ export function PlanWhiteboard({
   const [pictureError, setPictureError] = useState<string | null>(null)
   const [exporting, setExporting] = useState(false)
   const [exportError, setExportError] = useState<string | null>(null)
+  const [printError, setPrintError] = useState<string | null>(null)
   const { toast } = useToast()
   const { flush } = doc
   const pictures = useMemo(() => libraryPictures(projectId, setPictureError), [projectId])
@@ -193,6 +195,7 @@ export function PlanWhiteboard({
     async (kind: ExportKind) => {
       setExporting(true)
       setExportError(null)
+      setPrintError(null)
       try {
         await flush()
         let saved: string | null
@@ -233,6 +236,34 @@ export function PlanWhiteboard({
       }
     },
     [flush, objects, projectId, links, whiteboardId, toast]
+  )
+
+  /**
+   * Print… and Save as PDF… (prompt 17, D15): the changes are saved first, then main draws the
+   * stored board in its print window. A saved PDF is a toast; a cancelled dialog says nothing.
+   */
+  const printBoard = useCallback(
+    async (output: PrintOutput) => {
+      setExporting(true)
+      setExportError(null)
+      setPrintError(null)
+      try {
+        await flush()
+        const result = await window.ostlerAPI.printWhiteboard({ projectId, whiteboardId, output })
+        if (!result.ok) throw new Error(result.error)
+        if (output === 'pdf' && result.value !== null) {
+          toast({
+            title: t('library:whiteboard.print.saved', { name: fileNameOf(result.value) }),
+            tone: 'success'
+          })
+        }
+      } catch (error) {
+        setPrintError(messageOf(error))
+      } finally {
+        setExporting(false)
+      }
+    },
+    [flush, projectId, whiteboardId, toast]
   )
   const imageUrl = useCallback(
     (imageItemId: string) => libraryItemFileUrl(projectId, imageItemId, 'file'),
@@ -308,6 +339,17 @@ export function PlanWhiteboard({
               label: t('library:whiteboard.export.file'),
               disabled: exporting,
               onSelect: () => void exportBoard('file')
+            },
+            { type: 'separator' },
+            {
+              label: t('library:whiteboard.export.print'),
+              disabled: exporting,
+              onSelect: () => void printBoard('printer')
+            },
+            {
+              label: t('library:whiteboard.export.pdf'),
+              disabled: exporting,
+              onSelect: () => void printBoard('pdf')
             }
           ]}
           renderTrigger={(trigger) => (
@@ -326,6 +368,11 @@ export function PlanWhiteboard({
       {exportError && (
         <InlineAlert tone="danger" onDismiss={() => setExportError(null)}>
           {t('library:whiteboard.export.failed', { error: exportError })}
+        </InlineAlert>
+      )}
+      {printError && (
+        <InlineAlert tone="danger" onDismiss={() => setPrintError(null)}>
+          {t('library:whiteboard.print.failed', { error: printError })}
         </InlineAlert>
       )}
       {pictureError && (

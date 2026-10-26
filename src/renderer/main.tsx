@@ -11,6 +11,7 @@ import {
   parseRoundsHash,
   parseTimeReportHash,
   parseTimelineOverviewHash,
+  parseWhiteboardHash,
   parseYearInReviewHash
 } from '@shared/print-route'
 import { parseSnipHash } from '@shared/snip'
@@ -34,6 +35,7 @@ const timelineOverviewRoute = parseTimelineOverviewHash(window.location.hash.sli
 const roundsRoute = parseRoundsHash(window.location.hash.slice(1))
 const timeReportRoute = parseTimeReportHash(window.location.hash.slice(1))
 const yearInReviewRoute = parseYearInReviewHash(window.location.hash.slice(1))
+const whiteboardRoute = parseWhiteboardHash(window.location.hash.slice(1))
 // Snip to task's overlays (N4.2a) open the same page on the snip route.
 const snipRoute = parseSnipHash(window.location.hash.slice(1))
 // A pop-out window (N5.8a) opens the same page on the pop-out route: one view, no sidebar.
@@ -60,6 +62,10 @@ const TimeReportPrintPage = lazyNamed(
 const YearInReviewPrintPage = lazyNamed(
   () => import('./views/print/YearInReviewPrintPage'),
   'YearInReviewPrintPage'
+)
+const WhiteboardPrintPage = lazyNamed(
+  () => import('./views/print/WhiteboardPrintPage'),
+  'WhiteboardPrintPage'
 )
 
 const SnipOverlay = lazyNamed(() => import('./views/snip/SnipOverlay'), 'SnipOverlay')
@@ -98,6 +104,10 @@ createRoot(root).render(
     ) : yearInReviewRoute ? (
       <Suspense fallback={null}>
         <YearInReviewPrintPage route={yearInReviewRoute} />
+      </Suspense>
+    ) : whiteboardRoute ? (
+      <Suspense fallback={null}>
+        <WhiteboardPrintPage route={whiteboardRoute} />
       </Suspense>
     ) : (
       <App popOutRoute={popOutRoute} stickyTask={stickyTask} />

@@ -771,7 +771,14 @@
       "missingPictures_many": "{{count}} images ne sont pas sur ce PC, elles ont donc été omises.",
       "missingPictures_other": "{{count}} images ne sont pas sur ce PC, elles ont donc été omises.",
       "pngFailed": "Impossible de créer une image PNG de ce tableau blanc.",
-      "failed": "Le tableau blanc n’a pas été exporté. {{error}}"
+      "failed": "Le tableau blanc n’a pas été exporté. {{error}}",
+      "print": "Imprimer…",
+      "pdf": "Enregistrer au format PDF…"
+    },
+    "print": {
+      "printedAt": "Imprimé le {{date}}",
+      "saved": "PDF {{name}} enregistré",
+      "failed": "Le tableau blanc n’a pas été imprimé. {{error}}"
     }
   }
 }

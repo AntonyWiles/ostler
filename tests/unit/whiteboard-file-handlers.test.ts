@@ -16,19 +16,28 @@ import { createMigratedDatabase } from '../helpers/database'
 const handlers = new Map<string, (...args: unknown[]) => Promise<unknown>>()
 const showSaveDialog = vi.fn()
 const showOpenDialog = vi.fn()
+const renderPrintWindow = vi.fn()
+const printContents = vi.fn(async () => false)
+const pdfOf = vi.fn(async () => Buffer.from('%PDF-1.7'))
 
 vi.mock('electron', () => ({
   ipcMain: {
     handle: (channel: string, handler: (...args: unknown[]) => Promise<unknown>) =>
       handlers.set(channel, handler)
   },
-  app: { getPath: () => os.tmpdir() },
+  app: { getPath: () => os.tmpdir(), getLocale: () => 'en-GB' },
   dialog: {
     showSaveDialog: (...args: unknown[]) => showSaveDialog(...args),
     showOpenDialog: (...args: unknown[]) => showOpenDialog(...args)
   },
   nativeImage: { createFromBuffer: () => ({ isEmpty: () => true }) },
   BrowserWindow: class {}
+}))
+
+vi.mock('../../electron/app/print-window', () => ({
+  renderPrintWindow: (...args: unknown[]) => renderPrintWindow(...args),
+  printContents: (...args: unknown[]) => printContents(...(args as [])),
+  pdfOf: (...args: unknown[]) => pdfOf(...(args as []))
 }))
 
 const { LibraryService } = await import('../../electron/services/library-service')
@@ -45,6 +54,12 @@ beforeEach(async () => {
   handlers.clear()
   showSaveDialog.mockReset()
   showOpenDialog.mockReset()
+  renderPrintWindow.mockReset()
+  renderPrintWindow.mockImplementation(
+    async (_hash: string, use: (contents: unknown) => Promise<unknown>) => use({})
+  )
+  printContents.mockClear()
+  pdfOf.mockClear()
   notifyLibraryChanged.mockClear()
   // Refusals are logged; keep the run's output clean.
   vi.spyOn(console, 'error').mockImplementation(() => {})
@@ -192,5 +207,71 @@ describe('EXPORT_WHITEBOARD_FILE and IMPORT_WHITEBOARD_FILE', () => {
     const result = await invoke(IPC_CHANNELS.IMPORT_WHITEBOARD_FILE, PROJECT)
     expect(result).toEqual({ ok: false, error: t('errors:whiteboard.file.too-large') })
     expect(read).not.toHaveBeenCalledWith(target, expect.anything())
+  })
+})
+
+describe('PRINT_WHITEBOARD', () => {
+  it('saves a PDF of the board where the person chose, named after the board', async () => {
+    const item = board()
+    const target = path.join(tempDir, 'board.pdf')
+    showSaveDialog.mockResolvedValue({ canceled: false, filePath: target })
+    const result = await invoke(IPC_CHANNELS.PRINT_WHITEBOARD, {
+      projectId: PROJECT,
+      whiteboardId: item.id,
+      output: 'pdf'
+    })
+    expect(result).toEqual({ ok: true, value: target })
+    expect(fs.readFileSync(target, 'utf8')).toBe('%PDF-1.7')
+    expect(renderPrintWindow.mock.calls[0][0]).toBe(`/print/whiteboard/${PROJECT}/${item.id}`)
+    const options = showSaveDialog.mock.calls[0][1]
+    expect(path.basename(options.defaultPath)).toBe('Launch  plan.pdf')
+    expect(options.title).toBe(t('errors:importHandlers.savePdf'))
+  })
+
+  it('prints without a save dialog', async () => {
+    const item = board()
+    const result = await invoke(IPC_CHANNELS.PRINT_WHITEBOARD, {
+      projectId: PROJECT,
+      whiteboardId: item.id,
+      output: 'printer'
+    })
+    expect(result).toEqual({ ok: true, value: null })
+    expect(printContents).toHaveBeenCalled()
+    expect(showSaveDialog).not.toHaveBeenCalled()
+  })
+
+  it('draws nothing when the save is cancelled', async () => {
+    const item = board()
+    showSaveDialog.mockResolvedValue({ canceled: true, filePath: '' })
+    const result = await invoke(IPC_CHANNELS.PRINT_WHITEBOARD, {
+      projectId: PROJECT,
+      whiteboardId: item.id,
+      output: 'pdf'
+    })
+    expect(result).toEqual({ ok: true, value: null })
+    expect(renderPrintWindow).not.toHaveBeenCalled()
+  })
+
+  it('refuses another output, another project and an item that is not a whiteboard', async () => {
+    const item = board()
+    const bad = await invoke(IPC_CHANNELS.PRINT_WHITEBOARD, {
+      projectId: PROJECT,
+      whiteboardId: item.id,
+      output: 'fax'
+    })
+    expect(bad.ok).toBe(false)
+    const elsewhere = await invoke(IPC_CHANNELS.PRINT_WHITEBOARD, {
+      projectId: 'another',
+      whiteboardId: item.id,
+      output: 'pdf'
+    })
+    expect(elsewhere.ok).toBe(false)
+    const missing = await invoke(IPC_CHANNELS.PRINT_WHITEBOARD, {
+      projectId: PROJECT,
+      whiteboardId: '99999999-9999-4999-8999-999999999999',
+      output: 'pdf'
+    })
+    expect(missing).toEqual({ ok: false, error: t('errors:whiteboard.notAWhiteboard') })
+    expect(renderPrintWindow).not.toHaveBeenCalled()
   })
 })

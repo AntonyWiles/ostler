@@ -9,7 +9,8 @@ import { closeAudit, createSampleProject, launchForAudit, openPath, type A11yApp
  * Export and import of whiteboards (plan `docs/plans/whiteboards/`, prompt 16, D15) in the real
  * app, off screen: Export › PNG picture, SVG drawing and Whiteboard file each write a file where
  * the person chose (main's save dialog is replaced), and Import a whiteboard file… in New
- * whiteboard turns the exported file into a second board with the same objects.
+ * whiteboard turns the exported file into a second board with the same objects. Save as PDF…
+ * (prompt 17) writes a PDF from main's print window.
  */
 
 let target: A11yApp | null = null
@@ -111,6 +112,17 @@ test('exports a whiteboard as PNG, SVG and a whiteboard file, and imports the fi
 
   const file = await exportAs('Whiteboard file', 'Launch plan.whiteboard.json')
   expect(JSON.parse(fs.readFileSync(file, 'utf8')).pictures).toHaveLength(1)
+
+  // Save as PDF… (prompt 17) draws the board in main's print window and writes a PDF.
+  await page.getByRole('button', { name: 'Export', exact: true }).click()
+  await page.getByRole('menuitem', { name: 'Save as PDF…' }).click()
+  await expect(page.getByText('Saved the PDF Launch plan.pdf').first()).toBeVisible({
+    timeout: 60_000
+  })
+  const pdf = fs.readFileSync(path.join(dir, 'Launch plan.pdf'))
+  expect(pdf.subarray(0, 4).toString('latin1')).toBe('%PDF')
+  // The picture is in it: the print page waited for it before it was drawn.
+  expect(pdf.toString('latin1')).toMatch(/\/Subtype\s*\/Image/)
 
   // Import a whiteboard file… makes a second board from it and opens it.
   await app.evaluate(({ dialog }, filePath) => {

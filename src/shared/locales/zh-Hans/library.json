@@ -711,7 +711,14 @@
       "saved": "已保存 {{name}}",
       "missingPictures_other": "有 {{count}} 张图片不在此电脑上，因此未包含。",
       "pngFailed": "无法为此白板生成 PNG 图片。",
-      "failed": "白板未导出。{{error}}"
+      "failed": "白板未导出。{{error}}",
+      "print": "打印…",
+      "pdf": "另存为 PDF…"
+    },
+    "print": {
+      "printedAt": "打印于 {{date}}",
+      "saved": "已保存 PDF {{name}}",
+      "failed": "白板未打印。{{error}}"
     }
   }
 }

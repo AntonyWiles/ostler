@@ -1210,6 +1210,7 @@ const api: OstlerAPI = {
     ipcRenderer.invoke(IPC_CHANNELS.EXPORT_WHITEBOARD_FILE, projectId, whiteboardId),
   importWhiteboardFile: (projectId) =>
     ipcRenderer.invoke(IPC_CHANNELS.IMPORT_WHITEBOARD_FILE, projectId),
+  printWhiteboard: (request) => ipcRenderer.invoke(IPC_CHANNELS.PRINT_WHITEBOARD, request),
 
   // --- Subscriptions ---
   onWatchEvent: (callback) => subscribe<WatchEvent>(IPC_CHANNELS.ON_WATCH_EVENT, callback),

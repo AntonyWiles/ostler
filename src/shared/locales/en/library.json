@@ -744,7 +744,14 @@
       "missingPictures_one": "{{count}} picture isn't on this PC, so it was left out.",
       "missingPictures_other": "{{count}} pictures aren't on this PC, so they were left out.",
       "pngFailed": "Couldn't make a PNG picture of this whiteboard.",
-      "failed": "The whiteboard wasn't exported. {{error}}"
+      "failed": "The whiteboard wasn't exported. {{error}}",
+      "print": "Print…",
+      "pdf": "Save as PDF…"
+    },
+    "print": {
+      "printedAt": "Printed {{date}}",
+      "saved": "Saved the PDF {{name}}",
+      "failed": "The whiteboard wasn't printed. {{error}}"
     }
   }
 }

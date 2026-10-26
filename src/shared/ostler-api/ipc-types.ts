@@ -199,6 +199,7 @@ import type {
   SaveWhiteboardImageInput,
   UndoWhiteboardTasksInput,
   WhiteboardDocument,
+  WhiteboardPrintRequest,
   WhiteboardSaveInput,
   WhiteboardSaveResult
 } from './whiteboard-types'
@@ -1139,6 +1140,7 @@ export const IPC_CHANNELS = {
   SAVE_WHITEBOARD_IMAGE: 'ostler:save-whiteboard-image',
   EXPORT_WHITEBOARD_FILE: 'ostler:export-whiteboard-file',
   IMPORT_WHITEBOARD_FILE: 'ostler:import-whiteboard-file',
+  PRINT_WHITEBOARD: 'ostler:print-whiteboard',
 
   // Subscriptions (main → renderer events)
   ON_WATCH_EVENT: 'ostler:on-watch-event',
@@ -3196,6 +3198,11 @@ export interface OstlerAPI {
   ): Promise<Result<ExportWhiteboardFileResult>>
   /** Main's open dialog; the chosen whiteboard file becomes a new whiteboard. Null when cancelled. */
   importWhiteboardFile(projectId: string): Promise<Result<LibraryItem | null>>
+  /**
+   * Print… or Save as PDF… (prompt 17, D15): main draws the board in its print window. For a PDF,
+   * the saved file's path; null when printed, or when the save dialog is cancelled.
+   */
+  printWhiteboard(request: WhiteboardPrintRequest): Promise<Result<string | null>>
 
   // --- Subscriptions (returns unsubscribe function) ---
   onWatchEvent(callback: (event: WatchEvent) => void): () => void

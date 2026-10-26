@@ -133,6 +133,32 @@ export function parseRoundsHash(hash: string): RoundsPrintRoute | null {
   }
 }
 
+/** A whiteboard (plan `docs/plans/whiteboards/`, prompt 17): `/print/whiteboard/<projectId>/<whiteboardId>`. */
+export interface WhiteboardPrintRoute {
+  projectId: string
+  whiteboardId: string
+}
+
+export function whiteboardHashPath(route: WhiteboardPrintRoute): string {
+  return `/print/whiteboard/${encodeURIComponent(route.projectId)}/${encodeURIComponent(
+    route.whiteboardId
+  )}`
+}
+
+/** Reads a hash path (without the `#`); null when it is not a whiteboard's print route. */
+export function parseWhiteboardHash(hash: string): WhiteboardPrintRoute | null {
+  const match = /^\/print\/whiteboard\/([^/?]+)\/([^/?]+)$/.exec(hash)
+  if (!match) return null
+  try {
+    return {
+      projectId: decodeURIComponent(match[1]),
+      whiteboardId: decodeURIComponent(match[2])
+    }
+  } catch {
+    return null
+  }
+}
+
 /** The Time report (N6.4): `/print/time-report/<projectId>?from=YYYY-MM-DD&to=YYYY-MM-DD`. */
 export interface TimeReportPrintRoute {
   projectId: string

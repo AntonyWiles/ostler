@@ -771,7 +771,14 @@
       "missingPictures_many": "{{count}} imágenes no están en este PC, así que se dejaron fuera.",
       "missingPictures_other": "{{count}} imágenes no están en este PC, así que se dejaron fuera.",
       "pngFailed": "No se pudo crear una imagen PNG de esta pizarra.",
-      "failed": "La pizarra no se exportó. {{error}}"
+      "failed": "La pizarra no se exportó. {{error}}",
+      "print": "Imprimir…",
+      "pdf": "Guardar como PDF…"
+    },
+    "print": {
+      "printedAt": "Impreso el {{date}}",
+      "saved": "Se guardó el PDF {{name}}",
+      "failed": "La pizarra no se imprimió. {{error}}"
     }
   }
 }

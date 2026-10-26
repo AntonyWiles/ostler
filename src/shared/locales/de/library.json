@@ -741,7 +741,14 @@
       "missingPictures_one": "{{count}} Bild ist nicht auf diesem PC und wurde weggelassen.",
       "missingPictures_other": "{{count}} Bilder sind nicht auf diesem PC und wurden weggelassen.",
       "pngFailed": "Es konnte kein PNG-Bild dieses Whiteboards erstellt werden.",
-      "failed": "Das Whiteboard wurde nicht exportiert. {{error}}"
+      "failed": "Das Whiteboard wurde nicht exportiert. {{error}}",
+      "print": "Drucken…",
+      "pdf": "Als PDF speichern…"
+    },
+    "print": {
+      "printedAt": "Gedruckt am {{date}}",
+      "saved": "PDF {{name}} gespeichert",
+      "failed": "Das Whiteboard wurde nicht gedruckt. {{error}}"
     }
   }
 }

@@ -771,7 +771,14 @@
       "missingPictures_many": "{{count}} immagini non sono su questo PC, quindi sono state escluse.",
       "missingPictures_other": "{{count}} immagini non sono su questo PC, quindi sono state escluse.",
       "pngFailed": "Impossibile creare un’immagine PNG di questa lavagna.",
-      "failed": "La lavagna non è stata esportata. {{error}}"
+      "failed": "La lavagna non è stata esportata. {{error}}",
+      "print": "Stampa…",
+      "pdf": "Salva come PDF…"
+    },
+    "print": {
+      "printedAt": "Stampato il {{date}}",
+      "saved": "PDF {{name}} salvato",
+      "failed": "La lavagna non è stata stampata. {{error}}"
     }
   }
 }

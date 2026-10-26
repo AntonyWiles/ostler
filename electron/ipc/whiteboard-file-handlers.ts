@@ -5,9 +5,11 @@ import { IPC_CHANNELS } from '@shared/ostler-api'
 import type {
   ExportWhiteboardFileResult,
   SaveWhiteboardImageInput,
-  WatchedProject
+  WatchedProject,
+  WhiteboardPrintRequest
 } from '@shared/ostler-api'
 import { t } from '@shared/i18n'
+import { whiteboardHashPath } from '@shared/print-route'
 import { Refusal } from '@shared/refusal'
 import {
   WHITEBOARD_FILE_EXTENSION,
@@ -16,7 +18,8 @@ import {
 import type { LibraryService } from '../services/library-service'
 import { importWhiteboardText, whiteboardFileText } from '../services/whiteboard-file'
 import { safeFileName } from '../app/file-names'
-import { projectIpcHandlers } from './handle-ipc'
+import { pdfOf, printContents, renderPrintWindow } from '../app/print-window'
+import { handleIpc, projectIpcHandlers } from './handle-ipc'
 
 /** The most a PNG or SVG of a board may be. */
 export const WHITEBOARD_IMAGE_MAX_BYTES = 200 * 1024 * 1024
@@ -116,6 +119,37 @@ export function registerWhiteboardFileHandlers({
       return { path: chosen, missingPictures }
     }
   )
+
+  /**
+   * Print… and Save as PDF… (prompt 17, D15), as Compare rounds does them: the board is drawn on
+   * its print route in main's print window. A PDF goes where the person chooses; its path, or null
+   * when printed or cancelled.
+   */
+  handleIpc(IPC_CHANNELS.PRINT_WHITEBOARD, async (_event, request: WhiteboardPrintRequest) => {
+    if (!request || (request.output !== 'pdf' && request.output !== 'printer'))
+      throw new Error('Choose a printer or a PDF')
+    const project = getProject(request.projectId)
+    const item = board(project.id, request.whiteboardId)
+    const hash = whiteboardHashPath({ projectId: project.id, whiteboardId: item.id })
+    if (request.output === 'printer') {
+      await renderPrintWindow(hash, printContents)
+      return null
+    }
+    const choice = await dialog.showSaveDialog(window(), {
+      title: t('errors:importHandlers.savePdf'),
+      buttonLabel: t('errors:importHandlers.saveButton'),
+      defaultPath: path.join(
+        app.getPath('documents'),
+        `${safeFileName(item.title, 'Whiteboard')}.pdf`
+      ),
+      filters: [{ name: 'PDF', extensions: ['pdf'] }],
+      properties: ['createDirectory', 'showOverwriteConfirmation']
+    })
+    if (choice.canceled || !choice.filePath) return null
+    const pdf = await renderPrintWindow(hash, (contents) => pdfOf(contents, app.getLocale()))
+    fs.writeFileSync(choice.filePath, pdf)
+    return choice.filePath
+  })
 
   mutatingIpc(IPC_CHANNELS.IMPORT_WHITEBOARD_FILE, async (project) => {
     const choice = await dialog.showOpenDialog(window(), {

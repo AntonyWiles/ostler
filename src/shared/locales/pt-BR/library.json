@@ -771,7 +771,14 @@
       "missingPictures_many": "{{count}} imagens não estão neste PC, por isso foram deixadas de fora.",
       "missingPictures_other": "{{count}} imagens não estão neste PC, por isso foram deixadas de fora.",
       "pngFailed": "Não foi possível criar uma imagem PNG deste quadro branco.",
-      "failed": "O quadro branco não foi exportado. {{error}}"
+      "failed": "O quadro branco não foi exportado. {{error}}",
+      "print": "Imprimir…",
+      "pdf": "Salvar como PDF…"
+    },
+    "print": {
+      "printedAt": "Impresso em {{date}}",
+      "saved": "PDF {{name}} salvo",
+      "failed": "O quadro branco não foi impresso. {{error}}"
     }
   }
 }
