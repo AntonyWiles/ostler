@@ -2559,27 +2559,28 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'GET',
     path: '/library',
     description:
-      'List the project library: briefs, guides, images, documents, links and notes. This token acts for the human, so human-only items are included and marked humanOnly: true (Ostler AI never reads those). Filter with ?kind=, ?access=always|when-selected|human-only, ?tag=, ?search=, ?includeArchived=true. ?include=linkedFrom adds linkedFrom to each: the texts of this project that link to it, as in GET /links.',
+      'List the project library: briefs, guides, images, documents, links, notes and whiteboards (a whiteboard\u2019s body is its outline, written from the board\u2019s objects). This token acts for the human, so human-only items are included and marked humanOnly: true (Ostler AI never reads those). Filter with ?kind=, ?access=always|when-selected|human-only, ?tag=, ?search=, ?includeArchived=true. ?include=linkedFrom adds linkedFrom to each: the texts of this project that link to it, as in GET /links.',
     response: '{ ok: true, value: Array<LibraryItem & { humanOnly, linkedFrom? }> }'
   },
   {
     method: 'GET',
     path: '/library/:itemId',
     description:
-      'One library item with its readable text (markdown body, or text extracted from a document) and the work items it is a source of. ?include=linkedFrom adds linkedFrom to each: the texts of this project that link to it, as in GET /links.',
+      'One library item with its readable text (markdown body, a whiteboard\u2019s outline, or text extracted from a document) and the work items it is a source of. ?include=linkedFrom adds linkedFrom to each: the texts of this project that link to it, as in GET /links.',
     response: '{ ok: true, value: LibraryItem & { humanOnly, text, sourceOf, linkedFrom? } }'
   },
   {
     method: 'GET',
     path: '/library/:itemId/file',
-    description: 'The stored original of an image or document, as raw bytes with its content type.',
+    description:
+      'The stored original of an image or document, as raw bytes with its content type. Briefs, guides, notes, links and whiteboards have none.',
     response: 'The file bytes, or 404 { ok: false } when the item has no stored file.'
   },
   {
     method: 'POST',
     path: '/library',
     description:
-      'Create a brief, guide, note or link. Briefs and guides default to aiAccess "always", links to "when-selected", notes to "human-only". isPrimaryBrief: true makes a brief the primary brief.',
+      'Create a brief, guide, note or link. Whiteboards are made in the app and cannot be created here. Briefs and guides default to aiAccess "always", links to "when-selected", notes to "human-only". isPrimaryBrief: true makes a brief the primary brief.',
     request:
       'JSON body: { kind: "brief" | "guide" | "note" | "link", title, summary?, body?, url? (links), aiAccess?, tags?, isPrimaryBrief? }.',
     response: '{ ok: true, value: LibraryItem & { humanOnly } }',
@@ -2604,7 +2605,7 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'PATCH',
     path: '/library/:itemId',
     description:
-      'Edit an item. Changing title, summary or body creates a new revision, which flags work items written from the older one. isPrimaryBrief: true/false sets or clears the primary brief.',
+      'Edit an item. Changing title, summary or body creates a new revision, which flags work items written from the older one. isPrimaryBrief: true/false sets or clears the primary brief. A whiteboard\u2019s body is written from its objects and is refused; its title, summary, aiAccess and tags can be edited.',
     request: 'JSON body with any of { title, summary, body, url, aiAccess, tags, isPrimaryBrief }.',
     response: '{ ok: true, value: LibraryItem & { humanOnly } }',
     exampleBody: { summary: 'Match this layout and spacing', aiAccess: 'when-selected' }

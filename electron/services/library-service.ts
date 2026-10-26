@@ -1335,6 +1335,12 @@ export class LibraryService {
         if (item.body) lines.push(`Caption: ${item.body}`)
         break
       }
+      case 'whiteboard':
+        lines.push(
+          "Whiteboard outline, written from the board's notes, shapes, arrows and mind maps (a drawing; positions and pictures are not included):"
+        )
+        if (item.body) lines.push('', item.body)
+        break
       default:
         if (item.body) lines.push('', item.body)
     }

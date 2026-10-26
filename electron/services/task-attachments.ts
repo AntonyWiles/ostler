@@ -44,11 +44,17 @@ function extensionOf(fileName: string): string {
 }
 
 /**
- * The one rendering of a brief, guide, note or link for a coding agent. The
+ * The one rendering of a brief, guide, note, link or whiteboard for a coding agent. The
  * embedded copy on disk and the harness HTTP response are this exact text.
  */
 export function renderAttachmentMarkdown(item: LibraryItem): string {
   const lines = [`# ${item.title}`, '', `Revision ${item.revision}`]
+  if (item.kind === 'whiteboard') {
+    lines.push(
+      '',
+      "Whiteboard: this outline is written from the board's notes, shapes, arrows and mind maps."
+    )
+  }
   if (item.summary) lines.push('', `Summary: ${item.summary}`)
   if (item.kind === 'link') lines.push('', `URL: ${item.url ?? ''}`)
   if (item.body.trim()) lines.push('', item.body)

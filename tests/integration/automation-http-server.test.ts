@@ -3933,3 +3933,130 @@ describe('automation-http-server.ts GitHub link and import routes (R4.4)', () =>
     )
   })
 })
+
+describe('automation-http-server.ts Library routes with whiteboards (whiteboards plan, 18b)', () => {
+  let WHITEBOARD_PORT = 0
+  let root: string
+  let planning: PlanningService
+  let library: LibraryService
+  let server: AutomationHttpServer
+  const project: WatchedProject = {
+    id: '0f8fad5b-d9cb-469f-a165-70867728950e',
+    name: 'Garden',
+    path: null,
+    color: '#3b82f6',
+    enabled: true,
+    customIgnorePatterns: [],
+    notes: '',
+    tags: [],
+    addedAt: 0,
+    lastActivity: null,
+    automationToken: 'whiteboard-token',
+    estimateUnit: 'hours'
+  }
+
+  beforeEach(async () => {
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-automation-whiteboards-'))
+    const dbPath = await createMigratedDatabase(root)
+    planning = new PlanningService(dbPath, () => [project.id])
+    library = new LibraryService(dbPath, root)
+    server = new AutomationHttpServer(
+      () => [project],
+      path.join(root, 'runtime'),
+      undefined,
+      planning,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      { service: library, notify: () => {} }
+    )
+    WHITEBOARD_PORT = await startOnFreePort((port) => server.start(port))
+  })
+
+  afterEach(() => {
+    server?.stop()
+    planning?.close()
+    library?.close()
+    fs.rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
+  })
+
+  async function call<T = unknown>(
+    method: string,
+    route: string,
+    body?: unknown
+  ): Promise<{ status: number; ok: boolean; value: T; error?: string }> {
+    const response = await fetch(
+      `http://127.0.0.1:${WHITEBOARD_PORT}/automation/${project.id}${route}`,
+      {
+        method,
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${project.automationToken}`
+        },
+        body: body === undefined ? undefined : JSON.stringify(body)
+      }
+    )
+    const json = (await response.json()) as { ok: boolean; value: T; error?: string }
+    return { status: response.status, ...json }
+  }
+
+  function board() {
+    return library.whiteboards.create(project.id, {
+      title: 'Garden plan',
+      objects: [
+        { id: 'n1', kind: 'note', x: 0, y: 0, width: 200, height: 200, z: 0, text: 'Dig the beds' }
+      ] as never
+    }).item
+  }
+
+  it('lists a whiteboard and gives its outline as text', async () => {
+    const item = board()
+    library.createItem(project.id, { kind: 'note', title: 'Not a board' })
+
+    const listed = await call<Array<{ id: string; kind: string; body: string }>>(
+      'GET',
+      '/library?kind=whiteboard'
+    )
+    expect(listed.ok).toBe(true)
+    expect(listed.value.map((entry) => entry.id)).toEqual([item.id])
+    expect(listed.value[0].kind).toBe('whiteboard')
+    expect(listed.value[0].body).toBe(item.body)
+
+    const one = await call<{ kind: string; text: string }>('GET', `/library/${item.id}`)
+    expect(one.ok).toBe(true)
+    expect(one.value.kind).toBe('whiteboard')
+    expect(one.value.text).toBe(item.body)
+    expect(one.value.text).toContain('Dig the beds')
+
+    const file = await call('GET', `/library/${item.id}/file`)
+    expect(file.status).toBe(404)
+  })
+
+  it("refuses a whiteboard's body and edits its other fields", async () => {
+    const item = board()
+
+    const body = await call('PATCH', `/library/${item.id}`, { body: 'Hand-written' })
+    expect(body.ok).toBe(false)
+    expect(body.status).toBeGreaterThanOrEqual(400)
+    expect(library.getItem(project.id, item.id).body).toBe(item.body)
+
+    const title = await call<{ title: string; body: string }>('PATCH', `/library/${item.id}`, {
+      title: 'Vegetable garden'
+    })
+    expect(title.ok).toBe(true)
+    expect(title.value.title).toBe('Vegetable garden')
+    expect(title.value.body).toBe(item.body)
+  })
+
+  it('refuses to create a whiteboard', async () => {
+    const created = await call('POST', '/library', { kind: 'whiteboard', title: 'New board' })
+    expect(created.ok).toBe(false)
+    expect(created.status).toBeGreaterThanOrEqual(400)
+    expect(library.listItems(project.id, {})).toEqual([])
+  })
+})
