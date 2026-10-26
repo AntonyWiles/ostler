@@ -195,7 +195,8 @@
       "guide": "Guide",
       "image": "Référence",
       "document": "Document",
-      "link": "Lien"
+      "link": "Lien",
+      "whiteboard": "Tableau blanc"
     }
   },
   "templates": {

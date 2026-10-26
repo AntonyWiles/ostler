@@ -106,7 +106,8 @@ const EXPECTED_TABLES = [
   'time_block_events',
   'watch_events',
   'weekly_review_reminders',
-  'weekly_reviews'
+  'weekly_reviews',
+  'whiteboard_objects'
 ]
 
 const DROPPED_TABLES = ['projects', 'project_knowledge', 'agent_conversations']
@@ -1709,6 +1710,45 @@ describe('migrateOstlerDatabase', () => {
           )
           .run()
       ).toThrow(/UNIQUE constraint failed/)
+    } finally {
+      db.close()
+    }
+  })
+
+  it('adds whiteboard objects, which go with their whiteboard (whiteboards, D5)', async () => {
+    await migrate()
+    expect(LATEST_SCHEMA_VERSION).toBeGreaterThanOrEqual(80)
+    const db = new Database(dbPath)
+    try {
+      db.pragma('foreign_keys = ON')
+      const indexes = (
+        db.prepare('PRAGMA index_list(whiteboard_objects)').all() as { name: string }[]
+      ).map((index) => index.name)
+      expect(indexes).toEqual(
+        expect.arrayContaining([
+          'idx_whiteboard_objects_whiteboard',
+          'idx_whiteboard_objects_project'
+        ])
+      )
+      db.prepare(
+        `INSERT INTO library_items (id, project_id, kind, title, summary, body, ai_access,
+           is_primary_brief, tags_json, revision, created_at, updated_at)
+         VALUES ('w1', 'p1', 'whiteboard', 'Plan', '', '', 'when-selected', 0, '[]', 1, 't', 't')`
+      ).run()
+      const insert = db.prepare(
+        `INSERT INTO whiteboard_objects (id, project_id, whiteboard_id, kind, x, y, width, height,
+           colour, created_at, updated_at)
+         VALUES (?, 'p1', ?, 'note', 0, 0, 200, 200, 'yellow', 't', 't')`
+      )
+      expect(() => insert.run('o0', 'missing')).toThrow(/FOREIGN KEY constraint failed/)
+      insert.run('o1', 'w1')
+      insert.run('o2', 'w1')
+      const row = db
+        .prepare("SELECT z, text, link, data_json FROM whiteboard_objects WHERE id = 'o1'")
+        .get()
+      expect(row).toEqual({ z: 0, text: '', link: null, data_json: '{}' })
+      db.prepare("DELETE FROM library_items WHERE id = 'w1'").run()
+      expect(db.prepare('SELECT COUNT(*) AS n FROM whiteboard_objects').get()).toEqual({ n: 0 })
     } finally {
       db.close()
     }

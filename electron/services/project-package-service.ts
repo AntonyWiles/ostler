@@ -1572,9 +1572,11 @@ export class ProjectPackageService {
       ? new LibraryRepository(db)
           .listItems(projectId, { includeArchived: false }, null)
           .filter(
-            (item) =>
-              PACKAGE_TEXT_KINDS.includes(item.kind) ||
-              (!template && item.file !== null && this.deps.libraryFilePath !== undefined)
+            // Whiteboards are not in project files yet (whiteboards plan, prompt 18a).
+            (item): item is typeof item & { kind: PackageLibraryItem['kind'] } =>
+              item.kind !== 'whiteboard' &&
+              (PACKAGE_TEXT_KINDS.includes(item.kind) ||
+                (!template && item.file !== null && this.deps.libraryFilePath !== undefined))
           )
           .sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.title.localeCompare(b.title))
           .flatMap((item): PackageLibraryItem[] => {

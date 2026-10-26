@@ -1013,5 +1013,13 @@
     "connection": "Der E-Mail-Server war nicht erreichbar. Prüfe Server, Verbindung und Port unter Einstellungen › Verbindungen › E-Mail und ob dieser PC online ist.",
     "refused": "Der E-Mail-Server wollte nicht an diese Adresse senden. Prüfe sie und versuche es erneut.",
     "invalidSettings": "Gib den Server und eine Absenderadresse an, etwa du@example.com."
+  },
+  "whiteboard": {
+    "notAWhiteboard": "Dieses Element ist kein Whiteboard.",
+    "archived": "Dieses Whiteboard ist archiviert. Stellen Sie es wieder her, um es zu ändern.",
+    "tooManyObjects": "Ein Whiteboard kann höchstens {{max}} Objekte enthalten.",
+    "pictureNotInProject": "Dieses Bild ist nicht in der Bibliothek dieses Projekts.",
+    "cannotRestore": "Frühere Versionen eines Whiteboards sind nur Gliederungen und können daher nicht wiederhergestellt werden.",
+    "idInUse": "Einige dieser Objekte gehören zu einem anderen Whiteboard."
   }
 }

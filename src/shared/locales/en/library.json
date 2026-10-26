@@ -190,7 +190,8 @@
       "guide": "Guide",
       "image": "Reference",
       "document": "Document",
-      "link": "Link"
+      "link": "Link",
+      "whiteboard": "Whiteboard"
     }
   },
   "templates": {

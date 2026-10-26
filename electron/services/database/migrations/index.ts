@@ -83,6 +83,7 @@ import { settingsFollowYou } from './0076-settings-follow-you'
 import { everyProjectOnEveryDevice } from './0077-every-project-on-every-device'
 import { projectPeople } from './0078-project-people'
 import { memberLeft } from './0079-member-left'
+import { whiteboards } from './0080-whiteboards'
 
 export type { Migration } from './types'
 export { backupTimestamp } from '../backup-timestamp'
@@ -167,7 +168,8 @@ export const MIGRATIONS: readonly Migration[] = [
   settingsFollowYou,
   everyProjectOnEveryDevice,
   projectPeople,
-  memberLeft
+  memberLeft,
+  whiteboards
 ]
 
 /** The schema version this build writes. */

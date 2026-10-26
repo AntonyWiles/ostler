@@ -1020,5 +1020,13 @@
     "connection": "No se pudo conectar con el servidor de correo. Revisa el servidor, la conexión y el puerto en Configuración › Conexiones › Correo electrónico, y que este PC tenga conexión.",
     "refused": "El servidor de correo no quiso enviar a esa dirección. Revísala y vuelve a intentarlo.",
     "invalidSettings": "Indica el servidor y una dirección de remitente, como tu@example.com."
+  },
+  "whiteboard": {
+    "notAWhiteboard": "Este elemento no es una pizarra.",
+    "archived": "Esta pizarra está archivada. Restáurala para cambiarla.",
+    "tooManyObjects": "Una pizarra puede contener como máximo {{max}} objetos.",
+    "pictureNotInProject": "Esa imagen no está en la Biblioteca de este proyecto.",
+    "cannotRestore": "Las versiones anteriores de una pizarra son solo esquemas, así que no se pueden restaurar.",
+    "idInUse": "Algunos de estos objetos pertenecen a otra pizarra."
   }
 }

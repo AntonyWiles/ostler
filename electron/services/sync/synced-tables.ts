@@ -48,6 +48,7 @@ export const SYNCED_TABLES: Readonly<Record<string, SyncedTable>> = {
   library_item_revisions: { project: P },
   library_work_item_sources: { project: P },
   library_work_item_attachments: { project: P },
+  whiteboard_objects: { project: P },
   project_budgets: { project: P },
   costs: { project: P },
   billings: { project: P },

@@ -1006,5 +1006,13 @@
     "connection": "无法连接到邮件服务器。请在“设置 › 连接 › 电子邮件”中检查服务器、连接和端口，并确认此电脑已联网。",
     "refused": "邮件服务器拒绝向该地址发送。请检查后重试。",
     "invalidSettings": "请填写服务器和发件人地址，例如 you@example.com。"
+  },
+  "whiteboard": {
+    "notAWhiteboard": "此项目不是白板。",
+    "archived": "此白板已归档。请先恢复它再进行更改。",
+    "tooManyObjects": "一个白板最多可容纳 {{max}} 个对象。",
+    "pictureNotInProject": "该图片不在此项目的资料库中。",
+    "cannotRestore": "白板的早期版本只是大纲，因此无法恢复。",
+    "idInUse": "其中一些对象属于另一个白板。"
   }
 }

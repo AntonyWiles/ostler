@@ -1020,5 +1020,13 @@
     "connection": "Impossible de joindre le serveur de messagerie. Vérifiez le serveur, la connexion et le port dans Paramètres › Connexions › E-mail, et que ce PC est en ligne.",
     "refused": "Le serveur de messagerie a refusé d’envoyer à cette adresse. Vérifiez-la et réessayez.",
     "invalidSettings": "Indiquez le serveur et une adresse d’expéditeur, comme vous@example.com."
+  },
+  "whiteboard": {
+    "notAWhiteboard": "Cet élément n’est pas un tableau blanc.",
+    "archived": "Ce tableau blanc est archivé. Restaurez-le pour le modifier.",
+    "tooManyObjects": "Un tableau blanc peut contenir au plus {{max}} objets.",
+    "pictureNotInProject": "Cette image n’est pas dans la Bibliothèque de ce projet.",
+    "cannotRestore": "Les versions précédentes d’un tableau blanc ne sont que des plans, elles ne peuvent donc pas être restaurées.",
+    "idInUse": "Certains de ces objets appartiennent à un autre tableau blanc."
   }
 }

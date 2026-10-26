@@ -4,7 +4,8 @@
 // and notes. Ostler's own AI reads it; coding agents do not, except for items
 // explicitly attached to their work item.
 
-export type LibraryItemKind = 'brief' | 'guide' | 'note' | 'document' | 'image' | 'link'
+export type LibraryItemKind =
+  'brief' | 'guide' | 'note' | 'document' | 'image' | 'link' | 'whiteboard'
 
 /** Who may read an item: every AI request, only when selected, or never an AI. */
 export type LibraryAiAccess = 'always' | 'when-selected' | 'human-only'
@@ -17,7 +18,8 @@ export const DEFAULT_AI_ACCESS: Record<LibraryItemKind, LibraryAiAccess> = {
   image: 'when-selected',
   document: 'when-selected',
   link: 'when-selected',
-  note: 'human-only'
+  note: 'human-only',
+  whiteboard: 'when-selected'
 }
 
 /** A note started as meeting notes: When selected, so Find actions works on it at once. */
@@ -113,7 +115,10 @@ export interface LibraryItem {
   title: string
   /** The one line "what should Ostler AI take from this". */
   summary: string
-  /** Markdown for brief, guide and note; the caption or notes for image and link. */
+  /**
+   * Markdown for brief, guide and note; the caption or notes for image and link. A whiteboard's
+   * body is its outline, written by the service from its objects on every save, never typed.
+   */
   body: string
   /** Links only. */
   url: string | null

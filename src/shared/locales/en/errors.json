@@ -1014,5 +1014,13 @@
     "connection": "Couldn't reach the email server. Check the server, connection and port in Settings › Connections › Email, and that this PC is online.",
     "refused": "The email server wouldn't send to that address. Check it and try again.",
     "invalidSettings": "Fill in the server and a from address, such as you@example.com."
+  },
+  "whiteboard": {
+    "notAWhiteboard": "This item is not a whiteboard.",
+    "archived": "This whiteboard is archived. Restore it to change it.",
+    "tooManyObjects": "A whiteboard can hold at most {{max}} objects.",
+    "pictureNotInProject": "That picture is not in this project's Library.",
+    "cannotRestore": "A whiteboard's earlier versions are outlines only, so they can't be restored.",
+    "idInUse": "Some of these objects belong to another whiteboard."
   }
 }

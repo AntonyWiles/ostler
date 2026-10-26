@@ -1020,5 +1020,13 @@
     "connection": "Impossibile raggiungere il server di posta. Controlla server, connessione e porta in Impostazioni › Connessioni › Email e che questo PC sia online.",
     "refused": "Il server di posta non ha voluto inviare a quell’indirizzo. Controllalo e riprova.",
     "invalidSettings": "Inserisci il server e un indirizzo del mittente, ad esempio tu@example.com."
+  },
+  "whiteboard": {
+    "notAWhiteboard": "Questo elemento non è una lavagna.",
+    "archived": "Questa lavagna è archiviata. Ripristinala per modificarla.",
+    "tooManyObjects": "Una lavagna può contenere al massimo {{max}} oggetti.",
+    "pictureNotInProject": "Quell’immagine non è nella Libreria di questo progetto.",
+    "cannotRestore": "Le versioni precedenti di una lavagna sono solo schemi, quindi non si possono ripristinare.",
+    "idInUse": "Alcuni di questi oggetti appartengono a un’altra lavagna."
   }
 }

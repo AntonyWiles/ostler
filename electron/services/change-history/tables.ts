@@ -7,8 +7,9 @@ import type { ChangeAspect, ChangeSubjectKind } from '@shared/ostler-api'
  * models that describe changes rather than hold them (activity, status
  * history, description versions, rule runs, the search and link indexes),
  * counters that must never go back (task numbers), what agents and the
- * harness own, Library items (their files live on disk), and what is fetched
- * from outside (calendars, GitHub, commit links).
+ * harness own, Library items (their files live on disk) and whiteboard objects
+ * (they follow their Library item), and what is fetched from outside
+ * (calendars, GitHub, commit links).
  */
 export interface TrackedTable {
   kind: ChangeSubjectKind

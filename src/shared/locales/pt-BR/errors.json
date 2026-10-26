@@ -1020,5 +1020,13 @@
     "connection": "Não foi possível acessar o servidor de e-mail. Confira o servidor, a conexão e a porta em Configurações › Conexões › E-mail, e se este PC está online.",
     "refused": "O servidor de e-mail não quis enviar para esse endereço. Confira e tente de novo.",
     "invalidSettings": "Preencha o servidor e um endereço de remetente, como voce@example.com."
+  },
+  "whiteboard": {
+    "notAWhiteboard": "Este item não é um quadro branco.",
+    "archived": "Este quadro branco está arquivado. Restaure-o para alterá-lo.",
+    "tooManyObjects": "Um quadro branco pode conter no máximo {{max}} objetos.",
+    "pictureNotInProject": "Essa imagem não está na Biblioteca deste projeto.",
+    "cannotRestore": "As versões anteriores de um quadro branco são apenas esboços, então não podem ser restauradas.",
+    "idInUse": "Alguns destes objetos pertencem a outro quadro branco."
   }
 }

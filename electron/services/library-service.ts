@@ -49,17 +49,27 @@ import { isMarkableImage, isPng, markedUpFileName } from '@shared/markup'
 import { readFileText, textSourceFor, type TextSource } from './library-file-text'
 import { OFFICE_MIME, officeKind } from './office-text'
 import { attachChangeRecorder } from './change-history/recorder'
+import { cleanTitle, MAX_TITLE_CHARS } from './library-title'
+import { WhiteboardService } from './whiteboard-service'
+import { Refusal } from '@shared/refusal'
 
 const STORAGE_LABEL = 'Library storage'
 const THUMBNAIL_MAX_EDGE = 480
-const MAX_TITLE_CHARS = 200
 const MAX_SUMMARY_CHARS = 500
 const MAX_BODY_CHARS = 200_000
 const MAX_TAGS = 20
 const MAX_TAG_CHARS = 40
 const ID_PATTERN = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i
 
-const KINDS: LibraryItemKind[] = ['brief', 'guide', 'note', 'document', 'image', 'link']
+const KINDS: LibraryItemKind[] = [
+  'brief',
+  'guide',
+  'note',
+  'document',
+  'image',
+  'link',
+  'whiteboard'
+]
 const CREATABLE_KINDS: CreateLibraryItemInput['kind'][] = ['brief', 'guide', 'note', 'link']
 const ACCESS_LEVELS: LibraryAiAccess[] = ['always', 'when-selected', 'human-only']
 const ATTACHED_BY: LibraryAttachedBy[] = ['human', 'ostler-ai', 'automation']
@@ -170,6 +180,8 @@ export class LibraryService {
   private readonly db: Database.Database
   private readonly repository: LibraryRepository
   private readonly root: string
+  /** Whiteboards (plan `docs/plans/whiteboards/`): Library items of kind `whiteboard` and their objects. */
+  readonly whiteboards: WhiteboardService
   private attachmentsChangedListener: ((projectId: string, workItemId: string) => void) | null =
     null
   private bodyRewriter: ((projectId: string, body: string) => string) | null = null
@@ -181,6 +193,9 @@ export class LibraryService {
     this.db.pragma('foreign_keys = ON')
     attachChangeRecorder(this.db)
     this.repository = new LibraryRepository(this.db)
+    this.whiteboards = new WhiteboardService(this.db, this.repository, (projectId, itemId) =>
+      this.notifyAttachmentsChanged(projectId, this.attachedWorkItemIds(itemId, projectId))
+    )
   }
 
   close(): void {
@@ -288,6 +303,9 @@ export class LibraryService {
   /** Bumps the revision and stores one when title, summary or body change. */
   updateItem(projectId: string, itemId: string, updates: UpdateLibraryItemInput): LibraryItem {
     const current = this.getItem(projectId, itemId)
+    if (current.kind === 'whiteboard' && updates.body !== undefined) {
+      throw new Error("A whiteboard's body is written from its objects")
+    }
     const next: LibraryItem = { ...current }
     if (updates.title !== undefined) next.title = cleanTitle(updates.title)
     if (updates.summary !== undefined) {
@@ -379,7 +397,8 @@ export class LibraryService {
 
   /** Writes an old revision's text back as a new revision. */
   restoreRevision(projectId: string, itemId: string, revision: number): LibraryItem {
-    this.getItem(projectId, itemId)
+    const item = this.getItem(projectId, itemId)
+    if (item.kind === 'whiteboard') throw new Refusal(t('errors:whiteboard.cannotRestore'))
     if (!Number.isInteger(revision) || revision < 1) throw new Error('Invalid revision')
     const stored = this.repository.getRevision(itemId, revision)
     if (!stored) throw new Error(t('errors:libraryService.revisionNoLongerKept', { revision }))
@@ -1350,15 +1369,6 @@ function assertId(id: string, label: string): void {
 function oneLine(text: string): string {
   const flat = text.replace(/\s+/g, ' ').trim()
   return flat.length > 200 ? `${flat.slice(0, 199)}…` : flat
-}
-
-function cleanTitle(title: unknown): string {
-  const value = typeof title === 'string' ? title.trim() : ''
-  if (!value) throw new Error(t('errors:libraryService.libraryItemNeedsTitle'))
-  if (value.length > MAX_TITLE_CHARS) {
-    throw new Error(t('errors:libraryService.titleLongerThanCharacters', { MAX_TITLE_CHARS }))
-  }
-  return value
 }
 
 function cleanText(value: unknown, max: number, label: string): string {

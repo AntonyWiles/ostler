@@ -69,6 +69,9 @@ export const KIND_LABEL: Record<LibraryItemKind, string> = {
   },
   get note() {
     return t('library:libraryUi.note')
+  },
+  get whiteboard() {
+    return t('library:libraryUi.kind.whiteboard')
   }
 }
 
