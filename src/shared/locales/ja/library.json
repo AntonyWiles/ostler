@@ -418,7 +418,8 @@
       "frameEmpty": "フレーム",
       "idea": "アイデア: {{text}}",
       "ideaEmpty": "空のアイデア",
-      "inGroup": "{{name}} (グループ内)"
+      "inGroup": "{{name}} (グループ内)",
+      "pictureTitled": "画像: {{title}}"
     },
     "shapes": {
       "rectangle": "四角形",
@@ -460,7 +461,13 @@
       "erased_other": "描画を {{count}} 個消しました",
       "shapeChosen": "図形: {{shape}}",
       "connected": "{{name}} を追加しました",
-      "endMoved": "端を移動しました: {{name}}"
+      "endMoved": "端を移動しました: {{name}}",
+      "pastedCard": "カードを追加しました",
+      "pastedLink": "リンク付きの付箋を追加しました",
+      "pastedLines_other": "{{count}} 枚の付箋を追加しました",
+      "linesLeftOut_other": "さらに {{count}} 行は含めませんでした。",
+      "picturesAdded_other": "{{count}} 枚の画像を追加しました",
+      "notPictures_other": "{{count}} 個のファイルは含めませんでした: ホワイトボードに置けるのは画像だけです。"
     },
     "textBox": {
       "note": "メモのテキスト",
@@ -560,6 +567,19 @@
       "none": "絞り込みに一致するオブジェクトはありません。",
       "connect": "接続",
       "cancel": "キャンセル"
+    },
+    "picture": {
+      "fromFile": "ファイルから…",
+      "fromLibrary": "ライブラリから…",
+      "libraryTitle": "ライブラリから画像を挿入",
+      "libraryDescription": "ボードに置く画像を 1 つ以上選んでください。",
+      "list": "ライブラリの画像",
+      "insert": "挿入",
+      "cancel": "キャンセル",
+      "loading": "画像を読み込んでいます…",
+      "none": "このプロジェクトのライブラリにはまだ画像がありません。",
+      "dropHint": "画像をドロップしてボードに置きます",
+      "failed": "画像を追加できませんでした: {{error}}"
     }
   }
 }

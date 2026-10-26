@@ -38,9 +38,12 @@ export interface WhiteboardDocumentState {
   flush(): Promise<void>
   /** The board's linked items, keyed by link URL. */
   links: ReadonlyMap<string, ItemLinkInfo>
+  /** The Library titles of the board's pictures, by image item id (prompt 11). */
+  pictureTitles: ReadonlyMap<string, string>
 }
 
 const NO_LINKS: ReadonlyMap<string, ItemLinkInfo> = new Map()
+const NO_TITLES: ReadonlyMap<string, string> = new Map()
 const EMPTY: ObjectMap = new Map()
 
 const isEmpty = (save: WhiteboardSaveInput) =>
@@ -56,6 +59,15 @@ function same(a: WhiteboardObjectInput | undefined, b: WhiteboardObjectInput | u
 function linkKey(objects: Iterable<WhiteboardObjectInput>): string {
   const found = new Set<string>()
   for (const object of objects) if (object.link && objectLinkTarget(object)) found.add(object.link)
+  return [...found].sort().join('\n')
+}
+
+/** The board's pictures (Library image item ids) as one string: changes when the set does. */
+function pictureKey(objects: Iterable<WhiteboardObjectInput>): string {
+  const found = new Set<string>()
+  for (const object of objects) {
+    if (object.kind === 'image' && object.data.imageItemId) found.add(object.data.imageItemId)
+  }
   return [...found].sort().join('\n')
 }
 
@@ -80,6 +92,8 @@ export function useWhiteboardDocument(
   const [linksKey, setLinksKey] = useState('')
   const [linkRefresh, setLinkRefresh] = useState(0)
   const [links, setLinks] = useState<ReadonlyMap<string, ItemLinkInfo>>(NO_LINKS)
+  const [picturesKey, setPicturesKey] = useState('')
+  const [pictureTitles, setPictureTitles] = useState<ReadonlyMap<string, string>>(NO_TITLES)
 
   /** What the store holds, as far as this window knows. */
   const lastSaved = useRef<ObjectMap>(EMPTY)
@@ -102,6 +116,7 @@ export function useWhiteboardDocument(
 
   const linksKeyRef = useRef('')
   const noteLinks = useCallback((map: ObjectMap) => {
+    setPicturesKey(pictureKey(map.values()))
     const key = linkKey(map.values())
     if (key === linksKeyRef.current) return
     linksKeyRef.current = key
@@ -291,6 +306,31 @@ export function useWhiteboardDocument(
     // `linksKey` stands for `refs`.
   }, [linksKey, linkRefresh])
 
+  // The pictures' Library titles, for their spoken names: as for links.
+  useEffect(() => {
+    if (picturesKey === '') {
+      setPictureTitles(NO_TITLES)
+      return
+    }
+    const wanted = new Set(picturesKey.split('\n'))
+    let current = true
+    void window.ostlerAPI
+      .listLibraryItems(projectId, { kind: 'image', includeArchived: true })
+      .then((result) => {
+        if (!current || !result.ok) return
+        setPictureTitles(
+          new Map(
+            result.value
+              .filter((found) => wanted.has(found.id))
+              .map((found) => [found.id, found.title])
+          )
+        )
+      })
+    return () => {
+      current = false
+    }
+  }, [projectId, picturesKey, linkRefresh])
+
   return useMemo(
     () => ({
       status,
@@ -302,8 +342,21 @@ export function useWhiteboardDocument(
       error,
       onChange,
       flush,
-      links
+      links,
+      pictureTitles
     }),
-    [status, item, objects, version, readOnly, saveState, error, onChange, flush, links]
+    [
+      status,
+      item,
+      objects,
+      version,
+      readOnly,
+      saveState,
+      error,
+      onChange,
+      flush,
+      links,
+      pictureTitles
+    ]
   )
 }

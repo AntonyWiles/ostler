@@ -48,7 +48,9 @@
   },
   "libraryHandlers": {
     "importIntoLibrary": "Importer dans la Bibliothèque",
-    "libraryItemHasNothing": "Cet élément de la Bibliothèque n’a rien à ouvrir"
+    "libraryItemHasNothing": "Cet élément de la Bibliothèque n’a rien à ouvrir",
+    "insertPictures": "Insérer des images",
+    "pictureFiles": "Images"
   },
   "planningHandlers": {
     "milestoneWasNotFound": "Le jalon est introuvable",

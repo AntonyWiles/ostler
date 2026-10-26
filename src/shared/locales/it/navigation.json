@@ -276,7 +276,9 @@
     "frame": "Cornice",
     "draw-square": "Disegna un quadrato o un cerchio",
     "connector": "Linea o freccia",
-    "connect-to": "Collega l’oggetto selezionato a un altro"
+    "connect-to": "Collega l’oggetto selezionato a un altro",
+    "picture": "Inserisci un’immagine",
+    "paste-lines": "Incolla ogni riga come nota separata"
   },
   "shortcuts": {
     "palette": "Riquadro dei comandi e ricerca",

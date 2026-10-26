@@ -48,7 +48,9 @@
   },
   "libraryHandlers": {
     "importIntoLibrary": "ライブラリにインポート",
-    "libraryItemHasNothing": "このライブラリの項目には、開けるものがありません"
+    "libraryItemHasNothing": "このライブラリの項目には、開けるものがありません",
+    "insertPictures": "画像を挿入",
+    "pictureFiles": "画像"
   },
   "planningHandlers": {
     "milestoneWasNotFound": "マイルストーンが見つかりませんでした",

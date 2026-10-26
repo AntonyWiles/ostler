@@ -418,7 +418,8 @@
       "frameEmpty": "框架",
       "idea": "想法：{{text}}",
       "ideaEmpty": "空想法",
-      "inGroup": "{{name}}，在组中"
+      "inGroup": "{{name}}，在组中",
+      "pictureTitled": "图片：{{title}}"
     },
     "shapes": {
       "rectangle": "矩形",
@@ -460,7 +461,13 @@
       "erased_other": "已擦除 {{count}} 个绘图",
       "shapeChosen": "形状：{{shape}}",
       "connected": "已添加{{name}}",
-      "endMoved": "已移动端点：{{name}}"
+      "endMoved": "已移动端点：{{name}}",
+      "pastedCard": "已添加卡片",
+      "pastedLink": "已添加带链接的便笺",
+      "pastedLines_other": "已添加 {{count}} 张便笺",
+      "linesLeftOut_other": "另有 {{count}} 行未包含。",
+      "picturesAdded_other": "已添加 {{count}} 张图片",
+      "notPictures_other": "{{count}} 个文件未包含：白板上只能放图片。"
     },
     "textBox": {
       "note": "便签文字",
@@ -560,6 +567,19 @@
       "none": "没有与筛选条件匹配的对象。",
       "connect": "连接",
       "cancel": "取消"
+    },
+    "picture": {
+      "fromFile": "从文件…",
+      "fromLibrary": "从资料库…",
+      "libraryTitle": "从资料库插入图片",
+      "libraryDescription": "选择一张或多张图片放到白板上。",
+      "list": "资料库中的图片",
+      "insert": "插入",
+      "cancel": "取消",
+      "loading": "正在加载图片…",
+      "none": "此项目的资料库中还没有图片。",
+      "dropHint": "拖放图片以将其放到白板上",
+      "failed": "无法添加图片：{{error}}"
     }
   }
 }

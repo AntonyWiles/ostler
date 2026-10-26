@@ -1,14 +1,22 @@
-import { useCallback, useId, useState } from 'react'
-import type { LibraryItem } from '@shared/ostler-api'
+import { useCallback, useId, useMemo, useState } from 'react'
+import type { ImportLibraryResult, LibraryItem, Result } from '@shared/ostler-api'
 import { t } from '@shared/i18n'
 import { WhiteboardEditor } from '../../../components/whiteboard/WhiteboardEditor'
+import type {
+  PictureRef,
+  WhiteboardPictureSource
+} from '../../../components/whiteboard/picture-source'
 import {
   useWhiteboardDocument,
   type WhiteboardSaveState
 } from '../../../components/whiteboard/useWhiteboardDocument'
 import { Button, Dialog, EmptyState, ErrorText, InlineAlert, Spinner, TextField } from '../../../ui'
 import { ArrowLeft, Pencil, Presentation } from '../../../ui/icons'
-import { libraryItemFileUrl } from '../../project-detail/library/libraryUi'
+import {
+  filesToImportInput,
+  libraryFileUrl,
+  libraryItemFileUrl
+} from '../../project-detail/library/libraryUi'
 
 const SAVE_STATE_KEY: Record<WhiteboardSaveState, string> = {
   saved: 'views:planView.whiteboards.saveState.saved',
@@ -24,6 +32,68 @@ export interface PlanWhiteboardProps {
   onBack(): void
 }
 
+/** A Library picture as the editor takes it. */
+function pictureRef(item: LibraryItem): PictureRef {
+  return {
+    itemId: item.id,
+    title: item.title,
+    width: item.file?.width,
+    height: item.file?.height,
+    thumbnailUrl: libraryFileUrl(item, 'thumb')
+  }
+}
+
+/**
+ * The editor's pictures from the project's Library (prompt 11, D11): imports
+ * go through the Library's own IPC, so each picture is a Library image item
+ * (or the one the project already holds). A failure is reported through
+ * `onError` and answered with no pictures; items that are not pictures are
+ * left out.
+ */
+function libraryPictures(
+  projectId: string,
+  onError: (error: string | null) => void
+): WhiteboardPictureSource {
+  const pictures = (items: LibraryItem[]) =>
+    items.filter((item) => item.kind === 'image').map(pictureRef)
+  const imported = (result: Result<ImportLibraryResult[]>): PictureRef[] => {
+    if (!result.ok) {
+      onError(result.error)
+      return []
+    }
+    onError(null)
+    return pictures(result.value.map((entry) => entry.item))
+  }
+  const guarded =
+    <T extends unknown[]>(run: (...args: T) => Promise<PictureRef[]>) =>
+    async (...args: T): Promise<PictureRef[]> => {
+      try {
+        return await run(...args)
+      } catch (error) {
+        onError(error instanceof Error ? error.message : String(error))
+        return []
+      }
+    }
+  return {
+    importFiles: guarded(async (files: File[]) =>
+      imported(
+        await window.ostlerAPI.importLibraryFiles(projectId, await filesToImportInput(files))
+      )
+    ),
+    pickFiles: guarded(async () =>
+      imported(await window.ostlerAPI.pickLibraryFiles(projectId, { only: 'image' }))
+    ),
+    listLibraryPictures: guarded(async () => {
+      const result = await window.ostlerAPI.listLibraryItems(projectId, { kind: 'image' })
+      if (!result.ok) {
+        onError(result.error)
+        return []
+      }
+      return pictures(result.value)
+    })
+  }
+}
+
 /**
  * One whiteboard open on the Plan, filling the page (plan `docs/plans/whiteboards/`, D4):
  * Back to the plan, the title, Rename, the save state and the editor. Loaded with
@@ -33,7 +103,9 @@ export function PlanWhiteboard({ projectId, whiteboardId, onBack }: PlanWhiteboa
   const doc = useWhiteboardDocument(projectId, whiteboardId)
   const headingId = useId()
   const [renaming, setRenaming] = useState(false)
+  const [pictureError, setPictureError] = useState<string | null>(null)
   const { flush } = doc
+  const pictures = useMemo(() => libraryPictures(projectId, setPictureError), [projectId])
 
   const back = useCallback(() => {
     void flush()
@@ -102,6 +174,11 @@ export function PlanWhiteboard({ projectId, whiteboardId, onBack }: PlanWhiteboa
       {doc.saveState === 'failed' && doc.error && (
         <InlineAlert tone="danger">{doc.error}</InlineAlert>
       )}
+      {pictureError && (
+        <InlineAlert tone="danger" onDismiss={() => setPictureError(null)}>
+          {t('library:whiteboard.picture.failed', { error: pictureError })}
+        </InlineAlert>
+      )}
       <div className="plan-board__editor">
         <WhiteboardEditor
           title={item.title}
@@ -112,6 +189,8 @@ export function PlanWhiteboard({ projectId, whiteboardId, onBack }: PlanWhiteboa
           imageUrl={imageUrl}
           links={doc.links}
           projectId={projectId}
+          pictures={pictures}
+          pictureTitles={doc.pictureTitles}
         />
       </div>
       {renaming && (

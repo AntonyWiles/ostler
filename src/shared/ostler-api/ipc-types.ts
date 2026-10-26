@@ -3085,8 +3085,15 @@ export interface OstlerAPI {
     projectId: string,
     files: ImportLibraryFileInput[]
   ): Promise<Result<ImportLibraryResult[]>>
-  /** Main opens the file picker and imports what is chosen; empty when cancelled. */
-  pickLibraryFiles(projectId: string): Promise<Result<ImportLibraryResult[]>>
+  /**
+   * Main opens the file picker and imports what is chosen; empty when
+   * cancelled. With `only: 'image'` the picker offers pictures alone and is
+   * titled "Insert pictures".
+   */
+  pickLibraryFiles(
+    projectId: string,
+    options?: { only?: 'image' }
+  ): Promise<Result<ImportLibraryResult[]>>
   /**
    * Main keeps what the clipboard holds: a picture, a copied file, a web
    * address as a link or text as a note; with `only: 'image'`, a picture

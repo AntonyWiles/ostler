@@ -37,6 +37,7 @@ function ownName(
   object: WhiteboardObjectInput,
   byId: ReadonlyMap<string, WhiteboardObjectInput>,
   links: ReadonlyMap<string, ItemLinkInfo> | undefined,
+  pictures: ReadonlyMap<string, string> | undefined,
   depth: number
 ): string {
   const text = spoken(object.text)
@@ -62,7 +63,7 @@ function ownName(
         // An end stuck to another connector is named as a point: no names within names.
         return depth > 0 || target.kind === 'connector'
           ? t('library:whiteboard.names.aPoint')
-          : ownName(target, byId, links, depth + 1)
+          : ownName(target, byId, links, pictures, depth + 1)
       }
       const { from, to, startHead, endHead } = object.data
       const key = startHead === 'arrow' || endHead === 'arrow' ? 'arrow' : 'line'
@@ -75,8 +76,12 @@ function ownName(
       return object.data.marker
         ? t('library:whiteboard.names.markerDrawing')
         : t('library:whiteboard.names.drawing')
-    case 'image':
-      return t('library:whiteboard.names.picture')
+    case 'image': {
+      const title = object.data.imageItemId && pictures?.get(object.data.imageItemId)
+      return title
+        ? t('library:whiteboard.names.pictureTitled', { title: spoken(title) })
+        : t('library:whiteboard.names.picture')
+    }
     case 'card':
       return t('library:whiteboard.names.card', { title: cardTitle(object, links) })
     case 'frame':
@@ -95,13 +100,15 @@ function ownName(
  * prompt 05, D14): its kind and its words, such as "Note: Buy milk" or "Arrow
  * from Start to End", with ", in a group" when it is grouped. Long text is cut
  * to its first 80 characters. `byId` names a connector's ends; `links` gives a
- * card its item's title.
+ * card its item's title; `pictures` gives a picture its Library title
+ * ("Picture: Site photo"), by image item id (prompt 11).
  */
 export function objectName(
   object: WhiteboardObjectInput,
   byId: ReadonlyMap<string, WhiteboardObjectInput>,
-  links?: ReadonlyMap<string, ItemLinkInfo>
+  links?: ReadonlyMap<string, ItemLinkInfo>,
+  pictures?: ReadonlyMap<string, string>
 ): string {
-  const name = ownName(object, byId, links, 0)
+  const name = ownName(object, byId, links, pictures, 0)
   return object.groupId === null ? name : t('library:whiteboard.names.inGroup', { name })
 }

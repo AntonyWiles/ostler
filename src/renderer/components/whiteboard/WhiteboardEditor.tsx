@@ -4,6 +4,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type DragEvent,
   type KeyboardEvent,
   type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
@@ -71,11 +72,15 @@ import {
   WHITEBOARD_DEFAULT_SIZES,
   WHITEBOARD_LIMITS,
   WHITEBOARD_SHAPES,
+  defaultColour,
   defaultObject,
+  type CardObject,
   type ConnectorEnd,
   type ConnectorHead,
   type ConnectorObject,
   type ConnectorRoute,
+  type ImageObject,
+  type NoteObject,
   type PenObject,
   type ShapeObject,
   type WhiteboardColour,
@@ -84,12 +89,18 @@ import {
   type WhiteboardStroke
 } from '@shared/whiteboard/model'
 import { readingOrder } from '@shared/whiteboard/outline'
-import { classifyPastedText, copiedObjectsText } from '@shared/whiteboard/paste-rules'
+import {
+  classifyPastedText,
+  copiedObjectsText,
+  isPictureMime,
+  type PastedText
+} from '@shared/whiteboard/paste-rules'
 import { ERASER_RADIUS, eraseHits, penFromPoints } from '@shared/whiteboard/strokes'
 import {
   Button,
   IconButton,
   Menu,
+  MenuList,
   VisuallyHidden,
   useAnnounce,
   type MenuEntry,
@@ -101,6 +112,7 @@ import {
   Frame,
   Hand,
   Highlighter,
+  Image as ImageIcon,
   MousePointer2,
   MoveUpRight,
   Pen,
@@ -118,6 +130,13 @@ import { isTypingTarget } from '../../utils/dom'
 import { canvasMeasure } from './measure'
 import { ConnectToDialog } from './ConnectToDialog'
 import { objectName } from './object-names'
+import { PictureLibraryDialog } from './PictureLibraryDialog'
+import {
+  lineGrid,
+  pictureBoxes,
+  type PictureRef,
+  type WhiteboardPictureSource
+} from './picture-source'
 import { ConnectorPart, FramePart, PenPart, ShapePart } from './scene-parts'
 import { SelectionOverlay } from './SelectionOverlay'
 import { SHAPE_ICONS, fitTextHeight, type StyleControl } from './style-controls'
@@ -128,7 +147,8 @@ import { useWhiteboardHistory } from './useWhiteboardHistory'
 import {
   copiedWhiteboardObjects,
   countWhiteboardPaste,
-  rememberCopiedObjects
+  rememberCopiedObjects,
+  type CopiedWhiteboardObjects
 } from './whiteboard-clipboard'
 import { WhiteboardScene } from './WhiteboardScene'
 import './WhiteboardEditor.css'
@@ -151,6 +171,13 @@ export interface WhiteboardEditorProps {
    * without their pictures, which belong to that project's Library (D16).
    */
   projectId?: string | null
+  /**
+   * Where pictures come from (prompt 11): the host's Library. Without it the
+   * Picture tool is not shown and pictures dropped or pasted are ignored.
+   */
+  pictures?: WhiteboardPictureSource
+  /** The Library titles of the board's pictures, by image item id: a picture's spoken name. */
+  pictureTitles?: ReadonlyMap<string, string>
 }
 
 export type WhiteboardToolId =
@@ -291,6 +318,13 @@ const CLICK_SLOP = 4
 
 /** Duplicates and pasted copies land this far right and down of what they copy. */
 const COPY_OFFSET = 20
+
+/** D16: a paste this soon after Ctrl+Shift+V makes one note per line. */
+const PASTE_LINES_WINDOW_MS = 1000
+
+/** True while a drag carries files (not text or a link). */
+const carriesFiles = (data: DataTransfer | null) =>
+  data !== null && Array.from(data.types ?? []).includes('Files')
 
 type RestackAction = 'bring-to-front' | 'bring-forward' | 'send-backward' | 'send-to-back'
 const RESTACK: Record<RestackAction, { reorder: typeof bringForward; announce: string }> = {
@@ -545,11 +579,16 @@ export function WhiteboardEditor({
   imageUrl,
   links,
   barEnd,
-  projectId = null
+  projectId = null,
+  pictures,
+  pictureTitles
 }: WhiteboardEditorProps) {
   const announce = useAnnounce()
   const history = useWhiteboardHistory(objects, version, onChange)
   const { present, list } = history
+  /** The board now, for work that finishes after an await (a picture import). */
+  const listRef = useRef(list)
+  listRef.current = list
   const rootRef = useRef<HTMLDivElement | null>(null)
   const boardRef = useRef<HTMLDivElement | null>(null)
   const afterRef = useRef<HTMLSpanElement | null>(null)
@@ -590,6 +629,14 @@ export function WhiteboardEditor({
   const [attachRect, setAttachRect] = useState<Rect | null>(null)
   /** The object Connect to… joins from, while its dialog is open. */
   const [connectFrom, setConnectFrom] = useState<string | null>(null)
+  /** The Picture tool's menu and its From the Library… dialog (prompt 11). */
+  const [pictureMenuOpen, setPictureMenuOpen] = useState(false)
+  const [libraryOpen, setLibraryOpen] = useState(false)
+  const pictureButtonRef = useRef<HTMLButtonElement | null>(null)
+  /** Files are being dragged over the board: the drop hint shows. */
+  const [dropHint, setDropHint] = useState(false)
+  /** Until when a paste makes one note per line: set by Ctrl+Shift+V (D16). */
+  const linesUntil = useRef(0)
   /** The animation frame that draws the stroke under way next, if one is due. */
   const inkFrame = useRef<number | null>(null)
   useEffect(
@@ -971,7 +1018,9 @@ export function WhiteboardEditor({
     const after = new Map(present)
     after.set(connector.id, connector)
     announce(
-      t('library:whiteboard.announce.connected', { name: objectName(connector, after, links) })
+      t('library:whiteboard.announce.connected', {
+        name: objectName(connector, after, links, pictureTitles)
+      })
     )
   }
 
@@ -1123,13 +1172,8 @@ export function WhiteboardEditor({
     else announce(t('library:whiteboard.announce.copied', { count: copied.length }))
   }
 
-  /** Paste: only objects copied from a whiteboard; every other paste is left alone. */
-  const pasteObjects = (event: ClipboardEvent) => {
-    if (readOnly) return
-    const held = copiedWhiteboardObjects()
-    const text = event.clipboardData?.getData('text/plain') ?? ''
-    if (!held || classifyPastedText(text, { copiedText: held.text }).kind !== 'objects') return
-    event.preventDefault()
+  /** Prompt 06: a paste of objects copied from a whiteboard adds copies of them. */
+  const pasteCopies = (held: CopiedWhiteboardObjects) => {
     // Pictures belong to their own project's Library.
     const fromElsewhere = held.projectId !== projectId
     const objects = fromElsewhere
@@ -1161,10 +1205,200 @@ export function WhiteboardEditor({
     )
   }
 
+  /** A new note with `text`, its top-left at `at`, linked to `link` (a web address) if given. */
+  const pastedNote = (
+    text: string,
+    at: Point,
+    z: number,
+    link: string | null = null
+  ): NoteObject => {
+    const note = defaultObject('note', { id: newId(), x: at.x, y: at.y, z }) as NoteObject
+    return { ...note, text, link }
+  }
+
+  /** The top-left that puts an object of `size` in the middle of the view, snapped. */
+  const inViewMiddle = (size: { width: number; height: number }): Point => {
+    const centre = rectCentre(view.viewBox)
+    return snapPoint({ x: centre.x - size.width / 2, y: centre.y - size.height / 2 })
+  }
+
+  /** D16: pasted text as objects (a card, a linked note, notes per line or one note). */
+  const pasteText = (pasted: Exclude<PastedText, { kind: 'objects' | 'nothing' }>) => {
+    const z = nextZ(list)
+    switch (pasted.kind) {
+      case 'item-link': {
+        const size = WHITEBOARD_DEFAULT_SIZES.card
+        const card: CardObject = {
+          id: newId(),
+          kind: 'card',
+          ...inViewMiddle(size),
+          ...size,
+          z,
+          colour: defaultColour('card'),
+          text: '',
+          link: pasted.url,
+          groupId: null,
+          data: {}
+        }
+        addCopies([card], t('library:whiteboard.announce.pastedCard'))
+        return
+      }
+      case 'web-link': {
+        // An address too long to keep as a link is still kept as words.
+        const link = pasted.url.length <= WHITEBOARD_LIMITS.linkChars ? pasted.url : null
+        const at = inViewMiddle(WHITEBOARD_DEFAULT_SIZES.note)
+        addCopies(
+          [pastedNote(pasted.url.slice(0, WHITEBOARD_LIMITS.textChars), at, z, link)],
+          t(
+            link
+              ? 'library:whiteboard.announce.pastedLink'
+              : 'library:whiteboard.announce.placed.note'
+          )
+        )
+        return
+      }
+      case 'lines': {
+        if (pasted.lines.length === 0) return
+        const corners = lineGrid(pasted.lines.length, rectCentre(view.viewBox))
+        const notes = pasted.lines.map((line, index) => pastedNote(line, corners[index], z + index))
+        const said = t('library:whiteboard.announce.pastedLines', { count: notes.length })
+        addCopies(
+          notes,
+          pasted.dropped > 0
+            ? `${said} ${t('library:whiteboard.announce.linesLeftOut', { count: pasted.dropped })}`
+            : said
+        )
+        return
+      }
+      case 'text':
+        addCopies(
+          [pastedNote(pasted.text, inViewMiddle(WHITEBOARD_DEFAULT_SIZES.note), z)],
+          t('library:whiteboard.announce.placed.note')
+        )
+    }
+  }
+
+  /**
+   * Paste (D16): pictures become image objects through the Library; copied
+   * objects paste as objects; other text becomes a card, a linked note, one
+   * note, or after Ctrl+Shift+V one note per line. Every paste that adds
+   * objects is one commit, selected and announced.
+   */
+  const paste = (event: ClipboardEvent) => {
+    const asLines = Date.now() <= linesUntil.current
+    linesUntil.current = 0
+    const data = event.clipboardData
+    if (readOnly || !data) return
+    const files = Array.from(data.files ?? [])
+    const pictureFiles = files.filter((file) => isPictureMime(file.type))
+    if (pictures && pictureFiles.length > 0) {
+      event.preventDefault()
+      void addPictures(pictures.importFiles(pictureFiles), rectCentre(view.viewBox))
+      return
+    }
+    const held = copiedWhiteboardObjects()
+    const pasted = classifyPastedText(data.getData('text/plain') ?? '', {
+      asLines,
+      copiedText: held?.text ?? null
+    })
+    if (pasted.kind === 'nothing') return
+    event.preventDefault()
+    if (pasted.kind === 'objects') {
+      if (held) pasteCopies(held)
+      return
+    }
+    pasteText(pasted)
+  }
+
+  // --- Pictures (prompt 11, D11) --------------------------------------------
+
+  /**
+   * Puts Library pictures on the board once `found` arrives: fitted inside
+   * 480 × 480, side by side round `centre`, in one commit, selected and
+   * announced (with `extra` after it, such as files left out).
+   */
+  const addPictures = async (
+    found: Promise<readonly PictureRef[]>,
+    centre: Point,
+    options: { extra?: string; focus?: boolean } = {}
+  ) => {
+    const refs = await found
+    const extra = options.extra
+    if (refs.length === 0) {
+      if (extra) announce(extra)
+      return
+    }
+    const base = nextZ(listRef.current)
+    const boxes = pictureBoxes(refs, centre)
+    const added: ImageObject[] = refs.map((ref, index) => ({
+      id: newId(),
+      kind: 'image',
+      ...boxes[index],
+      z: base + index,
+      colour: defaultColour('image'),
+      text: '',
+      link: null,
+      groupId: null,
+      data: { imageItemId: ref.itemId }
+    }))
+    const said = t('library:whiteboard.announce.picturesAdded', { count: added.length })
+    addCopies(added, extra ? `${said} ${extra}` : said)
+    if (options.focus) setFocusId(added[0].id)
+  }
+
+  const fromFile = () => {
+    if (pictures) void addPictures(pictures.pickFiles(), rectCentre(view.viewBox), { focus: true })
+  }
+
+  const fromLibrary = (chosen: PictureRef[]) => {
+    setLibraryOpen(false)
+    void addPictures(Promise.resolve(chosen), rectCentre(view.viewBox), { focus: true })
+  }
+
+  const pictureEntries: MenuEntry[] = [
+    { label: t('library:whiteboard.picture.fromFile'), onSelect: fromFile },
+    { label: t('library:whiteboard.picture.fromLibrary'), onSelect: () => setLibraryOpen(true) }
+  ]
+
+  /** Files dragged over the board: only pictures can go on it, and only while it can change. */
+  const canDrop = (event: DragEvent<HTMLDivElement>) =>
+    pictures !== undefined && !readOnly && carriesFiles(event.dataTransfer)
+
+  const onDragOver = (event: DragEvent<HTMLDivElement>) => {
+    if (!canDrop(event)) return
+    event.preventDefault()
+    event.dataTransfer.dropEffect = 'copy'
+    if (!dropHint) setDropHint(true)
+  }
+
+  const onDragLeave = (event: DragEvent<HTMLDivElement>) => {
+    const next = event.relatedTarget
+    if (next instanceof Node && boardRef.current?.contains(next)) return
+    setDropHint(false)
+  }
+
+  /** A drop: the pictures go on the board where they were dropped; other files are named. */
+  const onDrop = (event: DragEvent<HTMLDivElement>) => {
+    setDropHint(false)
+    if (!pictures || !canDrop(event)) return
+    event.preventDefault()
+    const files = Array.from(event.dataTransfer.files ?? [])
+    const pictureFiles = files.filter((file) => isPictureMime(file.type))
+    const others = files.length - pictureFiles.length
+    const extra =
+      others > 0 ? t('library:whiteboard.announce.notPictures', { count: others }) : undefined
+    if (pictureFiles.length === 0) {
+      if (extra) announce(extra)
+      return
+    }
+    const at = view.toBoard(clientPoint(event))
+    void addPictures(pictures.importFiles(pictureFiles), at, { extra })
+  }
+
   /** Read by the window's clipboard listeners, which are added once. */
-  const clipboardHandlers = useRef({ copy: copyObjects, paste: pasteObjects })
+  const clipboardHandlers = useRef({ copy: copyObjects, paste })
   useEffect(() => {
-    clipboardHandlers.current = { copy: copyObjects, paste: pasteObjects }
+    clipboardHandlers.current = { copy: copyObjects, paste }
   })
   useEffect(() => {
     // Only while focus is inside the editor and not in a text field.
@@ -1440,7 +1674,7 @@ export function WhiteboardEditor({
       after.set(drawn.connector.id, drawn.connector)
       announce(
         t('library:whiteboard.announce.endMoved', {
-          name: objectName(drawn.connector, after, links)
+          name: objectName(drawn.connector, after, links, pictureTitles)
         })
       )
       return
@@ -1527,6 +1761,13 @@ export function WhiteboardEditor({
     if (ctrl) {
       // Ctrl+=, Ctrl+- and Ctrl+0 zoom the whole app (D26): never handled here.
       if (event.altKey) return
+      if (key === 'v' && event.shiftKey) {
+        // D16: the paste this key brings makes one note per line. Its default may
+        // already be prevented (off screen the preload pastes itself, after a
+        // round trip to main), so it is remembered whatever happens to it.
+        linesUntil.current = Date.now() + PASTE_LINES_WINDOW_MS
+        return
+      }
       if (key === 'z' && !readOnly) {
         handled()
         step(event.shiftKey ? 'redo' : 'undo')
@@ -1607,6 +1848,12 @@ export function WhiteboardEditor({
       return
     }
 
+    if (!event.shiftKey && key === keysOf('picture').toLowerCase() && pictures && !readOnly) {
+      handled()
+      setPictureMenuOpen(true)
+      return
+    }
+
     if (!event.shiftKey && key === keysOf('connect-to').toLowerCase() && connectSource) {
       handled()
       setConnectFrom(connectSource.id)
@@ -1676,7 +1923,7 @@ export function WhiteboardEditor({
 
   const objectProps = (object: WhiteboardObjectInput): SVGProps<SVGGElement> => ({
     role: 'button',
-    'aria-label': objectName(object, present, links),
+    'aria-label': objectName(object, present, links, pictureTitles),
     'aria-pressed': selected.has(object.id),
     tabIndex: object.id === tabStop ? 0 : -1,
     className: erasing.has(object.id) ? 'wb-object wb-object--erasing' : 'wb-object',
@@ -1858,6 +2105,27 @@ export function WhiteboardEditor({
             onClick={() => chooseTool(entry.id)}
           />
         ))}
+        {pictures && !readOnly && (
+          <>
+            <IconButton
+              ref={pictureButtonRef}
+              icon={ImageIcon}
+              label={label('picture')}
+              shortcut={keysOf('picture')}
+              aria-haspopup="menu"
+              aria-expanded={pictureMenuOpen}
+              onClick={() => setPictureMenuOpen((open) => !open)}
+            />
+            <MenuList
+              label={label('picture')}
+              entries={pictureMenuOpen ? pictureEntries : []}
+              open={pictureMenuOpen}
+              onClose={() => setPictureMenuOpen(false)}
+              anchorRef={pictureButtonRef}
+              placement="right-start"
+            />
+          </>
+        )}
       </div>
 
       <div className="wb-editor__stage">
@@ -1886,6 +2154,9 @@ export function WhiteboardEditor({
           onPointerUp={(event) => endDrag(event, false)}
           onPointerCancel={(event) => endDrag(event, true)}
           onDoubleClick={onDoubleClick}
+          onDragOver={onDragOver}
+          onDragLeave={onDragLeave}
+          onDrop={onDrop}
         >
           <WhiteboardScene
             objects={shown}
@@ -1914,6 +2185,9 @@ export function WhiteboardEditor({
             }
           />
         </div>
+        {dropHint && (
+          <p className="wb-editor__drop-hint">{t('library:whiteboard.picture.dropHint')}</p>
+        )}
         {editingObject && (
           <TextEditor
             object={editingObject}
@@ -1951,12 +2225,27 @@ export function WhiteboardEditor({
         )}
         <span ref={afterRef} tabIndex={-1} className="wb-editor__after" data-skip-target="" />
       </div>
+      {libraryOpen && pictures && (
+        <PictureLibraryDialog
+          load={pictures.listLibraryPictures}
+          onInsert={fromLibrary}
+          onClose={() => setLibraryOpen(false)}
+        />
+      )}
       {connectFrom !== null && present.has(connectFrom) && (
         <ConnectToDialog
-          fromName={objectName(present.get(connectFrom) as WhiteboardObjectInput, present, links)}
+          fromName={objectName(
+            present.get(connectFrom) as WhiteboardObjectInput,
+            present,
+            links,
+            pictureTitles
+          )}
           candidates={order
             .filter((object) => object.id !== connectFrom && isConnectable(object))
-            .map((object) => ({ id: object.id, name: objectName(object, present, links) }))}
+            .map((object) => ({
+              id: object.id,
+              name: objectName(object, present, links, pictureTitles)
+            }))}
           onConnect={connectTo}
           onClose={closeConnectTo}
         />

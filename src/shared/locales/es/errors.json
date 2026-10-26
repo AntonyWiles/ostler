@@ -48,7 +48,9 @@
   },
   "libraryHandlers": {
     "importIntoLibrary": "Importar a la Biblioteca",
-    "libraryItemHasNothing": "Este elemento de la Biblioteca no tiene nada que abrir"
+    "libraryItemHasNothing": "Este elemento de la Biblioteca no tiene nada que abrir",
+    "insertPictures": "Insertar imágenes",
+    "pictureFiles": "Imágenes"
   },
   "planningHandlers": {
     "milestoneWasNotFound": "No se encontró el hito",

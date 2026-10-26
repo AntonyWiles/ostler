@@ -427,7 +427,8 @@
       "frameEmpty": "Rahmen",
       "idea": "Idee: {{text}}",
       "ideaEmpty": "Leere Idee",
-      "inGroup": "{{name}}, in einer Gruppe"
+      "inGroup": "{{name}}, in einer Gruppe",
+      "pictureTitled": "Bild: {{title}}"
     },
     "shapes": {
       "rectangle": "Rechteck",
@@ -477,7 +478,17 @@
       "erased_other": "{{count}} Zeichnungen radiert",
       "shapeChosen": "Form: {{shape}}",
       "connected": "{{name}} hinzugefügt",
-      "endMoved": "Ende verschoben: {{name}}"
+      "endMoved": "Ende verschoben: {{name}}",
+      "pastedCard": "Karte hinzugefügt",
+      "pastedLink": "Verknüpfte Notiz hinzugefügt",
+      "pastedLines_one": "{{count}} Notiz hinzugefügt",
+      "pastedLines_other": "{{count}} Notizen hinzugefügt",
+      "linesLeftOut_one": "{{count}} weitere Zeile wurde ausgelassen.",
+      "linesLeftOut_other": "{{count}} weitere Zeilen wurden ausgelassen.",
+      "picturesAdded_one": "{{count}} Bild hinzugefügt",
+      "picturesAdded_other": "{{count}} Bilder hinzugefügt",
+      "notPictures_one": "{{count}} Datei ausgelassen: Auf ein Whiteboard kommen nur Bilder.",
+      "notPictures_other": "{{count}} Dateien ausgelassen: Auf ein Whiteboard kommen nur Bilder."
     },
     "textBox": {
       "note": "Notiztext",
@@ -577,6 +588,19 @@
       "none": "Kein Objekt passt zum Filter.",
       "connect": "Verbinden",
       "cancel": "Abbrechen"
+    },
+    "picture": {
+      "fromFile": "Aus einer Datei…",
+      "fromLibrary": "Aus der Bibliothek…",
+      "libraryTitle": "Bilder aus der Bibliothek einfügen",
+      "libraryDescription": "Wähle ein oder mehrere Bilder für das Whiteboard.",
+      "list": "Bilder in der Bibliothek",
+      "insert": "Einfügen",
+      "cancel": "Abbrechen",
+      "loading": "Bilder werden geladen…",
+      "none": "Die Bibliothek dieses Projekts enthält noch keine Bilder.",
+      "dropHint": "Bilder hier ablegen, um sie aufs Whiteboard zu legen",
+      "failed": "Die Bilder konnten nicht hinzugefügt werden: {{error}}"
     }
   }
 }

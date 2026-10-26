@@ -276,7 +276,9 @@
     "frame": "Rahmen",
     "draw-square": "Ein Quadrat oder einen Kreis zeichnen",
     "connector": "Linie oder Pfeil",
-    "connect-to": "Ausgewähltes Objekt mit einem anderen verbinden"
+    "connect-to": "Ausgewähltes Objekt mit einem anderen verbinden",
+    "picture": "Bild einfügen",
+    "paste-lines": "Jede Zeile als eigene Notiz einfügen"
   },
   "shortcuts": {
     "palette": "Befehlspalette und Suche",

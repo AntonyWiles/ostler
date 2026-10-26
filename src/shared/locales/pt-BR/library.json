@@ -436,7 +436,8 @@
       "frameEmpty": "Moldura",
       "idea": "Ideia: {{text}}",
       "ideaEmpty": "Ideia vazia",
-      "inGroup": "{{name}}, em um grupo"
+      "inGroup": "{{name}}, em um grupo",
+      "pictureTitled": "Imagem: {{title}}"
     },
     "shapes": {
       "rectangle": "Retângulo",
@@ -494,7 +495,21 @@
       "erased_other": "{{count}} desenhos apagados",
       "shapeChosen": "Forma: {{shape}}",
       "connected": "{{name}} adicionada",
-      "endMoved": "Extremidade movida: {{name}}"
+      "endMoved": "Extremidade movida: {{name}}",
+      "pastedCard": "Cartão adicionado",
+      "pastedLink": "Nota com link adicionada",
+      "pastedLines_one": "{{count}} nota adicionada",
+      "pastedLines_many": "{{count}} notas adicionadas",
+      "pastedLines_other": "{{count}} notas adicionadas",
+      "linesLeftOut_one": "Mais {{count}} linha ficou de fora.",
+      "linesLeftOut_many": "Mais {{count}} linhas ficaram de fora.",
+      "linesLeftOut_other": "Mais {{count}} linhas ficaram de fora.",
+      "picturesAdded_one": "{{count}} imagem adicionada",
+      "picturesAdded_many": "{{count}} imagens adicionadas",
+      "picturesAdded_other": "{{count}} imagens adicionadas",
+      "notPictures_one": "{{count}} arquivo ficou de fora: só imagens vão para um quadro branco.",
+      "notPictures_many": "{{count}} arquivos ficaram de fora: só imagens vão para um quadro branco.",
+      "notPictures_other": "{{count}} arquivos ficaram de fora: só imagens vão para um quadro branco."
     },
     "textBox": {
       "note": "Texto da nota",
@@ -594,6 +609,19 @@
       "none": "Nenhum objeto corresponde ao filtro.",
       "connect": "Conectar",
       "cancel": "Cancelar"
+    },
+    "picture": {
+      "fromFile": "De um arquivo…",
+      "fromLibrary": "Da Biblioteca…",
+      "libraryTitle": "Inserir imagens da Biblioteca",
+      "libraryDescription": "Escolha uma ou mais imagens para colocar no quadro.",
+      "list": "Imagens na Biblioteca",
+      "insert": "Inserir",
+      "cancel": "Cancelar",
+      "loading": "Carregando imagens…",
+      "none": "A Biblioteca deste projeto ainda não tem imagens.",
+      "dropHint": "Solte as imagens para colocá-las no quadro",
+      "failed": "Não foi possível adicionar as imagens: {{error}}"
     }
   }
 }

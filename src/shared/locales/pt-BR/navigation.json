@@ -276,7 +276,9 @@
     "frame": "Quadro",
     "draw-square": "Desenhar um quadrado ou um círculo",
     "connector": "Linha ou seta",
-    "connect-to": "Conectar o objeto selecionado a outro"
+    "connect-to": "Conectar o objeto selecionado a outro",
+    "picture": "Inserir uma imagem",
+    "paste-lines": "Colar cada linha como uma nota"
   },
   "shortcuts": {
     "palette": "Paleta de comandos e pesquisa",

@@ -452,11 +452,12 @@ describe('duplicating, copying and pasting', () => {
     expect([...latest().values()].some((entry) => entry.text === 'Call Sam')).toBe(true)
   })
 
-  it('leaves any other paste alone', () => {
+  // Other text became a note in prompt 11 (WhiteboardEditorPaste.test.tsx); a paste of nothing stays alone.
+  it('leaves a paste with nothing in it alone', () => {
     renderEditor()
     focus(objectButton('Note: Buy milk'))
     dispatchOnFocus(clipboardEvent('copy').event)
-    const paste = clipboardEvent('paste', 'Something else')
+    const paste = clipboardEvent('paste', '  \n ')
     dispatchOnFocus(paste.event)
     expect(paste.event.defaultPrevented).toBe(false)
     expect(onChange).not.toHaveBeenCalled()

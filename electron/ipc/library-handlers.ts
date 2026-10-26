@@ -17,6 +17,9 @@ import type {
 import { cleanUrl, type LibraryService } from '../services/library-service'
 import { t } from '@shared/i18n'
 
+/** The picture files `pickLibraryFiles` offers with `only: 'image'` (a whiteboard's Picture tool). */
+const PICTURE_EXTENSIONS = ['png', 'jpg', 'jpeg', 'gif', 'webp']
+
 export interface LibraryHandlerDependencies {
   libraryService: LibraryService
   getMainWindow(): BrowserWindow | null
@@ -85,12 +88,22 @@ export function registerLibraryHandlers({
   mutatingIpc(IPC_CHANNELS.LIBRARY_IMPORT_FILES, (project, files: ImportLibraryFileInput[]) =>
     libraryService.importFiles(project.id, files)
   )
-  mutatingIpc(IPC_CHANNELS.LIBRARY_PICK_FILES, async (project) => {
+  mutatingIpc(IPC_CHANNELS.LIBRARY_PICK_FILES, async (project, pick?: { only?: 'image' }) => {
     // The picker runs here so no path ever crosses IPC.
     const window = getMainWindow()
+    const pictures = pick?.only === 'image'
     const options: OpenDialogOptions = {
-      title: t('errors:libraryHandlers.importIntoLibrary'),
-      properties: ['openFile', 'multiSelections']
+      title: pictures
+        ? t('errors:libraryHandlers.insertPictures')
+        : t('errors:libraryHandlers.importIntoLibrary'),
+      properties: ['openFile', 'multiSelections'],
+      ...(pictures
+        ? {
+            filters: [
+              { name: t('errors:libraryHandlers.pictureFiles'), extensions: PICTURE_EXTENSIONS }
+            ]
+          }
+        : {})
     }
     const result = window
       ? await dialog.showOpenDialog(window, options)

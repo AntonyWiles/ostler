@@ -276,7 +276,9 @@
     "frame": "フレーム",
     "draw-square": "正方形または円を描く",
     "connector": "線または矢印",
-    "connect-to": "選択したオブジェクトを別のオブジェクトに接続"
+    "connect-to": "選択したオブジェクトを別のオブジェクトに接続",
+    "picture": "画像を挿入",
+    "paste-lines": "各行を個別の付箋として貼り付け"
   },
   "shortcuts": {
     "palette": "コマンドパレットと検索",

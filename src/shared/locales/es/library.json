@@ -436,7 +436,8 @@
       "frameEmpty": "Marco",
       "idea": "Idea: {{text}}",
       "ideaEmpty": "Idea vacía",
-      "inGroup": "{{name}}, en un grupo"
+      "inGroup": "{{name}}, en un grupo",
+      "pictureTitled": "Imagen: {{title}}"
     },
     "shapes": {
       "rectangle": "Rectángulo",
@@ -494,7 +495,21 @@
       "erased_other": "{{count}} dibujos borrados",
       "shapeChosen": "Forma: {{shape}}",
       "connected": "{{name}} añadida",
-      "endMoved": "Extremo movido: {{name}}"
+      "endMoved": "Extremo movido: {{name}}",
+      "pastedCard": "Tarjeta añadida",
+      "pastedLink": "Nota con enlace añadida",
+      "pastedLines_one": "{{count}} nota añadida",
+      "pastedLines_many": "{{count}} notas añadidas",
+      "pastedLines_other": "{{count}} notas añadidas",
+      "linesLeftOut_one": "Se omitió {{count}} línea más.",
+      "linesLeftOut_many": "Se omitieron {{count}} líneas más.",
+      "linesLeftOut_other": "Se omitieron {{count}} líneas más.",
+      "picturesAdded_one": "{{count}} imagen añadida",
+      "picturesAdded_many": "{{count}} imágenes añadidas",
+      "picturesAdded_other": "{{count}} imágenes añadidas",
+      "notPictures_one": "{{count}} archivo omitido: en una pizarra solo van imágenes.",
+      "notPictures_many": "{{count}} archivos omitidos: en una pizarra solo van imágenes.",
+      "notPictures_other": "{{count}} archivos omitidos: en una pizarra solo van imágenes."
     },
     "textBox": {
       "note": "Texto de la nota",
@@ -594,6 +609,19 @@
       "none": "Ningún objeto coincide con el filtro.",
       "connect": "Conectar",
       "cancel": "Cancelar"
+    },
+    "picture": {
+      "fromFile": "Desde un archivo…",
+      "fromLibrary": "Desde la Biblioteca…",
+      "libraryTitle": "Insertar imágenes de la Biblioteca",
+      "libraryDescription": "Elige una o varias imágenes para poner en la pizarra.",
+      "list": "Imágenes de la Biblioteca",
+      "insert": "Insertar",
+      "cancel": "Cancelar",
+      "loading": "Cargando imágenes…",
+      "none": "La Biblioteca de este proyecto aún no tiene imágenes.",
+      "dropHint": "Suelta las imágenes para ponerlas en la pizarra",
+      "failed": "No se pudieron añadir las imágenes: {{error}}"
     }
   }
 }

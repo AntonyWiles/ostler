@@ -48,7 +48,9 @@
   },
   "libraryHandlers": {
     "importIntoLibrary": "导入到资料库",
-    "libraryItemHasNothing": "此资料库条目没有可打开的内容"
+    "libraryItemHasNothing": "此资料库条目没有可打开的内容",
+    "insertPictures": "插入图片",
+    "pictureFiles": "图片"
   },
   "planningHandlers": {
     "milestoneWasNotFound": "找不到里程碑",

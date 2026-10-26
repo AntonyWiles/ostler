@@ -276,7 +276,9 @@
     "frame": "Frame",
     "draw-square": "Draw a square or a circle",
     "connector": "Line or arrow",
-    "connect-to": "Connect the selected object to another"
+    "connect-to": "Connect the selected object to another",
+    "picture": "Insert a picture",
+    "paste-lines": "Paste each line as its own note"
   },
   "shortcuts": {
     "palette": "Command palette and search",

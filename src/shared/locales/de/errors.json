@@ -48,7 +48,9 @@
   },
   "libraryHandlers": {
     "importIntoLibrary": "In die Bibliothek importieren",
-    "libraryItemHasNothing": "Dieses Bibliothekselement hat nichts zum Öffnen"
+    "libraryItemHasNothing": "Dieses Bibliothekselement hat nichts zum Öffnen",
+    "insertPictures": "Bilder einfügen",
+    "pictureFiles": "Bilder"
   },
   "planningHandlers": {
     "milestoneWasNotFound": "Der Meilenstein wurde nicht gefunden",

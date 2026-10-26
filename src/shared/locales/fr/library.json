@@ -436,7 +436,8 @@
       "frameEmpty": "Cadre",
       "idea": "Idée : {{text}}",
       "ideaEmpty": "Idée vide",
-      "inGroup": "{{name}}, dans un groupe"
+      "inGroup": "{{name}}, dans un groupe",
+      "pictureTitled": "Image : {{title}}"
     },
     "shapes": {
       "rectangle": "Rectangle",
@@ -494,7 +495,21 @@
       "erased_other": "{{count}} dessins effacés",
       "shapeChosen": "Forme : {{shape}}",
       "connected": "{{name}} ajoutée",
-      "endMoved": "Extrémité déplacée : {{name}}"
+      "endMoved": "Extrémité déplacée : {{name}}",
+      "pastedCard": "Carte ajoutée",
+      "pastedLink": "Note avec lien ajoutée",
+      "pastedLines_one": "{{count}} note ajoutée",
+      "pastedLines_many": "{{count}} notes ajoutées",
+      "pastedLines_other": "{{count}} notes ajoutées",
+      "linesLeftOut_one": "{{count}} ligne de plus a été laissée de côté.",
+      "linesLeftOut_many": "{{count}} lignes de plus ont été laissées de côté.",
+      "linesLeftOut_other": "{{count}} lignes de plus ont été laissées de côté.",
+      "picturesAdded_one": "{{count}} image ajoutée",
+      "picturesAdded_many": "{{count}} images ajoutées",
+      "picturesAdded_other": "{{count}} images ajoutées",
+      "notPictures_one": "{{count}} fichier laissé de côté : un tableau blanc n’accepte que des images.",
+      "notPictures_many": "{{count}} fichiers laissés de côté : un tableau blanc n’accepte que des images.",
+      "notPictures_other": "{{count}} fichiers laissés de côté : un tableau blanc n’accepte que des images."
     },
     "textBox": {
       "note": "Texte de la note",
@@ -594,6 +609,19 @@
       "none": "Aucun objet ne correspond au filtre.",
       "connect": "Relier",
       "cancel": "Annuler"
+    },
+    "picture": {
+      "fromFile": "À partir d’un fichier…",
+      "fromLibrary": "À partir de la Bibliothèque…",
+      "libraryTitle": "Insérer des images de la Bibliothèque",
+      "libraryDescription": "Choisissez une ou plusieurs images à placer sur le tableau.",
+      "list": "Images de la Bibliothèque",
+      "insert": "Insérer",
+      "cancel": "Annuler",
+      "loading": "Chargement des images…",
+      "none": "La Bibliothèque de ce projet n’a pas encore d’images.",
+      "dropHint": "Déposez des images pour les placer sur le tableau",
+      "failed": "Impossible d’ajouter les images : {{error}}"
     }
   }
 }

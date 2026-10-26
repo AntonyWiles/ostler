@@ -276,7 +276,9 @@
     "frame": "Cadre",
     "draw-square": "Dessiner un carré ou un cercle",
     "connector": "Ligne ou flèche",
-    "connect-to": "Relier l’objet sélectionné à un autre"
+    "connect-to": "Relier l’objet sélectionné à un autre",
+    "picture": "Insérer une image",
+    "paste-lines": "Coller chaque ligne comme une note"
   },
   "shortcuts": {
     "palette": "Palette de commandes et recherche",

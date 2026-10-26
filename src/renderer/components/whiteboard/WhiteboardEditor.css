@@ -230,6 +230,51 @@
 }
 
 /* The Connect to dialog's list of objects: scrolls when the board is busy. */
+/* Shown while files are dragged over the board (prompt 11). */
+.wb-editor__drop-hint {
+  position: absolute;
+  inset: var(--space-400);
+  z-index: var(--z-sticky);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  border: var(--border-width) dashed var(--color-focus);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-selected);
+  color: var(--color-text);
+  pointer-events: none;
+}
+
+/* Picture › From the Library… (PictureLibraryDialog.tsx): thumbnails with their titles. */
+.wb-pictures {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(calc(var(--space-1200) * 3), 1fr));
+  gap: var(--space-300);
+  max-height: 50vh;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.wb-pictures__item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-200);
+  min-width: 0;
+}
+
+.wb-pictures__thumb {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-surface-sunken);
+  object-fit: contain;
+}
+
 .wb-connect-to__list {
   max-height: 50vh;
   margin-top: var(--space-300);

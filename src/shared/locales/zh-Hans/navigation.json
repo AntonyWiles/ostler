@@ -276,7 +276,9 @@
     "frame": "框架",
     "draw-square": "绘制正方形或圆形",
     "connector": "线条或箭头",
-    "connect-to": "将所选对象连接到另一个对象"
+    "connect-to": "将所选对象连接到另一个对象",
+    "picture": "插入图片",
+    "paste-lines": "将每一行粘贴为单独的便笺"
   },
   "shortcuts": {
     "palette": "命令面板和搜索",

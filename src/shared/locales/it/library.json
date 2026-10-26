@@ -436,7 +436,8 @@
       "frameEmpty": "Cornice",
       "idea": "Idea: {{text}}",
       "ideaEmpty": "Idea vuota",
-      "inGroup": "{{name}}, in un gruppo"
+      "inGroup": "{{name}}, in un gruppo",
+      "pictureTitled": "Immagine: {{title}}"
     },
     "shapes": {
       "rectangle": "Rettangolo",
@@ -494,7 +495,21 @@
       "erased_other": "{{count}} disegni cancellati",
       "shapeChosen": "Forma: {{shape}}",
       "connected": "{{name}} aggiunta",
-      "endMoved": "Estremità spostata: {{name}}"
+      "endMoved": "Estremità spostata: {{name}}",
+      "pastedCard": "Scheda aggiunta",
+      "pastedLink": "Nota con collegamento aggiunta",
+      "pastedLines_one": "{{count}} nota aggiunta",
+      "pastedLines_many": "{{count}} note aggiunte",
+      "pastedLines_other": "{{count}} note aggiunte",
+      "linesLeftOut_one": "{{count}} altra riga è stata esclusa.",
+      "linesLeftOut_many": "Altre {{count}} righe sono state escluse.",
+      "linesLeftOut_other": "Altre {{count}} righe sono state escluse.",
+      "picturesAdded_one": "{{count}} immagine aggiunta",
+      "picturesAdded_many": "{{count}} immagini aggiunte",
+      "picturesAdded_other": "{{count}} immagini aggiunte",
+      "notPictures_one": "{{count}} file escluso: su una lavagna vanno solo immagini.",
+      "notPictures_many": "{{count}} file esclusi: su una lavagna vanno solo immagini.",
+      "notPictures_other": "{{count}} file esclusi: su una lavagna vanno solo immagini."
     },
     "textBox": {
       "note": "Testo della nota",
@@ -594,6 +609,19 @@
       "none": "Nessun oggetto corrisponde al filtro.",
       "connect": "Collega",
       "cancel": "Annulla"
+    },
+    "picture": {
+      "fromFile": "Da un file…",
+      "fromLibrary": "Dalla Libreria…",
+      "libraryTitle": "Inserisci immagini dalla Libreria",
+      "libraryDescription": "Scegli una o più immagini da mettere sulla lavagna.",
+      "list": "Immagini nella Libreria",
+      "insert": "Inserisci",
+      "cancel": "Annulla",
+      "loading": "Caricamento delle immagini…",
+      "none": "La Libreria di questo progetto non ha ancora immagini.",
+      "dropHint": "Rilascia le immagini per metterle sulla lavagna",
+      "failed": "Impossibile aggiungere le immagini: {{error}}"
     }
   }
 }

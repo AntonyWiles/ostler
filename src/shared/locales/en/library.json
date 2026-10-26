@@ -428,7 +428,8 @@
       "frameEmpty": "Frame",
       "idea": "Idea: {{text}}",
       "ideaEmpty": "Empty idea",
-      "inGroup": "{{name}}, in a group"
+      "inGroup": "{{name}}, in a group",
+      "pictureTitled": "Picture: {{title}}"
     },
     "shapes": {
       "rectangle": "Rectangle",
@@ -478,7 +479,17 @@
       "erased_other": "{{count}} drawings erased",
       "shapeChosen": "Shape: {{shape}}",
       "connected": "{{name}} added",
-      "endMoved": "End moved: {{name}}"
+      "endMoved": "End moved: {{name}}",
+      "pastedCard": "Card added",
+      "pastedLink": "Linked note added",
+      "pastedLines_one": "{{count}} note added",
+      "pastedLines_other": "{{count}} notes added",
+      "linesLeftOut_one": "{{count}} more line was left out.",
+      "linesLeftOut_other": "{{count}} more lines were left out.",
+      "picturesAdded_one": "{{count}} picture added",
+      "picturesAdded_other": "{{count}} pictures added",
+      "notPictures_one": "{{count}} file left out: only pictures go on a whiteboard.",
+      "notPictures_other": "{{count}} files left out: only pictures go on a whiteboard."
     },
     "textBox": {
       "note": "Note text",
@@ -578,6 +589,19 @@
       "none": "No objects match the filter.",
       "connect": "Connect",
       "cancel": "Cancel"
+    },
+    "picture": {
+      "fromFile": "From a file…",
+      "fromLibrary": "From the Library…",
+      "libraryTitle": "Insert pictures from the Library",
+      "libraryDescription": "Choose one or more pictures to put on the board.",
+      "list": "Pictures in the Library",
+      "insert": "Insert",
+      "cancel": "Cancel",
+      "loading": "Loading pictures…",
+      "none": "This project’s Library has no pictures yet.",
+      "dropHint": "Drop pictures to put them on the board",
+      "failed": "Couldn’t add the pictures: {{error}}"
     }
   }
 }
