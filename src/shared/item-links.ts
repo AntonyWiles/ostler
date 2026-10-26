@@ -81,6 +81,20 @@ export interface ItemLinkIdMaps {
 }
 
 /**
+ * One link's URL pointed at the new item an import made, when it links to one
+ * of the file's own items; any other URL (another project, an item the file
+ * did not carry, a web address) is returned unchanged. The one rule for links
+ * in texts and on whiteboard objects.
+ */
+export function rewriteItemLinkUrl(url: string, scheme: string, maps: ItemLinkIdMaps): string {
+  const ref = itemLinkTarget(url, scheme)
+  if (!ref || ref.projectId !== maps.fromProjectId) return url
+  const id = maps.ids[ref.kind]?.get(ref.id)
+  if (!id) return url
+  return itemLinkUrl({ kind: ref.kind, projectId: maps.toProjectId, id }, scheme)
+}
+
+/**
  * A text with its links to the file's own items pointed at the new items an
  * import made. Links to anything else (another project, an item the file did
  * not carry) stay as written; only the URL changes, never the words.
@@ -88,10 +102,7 @@ export interface ItemLinkIdMaps {
 export function rewriteItemLinks(markdown: string, scheme: string, maps: ItemLinkIdMaps): string {
   if (!markdown.includes('://')) return markdown
   return markdown.replace(linkPattern(scheme), (whole, lead: string, url: string) => {
-    const ref = itemLinkTarget(url, scheme)
-    if (!ref || ref.projectId !== maps.fromProjectId) return whole
-    const id = maps.ids[ref.kind]?.get(ref.id)
-    if (!id) return whole
-    return `${lead}${itemLinkUrl({ kind: ref.kind, projectId: maps.toProjectId, id }, scheme)}`
+    const next = rewriteItemLinkUrl(url, scheme, maps)
+    return next === url ? whole : `${lead}${next}`
   })
 }

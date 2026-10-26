@@ -38,11 +38,13 @@ import {
   relativePackageDate,
   resolvePackageDate,
   summarizeProjectPackage,
+  templateWhiteboard,
   validateProjectPackage,
   type PackageDate,
   type PackageMilestone,
   type PackageLibraryItem,
   type PackageLinkIds,
+  type PackageWhiteboard,
   type PackagePin,
   type PackageStatusUpdate,
   type PackageBudget,
@@ -68,12 +70,21 @@ import {
   packageDependsOnLinks
 } from '@shared/project-package'
 import { BUILT_IN_TEMPLATES } from '@shared/templates'
+import { rewriteItemLinkUrl, type ItemLinkIdMaps } from '@shared/item-links'
+import {
+  WHITEBOARD_LIMITS,
+  cleanWhiteboardObject,
+  type WhiteboardObjectInput
+} from '@shared/whiteboard/model'
+import { remapWhiteboardIds } from '@shared/whiteboard/file-format'
 import { shiftDemoDates } from '@shared/demo-dates'
 import { taskTypeByName } from '@shared/task-types'
 import { freeProjectName } from '@shared/project-names'
 import type { PlanningService } from './planning-service'
 import { PeopleRepository } from './database/people-repository'
 import { LibraryRepository } from './database/library-repository'
+import { WhiteboardRepository } from './database/whiteboard-repository'
+import { WhiteboardService } from './whiteboard-service'
 import { ImportBatchRepository } from './database/import-batch-repository'
 import { PersonMatcher } from './person-matcher'
 import { insertLibraryTextItem } from './library-service'
@@ -113,6 +124,22 @@ export interface CreateFromPackageOptions {
   demo?: DemoKind
   /** The stage to start in (`NewProjectRequest.stage`); left out, Active. */
   stage?: ProjectStage
+}
+
+/**
+ * An image object of an imported whiteboard waiting for its picture (D21): the file at
+ * `libraryIndex` of the package, which the importer adds after the project is made.
+ */
+export interface PendingWhiteboardPicture {
+  whiteboardId: string
+  /** The object's new id. */
+  objectId: string
+  libraryIndex: number
+}
+
+/** A project made from a package; `pendingPictures` only when a whiteboard waits for one. */
+export type CreatedFromPackage = NewProjectResult<WatchedProject> & {
+  pendingPictures?: PendingWhiteboardPicture[]
 }
 
 /** A Library file a full export copies beside its package. */
@@ -176,17 +203,18 @@ export class ProjectPackageService {
     pkg: ProjectPackage,
     options: CreateFromPackageOptions = {},
     today = todayIsoDate()
-  ): Promise<NewProjectResult<WatchedProject>> {
+  ): Promise<CreatedFromPackage> {
     const checked = validateProjectPackage(pkg)
     if (!checked.ok) throw new Error(checked.error)
     const source = checked.value
+    const pendingPictures: PendingWhiteboardPicture[] = []
     const actor: PlanningActor = options.importBatch
       ? this.deps.planning.humanActor()
       : {
           ...this.deps.planning.humanActor(),
           template: options.templateName ?? source.project.name
         }
-    return this.createProjectWithRecords(
+    const created = await this.createProjectWithRecords(
       {
         name:
           options.name?.trim() ||
@@ -210,7 +238,8 @@ export class ProjectPackageService {
             options.importBatch,
             options.keepHistory ?? !options.templateName,
             (this.deps.agentsOn?.() ?? false) && (options.folder ?? null) !== null,
-            options.demo !== undefined
+            options.demo !== undefined,
+            pendingPictures
           )
         ),
       {
@@ -219,6 +248,7 @@ export class ProjectPackageService {
         demo: options.demo
       }
     )
+    return pendingPictures.length > 0 ? { ...created, pendingPictures } : created
   }
 
   /**
@@ -286,7 +316,9 @@ export class ProjectPackageService {
     /** Agents are on and the new project has a folder: Ready and In review stay (D34). */
     agentsLocked = false,
     /** A demo: its people are the project's own, and leave with it. */
-    ownPeople = false
+    ownPeople = false,
+    /** Filled with the whiteboards' image objects whose pictures the importer adds later. */
+    pendingPictures: PendingWhiteboardPicture[] = []
   ): string[] {
     const planning = this.deps.planning
     const day = (value: PackageDate | null) => resolvePackageDate(value, today)
@@ -749,14 +781,47 @@ export class ProjectPackageService {
       libraryIds[index] = created.id
     }
 
-    // Links in texts to the file's own items now point at the new ones (N4.4a).
+    // Whiteboards (D21) get fresh object ids, by the one rule paste and whiteboard files use.
+    // Their pictures are files too: the importer shows them once it has added them.
+    const whiteboards = new WhiteboardService(planning.database, libraryRepository, () => {})
+    const boards: { id: string; objects: WhiteboardObjectInput[] }[] = []
+    for (const [index, item] of pkg.library.entries()) {
+      if (item.kind !== 'whiteboard' || !item.whiteboard) continue
+      const given = item.whiteboard.objects
+      // remapWhiteboardIds keeps the order, so old and new ids pair by position.
+      const objects = remapWhiteboardIds(given, uuidv4)
+      const newIds = new Map(given.map((object, at) => [object.id, objects[at].id]))
+      const created = whiteboards.create(
+        projectId,
+        { title: item.title, objects },
+        {
+          summary: item.summary,
+          tags: item.tags,
+          ...(item.aiAccess ? { aiAccess: item.aiAccess } : {})
+        }
+      )
+      libraryIds[index] = created.item.id
+      boards.push({ id: created.item.id, objects })
+      for (const picture of item.whiteboard.pictures) {
+        const objectId = newIds.get(picture.objectId)
+        if (!objectId) continue
+        pendingPictures.push({
+          whiteboardId: created.item.id,
+          objectId,
+          libraryIndex: picture.libraryIndex
+        })
+      }
+    }
+
+    // Links in texts and on whiteboard objects to the file's own items now point at the new
+    // ones (N4.4a).
     if (pkg.linkIds) {
       const { linkIds } = pkg
       const pairs = (old: string[], made: (string | null | undefined)[]) =>
         new Map(
           old.flatMap((id, index) => (id && made[index] ? [[id, made[index]!] as const] : []))
         )
-      planning.rewriteItemLinks(projectId, {
+      const maps: ItemLinkIdMaps = {
         fromProjectId: linkIds.projectId,
         toProjectId: projectId,
         ids: {
@@ -771,7 +836,21 @@ export class ProjectPackageService {
           decision: pairs(linkIds.decisions, decisionIds),
           library: pairs(linkIds.library, libraryIds)
         }
-      })
+      }
+      planning.rewriteItemLinks(projectId, maps)
+      for (const board of boards) {
+        const changed = board.objects.flatMap((object): WhiteboardObjectInput[] => {
+          if (object.link === null) return []
+          const link = rewriteItemLinkUrl(object.link, BRAND.urlScheme, maps)
+          return link === object.link ? [] : [{ ...object, link }]
+        })
+        for (let at = 0; at < changed.length; at += WHITEBOARD_LIMITS.upserts) {
+          whiteboards.save(projectId, board.id, {
+            upserts: changed.slice(at, at + WHITEBOARD_LIMITS.upserts),
+            deletes: []
+          })
+        }
+      }
     }
     // The Overview's shortcuts (N5.2a), pointed at the new items. Documents and
     // images are added later by the file importer, so their shortcuts stay behind.
@@ -1563,23 +1642,51 @@ export class ProjectPackageService {
         }))
       : []
 
-    // A template carries text items only; a full export also lists its files,
+    // A template carries text items and whiteboards; a full export also lists its files,
     // which `exportProjectFile` packs into `library/` beside the package.
     const files: ExportedLibraryFile[] = []
     const usedNames = new Set<string>()
     const libraryItemIds: string[] = []
+    const boardObjects = new WhiteboardRepository(db)
+    // Each whiteboard's image objects and the pictures they show, by the board's place in the file.
+    const boardPictures = new Map<number, { objectId: string; imageItemId: string }[]>()
     const library: PackageLibraryItem[] = include.library
       ? new LibraryRepository(db)
           .listItems(projectId, { includeArchived: false }, null)
           .filter(
-            // Whiteboards are not in project files yet (whiteboards plan, prompt 18a).
             (item): item is typeof item & { kind: PackageLibraryItem['kind'] } =>
-              item.kind !== 'whiteboard' &&
-              (PACKAGE_TEXT_KINDS.includes(item.kind) ||
-                (!template && item.file !== null && this.deps.libraryFilePath !== undefined))
+              PACKAGE_TEXT_KINDS.includes(item.kind) ||
+              item.kind === 'whiteboard' ||
+              (!template && item.file !== null && this.deps.libraryFilePath !== undefined)
           )
           .sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.title.localeCompare(b.title))
           .flatMap((item): PackageLibraryItem[] => {
+            if (item.kind === 'whiteboard') {
+              // In the file an image object names its picture only through `pictures` (D21).
+              const shown: { objectId: string; imageItemId: string }[] = []
+              const objects = boardObjects.listObjects(item.id).map((stored) => {
+                const object = cleanWhiteboardObject(stored)
+                if (object.kind !== 'image') return object
+                if (object.data.imageItemId !== null)
+                  shown.push({ objectId: object.id, imageItemId: object.data.imageItemId })
+                return { ...object, data: { ...object.data, imageItemId: null } }
+              })
+              boardPictures.set(libraryItemIds.length, shown)
+              libraryItemIds.push(item.id)
+              return [
+                {
+                  kind: item.kind,
+                  title: item.title,
+                  summary: item.summary,
+                  body: '',
+                  url: null,
+                  aiAccess: item.aiAccess,
+                  tags: item.tags,
+                  file: null,
+                  whiteboard: { objects, pictures: [] }
+                }
+              ]
+            }
             let file: string | null = null
             if (!PACKAGE_TEXT_KINDS.includes(item.kind)) {
               let sourcePath: string
@@ -1606,6 +1713,22 @@ export class ProjectPackageService {
             ]
           })
       : []
+    // A picture travels when its image is in this file; a template carries none (D21).
+    const placeInLibrary = new Map(libraryItemIds.map((id, index) => [id, index]))
+    for (const [index, shown] of boardPictures) {
+      const board = library[index].whiteboard as PackageWhiteboard
+      library[index].whiteboard = template
+        ? templateWhiteboard(board)
+        : {
+            objects: board.objects,
+            pictures: shown.flatMap(({ objectId, imageItemId }) => {
+              const libraryIndex = placeInLibrary.get(imageItemId)
+              return libraryIndex !== undefined && library[libraryIndex].kind === 'image'
+                ? [{ objectId, libraryIndex }]
+                : []
+            })
+          }
+    }
 
     // The Board's column names and hidden columns (R2.4), when not the standard ones.
     const columns = planning.columns.get(projectId)
@@ -1617,7 +1740,8 @@ export class ProjectPackageService {
       ...tasks.map((task) => task.description),
       ...comments.map((comment) => comment.body),
       ...decisions.flatMap((d) => [d.context, d.decision, d.alternatives, d.consequences]),
-      ...library.flatMap((item) => [item.summary, item.body])
+      ...library.flatMap((item) => [item.summary, item.body]),
+      ...library.flatMap((item) => item.whiteboard?.objects.flatMap((o) => o.link ?? []) ?? [])
     ].some((text) => schemes.some((scheme) => text.includes(scheme)))
     const milestoneIdList = keptMilestones.map((milestone) => milestone.id)
     const linkIds: PackageLinkIds | null = linked
@@ -1811,8 +1935,8 @@ export class ProjectPackageService {
 
   /**
    * "Import template…" (P6.1): a package file, checked in full, kept as a
-   * saved template. Like any template it carries text only: no comments and
-   * no Library files.
+   * saved template. Like any template it carries text and whiteboards only: no
+   * comments, no Library files and no pictures on its whiteboards (D21).
    */
   importTemplate(json: unknown): ProjectTemplateSummary {
     const checked = validateProjectPackage(json)
@@ -1820,7 +1944,10 @@ export class ProjectPackageService {
     const pkg: ProjectPackage = {
       ...checked.value,
       comments: [],
-      library: checked.value.library.filter((item) => PACKAGE_TEXT_KINDS.includes(item.kind)),
+      library: checked.value.library.flatMap((item): PackageLibraryItem[] => {
+        if (item.whiteboard) return [{ ...item, whiteboard: templateWhiteboard(item.whiteboard) }]
+        return PACKAGE_TEXT_KINDS.includes(item.kind) ? [item] : []
+      }),
       template: checked.value.template ?? { description: 'Imported from a file.', icon: 'file' }
     }
     const id = uuidv4()

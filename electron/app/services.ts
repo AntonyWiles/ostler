@@ -2421,6 +2421,9 @@ export async function createAppServices(dir: string): Promise<AppServices> {
     updateLibraryItem: (projectId, itemId, updates) => {
       libraryService.updateItem(projectId, itemId, updates)
     },
+    setWhiteboardPictures: (projectId, whiteboardId, pictures) => {
+      libraryService.whiteboards.setPictures(projectId, whiteboardId, pictures)
+    },
     locale: () => app.getLocale(),
     unpackDir: join(dataDir, 'temp', 'imports')
   })

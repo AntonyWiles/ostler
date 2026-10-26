@@ -98,6 +98,12 @@ import { isEntityId } from './deep-link'
 import { MAX_TASK_TEMPLATES, type TaskTemplateBody } from './ostler-api/task-template-types'
 import { parseTaskTemplateBody, parseTaskTemplateName } from './task-templates'
 import { parseTaskPrefix } from './task-key'
+import {
+  WHITEBOARD_LIMITS,
+  cleanWhiteboardObject,
+  type WhiteboardObjectInput
+} from './whiteboard/model'
+import { detachMissing } from './whiteboard/connectors'
 
 /**
  * The project package: one
@@ -447,9 +453,13 @@ export interface PackageComment {
   body: string
 }
 
-export type PackageLibraryKind = 'brief' | 'guide' | 'note' | 'link' | 'document' | 'image'
+export type PackageLibraryKind =
+  'brief' | 'guide' | 'note' | 'link' | 'document' | 'image' | 'whiteboard'
 
-/** The kinds that are text in the package itself; documents and images are files beside it. */
+/**
+ * The kinds that are text in the package itself; documents and images are files beside it, and a
+ * whiteboard carries its objects (`PackageLibraryItem.whiteboard`).
+ */
 export const PACKAGE_TEXT_KINDS: readonly PackageLibraryKind[] = ['brief', 'guide', 'note', 'link']
 
 export interface PackageLibraryItem {
@@ -465,6 +475,26 @@ export interface PackageLibraryItem {
    * `library/<name>` (P6.1's full export). Null for text kinds.
    */
   file: string | null
+  /**
+   * A whiteboard's objects (D21); left out for every other kind, so a file without whiteboards
+   * still opens in builds from before them. A whiteboard's `body` is always ''.
+   */
+  whiteboard?: PackageWhiteboard
+}
+
+/**
+ * A whiteboard in a project file (D21). Every image object has `imageItemId: null`: `pictures`
+ * says which image entry of the same file's `library` each one shows. A template has none.
+ */
+export interface PackageWhiteboard {
+  objects: WhiteboardObjectInput[]
+  pictures: PackageWhiteboardPicture[]
+}
+
+export interface PackageWhiteboardPicture {
+  objectId: string
+  /** The index in the file's `library` of the image this object shows. */
+  libraryIndex: number
 }
 
 /** A file path inside an export's `library/` folder: one plain name, no folders. */
@@ -735,7 +765,15 @@ const TASK_STATUSES: PlanningWorkItemStatus[] = [
   'done'
 ]
 const PRIORITIES: PlanningPriority[] = ['low', 'medium', 'high', 'critical']
-const LIBRARY_KINDS: PackageLibraryKind[] = ['brief', 'guide', 'note', 'link', 'document', 'image']
+const LIBRARY_KINDS: PackageLibraryKind[] = [
+  'brief',
+  'guide',
+  'note',
+  'link',
+  'document',
+  'image',
+  'whiteboard'
+]
 const AI_ACCESS: LibraryAiAccess[] = ['always', 'when-selected', 'human-only']
 const ESTIMATE_UNITS: EstimateUnit[] = ['points', 'hours']
 const HEX = /^#[0-9a-f]{6}$/i
@@ -1594,28 +1632,121 @@ function githubUrl(url: string, path: string): ReturnType<typeof parseGithubRefe
 
 function parseLibraryItem(value: unknown, path: string): PackageLibraryItem {
   const input = record(value, path)
-  fields(input, path, ['kind', 'title'], ['summary', 'body', 'url', 'aiAccess', 'tags', 'file'])
+  fields(
+    input,
+    path,
+    ['kind', 'title'],
+    ['summary', 'body', 'url', 'aiAccess', 'tags', 'file', 'whiteboard']
+  )
   const kind = oneOf(input.kind, LIBRARY_KINDS, `${path}.kind`, 'note')
   const url = text(input.url, `${path}.url`, 2000)
   if (kind === 'link' && !url) fail(t('data:projectPackage.urlMissingLinkNeeds', { path }))
-  const isFile = !PACKAGE_TEXT_KINDS.includes(kind)
+  const isFile = kind === 'document' || kind === 'image'
   const file = text(input.file, `${path}.file`, 300)
   if (isFile && !file) fail(t('data:projectPackage.fileMissingNeedsOne', { path, kind }))
   if (!isFile && file) fail(t('data:projectPackage.fileOnlyDocumentsImages', { path }))
   if (isFile && !LIBRARY_FILE.test(file))
     fail(t('data:projectPackage.fileMustFileName', { path, describe: describe(file) }))
+  const hasBoard = input.whiteboard !== undefined && input.whiteboard !== null
+  if (kind === 'whiteboard' && !hasBoard) fail(t('data:projectPackage.whiteboardMissing', { path }))
+  if (kind !== 'whiteboard' && hasBoard)
+    fail(t('data:projectPackage.whiteboardOnlyWhiteboards', { path }))
+  const body = text(input.body, `${path}.body`, 200_000)
   return {
     kind,
     title: text(input.title, `${path}.title`, 200, true),
     summary: text(input.summary, `${path}.summary`, 2000),
-    body: text(input.body, `${path}.body`, 200_000),
+    // A whiteboard's body is its outline, written from its objects (D6): never read from a file.
+    body: kind === 'whiteboard' ? '' : body,
     url: kind === 'link' ? url : null,
     aiAccess:
       input.aiAccess === undefined || input.aiAccess === null
         ? null
         : oneOf(input.aiAccess, AI_ACCESS, `${path}.aiAccess`, 'always'),
     tags: textList(input.tags, `${path}.tags`, 20, 40),
-    file: isFile ? file : null
+    file: isFile ? file : null,
+    ...(kind === 'whiteboard'
+      ? { whiteboard: parseWhiteboard(input.whiteboard, `${path}.whiteboard`) }
+      : {})
+  }
+}
+
+/**
+ * A whiteboard's objects and pictures (D21). Each object passes the one object rule,
+ * `cleanWhiteboardObject`; an image object's `imageItemId` is read as null, since a file names its
+ * pictures only in `pictures`. Whether each `libraryIndex` is an image is checked once the whole
+ * `library` is read.
+ */
+function parseWhiteboard(value: unknown, path: string): PackageWhiteboard {
+  const input = record(value, path)
+  fields(input, path, ['objects'], ['pictures'])
+  const ids = new Set<string>()
+  const images = new Set<string>()
+  const objects = list(input.objects, `${path}.objects`, WHITEBOARD_LIMITS.objects).map(
+    (item, i): WhiteboardObjectInput => {
+      let object: WhiteboardObjectInput
+      try {
+        object = cleanWhiteboardObject(item)
+      } catch (error) {
+        return fail(
+          t('data:projectPackage.whiteboardObjectInvalid', {
+            path: `${path}.objects[${i}]`,
+            message: error instanceof Error ? error.message : String(error)
+          })
+        )
+      }
+      if (ids.has(object.id))
+        fail(t('data:projectPackage.whiteboardObjectTwice', { path, id: object.id }))
+      ids.add(object.id)
+      if (object.kind !== 'image') return object
+      images.add(object.id)
+      return { ...object, data: { ...object.data, imageItemId: null } }
+    }
+  )
+  const shown = new Set<string>()
+  const pictures = list(input.pictures, `${path}.pictures`, WHITEBOARD_LIMITS.objects).map(
+    (item, i): PackageWhiteboardPicture => {
+      const at = `${path}.pictures[${i}]`
+      const picture = record(item, at)
+      fields(picture, at, ['objectId', 'libraryIndex'], [])
+      const objectId = picture.objectId
+      if (typeof objectId !== 'string' || !images.has(objectId))
+        fail(
+          t('data:projectPackage.whiteboardPictureNotImage', {
+            path: at,
+            describe: describe(objectId)
+          })
+        )
+      if (shown.has(objectId))
+        fail(t('data:projectPackage.whiteboardPictureTwice', { path, id: objectId }))
+      shown.add(objectId)
+      const libraryIndex = picture.libraryIndex
+      if (typeof libraryIndex !== 'number' || !Number.isInteger(libraryIndex) || libraryIndex < 0)
+        fail(
+          t('data:projectPackage.whiteboardPictureIndexInvalid', {
+            path: at,
+            describe: describe(libraryIndex)
+          })
+        )
+      return { objectId, libraryIndex }
+    }
+  )
+  return { objects, pictures }
+}
+
+/**
+ * A whiteboard as a template carries it (D21): templates carry no files, so its pictures go, and
+ * connectors stuck to them come loose where they were drawn.
+ */
+export function templateWhiteboard(board: PackageWhiteboard): PackageWhiteboard {
+  const pictures = new Set(
+    board.objects.filter((object) => object.kind === 'image').map((object) => object.id)
+  )
+  const kept = board.objects.filter((object) => !pictures.has(object.id))
+  const freed = new Map(detachMissing(kept, pictures).map((object) => [object.id, object]))
+  return {
+    objects: kept.map((object) => freed.get(object.id) ?? object),
+    pictures: []
   }
 }
 
@@ -1923,6 +2054,17 @@ function parsePackage(json: unknown): ProjectPackage {
   const library = list(root.library, 'library', 500).map((item, i) =>
     parseLibraryItem(item, `library[${i}]`)
   )
+  library.forEach((item, i) => {
+    item.whiteboard?.pictures.forEach((picture, p) => {
+      if (library[picture.libraryIndex]?.kind !== 'image')
+        fail(
+          t('data:projectPackage.whiteboardPictureNotImageItem', {
+            path: `library[${i}].whiteboard.pictures[${p}]`,
+            index: picture.libraryIndex
+          })
+        )
+    })
+  })
   const columns =
     root.columns === undefined || root.columns === null ? null : parseColumns(root.columns)
   const taskTemplates = list(root.taskTemplates, 'taskTemplates', MAX_TASK_TEMPLATES).map(

@@ -92,6 +92,12 @@ export interface ImportServiceDependencies {
   /** Adds a file to a project's Library (as the Library's own import does); its item id. */
   addLibraryFile?(projectId: string, filePath: string): Promise<string>
   updateLibraryItem?(projectId: string, itemId: string, updates: UpdateLibraryItemInput): void
+  /** Shows the given pictures in an imported whiteboard's image objects (D21). */
+  setWhiteboardPictures?(
+    projectId: string,
+    whiteboardId: string,
+    pictures: { objectId: string; imageItemId: string }[]
+  ): void
   /** For the date format's default (month first in the US). */
   locale(): string
   /** Reads a repository's issues (R4.4); only when the person imports from GitHub. */
@@ -622,12 +628,15 @@ export class ImportService {
     const warnings = files.missing.map((title) =>
       t('errors:importService.fileWasNotBeside', { title })
     )
+    // The new item of each file added, by its place in the package.
+    const added = new Map<number, string>()
     for (const { index, filePath } of files.found) {
       const item = pkg.library[index]
       try {
         if (!this.deps.addLibraryFile)
           throw new Error(t('errors:importService.libraryNotAvailable'))
         const itemId = await this.deps.addLibraryFile(projectId, filePath)
+        added.set(index, itemId)
         this.deps.updateLibraryItem?.(projectId, itemId, {
           title: item.title,
           summary: item.summary,
@@ -636,6 +645,22 @@ export class ImportService {
         })
       } catch (error) {
         warnings.push(`${item.title}: ${error instanceof Error ? error.message : String(error)}`)
+      }
+    }
+    // Whiteboards show the pictures that arrived (D21); the others stay missing on the board.
+    const byBoard = new Map<string, { objectId: string; imageItemId: string }[]>()
+    for (const picture of created.pendingPictures ?? []) {
+      const imageItemId = added.get(picture.libraryIndex)
+      if (!imageItemId) continue
+      const shown = byBoard.get(picture.whiteboardId) ?? []
+      shown.push({ objectId: picture.objectId, imageItemId })
+      byBoard.set(picture.whiteboardId, shown)
+    }
+    for (const [whiteboardId, pictures] of byBoard) {
+      try {
+        this.deps.setWhiteboardPictures?.(projectId, whiteboardId, pictures)
+      } catch (error) {
+        warnings.push(error instanceof Error ? error.message : String(error))
       }
     }
     return this.result(batchId, created.project.name, 0, warnings)

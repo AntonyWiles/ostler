@@ -1,6 +1,6 @@
 import type Database from 'better-sqlite3'
 import { v4 as uuidv4 } from 'uuid'
-import { DEFAULT_AI_ACCESS, type LibraryItem } from '@shared/ostler-api'
+import { DEFAULT_AI_ACCESS, type LibraryAiAccess, type LibraryItem } from '@shared/ostler-api'
 import { t } from '@shared/i18n'
 import { Refusal, isReadOnlyError } from '@shared/refusal'
 import {
@@ -20,6 +20,19 @@ import { cleanTitle } from './library-title'
 import { validateProjectId } from './storage-paths'
 
 const STORAGE_LABEL = 'Library storage'
+
+/** What a project file sets on a whiteboard it brings (D21), beside its title and objects. */
+export interface WhiteboardItemFields {
+  summary?: string
+  aiAccess?: LibraryAiAccess
+  tags?: string[]
+}
+
+/** One image object of a whiteboard and the Library image it now shows. */
+export interface WhiteboardPicture {
+  objectId: string
+  imageItemId: string
+}
 
 /**
  * Whiteboards (plan `docs/plans/whiteboards/`): a whiteboard is a Library item of kind
@@ -42,8 +55,15 @@ export class WhiteboardService {
     this.objects = new WhiteboardRepository(db)
   }
 
-  /** A new whiteboard with its first revision, index entry and objects. */
-  create(projectId: string, input: CreateWhiteboardInput): WhiteboardDocument {
+  /**
+   * A new whiteboard with its first revision, index entry and objects. `fields` are set by a
+   * project file's import (D21); the editor leaves them out.
+   */
+  create(
+    projectId: string,
+    input: CreateWhiteboardInput,
+    fields: WhiteboardItemFields = {}
+  ): WhiteboardDocument {
     validateProjectId(projectId, STORAGE_LABEL)
     if (!input || typeof input !== 'object') throw new Error('A new whiteboard needs a title')
     const title = cleanTitle(input.title)
@@ -69,13 +89,13 @@ export class WhiteboardService {
       projectId,
       kind: 'whiteboard',
       title,
-      summary: '',
+      summary: fields.summary ?? '',
       body: this.outline(projectId, objects),
       url: null,
       file: null,
-      aiAccess: DEFAULT_AI_ACCESS.whiteboard,
+      aiAccess: fields.aiAccess ?? DEFAULT_AI_ACCESS.whiteboard,
       isPrimaryBrief: false,
-      tags: [],
+      tags: fields.tags ?? [],
       revision: 1,
       createdAt: now,
       updatedAt: now,
@@ -152,6 +172,32 @@ export class WhiteboardService {
     })()
     if (next.revision !== item.revision) this.onContentChanged(projectId, item.id)
     return { item: next, savedAt: now }
+  }
+
+  /**
+   * Shows a picture in each given image object (D21: a project file's pictures, linked once the
+   * importer has added their files), through the normal save. Ids that are not image objects of
+   * this whiteboard are skipped.
+   */
+  setPictures(
+    projectId: string,
+    whiteboardId: string,
+    pictures: readonly WhiteboardPicture[]
+  ): void {
+    const shown = new Map(pictures.map((picture) => [picture.objectId, picture.imageItemId]))
+    const upserts = this.listObjects(projectId, whiteboardId).flatMap(
+      (object): WhiteboardObjectInput[] => {
+        const imageItemId = shown.get(object.id)
+        if (object.kind !== 'image' || imageItemId === undefined) return []
+        return [{ ...object, data: { ...object.data, imageItemId } }]
+      }
+    )
+    for (let at = 0; at < upserts.length; at += WHITEBOARD_LIMITS.upserts) {
+      this.save(projectId, whiteboardId, {
+        upserts: upserts.slice(at, at + WHITEBOARD_LIMITS.upserts),
+        deletes: []
+      })
+    }
   }
 
   /** The whiteboard's objects, back to front. */
