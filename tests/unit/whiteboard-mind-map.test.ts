@@ -18,11 +18,13 @@ import {
   mindMapRoot,
   mindMapSubtree,
   moveMindMap,
+  moveMindMapBranch,
   newMindMapRoot,
   recolourMindMap,
   relayoutMindMaps,
   removeMindMapBranch,
-  textSizeForDepth
+  textSizeForDepth,
+  unfreeMindMapNode
 } from '../../src/shared/whiteboard/mind-map'
 
 /** Mind-map rules (docs/plans/whiteboards/, prompt 02c, D18): trees, layout, builders and moves. */
@@ -325,5 +327,60 @@ describe('sizing to words, colour and places (prompt 14)', () => {
     expect(places.has('note')).toBe(false)
     const cycle = [node('x', 'y'), node('y', 'x')]
     expect(mindMapPlaces(cycle).size).toBe(0)
+  })
+})
+
+describe('ideas dragged by hand', () => {
+  function laid(objects: MindmapObject[]): MindmapObject[] {
+    const changed = new Map(layoutMindMap(objects, 'root').map((o) => [o.id, o]))
+    return objects.map((o) => changed.get(o.id) ?? o)
+  }
+  const start = () =>
+    laid([
+      node('root', null, 0, MIND_MAP_ROOT_SIZE),
+      node('a', 'root', 0),
+      node('b', 'root', 1),
+      node('b1', 'b', 0)
+    ])
+  const byId = (objects: readonly MindmapObject[]) => new Map(objects.map((o) => [o.id, o]))
+  const movedB = () => {
+    const objects = start()
+    const moved = byId(moveMindMapBranch(objects, 'b', 30, 200))
+    return { objects, moved, after: objects.map((o) => moved.get(o.id) ?? o) }
+  }
+
+  it('moves the branch and marks only its idea as placed by hand', () => {
+    const { objects, moved } = movedB()
+    const before = byId(objects)
+    expect([...moved.keys()].sort()).toEqual(['b', 'b1'])
+    expect(moved.get('b')).toMatchObject({ x: before.get('b')!.x + 30, data: { free: true } })
+    expect(moved.get('b1')!.y).toBe(before.get('b1')!.y + 200)
+    expect(moved.get('b1')!.data.free).toBeUndefined()
+  })
+
+  it('never marks a central idea', () => {
+    const root = moveMindMapBranch(start(), 'root', 10, 10).find((o) => o.id === 'root')!
+    expect(root.data.free).toBeUndefined()
+  })
+
+  it('keeps a free idea where it was put, lays its ideas out from there, and gives its room back', () => {
+    const { moved, after } = movedB()
+    const laidOut = byId(laid(after))
+    expect(laidOut.get('b')).toMatchObject({ x: moved.get('b')!.x, y: moved.get('b')!.y })
+    expect(laidOut.get('b1')!.x).toBe(
+      laidOut.get('b')!.x + MIND_MAP_NODE_SIZE.width + MIND_MAP_H_GAP
+    )
+    // a is alone in the stack now: centred on the central idea.
+    const root = laidOut.get('root')!
+    const a = laidOut.get('a')!
+    expect(a.y + a.height / 2).toBe(root.y + root.height / 2)
+  })
+
+  it('goes back into the layout once unfreed', () => {
+    const { objects, after } = movedB()
+    const freed = after.map((o) => (o.id === 'b' ? unfreeMindMapNode(o) : o))
+    expect('free' in freed.find((o) => o.id === 'b')!.data).toBe(false)
+    const b = objects.find((o) => o.id === 'b')!
+    expect(byId(laid(freed)).get('b')).toMatchObject({ x: b.x, y: b.y })
   })
 })

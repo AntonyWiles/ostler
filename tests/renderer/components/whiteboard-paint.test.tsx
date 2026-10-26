@@ -41,6 +41,13 @@ const outline = object({
 const words = object({ id: 't', kind: 'text', text: 'Title', colour: 'purple' })
 const frame = object({ id: 'f', kind: 'frame', text: 'Area', colour: 'teal' })
 const idea = object({ id: 'm', kind: 'mindmap', text: 'Idea', colour: 'orange' })
+const branch = object({
+  id: 'b',
+  kind: 'mindmap',
+  text: 'Branch',
+  colour: 'orange',
+  data: { parentId: 'm' }
+})
 
 describe('textPaint', () => {
   it('gives every kind with words its fill and text colour', () => {
@@ -50,7 +57,9 @@ describe('textPaint', () => {
     expect(textPaint(outline)).toEqual({ fill: null, text: 'ink' })
     expect(textPaint(words)).toEqual({ fill: null, text: 'purple' })
     expect(textPaint(frame)).toEqual({ fill: null, text: 'teal' })
-    expect(textPaint(idea)).toEqual({ fill: 'orange-light', text: 'ink' })
+    // A central idea is solid in its colour; the ideas off it are light.
+    expect(textPaint(idea)).toEqual({ fill: 'orange', text: 'on-orange' })
+    expect(textPaint(branch)).toEqual({ fill: 'orange-light', text: 'ink' })
   })
 
   it('names the scene classes for each paint', () => {

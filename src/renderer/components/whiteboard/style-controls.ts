@@ -12,9 +12,22 @@ import {
 } from '@shared/whiteboard/model'
 import { autoTextHeight, type MeasureText } from '@shared/whiteboard/text-layout'
 import {
+  ALargeSmall,
+  AlignCenter,
+  AlignLeft,
+  AlignRight,
+  ArrowLeft,
+  ArrowLeftRight,
+  ArrowRight,
   Circle,
+  CornerDownRight,
   Diamond,
+  Minus,
+  PaintBucket,
   RectangleHorizontal,
+  Slash,
+  Square,
+  SquareDashed,
   Squircle,
   Triangle,
   type LucideIcon
@@ -49,6 +62,11 @@ export interface StyleControl {
   optionLabelKey(option: string): string
   /** An icon shown beside each option's name (the shape picker). */
   optionIcon?(option: string): LucideIcon
+  /**
+   * The control's own icon, for one whose options have none: the property
+   * bar shows it with the chosen option's name (Text size: Medium).
+   */
+  icon?: LucideIcon
   applies(object: WhiteboardObjectInput): boolean
   read(object: WhiteboardObjectInput): string
   /** A copy with the value set; `measure` re-wraps text whose height follows its words. */
@@ -85,6 +103,28 @@ function headsOf(object: WhiteboardObjectInput): ArrowHeadChoice {
   return start && end ? 'both' : start ? 'start' : end ? 'end' : 'none'
 }
 
+const ALIGN_ICONS: Record<string, LucideIcon> = {
+  start: AlignLeft,
+  middle: AlignCenter,
+  end: AlignRight
+}
+const FILL_ICONS: Record<string, LucideIcon> = {
+  none: SquareDashed,
+  light: Square,
+  solid: PaintBucket
+}
+const HEAD_ICONS: Record<string, LucideIcon> = {
+  none: Minus,
+  end: ArrowRight,
+  start: ArrowLeft,
+  both: ArrowLeftRight
+}
+
+/**
+ * Every style control, in the order the property bar shows them. The bar
+ * always shows all of them in this order, so none moves when the selection
+ * changes; one that does not apply is disabled.
+ */
 export const STYLE_CONTROLS: readonly StyleControl[] = [
   {
     id: 'colour',
@@ -103,6 +143,7 @@ export const STYLE_CONTROLS: readonly StyleControl[] = [
     labelKey: 'library:whiteboard.style.textSize',
     options: WHITEBOARD_TEXT_SIZES,
     optionLabelKey: (option) => `library:whiteboard.textSizes.${option}`,
+    icon: ALargeSmall,
     applies: (object) => typeof dataField(object, 'textSize') === 'string',
     read: (object) => String(dataField(object, 'textSize')),
     write: (object, value, measure) =>
@@ -117,6 +158,7 @@ export const STYLE_CONTROLS: readonly StyleControl[] = [
     labelKey: 'library:whiteboard.style.align',
     options: TEXT_ALIGNS,
     optionLabelKey: (option) => `library:whiteboard.aligns.${option}`,
+    optionIcon: (option) => ALIGN_ICONS[option] ?? AlignLeft,
     applies: (object) => object.kind === 'text',
     read: (object) => String(dataField(object, 'align')),
     write: (object, value) =>
@@ -140,6 +182,7 @@ export const STYLE_CONTROLS: readonly StyleControl[] = [
     labelKey: 'library:whiteboard.style.fill',
     options: SHAPE_FILLS,
     optionLabelKey: (option) => `library:whiteboard.fills.${option}`,
+    optionIcon: (option) => FILL_ICONS[option] ?? Square,
     applies: (object) => object.kind === 'shape',
     read: (object) => String(dataField(object, 'fill')),
     write: (object, value) =>
@@ -151,6 +194,7 @@ export const STYLE_CONTROLS: readonly StyleControl[] = [
     labelKey: 'library:whiteboard.style.route',
     options: CONNECTOR_ROUTES,
     optionLabelKey: (option) => `library:whiteboard.routes.${option}`,
+    optionIcon: (option) => (option === 'elbow' ? CornerDownRight : Slash),
     applies: (object) => object.kind === 'connector',
     read: (object) => String(dataField(object, 'route')),
     write: (object, value) =>
@@ -162,6 +206,7 @@ export const STYLE_CONTROLS: readonly StyleControl[] = [
     labelKey: 'library:whiteboard.style.heads',
     options: ARROW_HEAD_CHOICES,
     optionLabelKey: (option) => `library:whiteboard.heads.${option}`,
+    optionIcon: (option) => HEAD_ICONS[option] ?? Minus,
     applies: (object) => object.kind === 'connector',
     read: headsOf,
     write: (object, value) =>
@@ -180,6 +225,7 @@ export const STYLE_CONTROLS: readonly StyleControl[] = [
     labelKey: 'library:whiteboard.style.dashed',
     options: ['false', 'true'],
     optionLabelKey: (option) => `library:whiteboard.toggle.${option === 'true' ? 'on' : 'off'}`,
+    icon: SquareDashed,
     applies: (object) => object.kind === 'connector',
     read: (object) => String(dataField(object, 'dashed')),
     write: (object, value) =>
@@ -191,6 +237,7 @@ export const STYLE_CONTROLS: readonly StyleControl[] = [
     labelKey: 'library:whiteboard.style.stroke',
     options: WHITEBOARD_STROKES,
     optionLabelKey: (option) => `library:whiteboard.strokes.${option}`,
+    icon: Minus,
     applies: (object) => typeof dataField(object, 'stroke') === 'string',
     read: (object) => String(dataField(object, 'stroke')),
     write: (object, value) =>
@@ -210,6 +257,19 @@ export function controlsFor(
   return STYLE_CONTROLS.filter(
     (control) =>
       (!only || only.includes(control.id)) && objects.every((object) => control.applies(object))
+  )
+}
+
+/** True when `control` applies to every one of `objects` (false for none). */
+export function controlApplies(
+  control: StyleControl,
+  objects: readonly WhiteboardObjectInput[],
+  only?: readonly string[]
+): boolean {
+  return (
+    objects.length > 0 &&
+    (!only || only.includes(control.id)) &&
+    objects.every((object) => control.applies(object))
   )
 }
 

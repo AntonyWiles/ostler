@@ -226,11 +226,6 @@
   stroke: var(--color-accent);
 }
 
-/* The style bar's Dashed button and Connect to… (prompt 10). */
-.wb-style-bar__toggle[aria-pressed='true'] {
-  background: var(--color-accent-subtle);
-}
-
 /* The Connect to dialog's list of objects: scrolls when the board is busy. */
 /* Shown while files are dragged over the board (prompt 11). */
 .wb-editor__drop-hint {
@@ -308,42 +303,61 @@
 }
 
 /*
- * The style bar (StyleBar.tsx, prompt 06): along the top of the board while
- * something is selected, or along the bottom when the selection is at the top.
- * It is as wide as its controls, never wider than the board, and wraps onto
- * another row rather than hide one.
+ * The property bar (PropertyBar.tsx): the style controls fixed in the top bar.
+ * Every control is always there at a set width, so nothing moves or resizes
+ * as the selection changes; one that does not apply is disabled.
  */
-.wb-style-bar {
-  position: absolute;
-  top: var(--space-200);
-  left: 50%;
-  z-index: var(--z-sticky);
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-200) var(--space-300);
-  box-sizing: border-box;
-  width: max-content;
-  max-width: calc(100% - 2 * var(--space-200));
-  padding: var(--space-100) var(--space-200);
-  border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-control);
-  background: var(--color-surface-raised);
-  box-shadow: var(--shadow-md);
-  transform: translateX(-50%);
-}
-
-.wb-style-bar--bottom {
-  top: auto;
-  bottom: var(--space-200);
-}
-
-.wb-style-bar__swatches {
+.wb-props {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-100);
+  min-width: 0;
+}
+
+.wb-props__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-100);
+}
+
+.wb-prop {
+  justify-content: flex-start;
+  gap: var(--space-050);
+  padding: 0 var(--space-100);
+}
+
+/* The two controls that show their value in words keep one width, whatever it is;
+   a longer word is cut short, and the tooltip has it whole. */
+.wb-prop--textSize,
+.wb-prop--stroke {
+  width: calc(var(--space-1200) * 2 + var(--space-200));
+}
+
+.wb-prop__value {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-align: start;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wb-prop__toggle[aria-pressed='true'] {
+  background: var(--color-accent-subtle);
+}
+
+/* The colour button's popover: the ten swatches in two rows. */
+.wb-colour-popover__swatches {
+  display: grid;
+  grid-template-columns: repeat(5, var(--space-600));
+  gap: var(--space-200);
+  padding: var(--space-200);
+}
+
+.wb-colour-popover__swatches .wb-swatch {
+  width: var(--space-600);
+  height: var(--space-600);
 }
 
 .wb-swatch {
@@ -355,6 +369,17 @@
   cursor: pointer;
   /* The swatch is the colour it draws, in high contrast too. */
   forced-color-adjust: none;
+}
+
+.wb-swatch--chip {
+  display: inline-block;
+  width: var(--space-400);
+  height: var(--space-400);
+}
+
+/* No colour shared: a split swatch. */
+.wb-swatch--mixed {
+  background: linear-gradient(135deg, var(--whiteboard-red) 50%, var(--whiteboard-blue) 50%);
 }
 
 .wb-swatch[aria-pressed='true'] {
@@ -369,6 +394,11 @@
 
 .wb-swatch--black {
   background: var(--whiteboard-black);
+}
+
+/* What a note, an idea or a lightly filled shape will look like: its light fill, ringed in its colour. */
+.wb-swatch--light {
+  border-width: calc(var(--border-width) * 2);
 }
 
 .wb-swatch--grey {
@@ -437,4 +467,129 @@
     fill: none;
     stroke: Highlight;
   }
+}
+
+.wb-swatch--light.wb-swatch--black {
+  border-color: var(--whiteboard-black);
+  background: var(--whiteboard-black-light);
+}
+
+.wb-swatch--light.wb-swatch--grey {
+  border-color: var(--whiteboard-grey);
+  background: var(--whiteboard-grey-light);
+}
+
+.wb-swatch--light.wb-swatch--red {
+  border-color: var(--whiteboard-red);
+  background: var(--whiteboard-red-light);
+}
+
+.wb-swatch--light.wb-swatch--orange {
+  border-color: var(--whiteboard-orange);
+  background: var(--whiteboard-orange-light);
+}
+
+.wb-swatch--light.wb-swatch--yellow {
+  border-color: var(--whiteboard-yellow);
+  background: var(--whiteboard-yellow-light);
+}
+
+.wb-swatch--light.wb-swatch--green {
+  border-color: var(--whiteboard-green);
+  background: var(--whiteboard-green-light);
+}
+
+.wb-swatch--light.wb-swatch--teal {
+  border-color: var(--whiteboard-teal);
+  background: var(--whiteboard-teal-light);
+}
+
+.wb-swatch--light.wb-swatch--blue {
+  border-color: var(--whiteboard-blue);
+  background: var(--whiteboard-blue-light);
+}
+
+.wb-swatch--light.wb-swatch--purple {
+  border-color: var(--whiteboard-purple);
+  background: var(--whiteboard-purple-light);
+}
+
+.wb-swatch--light.wb-swatch--pink {
+  border-color: var(--whiteboard-pink);
+  background: var(--whiteboard-pink-light);
+}
+
+/* The tool bar: tools in groups, each drawing tool marked with the colour it makes next. */
+.wb-editor__tool {
+  position: relative;
+  display: flex;
+}
+
+.wb-editor__tool-dot {
+  position: absolute;
+  right: var(--space-100);
+  bottom: var(--space-100);
+  width: var(--space-200);
+  height: var(--space-200);
+  border: var(--border-width) solid var(--color-surface);
+  border-radius: var(--radius-full);
+  pointer-events: none;
+  forced-color-adjust: none;
+}
+
+.wb-editor__tool-divider {
+  height: var(--border-width);
+  margin: var(--space-100) var(--space-100);
+  background: var(--color-border);
+}
+
+/* The group a selection belongs to: dashed round the whole group, with its tag. */
+.wb-group-outline {
+  fill: none;
+  stroke: var(--color-accent);
+}
+
+.wb-group-tag {
+  fill: var(--color-accent);
+}
+
+.wb-group-tag-text {
+  fill: var(--color-on-fill-light);
+  font-weight: var(--weight-semibold);
+}
+
+/* A selected line's bend points, and the handles that add one halfway along. */
+.wb-bend-handle {
+  fill: var(--color-surface-raised);
+  stroke: var(--color-focus);
+  pointer-events: all;
+  cursor: move;
+}
+
+.wb-split-handle {
+  fill: var(--color-focus);
+  fill-opacity: 0.35;
+  stroke: var(--color-focus);
+  pointer-events: all;
+  cursor: copy;
+}
+
+.wb-split-handle:hover {
+  fill-opacity: 0.8;
+}
+
+.wb-colour-popover__extra {
+  padding: 0 var(--space-200) var(--space-200);
+}
+
+/* The Link dialog's filter: everything, one kind, or the cloud files. */
+.wb-link-dialog__filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-100);
+  margin-top: var(--space-200);
+}
+
+.wb-link-dialog__filter[aria-pressed='true'] {
+  background: var(--color-accent-subtle);
 }

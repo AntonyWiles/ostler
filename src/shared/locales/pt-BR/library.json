@@ -539,8 +539,12 @@
       "mapEndChild": "Esta ideia não tem ramos",
       "mapEndPrevious": "Primeira ideia deste ramo",
       "mapEndNext": "Última ideia deste ramo",
-      "mapMovesWithRoot": "Um mapa mental se move com a sua ideia central. Selecione a ideia central para mover o mapa.",
-      "mapRecoloured": "Cor aplicada ao mapa inteiro"
+      "mapRecoloured": "Cor aplicada ao mapa inteiro",
+      "pointAdded": "Ponto de dobra adicionado.",
+      "pointMoved": "Ponto de dobra movido.",
+      "pointRemoved": "Ponto de dobra removido.",
+      "straightened": "Linha endireitada.",
+      "backInLayout": "A ideia voltou ao layout do mapa."
     },
     "textBox": {
       "note": "Texto da nota",
@@ -560,7 +564,9 @@
       "stroke": "Espessura da linha",
       "route": "Linha",
       "heads": "Pontas de seta",
-      "dashed": "Tracejada"
+      "dashed": "Tracejada",
+      "selectFirst": "Selecione algo, ou escolha uma ferramenta de desenho, para definir isto.",
+      "notForThese": "Não se aplica ao que está selecionado."
     },
     "colours": {
       "black": "Preto",
@@ -639,7 +645,8 @@
       "list": "Objetos",
       "none": "Nenhum objeto corresponde ao filtro.",
       "connect": "Conectar",
-      "cancel": "Cancelar"
+      "cancel": "Cancelar",
+      "needOne": "Selecione um objeto para traçar uma linha a partir dele."
     },
     "picture": {
       "fromFile": "De um arquivo…",
@@ -667,7 +674,7 @@
       "cardTitle": "Adicionar um cartão",
       "cardDescription": "Um cartão mostra uma tarefa, marco, decisão ou item da Biblioteca, com título e status sempre atualizados.",
       "search": "Encontrar um item",
-      "searchHint": "Digite para encontrar uma tarefa, marco, decisão ou item da Biblioteca deste projeto.",
+      "searchHint": "Escolha na lista, ou digite para encontrar uma tarefa, marco, decisão ou item da Biblioteca.",
       "results": "Itens encontrados",
       "noMatches": "Nada corresponde.",
       "searchFailed": "Não foi possível pesquisar: {{error}}",
@@ -677,7 +684,19 @@
       "link": "Vincular",
       "addCard": "Adicionar cartão",
       "remove": "Remover vínculo",
-      "cancel": "Cancelar"
+      "cancel": "Cancelar",
+      "filter": "Mostrar",
+      "filters": {
+        "all": "Tudo",
+        "task": "Tarefas",
+        "milestone": "Marcos",
+        "decision": "Decisões",
+        "library": "Biblioteca",
+        "cloud": "Arquivos na nuvem"
+      },
+      "noCloudFiles": "Ainda não há arquivos na nuvem na Biblioteca deste projeto.",
+      "nothingYet": "Ainda não há nada para vincular neste projeto.",
+      "cloudHint": "Arquivos na nuvem são links da Biblioteca para OneDrive, SharePoint, Google Drive ou Dropbox. Adicione um à Biblioteca como link. Conecte uma conta em Configurações › Conexões para manter o nome de cada arquivo atualizado."
     },
     "tasks": {
       "button": "Criar tarefas",
@@ -708,7 +727,11 @@
       "made_other": "{{count}} tarefas criadas"
     },
     "mindMap": {
-      "applyToMap": "Aplicar ao mapa inteiro"
+      "applyToMap": "Aplicar ao mapa inteiro",
+      "addIdea": "Adicionar ideia",
+      "addSibling": "Adicionar ideia abaixo",
+      "backInLayout": "Voltar ao layout do mapa",
+      "addIdeaNeedsIdea": "Selecione uma ideia de um mapa mental para adicionar outra a ela."
     },
     "templates": {
       "blank": {
@@ -780,6 +803,22 @@
       "printedAt": "Impresso em {{date}}",
       "saved": "PDF {{name}} salvo",
       "failed": "O quadro branco não foi impresso. {{error}}"
+    },
+    "menu": {
+      "label": "Ações do quadro branco",
+      "addNote": "Adicionar uma nota aqui",
+      "addText": "Adicionar texto aqui",
+      "addMindMap": "Começar um mapa mental aqui"
+    },
+    "points": {
+      "add": "Adicionar um ponto de dobra aqui",
+      "remove": "Remover este ponto de dobra",
+      "straighten": "Endireitar a linha"
+    },
+    "group": {
+      "tag": "Grupo · Ctrl+clique escolhe um objeto",
+      "needTwo": "Selecione dois ou mais objetos para agrupá-los.",
+      "noneGrouped": "Nada do que está selecionado está em um grupo."
     }
   }
 }

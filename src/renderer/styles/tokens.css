@@ -83,37 +83,37 @@
      -light is a light fill (sticky notes) under --whiteboard-ink; --whiteboard-on-<name> is
      text on the solid fill. tests/unit/whiteboard-tokens.test.ts checks every pair. */
   --whiteboard-paper: #ffffff;
-  --whiteboard-grid: #c4c8ce;
+  --whiteboard-grid: #d5d9de;
   --whiteboard-ink: #1f2328;
   --whiteboard-black: #1f2328;
-  --whiteboard-black-light: #e6e8eb;
+  --whiteboard-black-light: #e5e7eb;
   --whiteboard-on-black: #ffffff;
-  --whiteboard-grey: #5f6368;
-  --whiteboard-grey-light: #eceff1;
+  --whiteboard-grey: #4b5563;
+  --whiteboard-grey-light: #f1f3f5;
   --whiteboard-on-grey: #ffffff;
-  --whiteboard-red: #c62828;
-  --whiteboard-red-light: #ffcdd2;
+  --whiteboard-red: #dc2626;
+  --whiteboard-red-light: #fecaca;
   --whiteboard-on-red: #ffffff;
-  --whiteboard-orange: #b45309;
-  --whiteboard-orange-light: #ffe0b2;
+  --whiteboard-orange: #c2410c;
+  --whiteboard-orange-light: #fed7aa;
   --whiteboard-on-orange: #ffffff;
-  --whiteboard-yellow: #856a00;
-  --whiteboard-yellow-light: #fff59d;
+  --whiteboard-yellow: #a16207;
+  --whiteboard-yellow-light: #fef08a;
   --whiteboard-on-yellow: #ffffff;
-  --whiteboard-green: #2e7d32;
-  --whiteboard-green-light: #c8e6c9;
+  --whiteboard-green: #15803d;
+  --whiteboard-green-light: #bbf7d0;
   --whiteboard-on-green: #ffffff;
-  --whiteboard-teal: #00796b;
-  --whiteboard-teal-light: #b2dfdb;
+  --whiteboard-teal: #0f766e;
+  --whiteboard-teal-light: #99f6e4;
   --whiteboard-on-teal: #ffffff;
-  --whiteboard-blue: #1565c0;
-  --whiteboard-blue-light: #bbdefb;
+  --whiteboard-blue: #2563eb;
+  --whiteboard-blue-light: #bfdbfe;
   --whiteboard-on-blue: #ffffff;
-  --whiteboard-purple: #6a1b9a;
-  --whiteboard-purple-light: #e1bee7;
+  --whiteboard-purple: #7c3aed;
+  --whiteboard-purple-light: #ddd6fe;
   --whiteboard-on-purple: #ffffff;
-  --whiteboard-pink: #ad1457;
-  --whiteboard-pink-light: #f8bbd0;
+  --whiteboard-pink: #be185d;
+  --whiteboard-pink-light: #fbcfe8;
   --whiteboard-on-pink: #ffffff;
 }
 

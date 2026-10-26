@@ -250,7 +250,8 @@ export function snapPoint(point: Point, grid: number = WHITEBOARD_GRID): Point {
 /**
  * New copies of the objects in `ids`, shifted by dx, dy; only the moved ones.
  * A pen's points are relative, so only its box moves. A connector's free ends
- * move with it; its stuck ends are left for `refreshConnectors` (prompt 03a).
+ * and bend points move with it; its stuck ends are left for
+ * `refreshConnectors` (prompt 03a).
  */
 export function moveObjects(
   objects: readonly WhiteboardObjectInput[],
@@ -271,7 +272,10 @@ export function moveObjects(
         data: {
           ...object.data,
           from: from.objectId === null ? { ...from, x: from.x + dx, y: from.y + dy } : { ...from },
-          to: to.objectId === null ? { ...to, x: to.x + dx, y: to.y + dy } : { ...to }
+          to: to.objectId === null ? { ...to, x: to.x + dx, y: to.y + dy } : { ...to },
+          ...(object.data.via
+            ? { via: object.data.via.map((point) => ({ x: point.x + dx, y: point.y + dy })) }
+            : {})
         }
       })
     } else {

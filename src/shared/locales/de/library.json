@@ -516,8 +516,12 @@
       "mapEndChild": "Diese Idee hat keine Zweige",
       "mapEndPrevious": "Erste Idee in diesem Zweig",
       "mapEndNext": "Letzte Idee in diesem Zweig",
-      "mapMovesWithRoot": "Eine Mindmap bewegt sich mit ihrer zentralen Idee. Wählen Sie die zentrale Idee aus, um die Mindmap zu verschieben.",
-      "mapRecoloured": "Farbe auf die ganze Mindmap angewendet"
+      "mapRecoloured": "Farbe auf die ganze Mindmap angewendet",
+      "pointAdded": "Knickpunkt hinzugefügt.",
+      "pointMoved": "Knickpunkt verschoben.",
+      "pointRemoved": "Knickpunkt entfernt.",
+      "straightened": "Linie begradigt.",
+      "backInLayout": "Die Idee ist wieder im Layout ihrer Mindmap."
     },
     "textBox": {
       "note": "Notiztext",
@@ -537,7 +541,9 @@
       "stroke": "Linienstärke",
       "route": "Linie",
       "heads": "Pfeilspitzen",
-      "dashed": "Gestrichelt"
+      "dashed": "Gestrichelt",
+      "selectFirst": "Wählen Sie etwas oder ein Zeichenwerkzeug aus, um das festzulegen.",
+      "notForThese": "Gilt nicht für die Auswahl."
     },
     "colours": {
       "black": "Schwarz",
@@ -616,7 +622,8 @@
       "list": "Objekte",
       "none": "Kein Objekt passt zum Filter.",
       "connect": "Verbinden",
-      "cancel": "Abbrechen"
+      "cancel": "Abbrechen",
+      "needOne": "Wählen Sie ein Objekt aus, um davon eine Linie zu ziehen."
     },
     "picture": {
       "fromFile": "Aus einer Datei…",
@@ -644,7 +651,7 @@
       "cardTitle": "Karte hinzufügen",
       "cardDescription": "Eine Karte zeigt eine Aufgabe, einen Meilenstein, eine Entscheidung oder ein Bibliothekselement, mit stets aktuellem Titel und Status.",
       "search": "Element suchen",
-      "searchHint": "Tippen, um eine Aufgabe, einen Meilenstein, eine Entscheidung oder ein Bibliothekselement in diesem Projekt zu finden.",
+      "searchHint": "Wählen Sie aus der Liste, oder tippen Sie, um eine Aufgabe, einen Meilenstein, eine Entscheidung oder ein Bibliothekselement zu finden.",
       "results": "Gefundene Elemente",
       "noMatches": "Nichts passt.",
       "searchFailed": "Suche nicht möglich: {{error}}",
@@ -654,7 +661,19 @@
       "link": "Verknüpfen",
       "addCard": "Karte hinzufügen",
       "remove": "Link entfernen",
-      "cancel": "Abbrechen"
+      "cancel": "Abbrechen",
+      "filter": "Anzeigen",
+      "filters": {
+        "all": "Alle",
+        "task": "Aufgaben",
+        "milestone": "Meilensteine",
+        "decision": "Entscheidungen",
+        "library": "Bibliothek",
+        "cloud": "Cloud-Dateien"
+      },
+      "noCloudFiles": "Noch keine Cloud-Dateien in der Bibliothek dieses Projekts.",
+      "nothingYet": "In diesem Projekt gibt es noch nichts zum Verknüpfen.",
+      "cloudHint": "Cloud-Dateien sind Bibliothekslinks zu OneDrive, SharePoint, Google Drive oder Dropbox. Fügen Sie einen als Link zur Bibliothek hinzu. Verbinden Sie unter Einstellungen › Verbindungen ein Konto, damit der Name jeder Datei aktuell bleibt."
     },
     "tasks": {
       "button": "Aufgaben erstellen",
@@ -679,7 +698,11 @@
       "made_other": "{{count}} Aufgaben erstellt"
     },
     "mindMap": {
-      "applyToMap": "Auf die ganze Mindmap anwenden"
+      "applyToMap": "Auf die ganze Mindmap anwenden",
+      "addIdea": "Idee hinzufügen",
+      "addSibling": "Idee darunter hinzufügen",
+      "backInLayout": "Zurück ins Layout der Mindmap",
+      "addIdeaNeedsIdea": "Wählen Sie eine Idee einer Mindmap aus, um ihr eine Idee hinzuzufügen."
     },
     "templates": {
       "blank": {
@@ -750,6 +773,22 @@
       "printedAt": "Gedruckt am {{date}}",
       "saved": "PDF {{name}} gespeichert",
       "failed": "Das Whiteboard wurde nicht gedruckt. {{error}}"
+    },
+    "menu": {
+      "label": "Whiteboard-Aktionen",
+      "addNote": "Hier eine Notiz hinzufügen",
+      "addText": "Hier Text hinzufügen",
+      "addMindMap": "Hier eine Mindmap beginnen"
+    },
+    "points": {
+      "add": "Hier einen Knickpunkt hinzufügen",
+      "remove": "Diesen Knickpunkt entfernen",
+      "straighten": "Linie begradigen"
+    },
+    "group": {
+      "tag": "Gruppe · Strg+Klick wählt ein Objekt",
+      "needTwo": "Wählen Sie zwei oder mehr Objekte aus, um sie zu gruppieren.",
+      "noneGrouped": "Nichts in der Auswahl ist gruppiert."
     }
   }
 }

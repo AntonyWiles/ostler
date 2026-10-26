@@ -539,8 +539,12 @@
       "mapEndChild": "Questa idea non ha rami",
       "mapEndPrevious": "Prima idea di questo ramo",
       "mapEndNext": "Ultima idea di questo ramo",
-      "mapMovesWithRoot": "Una mappa mentale si sposta con la sua idea centrale. Seleziona l’idea centrale per spostare la mappa.",
-      "mapRecoloured": "Colore applicato a tutta la mappa"
+      "mapRecoloured": "Colore applicato a tutta la mappa",
+      "pointAdded": "Punto di piega aggiunto.",
+      "pointMoved": "Punto di piega spostato.",
+      "pointRemoved": "Punto di piega rimosso.",
+      "straightened": "Linea raddrizzata.",
+      "backInLayout": "L’idea è tornata nella disposizione della sua mappa."
     },
     "textBox": {
       "note": "Testo della nota",
@@ -560,7 +564,9 @@
       "stroke": "Spessore della linea",
       "route": "Linea",
       "heads": "Punte di freccia",
-      "dashed": "Tratteggiata"
+      "dashed": "Tratteggiata",
+      "selectFirst": "Seleziona qualcosa, o scegli uno strumento di disegno, per impostarlo.",
+      "notForThese": "Non si applica alla selezione."
     },
     "colours": {
       "black": "Nero",
@@ -639,7 +645,8 @@
       "list": "Oggetti",
       "none": "Nessun oggetto corrisponde al filtro.",
       "connect": "Collega",
-      "cancel": "Annulla"
+      "cancel": "Annulla",
+      "needOne": "Seleziona un oggetto per tracciare una linea da esso."
     },
     "picture": {
       "fromFile": "Da un file…",
@@ -667,7 +674,7 @@
       "cardTitle": "Aggiungi una scheda",
       "cardDescription": "Una scheda mostra un’attività, un traguardo, una decisione o un elemento della Libreria, con titolo e stato sempre aggiornati.",
       "search": "Trova un elemento",
-      "searchHint": "Scrivi per trovare un’attività, un traguardo, una decisione o un elemento della Libreria di questo progetto.",
+      "searchHint": "Scegli dall’elenco, o scrivi per trovare un’attività, un traguardo, una decisione o un elemento della Libreria.",
       "results": "Elementi trovati",
       "noMatches": "Nessuna corrispondenza.",
       "searchFailed": "Impossibile cercare: {{error}}",
@@ -677,7 +684,19 @@
       "link": "Collega",
       "addCard": "Aggiungi scheda",
       "remove": "Rimuovi collegamento",
-      "cancel": "Annulla"
+      "cancel": "Annulla",
+      "filter": "Mostra",
+      "filters": {
+        "all": "Tutto",
+        "task": "Attività",
+        "milestone": "Traguardi",
+        "decision": "Decisioni",
+        "library": "Libreria",
+        "cloud": "File nel cloud"
+      },
+      "noCloudFiles": "Ancora nessun file nel cloud nella Libreria di questo progetto.",
+      "nothingYet": "Ancora niente da collegare in questo progetto.",
+      "cloudHint": "I file nel cloud sono link della Libreria a OneDrive, SharePoint, Google Drive o Dropbox. Aggiungine uno alla Libreria come link. Collega un account in Impostazioni › Connessioni per tenere aggiornato il nome di ogni file."
     },
     "tasks": {
       "button": "Crea attività",
@@ -708,7 +727,11 @@
       "made_other": "Create {{count}} attività"
     },
     "mindMap": {
-      "applyToMap": "Applica a tutta la mappa"
+      "applyToMap": "Applica a tutta la mappa",
+      "addIdea": "Aggiungi idea",
+      "addSibling": "Aggiungi idea sotto",
+      "backInLayout": "Rimetti nella disposizione della mappa",
+      "addIdeaNeedsIdea": "Seleziona un’idea di una mappa mentale per aggiungerle un’idea."
     },
     "templates": {
       "blank": {
@@ -780,6 +803,22 @@
       "printedAt": "Stampato il {{date}}",
       "saved": "PDF {{name}} salvato",
       "failed": "La lavagna non è stata stampata. {{error}}"
+    },
+    "menu": {
+      "label": "Azioni della lavagna",
+      "addNote": "Aggiungi una nota qui",
+      "addText": "Aggiungi testo qui",
+      "addMindMap": "Inizia una mappa mentale qui"
+    },
+    "points": {
+      "add": "Aggiungi un punto di piega qui",
+      "remove": "Rimuovi questo punto di piega",
+      "straighten": "Raddrizza la linea"
+    },
+    "group": {
+      "tag": "Gruppo · Ctrl+clic sceglie un oggetto",
+      "needTwo": "Seleziona due o più oggetti per raggrupparli.",
+      "noneGrouped": "Nulla di ciò che è selezionato è in un gruppo."
     }
   }
 }

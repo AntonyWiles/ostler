@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { PlanTab } from '@renderer/views/workspace/PlanTab'
+import { forgetOpenWhiteboards } from '@renderer/views/workspace/plan/open-whiteboards'
 import { StaticFeaturesProvider } from '@renderer/navigation/features'
 import { StaticPeopleProvider } from '@renderer/context/PeopleContext'
 import type {
@@ -160,7 +161,27 @@ async function openNewDialog() {
   return newDialog()
 }
 
+// A board left open on one case's Plan would open again on the next one's.
+afterEach(() => forgetOpenWhiteboards())
+
 describe('Plan, Whiteboards', () => {
+  it('opens the board again after another view, until Back to the plan closes it', async () => {
+    const { api } = whiteboardApi([board('wb1', 'Ideas')])
+    const first = await renderPlan(api, '/projects/p1/plan?whiteboard=wb1')
+    expect(await boardHeading('Ideas')).toBeInTheDocument()
+    // Board, or any other view, then back to the Plan.
+    first.unmount()
+    const second = await renderPlan(api)
+    expect(await boardHeading('Ideas')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Back to the plan' }))
+    await waitFor(() => expect(screen.queryByRole('heading', { name: 'Ideas' })).toBeNull())
+    second.unmount()
+    await renderPlan(api)
+    expect(screen.getByRole('navigation', { name: 'Plan steps' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { level: 2, name: 'Ideas' })).toBeNull()
+  })
+
   it('lists the Whiteboards entry below the steps, not as a step', async () => {
     const { api } = whiteboardApi([board('wb1', 'Ideas'), board('wb2', 'Map')])
     await renderPlan(api)

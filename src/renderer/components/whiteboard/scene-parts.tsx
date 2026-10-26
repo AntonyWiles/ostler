@@ -61,10 +61,10 @@ export interface PartContext {
   byId: ReadonlyMap<string, WhiteboardObjectInput>
 }
 
-const NOTE_CORNER = 4
 const ROUNDED_CORNER = 12
-const MINDMAP_CORNER = 8
 const MINDMAP_STROKE = STROKE_UNITS.thin
+const BRANCH_STROKE = STROKE_UNITS.medium
+const FRAME_CORNER = 6
 const BORDER = 1
 const LABEL_PADDING = 4
 const CARD_PADDING = 12
@@ -180,8 +180,25 @@ function BoardIcon({
 
 // --- The kinds --------------------------------------------------------------
 
+/** A sticky note's turned-up corner: this many units, smaller on a small note. */
+const NOTE_FOLD = 28
+/** The sticky strip across a note's top, and how far its shadow falls. */
+const NOTE_STRIP = 10
+const NOTE_LIFT = 4
+
+/**
+ * A sticky note: a square of paper in its colour with a sticky strip across
+ * the top, its bottom-right corner turned up and a soft shadow under it, so it
+ * reads as a note stuck to the board rather than a box.
+ */
 export function NotePart({ object, measure }: { object: NoteObject; measure: MeasureText }) {
   const paint = textPaint(object)
+  const { x, y, width, height, colour } = object
+  const fold = Math.max(0, Math.min(NOTE_FOLD, width / 4, height / 4))
+  const strip = Math.min(NOTE_STRIP, height / 8)
+  const right = x + width
+  const bottom = y + height
+  const outline = `M ${x} ${y} H ${right} V ${bottom - fold} L ${right - fold} ${bottom} H ${x} Z`
   const fitted = fitText(
     object.text,
     object,
@@ -191,19 +208,30 @@ export function NotePart({ object, measure }: { object: NoteObject; measure: Mea
   )
   return (
     <>
-      <rect
-        x={object.x}
-        y={object.y}
-        width={object.width}
-        height={object.height}
-        rx={NOTE_CORNER}
-        className={fillClass(paint.fill ?? 'paper')}
+      <path
+        d={outline}
+        transform={`translate(${NOTE_LIFT / 2} ${NOTE_LIFT})`}
+        className="wb-note-shadow"
       />
+      <path d={outline} className={fillClass(paint.fill ?? 'paper')} data-note-body="" />
+      <rect
+        x={x}
+        y={y}
+        width={width}
+        height={strip}
+        className={`wb-fill-${colour} wb-note-strip`}
+      />
+      {fold > 0 && (
+        <path
+          d={`M ${right} ${bottom - fold} L ${right - fold} ${bottom - fold} L ${right - fold} ${bottom} Z`}
+          className={`wb-fill-${colour} wb-note-fold`}
+        />
+      )}
       {object.text !== '' && (
         <TextLines
           lines={fitted.lines}
-          x={object.x + NOTE_PADDING}
-          top={object.y + NOTE_PADDING}
+          x={x + NOTE_PADDING}
+          top={y + NOTE_PADDING}
           fontSize={fitted.fontSize}
           className={textClass(paint.text)}
         />
@@ -493,9 +521,18 @@ export function CardPart({ object, context }: { object: CardObject; context: Par
   )
 }
 
+/**
+ * A frame: a lightly tinted area with a border in its colour and its title on
+ * a tab at the top-left, so it reads as a container that holds what is in it.
+ */
 export function FramePart({ object, measure }: { object: FrameObject; measure: MeasureText }) {
-  const { x, y, width, height } = object
+  const { x, y, width, height, colour } = object
   const fontSize = TEXT_SIZE_UNITS.small
+  const title =
+    object.text === ''
+      ? ''
+      : cutToFit(object.text, Math.max(0, width - 2 * FRAME_TITLE_PADDING), fontSize, measure)
+  const tab = title === '' ? 0 : Math.min(width, measure(title, fontSize) + 2 * FRAME_TITLE_PADDING)
   return (
     <>
       <rect
@@ -503,27 +540,41 @@ export function FramePart({ object, measure }: { object: FrameObject; measure: M
         y={y}
         width={width}
         height={height}
-        className={`wb-stroke-${object.colour}`}
-        fill="none"
-        strokeWidth={BORDER}
+        rx={FRAME_CORNER}
+        className={`wb-fill-light-${colour} wb-frame-area wb-stroke-${colour}`}
+        strokeWidth={BORDER * 2}
       />
-      {object.text !== '' && (
-        <TextLines
-          lines={[
-            cutToFit(object.text, Math.max(0, width - 2 * FRAME_TITLE_PADDING), fontSize, measure)
-          ]}
-          x={x + FRAME_TITLE_PADDING}
-          top={y + (FRAME_TITLE_BAND - lineHeight(fontSize)) / 2}
-          fontSize={fontSize}
-          className={textClass(textPaint(object).text)}
-        />
+      {tab > 0 && (
+        <>
+          <rect
+            x={x}
+            y={y}
+            width={tab}
+            height={FRAME_TITLE_BAND}
+            rx={FRAME_CORNER}
+            className={`wb-fill-light-${colour}`}
+          />
+          <TextLines
+            lines={[title]}
+            x={x + FRAME_TITLE_PADDING}
+            top={y + (FRAME_TITLE_BAND - lineHeight(fontSize)) / 2}
+            fontSize={fontSize}
+            className={`${textClass(textPaint(object).text)} wb-frame-title`}
+          />
+        </>
       )}
     </>
   )
 }
 
+/**
+ * A mind-map idea: a pill. The central idea is solid in its colour with light
+ * words; every other idea is a light pill outlined in its colour, so a map
+ * reads as ideas joined by branches, not as boxes.
+ */
 export function MindmapPart({ object, measure }: { object: MindmapObject; measure: MeasureText }) {
   const paint = textPaint(object)
+  const central = object.data.parentId === null
   return (
     <>
       <rect
@@ -531,9 +582,9 @@ export function MindmapPart({ object, measure }: { object: MindmapObject; measur
         y={object.y}
         width={object.width}
         height={object.height}
-        rx={Math.min(MINDMAP_CORNER, object.width / 2, object.height / 2)}
+        rx={Math.min(object.width, object.height) / 2}
         className={`${fillClass(paint.fill ?? 'paper')} wb-stroke-${object.colour}`}
-        strokeWidth={MINDMAP_STROKE}
+        strokeWidth={central ? 0 : MINDMAP_STROKE}
       />
       <CentredText
         text={object.text}
@@ -564,7 +615,7 @@ export function MindMapBranches({
         d={branchPath(objectRect(parent), objectRect(node))}
         className={`wb-stroke-${parent.colour}`}
         fill="none"
-        strokeWidth={MINDMAP_STROKE}
+        strokeWidth={BRANCH_STROKE}
         strokeLinecap="round"
         data-branch-of={node.id}
       />

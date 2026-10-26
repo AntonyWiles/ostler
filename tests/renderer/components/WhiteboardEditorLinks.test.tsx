@@ -148,6 +148,73 @@ describe('the Link tool (prompt 12)', () => {
     expect(latest().get('a')?.link).toBeNull()
   })
 
+  it('lists what can be linked as soon as it opens, newest first, and filters it by kind', async () => {
+    const at = (day: number) => `2026-10-${day}T10:00:00.000Z`
+    installOstlerApi({
+      search: search as never,
+      getPlanningWorkItems: (async () => ({
+        ok: true,
+        value: [{ id: TASK, title: 'Book the venue', updatedAt: Date.parse(at(20)) }]
+      })) as never,
+      getPlanningMilestones: (async () => ({
+        ok: true,
+        value: [{ id: 'm1', name: 'Launch day', updatedAt: Date.parse(at(22)) }]
+      })) as never,
+      getPlanningDecisions: (async () => ({ ok: true, value: [] })) as never,
+      listLibraryItems: (async () => ({
+        ok: true,
+        value: [
+          {
+            id: 'lib1',
+            title: 'Budget sheet',
+            url: 'https://1drv.ms/x/s!budget',
+            updatedAt: at(24),
+            archivedAt: null
+          },
+          { id: 'lib2', title: 'Old notes', url: null, updatedAt: at(25), archivedAt: at(26) }
+        ]
+      })) as never
+    })
+    renderEditor()
+    focus(objectButton('Note: Buy milk'))
+    key({ key: 'l' })
+    const dialog = screen.getByRole('dialog', { name: 'Link to an item or web page' })
+    await within(dialog).findByRole('option', { name: /Budget sheet/ })
+    const titles = () =>
+      within(dialog)
+        .getAllByRole('option')
+        .map((option) => option.textContent)
+    // Nothing typed: everything, newest first, the archived item left out; a cloud file says where it is.
+    expect(titles()).toEqual(['Budget sheetOneDrive', 'Launch dayMilestone', 'Book the venueTask'])
+    expect(search).not.toHaveBeenCalled()
+
+    const filter = (name: string) =>
+      within(within(dialog).getByRole('group', { name: 'Show' })).getByRole('button', { name })
+    fireEvent.click(filter('Tasks'))
+    expect(filter('Tasks').getAttribute('aria-pressed')).toBe('true')
+    expect(titles()).toEqual(['Book the venueTask'])
+    fireEvent.click(filter('Cloud files'))
+    expect(titles()).toEqual(['Budget sheetOneDrive'])
+    expect(within(dialog).getByText(/Cloud files are Library links/)).toBeTruthy()
+
+    fireEvent.click(within(dialog).getByRole('option', { name: /Budget sheet/ }))
+    expect(latest().get('a')?.link).toBe(`ostler://library/${PROJECT}/lib1`)
+  })
+
+  it('says there is nothing to link to in an empty project', async () => {
+    installOstlerApi({
+      search: search as never,
+      getPlanningWorkItems: (async () => ({ ok: true, value: [] })) as never,
+      getPlanningMilestones: (async () => ({ ok: true, value: [] })) as never,
+      getPlanningDecisions: (async () => ({ ok: true, value: [] })) as never,
+      listLibraryItems: (async () => ({ ok: true, value: [] })) as never
+    })
+    renderEditor()
+    focus(objectButton('Note: Buy milk'))
+    key({ key: 'l' })
+    expect(await screen.findByText('Nothing to link to in this project yet.')).toBeTruthy()
+  })
+
   it('links a note to a web address, and refuses one that is not', () => {
     renderEditor()
     focus(objectButton('Note: Buy milk'))

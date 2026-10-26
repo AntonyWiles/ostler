@@ -13,6 +13,7 @@ import {
   type WhiteboardEditorProps
 } from '@renderer/components/whiteboard/WhiteboardEditor'
 import { AnnouncerProvider } from '@renderer/ui'
+import { pickStyle, styleBar } from './whiteboard-style-helpers'
 
 /**
  * The whiteboard editor's lines and arrows (docs/plans/whiteboards, prompt
@@ -86,9 +87,6 @@ const connectors = () =>
 const announced = () => document.querySelector('[data-announcer]')?.textContent?.trim() ?? ''
 const toolButton = (name: string) =>
   within(screen.getByRole('toolbar', { name: 'Tools' })).getByRole('button', { name })
-const styleBar = () => screen.getByRole('toolbar', { name: 'Style' })
-const styleRadio = (group: string, name: string) =>
-  within(within(styleBar()).getByRole('radiogroup', { name: group })).getByRole('radio', { name })
 const objectElement = (id: string) =>
   document.querySelector<SVGGElement>(`[data-object-id="${id}"]`)!
 
@@ -162,10 +160,10 @@ describe('the connector tool', () => {
     expect(onChange).not.toHaveBeenCalled()
   })
 
-  it('draws with the style picked in the style bar while the tool is chosen', () => {
+  it('draws with the style picked in the style controls while the tool is chosen', () => {
     const board = renderEditor({ objects: [start, end] })
     key({ key: 'a' })
-    fireEvent.click(styleRadio('Line', 'Elbow'))
+    pickStyle('Line', 'Elbow')
     fireEvent.click(within(styleBar()).getByRole('button', { name: 'Dashed' }))
     expect(onChange).not.toHaveBeenCalled()
     drag(board, [
@@ -232,23 +230,23 @@ describe('the connector tool', () => {
     })
   })
 
-  it('changes the line, the arrow heads and the dashes from the style bar, one change each', () => {
+  it('changes the line, the arrow heads and the dashes from the style controls, one change each', () => {
     const board = renderEditor({ objects: [start, end, line] })
     drag(board, [[280, 60]])
-    fireEvent.click(styleRadio('Line', 'Elbow'))
+    pickStyle('Line', 'Elbow')
     expect(onChange).toHaveBeenCalledTimes(1)
     expect(latest().get('k')).toMatchObject({ data: { route: 'elbow' } })
-    fireEvent.click(styleRadio('Arrow heads', 'Both'))
+    pickStyle('Arrow heads', 'Both')
     expect(latest().get('k')).toMatchObject({ data: { startHead: 'arrow', endHead: 'arrow' } })
-    fireEvent.click(styleRadio('Arrow heads', 'At the start'))
+    pickStyle('Arrow heads', 'At the start')
     expect(latest().get('k')).toMatchObject({ data: { startHead: 'arrow', endHead: 'none' } })
-    fireEvent.click(styleRadio('Arrow heads', 'None'))
+    pickStyle('Arrow heads', 'None')
     expect(latest().get('k')).toMatchObject({ data: { startHead: 'none', endHead: 'none' } })
     const dashed = within(styleBar()).getByRole('button', { name: 'Dashed' })
     expect(dashed.getAttribute('aria-pressed')).toBe('false')
     fireEvent.click(dashed)
     expect(latest().get('k')).toMatchObject({ data: { dashed: true } })
-    fireEvent.click(styleRadio('Line width', 'Thick'))
+    pickStyle('Line width', 'Thick')
     expect(latest().get('k')).toMatchObject({ data: { stroke: 'thick' } })
     expect(onChange).toHaveBeenCalledTimes(6)
   })
@@ -299,7 +297,51 @@ describe('the connector tool', () => {
     expect(document.activeElement).toBe(objectElement('n'))
   })
 
-  it('opens Connect to… from the style bar too, and Cancel makes nothing', () => {
+  it('keeps the line just drawn selected, so Elbow changes it', () => {
+    const board = renderEditor({ objects: [start, end] })
+    key({ key: 'a' })
+    drag(board, [
+      [80, 60],
+      [480, 60]
+    ])
+    const [drawn] = connectors()
+    expect(objectElement(drawn.id).getAttribute('aria-pressed')).toBe('true')
+    pickStyle('Line', 'Elbow')
+    expect(latest().get(drawn.id)).toMatchObject({ data: { route: 'elbow' } })
+  })
+
+  it('adds a bend point by dragging the handle halfway along, and removes it with a double-click', () => {
+    const board = renderEditor({ objects: [start, end, line] })
+    drag(board, [[280, 60]])
+    // A straight line has one stretch, so one handle halfway along it and no bend points.
+    expect(document.querySelectorAll('[data-split]')).toHaveLength(1)
+    expect(document.querySelectorAll('[data-via]')).toHaveLength(0)
+    const split = document.querySelector('[data-split="0"]')!
+    pointer('pointerdown', split, [280, 60], { button: 0 })
+    pointer('pointermove', board, [280, 160])
+    pointer('pointerup', board, [280, 160])
+    expect(onChange).toHaveBeenCalledTimes(1)
+    expect((latest().get('k') as ConnectorObject).data.via).toEqual([{ x: 280, y: 160 }])
+    expect(announced()).toBe('Bend point added.')
+    // Now two stretches, and the bend point between them.
+    expect(document.querySelectorAll('[data-split]')).toHaveLength(2)
+    const bend = document.querySelector('[data-via="0"]')!
+    fireEvent.doubleClick(bend, { clientX: 280, clientY: 160 })
+    expect((latest().get('k') as ConnectorObject).data.via).toBeUndefined()
+    expect(announced()).toBe('Bend point removed.')
+  })
+
+  it('adds a bend point and straightens the line from the right-click menu', () => {
+    const board = renderEditor({ objects: [start, end, line] })
+    fireEvent.contextMenu(board, { clientX: 280, clientY: 62 })
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Add a bend point here' }))
+    expect((latest().get('k') as ConnectorObject).data.via).toEqual([{ x: 280, y: 60 }])
+    fireEvent.contextMenu(board, { clientX: 280, clientY: 62 })
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Straighten the line' }))
+    expect((latest().get('k') as ConnectorObject).data.via).toBeUndefined()
+  })
+
+  it('opens Connect to… from the style controls too, and Cancel makes nothing', () => {
     const board = renderEditor({ objects: [start, end] })
     drag(board, [[80, 60]])
     fireEvent.click(within(styleBar()).getByRole('button', { name: 'Connect to…' }))

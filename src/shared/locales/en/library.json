@@ -517,8 +517,12 @@
       "mapEndChild": "No branches from this idea",
       "mapEndPrevious": "First idea on this branch",
       "mapEndNext": "Last idea on this branch",
-      "mapMovesWithRoot": "A mind map moves with its central idea. Select the central idea to move the map.",
-      "mapRecoloured": "Colour applied to the whole map"
+      "mapRecoloured": "Colour applied to the whole map",
+      "pointAdded": "Bend point added.",
+      "pointMoved": "Bend point moved.",
+      "pointRemoved": "Bend point removed.",
+      "straightened": "Line straightened.",
+      "backInLayout": "The idea is back in its map’s layout."
     },
     "textBox": {
       "note": "Note text",
@@ -538,7 +542,9 @@
       "stroke": "Line width",
       "route": "Line",
       "heads": "Arrow heads",
-      "dashed": "Dashed"
+      "dashed": "Dashed",
+      "selectFirst": "Select something, or pick a drawing tool, to set this.",
+      "notForThese": "Doesn’t apply to what’s selected."
     },
     "colours": {
       "black": "Black",
@@ -617,7 +623,8 @@
       "list": "Objects",
       "none": "No objects match the filter.",
       "connect": "Connect",
-      "cancel": "Cancel"
+      "cancel": "Cancel",
+      "needOne": "Select one object to draw a line from it."
     },
     "picture": {
       "fromFile": "From a file…",
@@ -645,7 +652,7 @@
       "cardTitle": "Add a card",
       "cardDescription": "A card shows a task, milestone, decision or Library item, with its title and status kept up to date.",
       "search": "Find an item",
-      "searchHint": "Type to find a task, milestone, decision or Library item in this project.",
+      "searchHint": "Choose from the list, or type to find a task, milestone, decision or Library item.",
       "results": "Items found",
       "noMatches": "Nothing matches.",
       "searchFailed": "Couldn’t search: {{error}}",
@@ -655,7 +662,19 @@
       "link": "Link",
       "addCard": "Add card",
       "remove": "Remove link",
-      "cancel": "Cancel"
+      "cancel": "Cancel",
+      "filter": "Show",
+      "filters": {
+        "all": "All",
+        "task": "Tasks",
+        "milestone": "Milestones",
+        "decision": "Decisions",
+        "library": "Library",
+        "cloud": "Cloud files"
+      },
+      "noCloudFiles": "No cloud files in this project’s Library yet.",
+      "nothingYet": "Nothing to link to in this project yet.",
+      "cloudHint": "Cloud files are Library links to OneDrive, SharePoint, Google Drive or Dropbox. Add one to the Library as a link. Connect an account in Settings › Connections to keep each file’s name up to date."
     },
     "tasks": {
       "button": "Make tasks",
@@ -680,7 +699,11 @@
       "made_other": "Made {{count}} tasks"
     },
     "mindMap": {
-      "applyToMap": "Apply to the whole map"
+      "applyToMap": "Apply to the whole map",
+      "addIdea": "Add idea",
+      "addSibling": "Add idea below",
+      "backInLayout": "Put back in the map’s layout",
+      "addIdeaNeedsIdea": "Select one mind-map idea to add an idea to it."
     },
     "templates": {
       "blank": {
@@ -753,6 +776,22 @@
       "printedAt": "Printed {{date}}",
       "saved": "Saved the PDF {{name}}",
       "failed": "The whiteboard wasn't printed. {{error}}"
+    },
+    "menu": {
+      "label": "Whiteboard actions",
+      "addNote": "Add a note here",
+      "addText": "Add text here",
+      "addMindMap": "Start a mind map here"
+    },
+    "points": {
+      "add": "Add a bend point here",
+      "remove": "Remove this bend point",
+      "straighten": "Straighten the line"
+    },
+    "group": {
+      "tag": "Group · Ctrl+click picks one object",
+      "needTwo": "Select two or more objects to group them.",
+      "noneGrouped": "Nothing selected is in a group."
     }
   }
 }

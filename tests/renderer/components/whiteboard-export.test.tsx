@@ -74,7 +74,7 @@ describe('whiteboardSvg', () => {
     const root = parse(await whiteboardSvg([note, picture], { projectId: PROJECT }))
     expect(root.querySelectorAll('[class]')).toHaveLength(0)
     expect(root.getAttribute('xmlns')).toBe('http://www.w3.org/2000/svg')
-    const noteShape = root.querySelector('[data-object-id="note"] rect')
+    const noteShape = root.querySelector('[data-object-id="note"] [data-note-body]')
     expect(noteShape?.getAttribute('fill')).toBe('rgb(255, 240, 150)')
   })
 

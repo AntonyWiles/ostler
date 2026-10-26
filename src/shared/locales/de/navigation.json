@@ -287,7 +287,9 @@
     "mind-map-sibling": "Nächste Idee hinzufügen (beim Tippen)",
     "mind-map-new-line": "Neue Zeile in einer Idee",
     "mind-map-navigate": "Entlang der Zweige einer Mindmap wechseln",
-    "mind-map-move": "Ganze Mindmap verschieben (zentrale Idee ausgewählt)"
+    "mind-map-move": "Eine Idee mit ihrem Zweig verschieben (die zentrale Idee verschiebt die ganze Mindmap)",
+    "pick-in-group": "Ein Objekt innerhalb einer Gruppe wählen",
+    "context-menu": "Menü für die Auswahl öffnen"
   },
   "shortcuts": {
     "palette": "Befehlspalette und Suche",

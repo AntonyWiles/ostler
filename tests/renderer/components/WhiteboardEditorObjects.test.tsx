@@ -10,9 +10,17 @@ import {
 } from '@renderer/components/whiteboard/WhiteboardEditor'
 import { clearCopiedWhiteboardObjects } from '@renderer/components/whiteboard/whiteboard-clipboard'
 import { AnnouncerProvider } from '@renderer/ui'
+import {
+  chosenOption,
+  isOffered,
+  pickColour,
+  pickStyle,
+  styleBar,
+  styleControl
+} from './whiteboard-style-helpers'
 
 /**
- * The whiteboard editor's notes, text, style bar, Arrange, Duplicate and
+ * The whiteboard editor's notes, text, style controls, Arrange, Duplicate and
  * copy and paste (docs/plans/whiteboards, prompt 06). As in
  * WhiteboardEditor.test.tsx: jsdom has no layout, so the view stays at 100%
  * with the board's origin top-left and a client point is a board point.
@@ -123,7 +131,6 @@ const root$ = () => document.querySelector('.wb-editor')!
 const announced = () => document.querySelector('[data-announcer]')?.textContent?.trim() ?? ''
 const textBox = (name: string) => screen.getByRole('textbox', { name }) as HTMLTextAreaElement
 const undoButton = () => screen.getByRole('button', { name: 'Undo' })
-const styleBar = () => screen.getByRole('toolbar', { name: 'Style' })
 const key = (init: KeyboardEventInit & { key: string }) => fireEvent.keyDown(root$(), init)
 const added = (before: Iterable<string>) => {
   const old = new Set(before)
@@ -273,51 +280,65 @@ describe('notes and text on the whiteboard', () => {
   })
 })
 
-describe('the style bar', () => {
-  it('shows text size but not align for a note, and both for a text', () => {
+describe('the style controls', () => {
+  it('stay in place: text size for a note, alignment only for a text', () => {
     renderEditor()
     focus(objectButton('Note: Buy milk'))
-    expect(within(styleBar()).getByRole('group', { name: 'Colour' })).toBeTruthy()
-    expect(within(styleBar()).getByRole('radiogroup', { name: 'Text size' })).toBeTruthy()
-    expect(within(styleBar()).queryByRole('radiogroup', { name: 'Alignment' })).toBeNull()
+    const before = within(styleBar())
+      .getAllByRole('button')
+      .map((button) => button.getAttribute('aria-label')?.split(':')[0])
+    expect(isOffered('Colour')).toBe(true)
+    expect(isOffered('Text size')).toBe(true)
+    expect(isOffered('Alignment')).toBe(false)
     focus(objectButton('Text: Heading'))
-    expect(within(styleBar()).getByRole('radiogroup', { name: 'Alignment' })).toBeTruthy()
+    expect(isOffered('Alignment')).toBe(true)
+    // The same controls, in the same order, whatever is selected.
+    const after = within(styleBar())
+      .getAllByRole('button')
+      .map((button) => button.getAttribute('aria-label')?.split(':')[0])
+    expect(after).toEqual(before)
   })
 
-  it('shows only the colour for a note and a line together, and nothing when read-only', () => {
+  it('offer only the colour for a note and a line together, and are not there when read-only', () => {
     const { board, unmount } = renderEditor()
     click(board, [50, 50])
     click(board, [250, 100], { shiftKey: true })
-    expect(within(styleBar()).queryByRole('radiogroup', { name: 'Text size' })).toBeNull()
-    expect(within(styleBar()).getAllByRole('button')).toHaveLength(10)
+    expect(isOffered('Colour')).toBe(true)
+    expect(isOffered('Text size')).toBe(false)
+    expect(isOffered('Line width')).toBe(false)
     unmount()
     renderEditor({ readOnly: true })
     focus(objectButton('Note: Buy milk'))
     expect(screen.queryByRole('toolbar', { name: 'Style' })).toBeNull()
   })
 
-  it('recolours the whole selection in one commit and announces it', () => {
+  it('say why a control is off when nothing is selected', () => {
+    renderEditor()
+    expect(isOffered('Colour')).toBe(false)
+    expect(styleControl('Colour')).toHaveAccessibleDescription(
+      'Select something, or pick a drawing tool, to set this.'
+    )
+  })
+
+  it('recolour the whole selection in one commit and announce it', () => {
     const { board } = renderEditor()
     click(board, [50, 50])
     click(board, [350, 50], { shiftKey: true })
-    const yellow = within(styleBar()).getByRole('button', { name: 'Yellow' })
-    expect(yellow.getAttribute('aria-pressed')).toBe('true')
-    fireEvent.click(within(styleBar()).getByRole('button', { name: 'Red' }))
+    expect(chosenOption('Colour')).toBe('Yellow')
+    pickColour('Red')
     expect(onChange).toHaveBeenCalledTimes(1)
     expect(latest().get('a')).toMatchObject({ colour: 'red' })
     expect(latest().get('b')).toMatchObject({ colour: 'red' })
     expect(announced()).toBe('Colour: Red')
-    expect(
-      within(styleBar()).getByRole('button', { name: 'Red' }).getAttribute('aria-pressed')
-    ).toBe('true')
+    expect(chosenOption('Colour')).toBe('Red')
   })
 
-  it('sets text size and alignment', () => {
+  it('set text size and alignment', () => {
     renderEditor()
     focus(objectButton('Text: Heading'))
-    fireEvent.click(within(styleBar()).getByRole('radio', { name: 'Huge' }))
+    pickStyle('Text size', 'Huge')
     expect(latest().get('t')).toMatchObject({ data: { textSize: 'huge' } })
-    fireEvent.click(within(styleBar()).getByRole('radio', { name: 'Middle' }))
+    pickStyle('Alignment', 'Middle')
     expect(latest().get('t')).toMatchObject({ data: { textSize: 'huge', align: 'middle' } })
     expect(onChange).toHaveBeenCalledTimes(2)
   })

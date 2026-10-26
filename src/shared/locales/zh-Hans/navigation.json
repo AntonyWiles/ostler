@@ -287,7 +287,9 @@
     "mind-map-sibling": "添加下一个想法（输入时）",
     "mind-map-new-line": "在想法中换行",
     "mind-map-navigate": "沿思维导图的分支移动",
-    "mind-map-move": "移动整个思维导图（选中中心想法时）"
+    "mind-map-move": "移动想法及其分支（中心想法会移动整个导图）",
+    "pick-in-group": "选中组合内的一个对象",
+    "context-menu": "打开所选对象的菜单"
   },
   "shortcuts": {
     "palette": "命令面板和搜索",

@@ -330,3 +330,55 @@ describe('pen points', () => {
     expect(object.data).toMatchObject({ points: [0, 1, 3, -1] })
   })
 })
+
+describe('bend points and free ideas', () => {
+  const line = (data: Record<string, unknown>) =>
+    cleanWhiteboardObject({
+      id: 'c',
+      kind: 'connector',
+      x: 0,
+      y: 0,
+      width: 10,
+      height: 10,
+      z: 1,
+      data: { from: { objectId: null, x: 0, y: 0 }, to: { objectId: null, x: 10, y: 0 }, ...data }
+    })
+  const via = (data: Record<string, unknown>) => {
+    const object = line(data)
+    return object?.kind === 'connector' ? object.data.via : 'not a connector'
+  }
+
+  it("keeps a connector's bend points, and writes none when there are none", () => {
+    const points = [
+      { x: 1, y: 2 },
+      { x: 4, y: 5 }
+    ]
+    expect(via({ via: points })).toEqual(points)
+    expect('via' in (line({ via: [] })?.data ?? {})).toBe(false)
+    expect('via' in (line({})?.data ?? {})).toBe(false)
+  })
+
+  it('refuses a bend point that is not a point, and more than 100 of them', () => {
+    expect(() => line({ via: [{ x: 'no', y: 3 }] })).toThrow('data.via[0].x must be a number')
+    const many = Array.from({ length: 101 }, (_, x) => ({ x, y: 0 }))
+    expect(() => line({ via: many })).toThrow('at most 100 points')
+    expect(via({ via: many.slice(0, 100) })).toHaveLength(100)
+  })
+
+  it('writes free only on an idea placed by hand', () => {
+    const idea = (free: unknown) =>
+      cleanWhiteboardObject({
+        id: 'n',
+        kind: 'mindmap',
+        x: 0,
+        y: 0,
+        width: 160,
+        height: 48,
+        z: 1,
+        data: { parentId: 'root', order: 0, free }
+      })
+    expect(idea(true)?.data).toMatchObject({ free: true })
+    expect('free' in (idea(false)?.data ?? {})).toBe(false)
+    expect('free' in (idea(undefined)?.data ?? {})).toBe(false)
+  })
+})

@@ -178,31 +178,102 @@ export function sideAnchor(
 
 // --- Geometry ---------------------------------------------------------------
 
+/** Each step between neighbours turned into a right angle, the first across when `firstAcross`, then alternating. */
+function elbowThrough(points: readonly Point[], firstAcross: boolean): Point[] {
+  const out: Point[] = [points[0]]
+  let across = firstAcross
+  for (let index = 1; index < points.length; index += 1) {
+    const a = points[index - 1]
+    const b = points[index]
+    if (a.x !== b.x && a.y !== b.y) out.push(across ? { x: b.x, y: a.y } : { x: a.x, y: b.y })
+    out.push(b)
+    across = !across
+  }
+  return out
+}
+
 /**
  * The connector's drawn line. A stuck end whose object exists sits on that
- * object's anchor, aimed at the other end's reference point (its object's
- * centre when stuck, else its x, y); any other end is at its own x, y.
+ * object's anchor, aimed at the nearest bend point, or with none at the other
+ * end's reference point (its object's centre when stuck, else its x, y); any
+ * other end is at its own x, y. The line passes through every bend point in
+ * order; an elbow line turns its corners on the way.
  */
 export function connectorGeometry(
   connector: ConnectorObject,
   byId: ReadonlyMap<string, WhiteboardObjectInput>
 ): ConnectorGeometry {
   const { from, to, route } = connector.data
+  const via = connector.data.via ?? []
   const fromObject = from.objectId === null ? undefined : byId.get(from.objectId)
   const toObject = to.objectId === null ? undefined : byId.get(to.objectId)
   const fromRef = fromObject ? rectCentre(objectRect(fromObject)) : { x: from.x, y: from.y }
   const toRef = toObject ? rectCentre(objectRect(toObject)) : { x: to.x, y: to.y }
   const anchor = route === 'elbow' ? sideAnchor : anchorPoint
-  const start = fromObject ? anchor(fromObject, toRef) : { x: from.x, y: from.y }
-  const end = toObject ? anchor(toObject, fromRef) : { x: to.x, y: to.y }
+  const startAim = via[0] ?? toRef
+  const endAim = via[via.length - 1] ?? fromRef
+  const start = fromObject ? anchor(fromObject, startAim) : { x: from.x, y: from.y }
+  const end = toObject ? anchor(toObject, endAim) : { x: to.x, y: to.y }
+  const bends = via.map((point) => ({ x: point.x, y: point.y }))
 
-  if (route === 'straight') return { points: [start, end], start, end }
+  if (route === 'straight') return { points: [start, ...bends, end], start, end }
+  if (bends.length > 0) {
+    const first = bends[0]
+    return {
+      points: elbowThrough(
+        [start, ...bends, end],
+        horizontalLeads(first.x - start.x, first.y - start.y)
+      ),
+      start,
+      end
+    }
+  }
   // Decided between the reference points, the same way `sideAnchor` picks the
   // sides, so the route always leaves each object straight out of its side.
   const points: Point[] = horizontalLeads(toRef.x - fromRef.x, toRef.y - fromRef.y)
     ? [start, { x: (start.x + end.x) / 2, y: start.y }, { x: (start.x + end.x) / 2, y: end.y }, end]
     : [start, { x: start.x, y: (start.y + end.y) / 2 }, { x: end.x, y: (start.y + end.y) / 2 }, end]
   return { points, start, end }
+}
+
+/**
+ * The points a person edits on a connector: its drawn start, each bend point
+ * and its drawn end. The handles that split a line sit halfway between
+ * neighbours here.
+ */
+export function connectorControlPoints(
+  connector: ConnectorObject,
+  byId: ReadonlyMap<string, WhiteboardObjectInput>
+): Point[] {
+  const { start, end } = connectorGeometry(connector, byId)
+  return [start, ...(connector.data.via ?? []).map((point) => ({ ...point })), end]
+}
+
+/** The connector with `via` as its bend points (left out when empty). */
+export function withBendPoints(connector: ConnectorObject, via: readonly Point[]): ConnectorObject {
+  const { via: _via, ...data } = connector.data
+  return {
+    ...connector,
+    data: via.length > 0 ? { ...data, via: via.map((point) => ({ ...point })) } : data
+  }
+}
+
+/**
+ * Which stretch of the connector's control points (`connectorControlPoints`)
+ * lies nearest `point`: the index of the bend point a split there would
+ * insert, 0 for the stretch from the start.
+ */
+export function nearestStretch(controls: readonly Point[], point: Point): number {
+  let best = 0
+  let bestDistance = Infinity
+  for (let index = 0; index + 1 < controls.length; index += 1) {
+    const distance = distanceToSegment(point, controls[index], controls[index + 1])
+    if (distance < bestDistance) {
+      bestDistance = distance
+      best = index
+    }
+  }
+  return best
 }
 
 /** The bounds of the points; an empty box at 0, 0 for none. */

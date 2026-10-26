@@ -71,6 +71,12 @@ export type ConnectorHead = (typeof CONNECTOR_HEADS)[number]
 export const CONNECTOR_ROUTES = ['straight', 'elbow'] as const
 export type ConnectorRoute = (typeof CONNECTOR_ROUTES)[number]
 
+/** A point on the board, board units. */
+export interface BoardPoint {
+  x: number
+  y: number
+}
+
 /** One end of a connector: stuck to an object, or free at a point. x and y are the last drawn point. */
 export interface ConnectorEnd {
   objectId: string | null
@@ -88,7 +94,8 @@ export const WHITEBOARD_LIMITS = {
   upserts: 1000,
   deletes: 1000,
   coordinate: 1_000_000,
-  linkChars: 2000
+  linkChars: 2000,
+  connectorPoints: 100
 } as const
 /** D25: the snapping grid. */
 export const WHITEBOARD_GRID = 10
@@ -138,6 +145,12 @@ export interface ShapeData {
 export interface ConnectorData {
   from: ConnectorEnd
   to: ConnectorEnd
+  /**
+   * Bend points the line passes through between its ends, in order, board
+   * units. Left out when there are none, so lines drawn before bend points
+   * existed read the same.
+   */
+  via?: BoardPoint[]
   startHead: ConnectorHead
   endHead: ConnectorHead
   route: ConnectorRoute
@@ -164,6 +177,11 @@ export interface MindmapData {
   parentId: string | null
   order: number
   textSize: WhiteboardTextSize
+  /**
+   * Dragged into place by hand: the automatic layout leaves this idea where
+   * it is and lays out its own ideas from there. Left out when false.
+   */
+  free?: true
 }
 
 export type NoteObject = WhiteboardObjectBase & { kind: 'note'; data: NoteData }
@@ -347,6 +365,22 @@ class ObjectReader {
     }
   }
 
+  /** A connector's bend points: absent or an array of at most `connectorPoints` points. */
+  via(value: unknown): BoardPoint[] {
+    if (value === undefined) return []
+    if (!Array.isArray(value)) this.fail('data.via must be an array of points')
+    if (value.length > WHITEBOARD_LIMITS.connectorPoints) {
+      this.fail(`data.via must hold at most ${WHITEBOARD_LIMITS.connectorPoints} points`)
+    }
+    return value.map((point: unknown, index) => {
+      if (!isPlainObject(point)) this.fail(`data.via[${index}] must be a point`)
+      return {
+        x: this.coordinate(point.x, `data.via[${index}].x`),
+        y: this.coordinate(point.y, `data.via[${index}].y`)
+      }
+    })
+  }
+
   points(value: unknown): number[] {
     if (!Array.isArray(value)) this.fail('data.points must be an array of numbers')
     if (value.length % 2 !== 0) this.fail('data.points must hold an even count of numbers')
@@ -441,7 +475,8 @@ export function cleanWhiteboardObject(value: unknown): WhiteboardObjectInput {
           textSize: textSize()
         }
       }
-    case 'connector':
+    case 'connector': {
+      const via = read.via(data.via)
       return {
         ...base,
         kind,
@@ -452,9 +487,11 @@ export function cleanWhiteboardObject(value: unknown): WhiteboardObjectInput {
           endHead: read.oneOf(CONNECTOR_HEADS, data.endHead, 'arrow', 'data.endHead'),
           route: read.oneOf(CONNECTOR_ROUTES, data.route, 'straight', 'data.route'),
           stroke: stroke(),
-          dashed: read.boolean(data.dashed, false, 'data.dashed')
+          dashed: read.boolean(data.dashed, false, 'data.dashed'),
+          ...(via.length > 0 ? { via } : {})
         }
       }
+    }
     case 'pen':
       return {
         ...base,
@@ -488,7 +525,12 @@ export function cleanWhiteboardObject(value: unknown): WhiteboardObjectInput {
         }
         order = data.order
       }
-      return { ...base, kind, data: { parentId, order, textSize: textSize() } }
+      const free = read.boolean(data.free, false, 'data.free')
+      return {
+        ...base,
+        kind,
+        data: { parentId, order, textSize: textSize(), ...(free ? { free: true as const } : {}) }
+      }
     }
   }
 }

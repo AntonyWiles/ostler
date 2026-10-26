@@ -1,4 +1,5 @@
 import {
+  Fragment,
   useEffect,
   useId,
   useMemo,
@@ -22,9 +23,13 @@ import {
 } from '@shared/shortcuts'
 import {
   ATTACH_TOLERANCE,
+  connectorBox,
+  connectorControlPoints,
   connectorGeometry,
   connectorLabelPoint,
   detachMissing,
+  nearestStretch,
+  withBendPoints,
   nearestAttachTarget,
   refreshConnectors,
   whiteboardPreciseHit
@@ -32,12 +37,10 @@ import {
 import { remapWhiteboardIds } from '@shared/whiteboard/file-format'
 import {
   align,
-  boardToScreen,
   bringForward,
   bringToFront,
   clampZoom,
   distribute,
-  expandRect,
   expandToGroups,
   fitRect,
   hitTest,
@@ -75,11 +78,12 @@ import {
   isMindmap,
   mindMapNeighbour,
   mindMapRoot,
-  moveMindMap,
+  moveMindMapBranch,
   newMindMapRoot,
   recolourMindMap,
   relayoutMindMaps,
   removeMindMapBranch,
+  unfreeMindMapNode,
   type MindMapDirection
 } from '@shared/whiteboard/mind-map'
 import {
@@ -95,6 +99,7 @@ import {
   type ConnectorObject,
   type ConnectorRoute,
   type ImageObject,
+  type MindmapObject,
   type NoteObject,
   type PenObject,
   type ShapeObject,
@@ -122,24 +127,38 @@ import {
   type MenuEntry,
   type MenuItem
 } from '../../ui'
+import { useMenuEntries } from '../../ui/Menu'
 import {
   ChevronDown,
+  ClipboardPaste,
+  Copy,
   Eraser,
+  ExternalLink,
   Frame,
+  GitBranch,
+  Group,
   Hand,
   Highlighter,
   Image as ImageIcon,
   Link2,
+  ListChecks,
   MousePointer2,
   MoveUpRight,
   Network,
   Pen,
+  Pencil,
+  Plus,
   RectangleHorizontal,
   Redo2,
   Scan,
+  Scissors,
+  Spline,
   StickyNote,
+  Trash2,
   Type,
   Undo2,
+  Ungroup,
+  Waypoints,
   ZoomIn,
   ZoomOut,
   type LucideIcon
@@ -158,9 +177,9 @@ import {
   type WhiteboardPictureSource
 } from './picture-source'
 import { ConnectorPart, FramePart, PenPart, ShapePart } from './scene-parts'
-import { HANDLE_SIZE, SelectionOverlay, hasRoomForHandles } from './SelectionOverlay'
+import { SelectionOverlay, hasRoomForHandles } from './SelectionOverlay'
+import { PropertyAction, PropertyBar } from './PropertyBar'
 import { SHAPE_ICONS, fitTextHeight, type StyleControl } from './style-controls'
-import { StyleBar } from './StyleBar'
 import { TextEditor, isTextEditable } from './TextEditor'
 import { useViewport } from './useViewport'
 import { useWhiteboardHistory } from './useWhiteboardHistory'
@@ -239,22 +258,40 @@ interface ToolDefinition {
   icon: LucideIcon
   /** A tool that changes the board; left out when the editor is read-only. */
   edits: boolean
+  /**
+   * The tool bar's groups, divided by a line: moving round the board; words
+   * (notes, text, mind maps); boxes and lines; ink.
+   */
+  group: number
 }
 
-/** The tool bar, in order. Later prompts add their tools here. */
+/** The tool bar, in order and in its groups. */
 const TOOLS: readonly ToolDefinition[] = [
-  { id: 'select', icon: MousePointer2, edits: false },
-  { id: 'hand', icon: Hand, edits: false },
-  { id: 'note', icon: StickyNote, edits: true },
-  { id: 'text', icon: Type, edits: true },
-  { id: 'shape', icon: RectangleHorizontal, edits: true },
-  { id: 'frame', icon: Frame, edits: true },
-  { id: 'pen', icon: Pen, edits: true },
-  { id: 'marker', icon: Highlighter, edits: true },
-  { id: 'eraser', icon: Eraser, edits: true },
-  { id: 'connector', icon: MoveUpRight, edits: true },
-  { id: 'mindmap', icon: Network, edits: true }
+  { id: 'select', icon: MousePointer2, edits: false, group: 0 },
+  { id: 'hand', icon: Hand, edits: false, group: 0 },
+  { id: 'note', icon: StickyNote, edits: true, group: 1 },
+  { id: 'text', icon: Type, edits: true, group: 1 },
+  { id: 'mindmap', icon: Network, edits: true, group: 1 },
+  { id: 'shape', icon: RectangleHorizontal, edits: true, group: 2 },
+  { id: 'frame', icon: Frame, edits: true, group: 2 },
+  { id: 'connector', icon: MoveUpRight, edits: true, group: 2 },
+  { id: 'pen', icon: Pen, edits: true, group: 3 },
+  { id: 'marker', icon: Highlighter, edits: true, group: 3 },
+  { id: 'eraser', icon: Eraser, edits: true, group: 3 }
 ]
+
+/** The tools that place one object of their own kind, each in the colour it last used. */
+type ColourTool = 'note' | 'text' | 'mindmap' | 'shape' | 'frame'
+const COLOUR_TOOLS: readonly ColourTool[] = ['note', 'text', 'mindmap', 'shape', 'frame']
+const isColourTool = (tool: WhiteboardToolId): tool is ColourTool =>
+  (COLOUR_TOOLS as readonly string[]).includes(tool)
+const DEFAULT_TOOL_COLOURS: Record<ColourTool, WhiteboardColour> = {
+  note: defaultColour('note'),
+  text: defaultColour('text'),
+  mindmap: defaultColour('mindmap'),
+  shape: defaultColour('shape'),
+  frame: defaultColour('frame')
+}
 
 /** The tools that place an object with a click or Enter, and the kind each places. */
 type PlacingTool = 'note' | 'text'
@@ -453,6 +490,8 @@ type Drag =
   | { kind: 'draw-box'; tool: BoxTool; start: Point; startClient: Point }
   | { kind: 'connect'; from: ConnectorEnd; startClient: Point; id: string }
   | { kind: 'end'; id: string; end: 'from' | 'to'; startClient: Point }
+  /** A connector's bend point dragged (`insert` false), or a new one pulled out of a stretch. */
+  | { kind: 'bend'; id: string; index: number; insert: boolean; startClient: Point }
 
 interface Modifiers {
   altKey: boolean
@@ -511,10 +550,12 @@ function withFrameContents(
 }
 
 /**
- * Copies of the selection moved by dx, dy. D18: a mind map's central idea
- * moves its whole map; any other mind-map node stays where its map puts it.
- * A frame takes what it holds with it (`withFrameContents`). A selected
- * connector with a stuck end does not move: it follows its objects.
+ * Copies of the selection moved by dx, dy. A mind map's central idea moves its
+ * whole map; any other idea moves with its own branch and stays where it is
+ * put (`moveMindMapBranch`), so the layout no longer moves it. A frame takes
+ * what it holds with it (`withFrameContents`). A selected connector with a
+ * stuck end does not move: it follows its objects, and its bend points move
+ * too when every object it is stuck to moves.
  */
 function moveSelection(
   objects: readonly WhiteboardObjectInput[],
@@ -531,21 +572,47 @@ function moveSelection(
     })
   )
   const ids = withFrameContents(objects, own)
+  /** True when an idea higher up the same map moves too: its branch carries this one. */
+  const carried = (node: MindmapObject) => {
+    const visited = new Set<string>([node.id])
+    let parentId = node.data.parentId
+    while (parentId !== null && !visited.has(parentId)) {
+      if (ids.has(parentId)) return true
+      visited.add(parentId)
+      const parent = byId.get(parentId)
+      parentId = parent && isMindmap(parent) ? parent.data.parentId : null
+    }
+    return false
+  }
   const plain = new Set<string>()
-  const roots: string[] = []
+  const branches: string[] = []
   for (const object of objects) {
     if (!ids.has(object.id)) continue
     if (!isMindmap(object)) plain.add(object.id)
-    else if (mindMapRoot(objects, object.id)?.id === object.id) roots.push(object.id)
+    else if (!carried(object)) branches.push(object.id)
   }
   const moved = moveObjects(objects, plain, dx, dy)
   const seen = new Set(moved.map((object) => object.id))
-  for (const root of roots) {
-    for (const node of moveMindMap(objects, root, dx, dy)) {
+  for (const branch of branches) {
+    for (const node of moveMindMapBranch(objects, branch, dx, dy)) {
       if (!seen.has(node.id)) {
         seen.add(node.id)
         moved.push(node)
       }
+    }
+  }
+  // A stuck line's bend points travel with it when both its objects move.
+  for (const object of objects) {
+    if (object.kind !== 'connector' || seen.has(object.id) || !object.data.via) continue
+    const { from, to } = object.data
+    const ends = [from.objectId, to.objectId]
+    if (ends.every((id) => id !== null && seen.has(id))) {
+      moved.push(
+        withBendPoints(
+          object,
+          object.data.via.map((point) => ({ x: point.x + dx, y: point.y + dy }))
+        )
+      )
     }
   }
   return moved
@@ -677,6 +744,9 @@ export function WhiteboardEditor({
   const [inks, setInks] = useState<Record<InkTool, Ink>>(DEFAULT_INKS)
   /** The shape the Shape tool places next. */
   const [shapeKind, setShapeKind] = useState<WhiteboardShape>('rectangle')
+  /** The colour each placing tool makes its next object in; kept for the session. */
+  const [toolColours, setToolColours] =
+    useState<Record<ColourTool, WhiteboardColour>>(DEFAULT_TOOL_COLOURS)
   /** The stroke being drawn, in board units; nothing is committed until release. */
   const [inkPoints, setInkPoints] = useState<readonly Point[] | null>(null)
   /** Strokes the eraser has touched in this drag: faded until release deletes them. */
@@ -687,6 +757,13 @@ export function WhiteboardEditor({
   const [connectorStyle, setConnectorStyle] = useState<ConnectorStyle>(DEFAULT_CONNECTOR_STYLE)
   /** The object a connector end being dragged would stick to, outlined. */
   const [attachRect, setAttachRect] = useState<Rect | null>(null)
+  /** The right-click menu: where it opens, in screen pixels, while it is open. */
+  const [menuAt, setMenuAt] = useState<{
+    x: number
+    y: number
+    board: Point
+    via: number | null
+  } | null>(null)
   /** The object Connect to… joins from, while its dialog is open. */
   const [connectFrom, setConnectFrom] = useState<string | null>(null)
   /** The Picture tool's menu and its From the Library… dialog (prompt 11). */
@@ -903,7 +980,10 @@ export function WhiteboardEditor({
 
   /** D29: a new note or text with its top-left at `at`, selected, its words open for editing. */
   const place = (kind: PlacingTool, at: Point) => {
-    const object = defaultObject(kind, { id: newId(), x: at.x, y: at.y, z: nextZ(list) })
+    const object = {
+      ...defaultObject(kind, { id: newId(), x: at.x, y: at.y, z: nextZ(list) }),
+      colour: toolColours[kind]
+    } as WhiteboardObjectInput
     history.commit([object])
     select(new Set([object.id]), { announce: false })
     setTool('select')
@@ -922,7 +1002,10 @@ export function WhiteboardEditor({
 
   /** A new central idea with its top-left at `at`, selected, its words open for editing. */
   const placeMindMap = (at: Point) => {
-    const root = newMindMapRoot({ id: newId(), x: at.x, y: at.y, z: nextZ(list) })
+    const root = {
+      ...newMindMapRoot({ id: newId(), x: at.x, y: at.y, z: nextZ(list) }),
+      colour: toolColours.mindmap
+    }
     history.commit([root])
     select(new Set([root.id]), { announce: false })
     setTool('select')
@@ -994,7 +1077,10 @@ export function WhiteboardEditor({
 
   /** A new shape (the current one) or frame of the D29 size, its top-left at `at`. */
   const newBoxObject = (kind: BoxTool, at: Point): WhiteboardObjectInput => {
-    const object = defaultObject(kind, { id: newId(), x: at.x, y: at.y, z: nextZ(list) })
+    const object = {
+      ...defaultObject(kind, { id: newId(), x: at.x, y: at.y, z: nextZ(list) }),
+      colour: toolColours[kind]
+    } as WhiteboardObjectInput
     return object.kind === 'shape'
       ? { ...object, data: { ...object.data, shape: shapeKind } }
       : object
@@ -1071,10 +1157,15 @@ export function WhiteboardEditor({
     )
   }
 
-  /** Picks a tool; picking the Shape tool while it is chosen moves on to the next shape. */
+  /**
+   * Picks a tool; picking the Shape tool while it is chosen moves on to the
+   * next shape. A drawing tool clears the selection, so the style controls
+   * show what that tool makes next.
+   */
   const chooseTool = (id: WhiteboardToolId) => {
     if (id === 'shape' && tool === 'shape') nextShape()
     else setTool(id)
+    if (id !== 'select' && id !== 'hand') select(new Set(), { announce: false })
   }
 
   /** The eraser reaches this far round its path: the same on screen at any zoom. */
@@ -1091,6 +1182,8 @@ export function WhiteboardEditor({
       marker: drag.tool === 'marker'
     })
     history.commit([pen])
+    // The stroke just drawn stays selected, so the style controls change it.
+    select(new Set([pen.id]), { announce: false })
     announce(t('library:whiteboard.announce.drawn'))
   }
 
@@ -1103,17 +1196,26 @@ export function WhiteboardEditor({
     announce(t('library:whiteboard.announce.erased', { count: hits.size }))
   }
 
-  /** The style bar's settings for what a drawing tool makes next. */
-  const pickToolStyle = (control: StyleControl, value: string) => {
+  /** Keeps a style for what the chosen drawing tool makes next; nothing for Select or Hand. */
+  const rememberToolStyle = (control: StyleControl, value: string) => {
     if (tool === 'connector') {
       const next = control.write(toolConnector(connectorStyle), value, measure)
       if (next.kind === 'connector') setConnectorStyle(connectorStyleOf(next))
     } else if (isInkTool(tool)) {
-      const key = control.id === 'colour' ? 'colour' : 'stroke'
+      if (control.id !== 'colour' && control.id !== 'stroke') return
+      const key = control.id
       setInks((current) => ({ ...current, [tool]: { ...current[tool], [key]: value } }))
     } else if (control.id === 'shape') {
       setShapeKind(value as WhiteboardShape)
+    } else if (control.id === 'colour' && isColourTool(tool)) {
+      const kind = tool
+      setToolColours((current) => ({ ...current, [kind]: value as WhiteboardColour }))
     }
+  }
+
+  /** The style controls' settings for what a drawing tool makes next. */
+  const pickToolStyle = (control: StyleControl, value: string) => {
+    rememberToolStyle(control, value)
     announce(
       t('library:whiteboard.announce.styled', {
         control: t(control.labelKey),
@@ -1179,9 +1281,59 @@ export function WhiteboardEditor({
     return { connector: fresh ?? moved, target }
   }
 
+  /** A connector with `via` as its bend points, its box and drawn ends worked out again. */
+  const bentConnector = (connector: ConnectorObject, via: readonly Point[]): ConnectorObject => {
+    const bent = withBendPoints(connector, via)
+    const [fresh] = refreshConnectors([...list, bent], new Set([bent.id]))
+    return fresh ?? bent
+  }
+
+  /** The selected connector with a bend point moved or added at `point`, or null while it is still a click. */
+  const bendDraft = (
+    drag: Extract<Drag, { kind: 'bend' }>,
+    client: Point,
+    point: Point,
+    keys: Modifiers
+  ): ConnectorObject | null => {
+    const connector = present.get(drag.id)
+    if (connector?.kind !== 'connector' || !movedFar(drag.startClient, client)) return null
+    const at = keys.altKey ? point : snapPoint(point)
+    const via = [...(connector.data.via ?? [])]
+    if (drag.insert) via.splice(drag.index, 0, at)
+    else via[drag.index] = at
+    return bentConnector(connector, via)
+  }
+
+  /** Adds a bend point to a connector at `point`, on the stretch nearest it: one undo step. */
+  const addBendPoint = (connector: ConnectorObject, point: Point) => {
+    const index = nearestStretch(connectorControlPoints(connector, present), point)
+    const via = [...(connector.data.via ?? [])]
+    via.splice(index, 0, snapPoint(point))
+    history.commit([bentConnector(connector, via)])
+    announce(t('library:whiteboard.announce.pointAdded'))
+  }
+
+  /** Takes one bend point off a connector, or every one with `index` null: one undo step. */
+  const removeBendPoint = (connector: ConnectorObject, index: number | null) => {
+    const via = connector.data.via ?? []
+    if (via.length === 0) return
+    history.commit([
+      bentConnector(connector, index === null ? [] : via.filter((_, at) => at !== index))
+    ])
+    announce(
+      t(
+        index === null
+          ? 'library:whiteboard.announce.straightened'
+          : 'library:whiteboard.announce.pointRemoved'
+      )
+    )
+  }
+
   /** Puts a new connector on the board in one commit and says what it joins. */
   const addConnector = (connector: ConnectorObject) => {
     history.commit([connector])
+    // The line just drawn stays selected, so Elbow, the arrows and the rest change it.
+    select(new Set([connector.id]), { announce: false })
     const after = new Map(present)
     after.set(connector.id, connector)
     announce(
@@ -1282,6 +1434,8 @@ export function WhiteboardEditor({
       .filter((object) => control.applies(object))
       .map((object) => control.write(object, value, measure))
     history.commit(settle(changed))
+    // With a drawing tool still chosen, what it draws next matches what was just changed.
+    rememberToolStyle(control, value)
     announce(
       t('library:whiteboard.announce.styled', {
         control: t(control.labelKey),
@@ -1348,6 +1502,18 @@ export function WhiteboardEditor({
     const text = copiedObjectsText(copied, kindWord)
     event.clipboardData.setData('text/plain', text)
     event.preventDefault()
+    rememberCopiedObjects(copied, projectId, text)
+    if (cut) deleteSelected('library:whiteboard.announce.cut')
+    else announce(t('library:whiteboard.announce.copied', { count: copied.length }))
+  }
+
+  /** Copy and Cut from the right-click menu: the same as the keys, through Ostler's clipboard. */
+  const copyFromMenu = (cut: boolean) => {
+    if (selected.size === 0 || (cut && readOnly)) return
+    const ids = cut ? removalOfSelection() : selected
+    const copied = list.filter((object) => ids.has(object.id))
+    const text = copiedObjectsText(copied, kindWord)
+    void window.ostlerAPI.copyText(text)
     rememberCopiedObjects(copied, projectId, text)
     if (cut) deleteSelected('library:whiteboard.announce.cut')
     else announce(t('library:whiteboard.announce.copied', { count: copied.length }))
@@ -1642,12 +1808,16 @@ export function WhiteboardEditor({
     makeTasksFrom.current = null
   }
 
-  // Once the dialog has gone: the control, while it is still there, or else the object.
+  // Once the dialog has gone: the control, while it can still be used, or else the object.
   useEffect(() => {
     if (!focusBack) return
     setFocusBack(null)
     const { control, objectId } = focusBack
-    if (control?.isConnected && !control.matches(':disabled')) control.focus()
+    const usable =
+      control?.isConnected &&
+      !control.matches(':disabled') &&
+      control.getAttribute('aria-disabled') !== 'true'
+    if (usable) control.focus()
     else if (objectId !== null) setFocusId(objectId)
   }, [focusBack])
 
@@ -1832,6 +2002,21 @@ export function WhiteboardEditor({
       dragRef.current = { kind: 'connect', from: end, startClient: clientPoint(event), id: newId() }
       return
     }
+    const bendHandle =
+      event.target instanceof Element ? event.target.closest('[data-via], [data-split]') : null
+    if (bendHandle && single?.kind === 'connector' && !readOnly) {
+      event.preventDefault()
+      capture()
+      const via = bendHandle.getAttribute('data-via')
+      dragRef.current = {
+        kind: 'bend',
+        id: single.id,
+        index: Number(via ?? bendHandle.getAttribute('data-split')),
+        insert: via === null,
+        startClient: clientPoint(event)
+      }
+      return
+    }
     const endHandle =
       event.target instanceof Element
         ? event.target.closest('[data-end]')?.getAttribute('data-end')
@@ -1870,7 +2055,9 @@ export function WhiteboardEditor({
     }
     capture()
     if (hit) {
-      const group = expandToGroups(list, [hit.id])
+      // A click picks a whole group; Ctrl+click picks the one object inside it.
+      const pickOne = event.ctrlKey || event.metaKey
+      const group = pickOne ? new Set([hit.id]) : expandToGroups(list, [hit.id])
       if (event.shiftKey) {
         const next = new Set(selectionRef.current)
         const adding = !next.has(hit.id)
@@ -1881,7 +2068,8 @@ export function WhiteboardEditor({
         select(next)
         return
       }
-      const ids = selectionRef.current.has(hit.id) ? selectionRef.current : group
+      // Pressing on the selection drags all of it, unless Ctrl picks one out.
+      const ids = selectionRef.current.has(hit.id) && !pickOne ? selectionRef.current : group
       select(ids)
       if (!readOnly) {
         dragRef.current = { kind: 'move', start: point, anchor: { x: hit.x, y: hit.y }, ids }
@@ -1945,6 +2133,11 @@ export function WhiteboardEditor({
       setAttachRect(drawn?.target ? objectRect(drawn.target) : null)
       return
     }
+    if (drag.kind === 'bend') {
+      const bent = bendDraft(drag, clientPoint(event), point, event)
+      setPreview(bent ? [bent] : null)
+      return
+    }
     if (drag.kind === 'box') {
       setBox(normaliseRect(drag.start, point))
       return
@@ -2000,6 +2193,19 @@ export function WhiteboardEditor({
       )
       return
     }
+    if (drag.kind === 'bend') {
+      const bent = bendDraft(drag, clientPoint(event), point, event)
+      if (!bent) return
+      history.commit([bent])
+      announce(
+        t(
+          drag.insert
+            ? 'library:whiteboard.announce.pointAdded'
+            : 'library:whiteboard.announce.pointMoved'
+        )
+      )
+      return
+    }
     if (drag.kind === 'box') {
       const inside = objectsInRect(list, normaliseRect(drag.start, point)).map(
         (object) => object.id
@@ -2022,6 +2228,15 @@ export function WhiteboardEditor({
 
   /** A double-click on an object with words opens them for editing; on a card, its link. */
   const onDoubleClick = (event: ReactMouseEvent<HTMLDivElement>) => {
+    const bend =
+      event.target instanceof Element
+        ? event.target.closest('[data-via]')?.getAttribute('data-via')
+        : null
+    if (bend !== null && bend !== undefined && single?.kind === 'connector' && !readOnly) {
+      event.preventDefault()
+      removeBendPoint(single, Number(bend))
+      return
+    }
     if (
       editRef.current ||
       isInkTool(tool) ||
@@ -2123,6 +2338,12 @@ export function WhiteboardEditor({
         handled()
         restack(event.shiftKey ? 'send-to-back' : 'send-backward')
       }
+      return
+    }
+
+    if ((event.shiftKey && event.key === 'F10') || event.key === 'ContextMenu') {
+      handled()
+      openMenuFromKeys(target)
       return
     }
 
@@ -2240,11 +2461,8 @@ export function WhiteboardEditor({
       }
       if (readOnly) return
       handled()
-      if (mindMapRoot(list, node.id)?.id === node.id) {
-        moveBy(arrow[0] * MIND_MAP_STEP, arrow[1] * MIND_MAP_STEP)
-      } else {
-        announce(t('library:whiteboard.announce.mapMovesWithRoot'))
-      }
+      // The central idea moves its map; any other idea moves its own branch.
+      moveBy(arrow[0] * MIND_MAP_STEP, arrow[1] * MIND_MAP_STEP)
       return
     }
 
@@ -2313,26 +2531,24 @@ export function WhiteboardEditor({
     }
   })
 
+  // A line is outlined where it is drawn, whatever box an older or imported board stored for it.
   const selectedRects = [...selected]
     .map((id) => shownById.get(id))
     .filter((object): object is WhiteboardObjectInput => object !== undefined)
-    .map(objectRect)
-  /** The selection on screen with its handles, which the style bar keeps clear of. */
-  const selectionBounds = unionRect(selectedRects)
-  const selectionOnScreen = selectionBounds
-    ? (() => {
-        const corner = boardToScreen(viewport, selectionBounds)
-        return expandRect(
-          {
-            x: corner.x,
-            y: corner.y,
-            width: selectionBounds.width * viewport.zoom,
-            height: selectionBounds.height * viewport.zoom
-          },
-          HANDLE_SIZE
-        )
-      })()
-    : null
+    .map((object) =>
+      object.kind === 'connector'
+        ? connectorBox(connectorGeometry(object, shownById).points)
+        : objectRect(object)
+    )
+  /** Each group the selection holds whole: outlined with its tag, so grouping shows. */
+  const groupOutlines = [...new Set(selectedObjects.map((object) => object.groupId))]
+    .filter((groupId): groupId is string => groupId !== null)
+    .flatMap((groupId) => {
+      const members = shown.filter((object) => object.groupId === groupId)
+      if (members.length < 2 || !members.every((object) => selected.has(object.id))) return []
+      const rect = unionRect(members.map(objectRect))
+      return rect ? [{ rect, count: members.length }] : []
+    })
   const handleObject = single ? (shownById.get(single.id) ?? single) : null
   const handlesFor =
     handleObject &&
@@ -2349,6 +2565,18 @@ export function WhiteboardEditor({
           return [start, end]
         })()
       : null
+  /** A single selected connector's bend points, and halfway along each stretch to add one. */
+  const lineControls =
+    handleObject?.kind === 'connector' && !readOnly
+      ? connectorControlPoints(handleObject, shownById)
+      : null
+  const bendsFor = lineControls ? lineControls.slice(1, -1) : []
+  const splitsFor = lineControls
+    ? lineControls.slice(0, -1).map((point, index) => ({
+        x: (point.x + lineControls[index + 1].x) / 2,
+        y: (point.y + lineControls[index + 1].y) / 2
+      }))
+    : []
   const percent = Math.round(viewport.zoom * 100)
   const activeTool = spaceHeld || panning ? 'hand' : tool
   const editingObject = editingId === null ? null : (present.get(editingId) ?? null)
@@ -2369,16 +2597,296 @@ export function WhiteboardEditor({
       </g>
     ) : null
 
-  /** While a drawing tool is chosen, the style bar sets what it makes next. */
+  /** The colour a placing tool's next object takes, as a stand-in the style controls can read. */
+  const colourToolObject = (kind: ColourTool): WhiteboardObjectInput => {
+    const at = { id: `${kind}-tool`, x: 0, y: 0, z: 0 }
+    const object =
+      kind === 'mindmap'
+        ? newMindMapRoot(at)
+        : kind === 'shape'
+          ? toolShape(shapeKind)
+          : defaultObject(kind, at)
+    return { ...object, colour: toolColours[kind] } as WhiteboardObjectInput
+  }
+
+  /** While a drawing tool is chosen and nothing is selected, the style controls set what it makes next. */
   const toolStyle: { object: WhiteboardObjectInput; only: readonly string[] } | null = readOnly
     ? null
     : isInkTool(tool)
       ? { object: inkPreview([], inks[tool], tool === 'marker'), only: ['colour', 'stroke'] }
       : tool === 'shape'
-        ? { object: toolShape(shapeKind), only: ['shape'] }
+        ? { object: colourToolObject('shape'), only: ['colour', 'shape'] }
         : tool === 'connector'
           ? { object: toolConnector(connectorStyle), only: CONNECTOR_TOOL_CONTROLS }
+          : isColourTool(tool)
+            ? { object: colourToolObject(tool), only: ['colour'] }
+            : null
+
+  /** What the style controls read and set: the selection first, else the chosen tool's next object. */
+  const barTarget: { objects: readonly WhiteboardObjectInput[]; only?: readonly string[] } =
+    readOnly
+      ? { objects: [] }
+      : selectedObjects.length > 0
+        ? { objects: selectedObjects }
+        : toolStyle
+          ? { objects: [toolStyle.object], only: toolStyle.only }
+          : { objects: [] }
+  const onBarPick = selectedObjects.length > 0 ? pickStyle : pickToolStyle
+
+  /** The colour dot on a drawing tool's button: what it makes next. */
+  const toolDot = (id: WhiteboardToolId): { colour: WhiteboardColour; light: boolean } | null =>
+    isInkTool(id)
+      ? { colour: inks[id].colour, light: false }
+      : id === 'connector'
+        ? { colour: connectorStyle.colour, light: false }
+        : isColourTool(id)
+          ? { colour: toolColours[id], light: id === 'note' }
           : null
+
+  /** Why an action after the style controls cannot run now, or undefined when it can. */
+  const groupReason = selectedObjects.length < 2 ? t('library:whiteboard.group.needTwo') : undefined
+  const ungroupReason = selectedObjects.some((object) => object.groupId !== null)
+    ? undefined
+    : t('library:whiteboard.group.noneGrouped')
+  const ideaNode = single !== null && isMindmap(single) ? single : null
+
+  /** An idea dragged by hand goes back into its map's automatic layout. */
+  const backIntoLayout = (node: MindmapObject) => {
+    commitAndSay(settle([unfreeMindMapNode(node)]), t('library:whiteboard.announce.backInLayout'))
+  }
+
+  /**
+   * The right-click menu (and Shift+F10 or the Menu key), built when it
+   * opens: what can be done with the selection, or on empty board what can be
+   * added there. `at` is where it opened, in board units; `via` the bend point
+   * it opened on, if any.
+   */
+  const contextEntries = (at: Point, via: number | null): MenuEntry[] => {
+    const zoomEntry: MenuItem = {
+      label: label('zoom-fit'),
+      icon: Scan,
+      shortcut: keysOf('zoom-fit'),
+      onSelect: zoomFit
+    }
+    const held = copiedWhiteboardObjects()
+    const pasteEntry: MenuItem = {
+      label: label('paste'),
+      icon: ClipboardPaste,
+      shortcut: keysOf('paste'),
+      disabled: held === null,
+      onSelect: () => {
+        if (held) pasteCopies(held)
+      }
+    }
+    if (readOnly) return [zoomEntry]
+    const spot = snapPoint(at)
+    if (selectedObjects.length === 0) {
+      return [
+        {
+          label: t('library:whiteboard.menu.addNote'),
+          icon: StickyNote,
+          onSelect: () => place('note', spot)
+        },
+        {
+          label: t('library:whiteboard.menu.addText'),
+          icon: Type,
+          onSelect: () => place('text', spot)
+        },
+        {
+          label: t('library:whiteboard.menu.addMindMap'),
+          icon: Network,
+          onSelect: () => placeMindMap(spot)
+        },
+        { type: 'separator' },
+        pasteEntry,
+        {
+          label: label('select-all'),
+          shortcut: keysOf('select-all'),
+          disabled: list.length === 0,
+          onSelect: () => select(new Set(list.map((object) => object.id)))
+        },
+        { type: 'separator' },
+        zoomEntry
+      ]
+    }
+    const entries: MenuEntry[] = []
+    const item = (entry: MenuItem) => entries.push(entry)
+    if (single && isTextEditable(single)) {
+      const id = single.id
+      item({
+        label: label('edit-text'),
+        icon: Pencil,
+        shortcut: keysOf('edit-text'),
+        onSelect: () => startEditing(id, false)
+      })
+    }
+    if (single && isMindmap(single)) {
+      const node = single
+      item({
+        label: t('library:whiteboard.mindMap.addIdea'),
+        icon: GitBranch,
+        onSelect: () => addIdea(node.id, 'child')
+      })
+      if (node.data.parentId !== null) {
+        item({
+          label: t('library:whiteboard.mindMap.addSibling'),
+          icon: Plus,
+          onSelect: () => addIdea(node.id, 'sibling')
+        })
+      }
+      if (node.data.free) {
+        item({
+          label: t('library:whiteboard.mindMap.backInLayout'),
+          onSelect: () => backIntoLayout(node)
+        })
+      }
+    }
+    if (single?.kind === 'connector') {
+      const line = single
+      item({
+        label: t('library:whiteboard.points.add'),
+        icon: Spline,
+        onSelect: () => addBendPoint(line, at)
+      })
+      if (via !== null) {
+        item({
+          label: t('library:whiteboard.points.remove'),
+          onSelect: () => removeBendPoint(line, via)
+        })
+      }
+      if ((line.data.via ?? []).length > 0) {
+        item({
+          label: t('library:whiteboard.points.straighten'),
+          onSelect: () => removeBendPoint(line, null)
+        })
+      }
+    }
+    if (linkRefusal === null && single) {
+      item({ label: label('link'), icon: Link2, shortcut: keysOf('link'), onSelect: openLinkTool })
+    }
+    if (onOpenLink && single?.link) {
+      const linked = single
+      item({
+        label: label('open-link'),
+        icon: ExternalLink,
+        shortcut: keysOf('open-link'),
+        onSelect: () => {
+          openLink(linked)
+        }
+      })
+    }
+    if (connectSource) {
+      const from = connectSource.id
+      item({
+        label: t('library:whiteboard.connectTo.button'),
+        icon: Waypoints,
+        shortcut: keysOf('connect-to'),
+        onSelect: () => setConnectFrom(from)
+      })
+    }
+    if (canMakeTasks) {
+      item({
+        label: t('library:whiteboard.tasks.button'),
+        icon: ListChecks,
+        shortcut: keysOf('make-tasks'),
+        onSelect: openMakeTasks
+      })
+    }
+    if (entries.length > 0) entries.push({ type: 'separator' })
+    item({
+      label: label('cut'),
+      icon: Scissors,
+      shortcut: keysOf('cut'),
+      onSelect: () => copyFromMenu(true)
+    })
+    item({
+      label: label('copy'),
+      icon: Copy,
+      shortcut: keysOf('copy'),
+      onSelect: () => copyFromMenu(false)
+    })
+    item(pasteEntry)
+    item({ label: label('duplicate'), shortcut: keysOf('duplicate'), onSelect: duplicate })
+    entries.push({ type: 'separator' })
+    for (const action of [
+      'bring-to-front',
+      'bring-forward',
+      'send-backward',
+      'send-to-back'
+    ] as const) {
+      item({ label: label(action), shortcut: keysOf(action), onSelect: () => restack(action) })
+    }
+    entries.push({ type: 'separator' })
+    item({
+      label: label('group'),
+      icon: Group,
+      shortcut: keysOf('group'),
+      disabled: selectedObjects.length < 2,
+      onSelect: group
+    })
+    item({
+      label: label('ungroup'),
+      icon: Ungroup,
+      shortcut: keysOf('ungroup'),
+      disabled: !selectedObjects.some((object) => object.groupId !== null),
+      onSelect: ungroup
+    })
+    entries.push({ type: 'separator' })
+    item({
+      label: label('delete'),
+      icon: Trash2,
+      tone: 'danger',
+      shortcut: keysOf('delete'),
+      onSelect: () => deleteSelected()
+    })
+    return entries
+  }
+
+  const menuEntries = useMenuEntries(
+    () => (menuAt ? contextEntries(menuAt.board, menuAt.via) : []),
+    menuAt !== null
+  )
+
+  /** A right-click: the object under the pointer is selected (unless it already is), then the menu opens. */
+  const onContextMenu = (event: ReactMouseEvent<HTMLDivElement>) => {
+    event.preventDefault()
+    if (editRef.current || dragRef.current) return
+    const point = view.toBoard(clientPoint(event))
+    const viaAttr =
+      event.target instanceof Element
+        ? event.target.closest('[data-via]')?.getAttribute('data-via')
+        : null
+    const onBend = viaAttr !== null && viaAttr !== undefined
+    if (!onBend) {
+      const hit = hitTest(list, point, HIT_TOLERANCE / viewport.zoom, whiteboardPreciseHit(present))
+      if (hit && !selectionRef.current.has(hit.id)) {
+        select(expandToGroups(list, [hit.id]), { announce: false })
+      } else if (!hit) {
+        select(new Set(), { announce: false })
+      }
+    }
+    setMenuAt({
+      x: event.clientX,
+      y: event.clientY,
+      board: point,
+      via: onBend ? Number(viaAttr) : null
+    })
+  }
+
+  /** The keyboard's right-click: at the focused object, or the middle of the view. */
+  const openMenuFromKeys = (target: Element | null) => {
+    const node = target?.closest('[data-object-id]')
+    const rect = (node ?? boardRef.current)?.getBoundingClientRect()
+    if (!rect) return
+    const id = node?.getAttribute('data-object-id')
+    const object = id ? present.get(id) : undefined
+    setMenuAt({
+      x: rect.left + Math.min(rect.width, 24),
+      y: rect.top + Math.min(rect.height, 24),
+      board: object ? rectCentre(objectRect(object)) : rectCentre(view.viewBox),
+      via: null
+    })
+  }
 
   /** The Arrange menu, built when it opens. */
   const arrangeEntries = (): MenuEntry[] => {
@@ -2490,9 +2998,82 @@ export function WhiteboardEditor({
                   </Button>
                 )}
               />
+              <span className="wb-editor__divider" aria-hidden="true" />
             </>
           )}
         </div>
+        {!readOnly && (
+          <PropertyBar
+            objects={barTarget.objects}
+            only={barTarget.only}
+            onPick={onBarPick}
+            colourExtra={
+              recolourRoot ? (
+                <Button variant="ghost" size="sm" onClick={applyColourToMap}>
+                  {t('library:whiteboard.mindMap.applyToMap')}
+                </Button>
+              ) : undefined
+            }
+            actions={
+              <>
+                <PropertyAction
+                  icon={Group}
+                  label={label('group')}
+                  shortcut={keysOf('group')}
+                  iconOnly
+                  disabledReason={groupReason}
+                  onClick={group}
+                />
+                <PropertyAction
+                  icon={Ungroup}
+                  label={label('ungroup')}
+                  shortcut={keysOf('ungroup')}
+                  iconOnly
+                  disabledReason={ungroupReason}
+                  onClick={ungroup}
+                />
+                <PropertyAction
+                  icon={Waypoints}
+                  label={t('library:whiteboard.connectTo.button')}
+                  shortcut={keysOf('connect-to')}
+                  iconOnly
+                  disabledReason={
+                    connectSource ? undefined : t('library:whiteboard.connectTo.needOne')
+                  }
+                  onClick={() => connectSource && setConnectFrom(connectSource.id)}
+                />
+                <PropertyAction
+                  icon={GitBranch}
+                  label={t('library:whiteboard.mindMap.addIdea')}
+                  shortcut={keysOf('mind-map-child')}
+                  iconOnly
+                  disabledReason={
+                    ideaNode ? undefined : t('library:whiteboard.mindMap.addIdeaNeedsIdea')
+                  }
+                  onClick={() => ideaNode && addIdea(ideaNode.id, 'child')}
+                />
+                {tasksHost && (
+                  <PropertyAction
+                    icon={ListChecks}
+                    label={t('library:whiteboard.tasks.button')}
+                    shortcut={keysOf('make-tasks')}
+                    iconOnly
+                    disabledReason={
+                      canMakeTasks
+                        ? undefined
+                        : t(
+                            selected.size === 0
+                              ? 'library:whiteboard.announce.tasksNothingSelected'
+                              : 'library:whiteboard.announce.tasksNone'
+                          )
+                    }
+                    onClick={openMakeTasks}
+                  />
+                )}
+              </>
+            }
+          />
+        )}
         {barEnd && <div className="wb-editor__bar-end">{barEnd}</div>}
       </div>
 
@@ -2502,18 +3083,40 @@ export function WhiteboardEditor({
         aria-orientation="vertical"
         aria-label={t('library:whiteboard.tools')}
       >
-        {tools.map((entry) => (
-          <IconButton
-            key={entry.id}
-            icon={entry.id === 'shape' ? SHAPE_ICONS[shapeKind] : entry.icon}
-            label={label(entry.id)}
-            shortcut={keysOf(entry.id)}
-            pressed={tool === entry.id}
-            onClick={() => chooseTool(entry.id)}
-          />
-        ))}
+        {tools.map((entry, index) => {
+          const dot = toolDot(entry.id)
+          return (
+            <Fragment key={entry.id}>
+              {index > 0 && tools[index - 1].group !== entry.group && (
+                <span className="wb-editor__tool-divider" aria-hidden="true" />
+              )}
+              <span className="wb-editor__tool">
+                <IconButton
+                  icon={entry.id === 'shape' ? SHAPE_ICONS[shapeKind] : entry.icon}
+                  label={label(entry.id)}
+                  shortcut={keysOf(entry.id)}
+                  pressed={tool === entry.id}
+                  onClick={() => chooseTool(entry.id)}
+                />
+                {dot && (
+                  <span
+                    className={[
+                      'wb-editor__tool-dot',
+                      dot.light ? 'wb-swatch--light' : '',
+                      `wb-swatch--${dot.colour}`
+                    ]
+                      .filter(Boolean)
+                      .join(' ')}
+                    aria-hidden="true"
+                  />
+                )}
+              </span>
+            </Fragment>
+          )
+        })}
         {pictures && !readOnly && (
           <>
+            <span className="wb-editor__tool-divider" aria-hidden="true" />
             <IconButton
               ref={pictureButtonRef}
               icon={ImageIcon}
@@ -2570,6 +3173,7 @@ export function WhiteboardEditor({
           onPointerUp={(event) => endDrag(event, false)}
           onPointerCancel={(event) => endDrag(event, true)}
           onDoubleClick={onDoubleClick}
+          onContextMenu={onContextMenu}
           onDragOver={onDragOver}
           onDragLeave={onDragLeave}
           onDrop={onDrop}
@@ -2594,6 +3198,10 @@ export function WhiteboardEditor({
                   box={box}
                   handlesFor={handlesFor}
                   ends={endsFor}
+                  bends={bendsFor}
+                  splits={splitsFor}
+                  groups={groupOutlines}
+                  groupTag={(count) => t('library:whiteboard.group.tag', { count })}
                   attachTo={attachRect}
                   zoom={viewport.zoom}
                 />
@@ -2618,51 +3226,14 @@ export function WhiteboardEditor({
             onBranch={branchFromEditing}
           />
         )}
-        {toolStyle ? (
-          <StyleBar objects={[toolStyle.object]} only={toolStyle.only} onPick={pickToolStyle} />
-        ) : (
-          !readOnly &&
-          selectedObjects.length > 0 && (
-            <StyleBar
-              objects={selectedObjects}
-              onPick={pickStyle}
-              avoid={selectionOnScreen}
-              boardHeight={view.size.height}
-              swatchExtra={
-                recolourRoot ? (
-                  <Button variant="ghost" size="sm" onClick={applyColourToMap}>
-                    {t('library:whiteboard.mindMap.applyToMap')}
-                  </Button>
-                ) : undefined
-              }
-              extra={
-                connectSource || canMakeTasks ? (
-                  <>
-                    {connectSource && (
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => setConnectFrom(connectSource.id)}
-                      >
-                        {t('library:whiteboard.connectTo.button')}
-                      </Button>
-                    )}
-                    {canMakeTasks && (
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        aria-keyshortcuts={keysOf('make-tasks')}
-                        onClick={openMakeTasks}
-                      >
-                        {t('library:whiteboard.tasks.button')}
-                      </Button>
-                    )}
-                  </>
-                ) : undefined
-              }
-            />
-          )
-        )}
+        <MenuList
+          label={t('library:whiteboard.menu.label')}
+          entries={menuEntries}
+          open={menuAt !== null}
+          point={menuAt}
+          onClose={() => setMenuAt(null)}
+          anchorRef={boardRef}
+        />
         <span ref={afterRef} tabIndex={-1} className="wb-editor__after" data-skip-target="" />
       </div>
       {libraryOpen && pictures && (

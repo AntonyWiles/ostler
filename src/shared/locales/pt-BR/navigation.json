@@ -287,7 +287,9 @@
     "mind-map-sibling": "Adicionar a próxima ideia (ao digitar)",
     "mind-map-new-line": "Nova linha em uma ideia",
     "mind-map-navigate": "Mover-se pelos ramos de um mapa mental",
-    "mind-map-move": "Mover um mapa mental inteiro (ideia central selecionada)"
+    "mind-map-move": "Mover uma ideia e seu ramo (a ideia central move o mapa inteiro)",
+    "pick-in-group": "Escolher um objeto dentro de um grupo",
+    "context-menu": "Abrir o menu da seleção"
   },
   "shortcuts": {
     "palette": "Paleta de comandos e pesquisa",

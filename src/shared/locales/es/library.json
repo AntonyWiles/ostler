@@ -539,8 +539,12 @@
       "mapEndChild": "Esta idea no tiene ramas",
       "mapEndPrevious": "Primera idea de esta rama",
       "mapEndNext": "Última idea de esta rama",
-      "mapMovesWithRoot": "Un mapa mental se mueve con su idea central. Selecciona la idea central para mover el mapa.",
-      "mapRecoloured": "Color aplicado a todo el mapa"
+      "mapRecoloured": "Color aplicado a todo el mapa",
+      "pointAdded": "Punto de quiebre añadido.",
+      "pointMoved": "Punto de quiebre movido.",
+      "pointRemoved": "Punto de quiebre quitado.",
+      "straightened": "Línea enderezada.",
+      "backInLayout": "La idea ha vuelto a la disposición de su mapa."
     },
     "textBox": {
       "note": "Texto de la nota",
@@ -560,7 +564,9 @@
       "stroke": "Grosor de línea",
       "route": "Línea",
       "heads": "Puntas de flecha",
-      "dashed": "Discontinua"
+      "dashed": "Discontinua",
+      "selectFirst": "Selecciona algo, o elige una herramienta de dibujo, para ajustarlo.",
+      "notForThese": "No se aplica a lo seleccionado."
     },
     "colours": {
       "black": "Negro",
@@ -639,7 +645,8 @@
       "list": "Objetos",
       "none": "Ningún objeto coincide con el filtro.",
       "connect": "Conectar",
-      "cancel": "Cancelar"
+      "cancel": "Cancelar",
+      "needOne": "Selecciona un objeto para trazar una línea desde él."
     },
     "picture": {
       "fromFile": "Desde un archivo…",
@@ -667,7 +674,7 @@
       "cardTitle": "Añadir una tarjeta",
       "cardDescription": "Una tarjeta muestra una tarea, un hito, una decisión o un elemento de la Biblioteca, con su título y su estado siempre al día.",
       "search": "Buscar un elemento",
-      "searchHint": "Escribe para buscar una tarea, un hito, una decisión o un elemento de la Biblioteca de este proyecto.",
+      "searchHint": "Elige de la lista, o escribe para buscar una tarea, un hito, una decisión o un elemento de la Biblioteca.",
       "results": "Elementos encontrados",
       "noMatches": "No hay coincidencias.",
       "searchFailed": "No se ha podido buscar: {{error}}",
@@ -677,7 +684,19 @@
       "link": "Enlazar",
       "addCard": "Añadir tarjeta",
       "remove": "Quitar enlace",
-      "cancel": "Cancelar"
+      "cancel": "Cancelar",
+      "filter": "Mostrar",
+      "filters": {
+        "all": "Todo",
+        "task": "Tareas",
+        "milestone": "Hitos",
+        "decision": "Decisiones",
+        "library": "Biblioteca",
+        "cloud": "Archivos en la nube"
+      },
+      "noCloudFiles": "Aún no hay archivos en la nube en la Biblioteca de este proyecto.",
+      "nothingYet": "Aún no hay nada que enlazar en este proyecto.",
+      "cloudHint": "Los archivos en la nube son enlaces de la Biblioteca a OneDrive, SharePoint, Google Drive o Dropbox. Añade uno a la Biblioteca como enlace. Conecta una cuenta en Configuración › Conexiones para mantener al día el nombre de cada archivo."
     },
     "tasks": {
       "button": "Crear tareas",
@@ -708,7 +727,11 @@
       "made_other": "Se crearon {{count}} tareas"
     },
     "mindMap": {
-      "applyToMap": "Aplicar a todo el mapa"
+      "applyToMap": "Aplicar a todo el mapa",
+      "addIdea": "Añadir idea",
+      "addSibling": "Añadir idea debajo",
+      "backInLayout": "Devolver a la disposición del mapa",
+      "addIdeaNeedsIdea": "Selecciona una idea de un mapa mental para añadirle otra."
     },
     "templates": {
       "blank": {
@@ -780,6 +803,22 @@
       "printedAt": "Impreso el {{date}}",
       "saved": "Se guardó el PDF {{name}}",
       "failed": "La pizarra no se imprimió. {{error}}"
+    },
+    "menu": {
+      "label": "Acciones de la pizarra",
+      "addNote": "Añadir una nota aquí",
+      "addText": "Añadir texto aquí",
+      "addMindMap": "Empezar un mapa mental aquí"
+    },
+    "points": {
+      "add": "Añadir un punto de quiebre aquí",
+      "remove": "Quitar este punto de quiebre",
+      "straighten": "Enderezar la línea"
+    },
+    "group": {
+      "tag": "Grupo · Ctrl+clic elige un objeto",
+      "needTwo": "Selecciona dos o más objetos para agruparlos.",
+      "noneGrouped": "Nada de lo seleccionado está en un grupo."
     }
   }
 }

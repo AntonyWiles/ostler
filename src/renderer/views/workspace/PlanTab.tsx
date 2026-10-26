@@ -1,4 +1,4 @@
-import { Suspense, lazy, useId, useMemo, useState, type ComponentType } from 'react'
+import { Suspense, lazy, useEffect, useId, useMemo, useState, type ComponentType } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { planProgress, type PlanProgress, type PlanStep } from '@shared/planning/plan-steps'
 import { useOptionalSearchParams } from '../../hooks/useOptionalSearchParams'
@@ -15,6 +15,7 @@ import { PlanPeopleStep } from './plan/PlanPeopleStep'
 import { PlanStartStep } from './plan/PlanStartStep'
 import { usePlanPeople } from './plan/usePlanPeople'
 import { PlanWhiteboards, usePlanWhiteboards } from './plan/PlanWhiteboards'
+import { rememberWhiteboard, rememberedWhiteboard } from './plan/open-whiteboards'
 import './plan/PlanTab.css'
 import { t } from '@shared/i18n'
 
@@ -76,7 +77,8 @@ export function PlanTab({ project, ws, features, suggestTasks }: ProjectViewProp
 /**
  * Mounts once loaded, so the page opens on the first open step and then stays where it is put.
  * `?whiteboard=<id>` opens that whiteboard over the whole page (D4); it stays open when the
- * parameter goes (the task drawer's route drops it) until Back to the plan.
+ * parameter goes (the task drawer's route drops it), and when the Plan is left for another
+ * view and opened again, until Back to the plan.
  * `?newWhiteboard=1` shows the Whiteboards pane with its New whiteboard dialog open; Create
  * replaces the parameter with `?whiteboard=<new id>` and Cancel removes it: every way of making
  * a whiteboard goes through that one dialog.
@@ -88,15 +90,19 @@ function PlanPage(props: PlanStepProps) {
   const [params, setParams] = useOptionalSearchParams()
   const asked = params.get(WHITEBOARD_PARAM)
   const askedNew = params.get(NEW_WHITEBOARD_PARAM) === '1'
+  const remembered = rememberedWhiteboard(project.id)
   const [chosen, setChosen] = useState<PlanPane>(() =>
-    askedNew ? WHITEBOARDS : progress.firstOpenStep
+    askedNew || remembered !== null ? WHITEBOARDS : progress.firstOpenStep
   )
   const [seenNew, setSeenNew] = useState(askedNew)
   if (askedNew !== seenNew) {
     setSeenNew(askedNew)
     if (askedNew) setChosen(WHITEBOARDS)
   }
-  const [openBoard, setOpenBoard] = useState<string | null>(asked)
+  const [openBoard, setOpenBoard] = useState<string | null>(asked ?? (askedNew ? null : remembered))
+  useEffect(() => {
+    rememberWhiteboard(project.id, openBoard)
+  }, [openBoard, project.id])
   const [seen, setSeen] = useState<string | null>(asked)
   if (asked !== seen) {
     setSeen(asked)

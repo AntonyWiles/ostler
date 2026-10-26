@@ -539,8 +539,12 @@
       "mapEndChild": "Cette idée n’a pas de branches",
       "mapEndPrevious": "Première idée de cette branche",
       "mapEndNext": "Dernière idée de cette branche",
-      "mapMovesWithRoot": "Une carte mentale se déplace avec son idée centrale. Sélectionnez l’idée centrale pour déplacer la carte.",
-      "mapRecoloured": "Couleur appliquée à toute la carte"
+      "mapRecoloured": "Couleur appliquée à toute la carte",
+      "pointAdded": "Point d’inflexion ajouté.",
+      "pointMoved": "Point d’inflexion déplacé.",
+      "pointRemoved": "Point d’inflexion supprimé.",
+      "straightened": "Ligne redressée.",
+      "backInLayout": "L’idée a repris sa place dans la disposition de la carte."
     },
     "textBox": {
       "note": "Texte de la note",
@@ -560,7 +564,9 @@
       "stroke": "Épaisseur du trait",
       "route": "Ligne",
       "heads": "Pointes de flèche",
-      "dashed": "Pointillés"
+      "dashed": "Pointillés",
+      "selectFirst": "Sélectionnez un objet, ou choisissez un outil de dessin, pour le régler.",
+      "notForThese": "Ne s’applique pas à la sélection."
     },
     "colours": {
       "black": "Noir",
@@ -639,7 +645,8 @@
       "list": "Objets",
       "none": "Aucun objet ne correspond au filtre.",
       "connect": "Relier",
-      "cancel": "Annuler"
+      "cancel": "Annuler",
+      "needOne": "Sélectionnez un objet pour tracer une ligne à partir de lui."
     },
     "picture": {
       "fromFile": "À partir d’un fichier…",
@@ -667,7 +674,7 @@
       "cardTitle": "Ajouter une carte",
       "cardDescription": "Une carte montre une tâche, un jalon, une décision ou un élément de la Bibliothèque, avec son titre et son statut toujours à jour.",
       "search": "Trouver un élément",
-      "searchHint": "Saisissez pour trouver une tâche, un jalon, une décision ou un élément de la Bibliothèque de ce projet.",
+      "searchHint": "Choisissez dans la liste, ou saisissez pour trouver une tâche, un jalon, une décision ou un élément de la Bibliothèque.",
       "results": "Éléments trouvés",
       "noMatches": "Aucun résultat.",
       "searchFailed": "Impossible de rechercher : {{error}}",
@@ -677,7 +684,19 @@
       "link": "Lier",
       "addCard": "Ajouter la carte",
       "remove": "Supprimer le lien",
-      "cancel": "Annuler"
+      "cancel": "Annuler",
+      "filter": "Afficher",
+      "filters": {
+        "all": "Tout",
+        "task": "Tâches",
+        "milestone": "Jalons",
+        "decision": "Décisions",
+        "library": "Bibliothèque",
+        "cloud": "Fichiers cloud"
+      },
+      "noCloudFiles": "Aucun fichier cloud dans la Bibliothèque de ce projet pour l’instant.",
+      "nothingYet": "Rien à lier dans ce projet pour l’instant.",
+      "cloudHint": "Les fichiers cloud sont des liens de la Bibliothèque vers OneDrive, SharePoint, Google Drive ou Dropbox. Ajoutez-en un à la Bibliothèque comme lien. Connectez un compte dans Paramètres › Connexions pour garder le nom de chaque fichier à jour."
     },
     "tasks": {
       "button": "Créer des tâches",
@@ -708,7 +727,11 @@
       "made_other": "{{count}} tâches créées"
     },
     "mindMap": {
-      "applyToMap": "Appliquer à toute la carte"
+      "applyToMap": "Appliquer à toute la carte",
+      "addIdea": "Ajouter une idée",
+      "addSibling": "Ajouter une idée en dessous",
+      "backInLayout": "Remettre dans la disposition de la carte",
+      "addIdeaNeedsIdea": "Sélectionnez une idée d’une carte mentale pour lui en ajouter une."
     },
     "templates": {
       "blank": {
@@ -780,6 +803,22 @@
       "printedAt": "Imprimé le {{date}}",
       "saved": "PDF {{name}} enregistré",
       "failed": "Le tableau blanc n’a pas été imprimé. {{error}}"
+    },
+    "menu": {
+      "label": "Actions du tableau blanc",
+      "addNote": "Ajouter une note ici",
+      "addText": "Ajouter du texte ici",
+      "addMindMap": "Commencer une carte mentale ici"
+    },
+    "points": {
+      "add": "Ajouter un point d’inflexion ici",
+      "remove": "Supprimer ce point d’inflexion",
+      "straighten": "Redresser la ligne"
+    },
+    "group": {
+      "tag": "Groupe · Ctrl+clic choisit un objet",
+      "needTwo": "Sélectionnez au moins deux objets pour les grouper.",
+      "noneGrouped": "Rien de sélectionné n’est groupé."
     }
   }
 }

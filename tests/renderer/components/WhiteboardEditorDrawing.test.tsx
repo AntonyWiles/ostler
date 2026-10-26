@@ -9,6 +9,7 @@ import {
   type WhiteboardEditorProps
 } from '@renderer/components/whiteboard/WhiteboardEditor'
 import { AnnouncerProvider } from '@renderer/ui'
+import { pickColour, pickStyle } from './whiteboard-style-helpers'
 
 /**
  * The whiteboard editor's pen, marker, eraser, shapes and frames
@@ -69,7 +70,6 @@ const all = () => [...latest().values()]
 const announced = () => document.querySelector('[data-announcer]')?.textContent?.trim() ?? ''
 const toolButton = (name: string) =>
   within(screen.getByRole('toolbar', { name: 'Tools' })).getByRole('button', { name })
-const styleBar = () => screen.getByRole('toolbar', { name: 'Style' })
 
 beforeEach(() => {
   HTMLCanvasElement.prototype.getContext = (() => null) as never
@@ -183,17 +183,35 @@ describe('the drawing tools', () => {
     expect(stroke.data).toMatchObject({ marker: true, stroke: 'thick' })
   })
 
-  it('remembers the colour and stroke picked in the style bar for the next stroke', () => {
+  it('remembers the colour and stroke picked in the style controls for the next stroke', () => {
     const board = renderEditor()
     key({ key: 'p' })
-    fireEvent.click(within(styleBar()).getByRole('button', { name: 'Red' }))
-    fireEvent.click(within(styleBar()).getByRole('radio', { name: 'Thin' }))
+    pickColour('Red')
+    pickStyle('Line width', 'Thin')
     expect(onChange).not.toHaveBeenCalled()
     drag(board, [
       [10, 10],
       [80, 80]
     ])
     expect(all()[0]).toMatchObject({ colour: 'red', data: { stroke: 'thin' } })
+  })
+
+  it('keeps the stroke just drawn selected, so the style controls change it and the next one', () => {
+    const board = renderEditor()
+    key({ key: 'p' })
+    drag(board, [
+      [10, 10],
+      [80, 80]
+    ])
+    const [drawn] = all()
+    pickColour('Blue')
+    expect(latest().get(drawn.id)).toMatchObject({ colour: 'blue' })
+    drag(board, [
+      [200, 10],
+      [280, 80]
+    ])
+    const next = all().find((object) => object.id !== drawn.id)
+    expect(next).toMatchObject({ kind: 'pen', colour: 'blue' })
   })
 
   it('erases a stroke the eraser crosses in one change, and leaves a note under the path', () => {
@@ -252,10 +270,10 @@ describe('the drawing tools', () => {
     expect(all()[0]).toMatchObject({ kind: 'shape', data: { shape: 'rounded' } })
   })
 
-  it('picks a shape in the style bar while the Shape tool is chosen', () => {
+  it('picks a shape in the style controls while the Shape tool is chosen', () => {
     const board = renderEditor()
     key({ key: 's' })
-    fireEvent.click(within(styleBar()).getByRole('radio', { name: 'Diamond' }))
+    pickStyle('Shape', 'Diamond')
     click(board, [100, 100])
     expect(all()[0]).toMatchObject({ data: { shape: 'diamond' } })
   })
@@ -333,23 +351,14 @@ describe('the drawing tools', () => {
     expect(latest().get('out')).toMatchObject({ x: 800 })
   })
 
-  it('changes a shape’s fill and stroke from the style bar, one change each', () => {
+  it('changes a shape’s fill and stroke from the style controls, one change each', () => {
     const shape = object({ id: 'sh', kind: 'shape', width: 160, height: 120 })
     const board = renderEditor({ objects: [shape] })
     click(board, [80, 60])
-    fireEvent.click(
-      within(within(styleBar()).getByRole('radiogroup', { name: 'Fill' })).getByRole('radio', {
-        name: 'Solid'
-      })
-    )
+    pickStyle('Fill', 'Solid')
     expect(onChange).toHaveBeenCalledTimes(1)
     expect(latest().get('sh')).toMatchObject({ data: { fill: 'solid' } })
-    fireEvent.click(
-      within(within(styleBar()).getByRole('radiogroup', { name: 'Line width' })).getByRole(
-        'radio',
-        { name: 'Thick' }
-      )
-    )
+    pickStyle('Line width', 'Thick')
     expect(onChange).toHaveBeenCalledTimes(2)
     expect(latest().get('sh')).toMatchObject({ data: { fill: 'solid', stroke: 'thick' } })
   })

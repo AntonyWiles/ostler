@@ -146,7 +146,7 @@ describe('WhiteboardScene', () => {
     const tspans = container.querySelectorAll('g[data-object-id="long"] tspan')
     expect(tspans.length).toBeGreaterThan(1)
     expect(
-      container.querySelector('g[data-object-id="long"] rect.wb-fill-light-yellow')
+      container.querySelector('g[data-object-id="long"] path.wb-fill-light-yellow')
     ).not.toBeNull()
   })
 

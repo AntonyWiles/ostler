@@ -14,6 +14,7 @@ import {
   type WhiteboardEditorProps
 } from '@renderer/components/whiteboard/WhiteboardEditor'
 import { AnnouncerProvider } from '@renderer/ui'
+import { pickStyle, styleControl } from './whiteboard-style-helpers'
 
 /**
  * Mind-map mode in the whiteboard editor (docs/plans/whiteboards, prompt 14,
@@ -289,7 +290,7 @@ describe('mind-map mode', () => {
     expect(objectButton('Central idea: Launch plan, 1 branch')).toBeTruthy()
   })
 
-  it('moves the whole map 10 units with Shift+arrows on its central idea, and only there', () => {
+  it('moves the whole map 10 units with Shift+arrows on its central idea, and a branch on its idea', () => {
     renderEditor()
     focus(objectButton('Central idea: Launch plan, 2 branches'))
     press({ key: 'ArrowRight', shiftKey: true })
@@ -298,12 +299,16 @@ describe('mind-map mode', () => {
       expect(latest().get(before.id)).toMatchObject({ x: before.x + 10, y: before.y })
     }
     expect(announced()).toBe('Moved')
-    focus(objectButton('Idea: Budget, level 1, 1 of 2'))
+    const venueBefore = latest().get('venue') as MindmapObject
+    const hallBefore = latest().get('hall') as MindmapObject
+    focus(objectButton('Idea: Venue, level 1, 2 of 2, 1 branch'))
     press({ key: 'ArrowDown', shiftKey: true })
-    expect(onChange).toHaveBeenCalledTimes(1)
-    expect(announced()).toBe(
-      'A mind map moves with its central idea. Select the central idea to move the map.'
-    )
+    expect(onChange).toHaveBeenCalledTimes(2)
+    // The idea leaves the map's layout and keeps its place; its branch comes with it.
+    expect(node('venue')).toMatchObject({ x: venueBefore.x, y: venueBefore.y + 10 })
+    expect(node('venue').data.free).toBe(true)
+    expect(node('hall')).toMatchObject({ x: hallBefore.x, y: hallBefore.y + 10 })
+    expect(announced()).toBe('Moved')
   })
 
   it('widens an idea to its words up to 320 units and lays the map out as you type', () => {
@@ -327,8 +332,7 @@ describe('mind-map mode', () => {
   it('lays the map out again when the text size changes in the style bar', () => {
     renderEditor()
     focus(objectButton('Idea: Venue, level 1, 2 of 2, 1 branch'))
-    const bar = screen.getByRole('toolbar', { name: 'Style' })
-    fireEvent.click(within(bar).getByRole('radio', { name: 'Huge' }))
+    pickStyle('Text size', 'Huge')
     expect(node('venue').data.textSize).toBe('huge')
     expect(node('venue').height).toBeGreaterThan(48)
     expect(onChange).toHaveBeenCalledTimes(1)
@@ -337,16 +341,22 @@ describe('mind-map mode', () => {
   it("offers Apply to the whole map after a central idea's colour changes", () => {
     renderEditor()
     focus(objectButton('Central idea: Launch plan, 2 branches'))
-    const bar = () => screen.getByRole('toolbar', { name: 'Style' })
-    expect(within(bar()).queryByRole('button', { name: 'Apply to the whole map' })).toBeNull()
-    fireEvent.click(within(bar()).getByRole('button', { name: 'Green' }))
+    const apply = () => screen.queryByRole('button', { name: 'Apply to the whole map' })
+    fireEvent.click(styleControl('Colour'))
+    expect(apply()).toBeNull()
+    fireEvent.click(
+      within(screen.getByRole('dialog', { name: 'Colour' })).getByRole('button', { name: 'Green' })
+    )
     expect(node('root').colour).toBe('green')
     expect(node('venue').colour).toBe('blue')
-    fireEvent.click(within(bar()).getByRole('button', { name: 'Apply to the whole map' }))
+    expect(apply()).not.toBeNull()
+    fireEvent.click(apply()!)
     expect(nodes().every((n) => n.colour === 'green')).toBe(true)
     expect(onChange).toHaveBeenCalledTimes(2)
     expect(announced()).toBe('Colour applied to the whole map')
-    expect(within(bar()).queryByRole('button', { name: 'Apply to the whole map' })).toBeNull()
+    // The map is one colour now: reopened, the panel offers nothing more.
+    fireEvent.click(styleControl('Colour'))
+    expect(apply()).toBeNull()
   })
 
   it('moves only by the tree and adds nothing when read-only', () => {

@@ -223,6 +223,22 @@ describe('the whiteboard editor', () => {
     expect(announced()).toBe('Moved')
   })
 
+  it('outlines a selected group with its tag, and Ctrl+click picks and moves one of it', () => {
+    const { board } = renderEditor()
+    click(board, [50, 450])
+    expect(document.querySelectorAll('.wb-group-outline')).toHaveLength(1)
+    expect(document.querySelector('.wb-group-tag-text')?.textContent).toBe(
+      'Group · Ctrl+click picks one object'
+    )
+    click(board, [50, 450], { ctrlKey: true })
+    expect(pressed('Note: One, in a group')).toBe(true)
+    expect(pressed('Note: Two, in a group')).toBe(false)
+    expect(document.querySelector('.wb-group-outline')).toBeNull()
+    drag(board, [50, 450], [80, 450], { ctrlKey: true })
+    expect(latest().get('g1')).toMatchObject({ x: 30, y: 400 })
+    expect(latest().get('g2')).toMatchObject({ x: 300, y: 400 })
+  })
+
   it('moves freely with Alt held', () => {
     const { board } = renderEditor()
     drag(board, [50, 50], [73, 58], { altKey: true })
@@ -311,14 +327,17 @@ describe('the whiteboard editor', () => {
     expect(outerKeys).not.toHaveBeenCalled()
   })
 
-  it("moves a mind map's children with its central idea, and nothing else moves another node", () => {
+  it("moves a mind map's children with its central idea, and an idea on its own with its branch", () => {
     const { board } = renderEditor()
     drag(board, [50, 820], [90, 820])
     expect(latest().get('root')).toMatchObject({ x: 40, y: 800 })
     expect(latest().get('kid')).toMatchObject({ x: 340, y: 800 })
     onChange.mockClear()
     drag(board, [380, 820], [480, 820])
-    expect(onChange).not.toHaveBeenCalled()
+    expect(onChange).toHaveBeenCalledTimes(1)
+    // The idea keeps the place it was dragged to; the central idea stays put.
+    expect(latest().get('kid')).toMatchObject({ x: 440, y: 800, data: { free: true } })
+    expect(latest().get('root')).toMatchObject({ x: 40, y: 800 })
     expect(pressed('Idea: Budget, level 1, 1 of 1')).toBe(true)
   })
 

@@ -21,6 +21,7 @@ const SVG_NS = 'http://www.w3.org/2000/svg'
 /** Styles each drawn element takes from its classes, written onto it so the file needs no CSS. */
 const INLINED = [
   'fill',
+  'fill-opacity',
   'stroke',
   'stroke-width',
   'stroke-dasharray',

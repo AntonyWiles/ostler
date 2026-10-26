@@ -223,7 +223,7 @@ test('builds, connects, links and makes tasks on a board by keyboard', async () 
   const second = object(page, /^Note: Book the band Ask about dates/)
   await expect(second).toBeFocused()
   await press(page, 'Shift+ArrowDown', 30)
-  // The style bar's Make tasks, which goes once the note is linked.
+  // The style bar's Make tasks, which can't be used once the note is linked.
   await page
     .getByRole('toolbar', { name: 'Style' })
     .getByRole('button', { name: 'Make tasks' })
@@ -233,7 +233,7 @@ test('builds, connects, links and makes tasks on a board by keyboard', async () 
   await expect(make).toHaveCount(0)
   const made = object(page, /^Note: Book the band Ask about dates, linked to task/)
   await expect(made).toHaveCount(1)
-  // The button has gone with the note's last task: focus goes back to the note.
+  // The button can't be used with the note's last task made: focus goes back to the note.
   await expect(made).toBeFocused()
   const toast = page.locator('.ui-toast', { hasText: 'Made 1 task' })
   await expect(toast).toBeVisible()
@@ -269,7 +269,7 @@ async function boardWidths(page: Page) {
   })
 }
 
-test('an open board fills the page and keeps its width while objects are styled', async () => {
+test('an open board fills the page, its style controls fixed in place while objects are styled', async () => {
   test.setTimeout(120_000)
   const { page, projectId } = await start({ viewport: { width: 1440, height: 900 } })
   const whiteboardId = await seedBoard(page, projectId, 'Wide board', [
@@ -282,31 +282,24 @@ test('an open board fills the page and keeps its width while objects are styled'
   expect(empty.page).toBe(empty.room)
   expect(empty.editor).toBe(empty.room)
 
-  // Selecting brings the Style bar; the board stays as wide as it was.
-  await object(page, 'Note: A note').click()
+  // The Style controls are in the top bar, with or without a selection, in the same place.
   const styleBar = page.getByRole('toolbar', { name: 'Style' })
   await expect(styleBar).toBeVisible()
+  const before = (await styleBar.boundingBox())!
+  await object(page, 'Note: A note').click()
   expect(await boardWidths(page)).toEqual(empty)
-  // The bar shows every option inside the board, and none of it over the note.
+  expect(await styleBar.boundingBox()).toEqual(before)
+  // Every control fits in the bar, and the bar sits above the board, not over it.
   const fits = await styleBar.evaluate((bar) => {
-    const board = bar.closest('.wb-editor__stage') as HTMLElement
-    const inner = bar.getBoundingClientRect()
-    const outer = board.getBoundingClientRect()
+    const stage = document.querySelector('.wb-editor__stage') as HTMLElement
     return (
-      bar.scrollWidth <= bar.clientWidth && inner.left >= outer.left && inner.right <= outer.right
+      bar.scrollWidth <= bar.clientWidth &&
+      bar.getBoundingClientRect().bottom <= stage.getBoundingClientRect().top
     )
   })
   expect(fits).toBe(true)
-  const barBox = (await styleBar.boundingBox())!
-  const noteBox = (await object(page, 'Note: A note').boundingBox())!
-  const overlaps =
-    barBox.x < noteBox.x + noteBox.width &&
-    noteBox.x < barBox.x + barBox.width &&
-    barBox.y < noteBox.y + noteBox.height &&
-    noteBox.y < barBox.y + barBox.height
-  expect(overlaps).toBe(false)
   await page.keyboard.press('Escape')
-  await expect(page.getByRole('toolbar', { name: 'Style' })).toHaveCount(0)
+  expect(await styleBar.boundingBox()).toEqual(before)
   expect(await boardWidths(page)).toEqual(empty)
 })
 
@@ -339,7 +332,7 @@ test('a text box being edited has the colours of the object in the dark theme', 
     // The colours the scene draws the object with, before it is hidden for editing.
     const drawn = await shown.evaluate((group) => {
       const text = group.querySelector('text') as SVGTextElement
-      const fill = group.querySelector('rect') as SVGRectElement
+      const fill = group.querySelector('[data-note-body], rect') as SVGGraphicsElement
       return { fill: getComputedStyle(fill).fill, text: getComputedStyle(text).fill }
     })
     await shown.dblclick()

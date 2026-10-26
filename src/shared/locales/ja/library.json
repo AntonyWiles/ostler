@@ -493,8 +493,12 @@
       "mapEndChild": "このアイデアには枝がありません",
       "mapEndPrevious": "この枝の最初のアイデアです",
       "mapEndNext": "この枝の最後のアイデアです",
-      "mapMovesWithRoot": "マインドマップは中心のアイデアと一緒に動きます。マップを動かすには中心のアイデアを選択してください。",
-      "mapRecoloured": "マップ全体に色を適用しました"
+      "mapRecoloured": "マップ全体に色を適用しました",
+      "pointAdded": "折れ点を追加しました。",
+      "pointMoved": "折れ点を移動しました。",
+      "pointRemoved": "折れ点を削除しました。",
+      "straightened": "線をまっすぐにしました。",
+      "backInLayout": "アイデアをマップの自動配置に戻しました。"
     },
     "textBox": {
       "note": "メモのテキスト",
@@ -514,7 +518,9 @@
       "stroke": "線の太さ",
       "route": "線",
       "heads": "矢印",
-      "dashed": "破線"
+      "dashed": "破線",
+      "selectFirst": "設定するには、何かを選択するか描画ツールを選んでください。",
+      "notForThese": "選択中のものには使えません。"
     },
     "colours": {
       "black": "黒",
@@ -593,7 +599,8 @@
       "list": "オブジェクト",
       "none": "絞り込みに一致するオブジェクトはありません。",
       "connect": "接続",
-      "cancel": "キャンセル"
+      "cancel": "キャンセル",
+      "needOne": "線を引くには、オブジェクトを 1 つ選択してください。"
     },
     "picture": {
       "fromFile": "ファイルから…",
@@ -621,7 +628,7 @@
       "cardTitle": "カードを追加",
       "cardDescription": "カードはタスク、マイルストーン、意思決定、ライブラリの項目を表示し、タイトルと状態を常に最新に保ちます。",
       "search": "項目を検索",
-      "searchHint": "このプロジェクトのタスク、マイルストーン、意思決定、ライブラリの項目を入力して検索します。",
+      "searchHint": "一覧から選ぶか、入力してタスク、マイルストーン、意思決定、ライブラリの項目を検索します。",
       "results": "見つかった項目",
       "noMatches": "一致するものはありません。",
       "searchFailed": "検索できませんでした: {{error}}",
@@ -631,7 +638,19 @@
       "link": "リンク",
       "addCard": "カードを追加",
       "remove": "リンクを削除",
-      "cancel": "キャンセル"
+      "cancel": "キャンセル",
+      "filter": "表示",
+      "filters": {
+        "all": "すべて",
+        "task": "タスク",
+        "milestone": "マイルストーン",
+        "decision": "意思決定",
+        "library": "ライブラリ",
+        "cloud": "クラウドのファイル"
+      },
+      "noCloudFiles": "このプロジェクトのライブラリにはまだクラウドのファイルがありません。",
+      "nothingYet": "このプロジェクトにはまだリンクできるものがありません。",
+      "cloudHint": "クラウドのファイルは、OneDrive、SharePoint、Google ドライブ、Dropbox へのライブラリのリンクです。ライブラリにリンクとして追加してください。「設定 › 接続」でアカウントを接続すると、各ファイルの名前が最新に保たれます。"
     },
     "tasks": {
       "button": "タスクを作成",
@@ -650,7 +669,11 @@
       "made_other": "{{count}} 件のタスクを作成しました"
     },
     "mindMap": {
-      "applyToMap": "マップ全体に適用"
+      "applyToMap": "マップ全体に適用",
+      "addIdea": "アイデアを追加",
+      "addSibling": "下にアイデアを追加",
+      "backInLayout": "マップの自動配置に戻す",
+      "addIdeaNeedsIdea": "アイデアを追加するには、マインドマップのアイデアを 1 つ選択してください。"
     },
     "templates": {
       "blank": {
@@ -720,6 +743,22 @@
       "printedAt": "{{date}}に印刷",
       "saved": "PDF {{name}} を保存しました",
       "failed": "ホワイトボードは印刷されませんでした。{{error}}"
+    },
+    "menu": {
+      "label": "ホワイトボードの操作",
+      "addNote": "ここに付箋を追加",
+      "addText": "ここにテキストを追加",
+      "addMindMap": "ここでマインドマップを始める"
+    },
+    "points": {
+      "add": "ここに折れ点を追加",
+      "remove": "この折れ点を削除",
+      "straighten": "線をまっすぐにする"
+    },
+    "group": {
+      "tag": "グループ · Ctrl+クリックで 1 つを選択",
+      "needTwo": "グループ化するには、2 つ以上のオブジェクトを選択してください。",
+      "noneGrouped": "選択中のものはグループ化されていません。"
     }
   }
 }

@@ -493,8 +493,12 @@
       "mapEndChild": "此想法没有分支",
       "mapEndPrevious": "此分支上的第一个想法",
       "mapEndNext": "此分支上的最后一个想法",
-      "mapMovesWithRoot": "思维导图随其中心想法一起移动。选择中心想法即可移动整个导图。",
-      "mapRecoloured": "已将颜色应用到整个导图"
+      "mapRecoloured": "已将颜色应用到整个导图",
+      "pointAdded": "已添加折点。",
+      "pointMoved": "已移动折点。",
+      "pointRemoved": "已删除折点。",
+      "straightened": "已拉直线条。",
+      "backInLayout": "想法已放回导图的自动布局。"
     },
     "textBox": {
       "note": "便签文字",
@@ -514,7 +518,9 @@
       "stroke": "线条粗细",
       "route": "线条",
       "heads": "箭头",
-      "dashed": "虚线"
+      "dashed": "虚线",
+      "selectFirst": "先选择对象或绘图工具，再设置此项。",
+      "notForThese": "不适用于所选对象。"
     },
     "colours": {
       "black": "黑色",
@@ -593,7 +599,8 @@
       "list": "对象",
       "none": "没有与筛选条件匹配的对象。",
       "connect": "连接",
-      "cancel": "取消"
+      "cancel": "取消",
+      "needOne": "选择一个对象，才能从它画线。"
     },
     "picture": {
       "fromFile": "从文件…",
@@ -621,7 +628,7 @@
       "cardTitle": "添加卡片",
       "cardDescription": "卡片显示一个任务、里程碑、决策或资料库条目，其标题和状态始终保持最新。",
       "search": "查找条目",
-      "searchHint": "输入以查找此项目中的任务、里程碑、决策或资料库条目。",
+      "searchHint": "从列表中选择，或输入以查找任务、里程碑、决策或资料库条目。",
       "results": "找到的条目",
       "noMatches": "没有匹配项。",
       "searchFailed": "无法搜索：{{error}}",
@@ -631,7 +638,19 @@
       "link": "链接",
       "addCard": "添加卡片",
       "remove": "移除链接",
-      "cancel": "取消"
+      "cancel": "取消",
+      "filter": "显示",
+      "filters": {
+        "all": "全部",
+        "task": "任务",
+        "milestone": "里程碑",
+        "decision": "决策",
+        "library": "资料库",
+        "cloud": "云端文件"
+      },
+      "noCloudFiles": "此项目的资料库中还没有云端文件。",
+      "nothingYet": "此项目中还没有可以链接的内容。",
+      "cloudHint": "云端文件是资料库中指向 OneDrive、SharePoint、Google 云端硬盘或 Dropbox 的链接。请将其作为链接添加到资料库。在“设置 › 连接”中连接账户，可让每个文件的名称保持最新。"
     },
     "tasks": {
       "button": "创建任务",
@@ -650,7 +669,11 @@
       "made_other": "已创建 {{count}} 个任务"
     },
     "mindMap": {
-      "applyToMap": "应用到整个导图"
+      "applyToMap": "应用到整个导图",
+      "addIdea": "添加想法",
+      "addSibling": "在下方添加想法",
+      "backInLayout": "放回导图的自动布局",
+      "addIdeaNeedsIdea": "选择一个思维导图想法，才能为它添加想法。"
     },
     "templates": {
       "blank": {
@@ -720,6 +743,22 @@
       "printedAt": "打印于 {{date}}",
       "saved": "已保存 PDF {{name}}",
       "failed": "白板未打印。{{error}}"
+    },
+    "menu": {
+      "label": "白板操作",
+      "addNote": "在此添加便笺",
+      "addText": "在此添加文本",
+      "addMindMap": "在此开始思维导图"
+    },
+    "points": {
+      "add": "在此添加折点",
+      "remove": "删除此折点",
+      "straighten": "拉直线条"
+    },
+    "group": {
+      "tag": "组合 · Ctrl+单击选中其中一个",
+      "needTwo": "选择两个或更多对象才能组合。",
+      "noneGrouped": "所选对象都不在组合中。"
     }
   }
 }

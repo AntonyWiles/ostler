@@ -5,6 +5,7 @@ import {
   anchorPoint,
   arrowHead,
   connectorBox,
+  connectorControlPoints,
   connectorGeometry,
   connectorHit,
   connectorLabelPoint,
@@ -12,10 +13,12 @@ import {
   detachMissing,
   distanceToSegment,
   nearestAttachTarget,
+  nearestStretch,
   refreshConnectors,
   sideAnchor,
   trimForHeads,
-  whiteboardPreciseHit
+  whiteboardPreciseHit,
+  withBendPoints
 } from '../../src/shared/whiteboard/connectors'
 import { FRAME_TITLE_BAND, hitTest, moveObjects } from '../../src/shared/whiteboard/geometry'
 import {
@@ -442,5 +445,67 @@ describe('whiteboardPreciseHit', () => {
     expect(precise(line, { x: 50, y: 3 }, 2)).toBe(true)
     expect(precise(line, { x: 50, y: 30 }, 2)).toBe(false)
     expect(precise(note('n', 0, 0, 1), { x: 5, y: 5 }, 2)).toBeUndefined()
+  })
+})
+
+describe('bend points', () => {
+  const free = connector('c', end(null, 0, 0), end(null, 100, 0))
+
+  it('draws a straight line through each bend point in order', () => {
+    const bent = withBendPoints(free, [
+      { x: 30, y: 40 },
+      { x: 70, y: 40 }
+    ])
+    expect(connectorGeometry(bent, new Map()).points).toEqual([
+      { x: 0, y: 0 },
+      { x: 30, y: 40 },
+      { x: 70, y: 40 },
+      { x: 100, y: 0 }
+    ])
+  })
+
+  it('turns an elbow line only at right angles on its way through a bend point', () => {
+    const bent = withBendPoints({ ...free, data: { ...free.data, route: 'elbow' } }, [
+      { x: 50, y: 60 }
+    ])
+    const { points } = connectorGeometry(bent, new Map())
+    expect(points[0]).toEqual({ x: 0, y: 0 })
+    expect(points[points.length - 1]).toEqual({ x: 100, y: 0 })
+    expect(points).toContainEqual({ x: 50, y: 60 })
+    for (let index = 1; index < points.length; index += 1) {
+      const [a, b] = [points[index - 1], points[index]]
+      expect(a.x === b.x || a.y === b.y).toBe(true)
+    }
+  })
+
+  it('aims a stuck end at its nearest bend point', () => {
+    const box = shape('box', 0, 0, 100, 100)
+    const line = withBendPoints(connector('c', end('box'), end(null, 400, 50)), [{ x: 50, y: 300 }])
+    const { start } = connectorGeometry(line, objectsById([box]))
+    // Leaves from the bottom, towards the bend point, not from the right.
+    expect(start.y).toBeGreaterThan(100)
+  })
+
+  it('lists start, bend points and end, and finds the stretch nearest a point', () => {
+    const bent = withBendPoints(free, [{ x: 50, y: 50 }])
+    const controls = connectorControlPoints(bent, new Map())
+    expect(controls).toEqual([
+      { x: 0, y: 0 },
+      { x: 50, y: 50 },
+      { x: 100, y: 0 }
+    ])
+    expect(nearestStretch(controls, { x: 20, y: 25 })).toBe(0)
+    expect(nearestStretch(controls, { x: 80, y: 25 })).toBe(1)
+  })
+
+  it('leaves via out once the last bend point goes', () => {
+    const bent = withBendPoints(free, [{ x: 50, y: 50 }])
+    expect('via' in withBendPoints(bent, []).data).toBe(false)
+  })
+
+  it('moves the bend points with the line', () => {
+    const bent = withBendPoints(free, [{ x: 50, y: 50 }])
+    const [moved] = moveObjects([bent], ['c'], 10, 20) as ConnectorObject[]
+    expect(moved.data.via).toEqual([{ x: 60, y: 70 }])
   })
 })

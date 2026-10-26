@@ -22,7 +22,10 @@ export interface TextPaint {
 export function textPaint(object: WhiteboardObjectInput): TextPaint {
   switch (object.kind) {
     case 'note':
+      return { fill: `${object.colour}-light`, text: 'ink' }
     case 'mindmap':
+      // The central idea is solid in its colour; every other idea is light.
+      if (object.data.parentId === null) return { fill: object.colour, text: `on-${object.colour}` }
       return { fill: `${object.colour}-light`, text: 'ink' }
     case 'shape':
       if (object.data.fill === 'solid') return { fill: object.colour, text: `on-${object.colour}` }

@@ -22,6 +22,37 @@
   stroke-dasharray: 8 6;
 }
 
+/* A sticky note (scene-parts.tsx): the shadow it casts, its sticky strip and turned-up corner. */
+.wb-note-shadow {
+  fill: var(--whiteboard-ink);
+  opacity: 0.12;
+}
+
+.wb-note-strip {
+  opacity: 0.14;
+}
+
+.wb-note-fold {
+  opacity: 0.3;
+}
+
+/* A frame's area is a faint wash of its colour; its title is bold on the tab. */
+.wb-frame-area {
+  fill-opacity: 0.35;
+}
+
+.wb-frame-title {
+  font-weight: var(--weight-semibold);
+}
+
+@media (forced-colors: active) {
+  .wb-note-shadow,
+  .wb-note-strip,
+  .wb-note-fold {
+    display: none;
+  }
+}
+
 /* A highlighter stroke, as the mark-up editor draws one. */
 .wb-marker {
   opacity: 0.35;

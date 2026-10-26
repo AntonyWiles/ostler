@@ -150,8 +150,10 @@ export function textSizeForDepth(depth: number): WhiteboardTextSize {
  * child's left edge is its parent's right edge plus `MIND_MAP_H_GAP`. A
  * node's block is as tall as the larger of itself and its children's blocks
  * stacked with `MIND_MAP_V_GAP` between them; the stack is centred on the
- * parent's vertical centre, and each node on its own block. Returns copies of
- * only the nodes whose box changed.
+ * parent's vertical centre, and each node on its own block. An idea dragged
+ * by hand (`data.free`) keeps its place and takes no room in its parent's
+ * stack; its own ideas are laid out from where it is. Returns copies of only
+ * the nodes whose box changed.
  */
 export function layoutMindMap(
   objects: Objects,
@@ -178,11 +180,14 @@ export function layoutMindMap(
     boxes.set(node.id, { x: node.x, y: node.y, width, height })
   }
 
+  /** The children the layout places: an idea dragged by hand stays where it was put. */
+  const placed = (id: string) => (kids.get(id) ?? []).filter((child) => !child.data.free)
+
   const blocks = new Map<string, number>()
   const blockHeight = (id: string): number => {
     const known = blocks.get(id)
     if (known !== undefined) return known
-    const children = kids.get(id) ?? []
+    const children = placed(id)
     let stack = 0
     children.forEach((child, i) => {
       stack += blockHeight(child.id) + (i > 0 ? MIND_MAP_V_GAP : 0)
@@ -194,7 +199,8 @@ export function layoutMindMap(
 
   const placeChildren = (id: string) => {
     const parent = boxes.get(id)!
-    const children = kids.get(id) ?? []
+    for (const child of kids.get(id) ?? []) if (child.data.free) placeChildren(child.id)
+    const children = placed(id)
     if (children.length === 0) return
     let stack = 0
     children.forEach((child, i) => {
@@ -438,6 +444,30 @@ export function mindMapNeighbour(
   const at = siblings.findIndex((s) => s.id === nodeId)
   const target = siblings[direction === 'previous' ? at - 1 : at + 1]
   return target?.id ?? null
+}
+
+/**
+ * Copies of the branch under `nodeId` shifted by `dx`, `dy`, the node itself
+ * marked as placed by hand (`data.free`) so the layout leaves it there. For a
+ * central idea this is `moveMindMap`.
+ */
+export function moveMindMapBranch(
+  objects: Objects,
+  nodeId: string,
+  dx: number,
+  dy: number
+): MindmapObject[] {
+  return moveMindMap(objects, nodeId, dx, dy).map((node) =>
+    node.id === nodeId && node.data.parentId !== null && mindMapRoot(objects, nodeId)?.id !== nodeId
+      ? { ...node, data: { ...node.data, free: true as const } }
+      : node
+  )
+}
+
+/** Copies of the idea back in the automatic layout: `data.free` left out. */
+export function unfreeMindMapNode(node: MindmapObject): MindmapObject {
+  const { free: _free, ...data } = node.data
+  return { ...node, data }
 }
 
 /** Copies of every node of the map under `rootId`, shifted by `dx`, `dy`. */

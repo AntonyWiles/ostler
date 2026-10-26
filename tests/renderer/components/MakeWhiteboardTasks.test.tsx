@@ -214,7 +214,7 @@ describe('Make tasks on a whiteboard', () => {
     )
   })
 
-  it('from the style bar: back to its button on Cancel, to the object once the button has gone', async () => {
+  it('from the style bar: back to its button on Cancel, to the object once the button cannot be used', async () => {
     install()
     renderEditor()
     selectAll()
@@ -229,8 +229,9 @@ describe('Make tasks on a whiteboard', () => {
     fireEvent.click(button)
     dialog = await screen.findByRole('dialog', { name: 'Make tasks' })
     fireEvent.click(within(dialog).getByRole('button', { name: 'Make 2 tasks' }))
-    // Everything selected is linked now, so the style bar no longer offers Make tasks.
-    await waitFor(() => expect(screen.queryByRole('button', { name: 'Make tasks' })).toBeNull())
+    // Everything selected is linked now, so the style bar's Make tasks says why it cannot run.
+    const makeTasks = () => screen.getByRole('button', { name: 'Make tasks' })
+    await waitFor(() => expect(makeTasks().getAttribute('aria-disabled')).toBe('true'))
     await waitFor(() =>
       expect(document.activeElement).toBe(screen.getByRole('button', { name: /Call the venue/ }))
     )
@@ -240,9 +241,14 @@ describe('Make tasks on a whiteboard', () => {
     install()
     renderEditor()
     focus(screen.getByRole('button', { name: /Old/ }))
-    expect(screen.queryByRole('button', { name: 'Make tasks' })).toBeNull()
+    const makeTasks = () => screen.getByRole('button', { name: 'Make tasks' })
+    expect(makeTasks().getAttribute('aria-disabled')).toBe('true')
+    // Clicked anyway, it opens nothing.
+    fireEvent.click(makeTasks())
+    expect(screen.queryByRole('dialog')).toBeNull()
     focus(screen.getByRole('button', { name: /Order the cake/ }))
-    fireEvent.click(screen.getByRole('button', { name: 'Make tasks' }))
+    expect(makeTasks().getAttribute('aria-disabled')).toBeNull()
+    fireEvent.click(makeTasks())
     const dialog = await screen.findByRole('dialog', { name: 'Make tasks' })
     expect(within(dialog).getByRole('button', { name: 'Make 1 task' })).toBeTruthy()
   })
@@ -253,9 +259,9 @@ describe('Make tasks on a whiteboard', () => {
     focus(screen.getByRole('button', { name: /Old/ }))
     key({ key: 'k' })
     expect(screen.queryByRole('dialog')).toBeNull()
-    expect(
-      screen.getByText('Only notes, shapes and mind-map nodes with words and no link make tasks.')
-    ).toBeTruthy()
+    expect(document.querySelector('[data-announcer]')?.textContent).toContain(
+      'Only notes, shapes and mind-map nodes with words and no link make tasks.'
+    )
   })
 
   it.each([

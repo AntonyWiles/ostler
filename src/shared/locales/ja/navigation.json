@@ -287,7 +287,9 @@
     "mind-map-sibling": "次のアイデアを追加 (入力中)",
     "mind-map-new-line": "アイデア内で改行",
     "mind-map-navigate": "マインドマップの枝に沿って移動",
-    "mind-map-move": "マインドマップ全体を移動 (中心のアイデアを選択中)"
+    "mind-map-move": "アイデアを枝ごと移動 (中心のアイデアはマップ全体を移動)",
+    "pick-in-group": "グループ内のオブジェクトを 1 つ選択",
+    "context-menu": "選択中のもののメニューを開く"
   },
   "shortcuts": {
     "palette": "コマンドパレットと検索",

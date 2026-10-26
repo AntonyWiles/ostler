@@ -287,7 +287,9 @@
     "mind-map-sibling": "Add the next idea (while typing)",
     "mind-map-new-line": "New line in an idea",
     "mind-map-navigate": "Move along a mind map’s branches",
-    "mind-map-move": "Move a whole mind map (central idea selected)"
+    "mind-map-move": "Move an idea and its branch (the central idea moves the whole map)",
+    "pick-in-group": "Pick one object inside a group",
+    "context-menu": "Open the menu for the selection"
   },
   "shortcuts": {
     "palette": "Command palette and search",

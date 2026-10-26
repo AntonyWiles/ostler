@@ -33,8 +33,23 @@ export interface SelectionOverlayProps {
   ends?: readonly [Point, Point] | null
   /** The object a connector end being dragged would stick to, outlined. */
   attachTo?: Rect | null
+  /** A single selected connector's bend points: drag one to move it, double-click to remove it. */
+  bends?: readonly Point[]
+  /** Halfway along each stretch of that connector: drag one to add a bend point there. */
+  splits?: readonly Point[]
+  /** Each whole group in the selection: its bounds and how many objects it holds. */
+  groups?: readonly { rect: Rect; count: number }[]
+  /** The words on a group's tag. */
+  groupTag?: (count: number) => string
   zoom: number
 }
+
+/** A group tag's height and its words' size, in screen pixels. */
+const TAG_HEIGHT = 18
+const TAG_TEXT = 11
+const TAG_PADDING = 6
+/** A rough width per character of the tag's words, in screen pixels, for its box. */
+const TAG_CHAR = 6.2
 
 /** Where a handle sits on a box's edge or corner. */
 function handleCentre(rect: Rect, handle: ResizeHandle): { x: number; y: number } {
@@ -57,7 +72,9 @@ function handleCentre(rect: Rect, handle: ResizeHandle): { x: number; y: number 
  * selected object, the selection box while one is dragged, and eight resize
  * handles around a single resizable object, or a handle on each end of a
  * single connector (prompt 10), with the object a dragged end would stick to
- * outlined. Every size is divided by the zoom,
+ * outlined, and on a single connector its bend points and the handles that
+ * add one. Each whole group in the selection is outlined, dashed, with a tag
+ * that names it. Every size is divided by the zoom,
  * so lines stay one screen pixel wide at any zoom. Handles are for the mouse
  * only (keyboard resizing is Alt and the arrow keys), so all of it is hidden
  * from assistive technology.
@@ -68,14 +85,59 @@ export function SelectionOverlay({
   handlesFor,
   ends = null,
   attachTo = null,
+  bends = [],
+  splits = [],
+  groups = [],
+  groupTag,
   zoom
 }: SelectionOverlayProps) {
   const line = 1 / zoom
   const gap = SELECTION_GAP / zoom
   const dash = `${4 / zoom} ${3 / zoom}`
   const handle = HANDLE_SIZE / zoom
+  const groupGap = 3 * gap
   return (
     <g className="wb-selection-layer" aria-hidden="true">
+      {groups.map(({ rect, count }, index) => {
+        const words = groupTag?.(count) ?? ''
+        const tagWidth = (words.length * TAG_CHAR + 2 * TAG_PADDING) / zoom
+        const tagHeight = TAG_HEIGHT / zoom
+        const left = rect.x - groupGap
+        const top = rect.y - groupGap
+        return (
+          <g key={`group-${index}`} data-group-outline="">
+            <rect
+              className="wb-group-outline"
+              x={left}
+              y={top}
+              width={rect.width + 2 * groupGap}
+              height={rect.height + 2 * groupGap}
+              strokeWidth={line * 1.5}
+              strokeDasharray={`${8 / zoom} ${4 / zoom}`}
+            />
+            {words && (
+              <>
+                <rect
+                  className="wb-group-tag"
+                  x={left}
+                  y={top - tagHeight}
+                  width={tagWidth}
+                  height={tagHeight}
+                  rx={3 / zoom}
+                />
+                <text
+                  className="wb-group-tag-text"
+                  x={left + TAG_PADDING / zoom}
+                  y={top - tagHeight / 2 + (TAG_TEXT * 0.35) / zoom}
+                  fontSize={TAG_TEXT / zoom}
+                >
+                  {words}
+                </text>
+              </>
+            )}
+          </g>
+        )
+      })}
       {selected.map((rect, index) => (
         <rect
           key={index}
@@ -124,6 +186,30 @@ export function SelectionOverlay({
           r={handle / 2 + line}
           strokeWidth={line}
           data-end={index === 0 ? 'from' : 'to'}
+        />
+      ))}
+      {splits.map((point, index) => (
+        <circle
+          key={`split-${index}`}
+          className="wb-split-handle"
+          cx={point.x}
+          cy={point.y}
+          r={handle / 2}
+          strokeWidth={line}
+          data-split={index}
+        />
+      ))}
+      {bends.map((point, index) => (
+        <rect
+          key={`bend-${index}`}
+          className="wb-bend-handle"
+          x={point.x - handle / 2}
+          y={point.y - handle / 2}
+          width={handle}
+          height={handle}
+          transform={`rotate(45 ${point.x} ${point.y})`}
+          strokeWidth={line}
+          data-via={index}
         />
       ))}
       {attachTo && (
