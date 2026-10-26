@@ -253,7 +253,22 @@
     "zoom-in": "放大",
     "zoom-out": "缩小",
     "zoom-fit": "显示整个白板",
-    "zoom-reset": "缩放到 100%"
+    "zoom-reset": "缩放到 100%",
+    "note": "便签",
+    "text": "文字",
+    "place": "将所选工具的对象放在视图中央",
+    "edit-text": "编辑所选对象的文字",
+    "finish-text": "完成文字编辑",
+    "duplicate": "创建副本",
+    "copy": "复制",
+    "cut": "剪切",
+    "paste": "粘贴",
+    "group": "组合",
+    "ungroup": "取消组合",
+    "bring-forward": "上移一层",
+    "send-backward": "下移一层",
+    "bring-to-front": "置于顶层",
+    "send-to-back": "置于底层"
   },
   "shortcuts": {
     "palette": "命令面板和搜索",

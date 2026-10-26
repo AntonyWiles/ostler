@@ -253,7 +253,22 @@
     "zoom-in": "Aumentar zoom",
     "zoom-out": "Diminuir zoom",
     "zoom-fit": "Ajustar o quadro branco inteiro",
-    "zoom-reset": "Zoom em 100%"
+    "zoom-reset": "Zoom em 100%",
+    "note": "Nota adesiva",
+    "text": "Texto",
+    "place": "Colocar o objeto da ferramenta escolhida no meio da visualização",
+    "edit-text": "Editar o texto do objeto selecionado",
+    "finish-text": "Concluir a edição do texto",
+    "duplicate": "Duplicar",
+    "copy": "Copiar",
+    "cut": "Recortar",
+    "paste": "Colar",
+    "group": "Agrupar",
+    "ungroup": "Desagrupar",
+    "bring-forward": "Trazer uma camada para a frente",
+    "send-backward": "Enviar uma camada para trás",
+    "bring-to-front": "Trazer para a frente",
+    "send-to-back": "Enviar para trás"
   },
   "shortcuts": {
     "palette": "Paleta de comandos e pesquisa",

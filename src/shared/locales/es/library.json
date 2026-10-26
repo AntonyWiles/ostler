@@ -454,7 +454,93 @@
       "deleted_other": "{{count}} objetos eliminados",
       "undone": "Deshecho",
       "redone": "Rehecho",
-      "zoom": "Zoom {{percent}} %"
+      "zoom": "Zoom {{percent}} %",
+      "placed": {
+        "note": "Nota añadida",
+        "text": "Texto añadido"
+      },
+      "styled": "{{control}}: {{value}}",
+      "toFront": "Traído al frente",
+      "forward": "Traído hacia delante",
+      "backward": "Enviado hacia atrás",
+      "toBack": "Enviado al fondo",
+      "aligned": "Alineado",
+      "distributed": "Distribuido",
+      "grouped_one": "{{count}} objeto agrupado",
+      "grouped_many": "{{count}} objetos agrupados",
+      "grouped_other": "{{count}} objetos agrupados",
+      "ungrouped": "Desagrupado",
+      "duplicated_one": "{{count}} objeto duplicado",
+      "duplicated_many": "{{count}} objetos duplicados",
+      "duplicated_other": "{{count}} objetos duplicados",
+      "copied_one": "{{count}} objeto copiado",
+      "copied_many": "{{count}} objetos copiados",
+      "copied_other": "{{count}} objetos copiados",
+      "cut_one": "{{count}} objeto cortado",
+      "cut_many": "{{count}} objetos cortados",
+      "cut_other": "{{count}} objetos cortados",
+      "pasted_one": "{{count}} objeto pegado",
+      "pasted_many": "{{count}} objetos pegados",
+      "pasted_other": "{{count}} objetos pegados",
+      "picturesLeftOut": "Se omitieron las imágenes de otro proyecto."
+    },
+    "textBox": {
+      "note": "Texto de la nota",
+      "text": "Texto",
+      "shape": "Texto de la forma",
+      "frame": "Título del marco",
+      "mindmap": "Texto de la idea"
+    },
+    "style": {
+      "bar": "Estilo",
+      "colour": "Color",
+      "textSize": "Tamaño del texto",
+      "align": "Alineación"
+    },
+    "colours": {
+      "black": "Negro",
+      "grey": "Gris",
+      "red": "Rojo",
+      "orange": "Naranja",
+      "yellow": "Amarillo",
+      "green": "Verde",
+      "teal": "Verde azulado",
+      "blue": "Azul",
+      "purple": "Morado",
+      "pink": "Rosa"
+    },
+    "textSizes": {
+      "small": "Pequeño",
+      "medium": "Mediano",
+      "large": "Grande",
+      "huge": "Enorme"
+    },
+    "aligns": {
+      "start": "Inicio",
+      "middle": "Centro",
+      "end": "Final"
+    },
+    "arrange": {
+      "menu": "Organizar",
+      "alignLeft": "Alinear a la izquierda",
+      "alignCentre": "Centrar horizontalmente",
+      "alignRight": "Alinear a la derecha",
+      "alignTop": "Alinear arriba",
+      "alignMiddle": "Centrar verticalmente",
+      "alignBottom": "Alinear abajo",
+      "distributeHorizontally": "Distribuir horizontalmente",
+      "distributeVertically": "Distribuir verticalmente"
+    },
+    "kinds": {
+      "note": "Nota",
+      "text": "Texto",
+      "shape": "Forma",
+      "connector": "Línea",
+      "pen": "Dibujo",
+      "image": "Imagen",
+      "card": "Tarjeta",
+      "frame": "Marco",
+      "mindmap": "Idea"
     }
   }
 }

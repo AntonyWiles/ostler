@@ -25,6 +25,12 @@ export interface WhiteboardHistoryApi {
   ): void
   undo(): void
   redo(): void
+  /**
+   * Takes back the current step as if it had never been made: nothing to
+   * redo. For a step that turned out to change nothing worth keeping (a new
+   * text left empty, prompt 06).
+   */
+  revert(): void
   canUndo: boolean
   canRedo: boolean
 }
@@ -85,6 +91,16 @@ export function useWhiteboardHistory(
       apply((value) => (options?.amend ? amendObjects : commitObjects)(value, changed, deleted)),
     undo: () => apply(undoWhiteboard),
     redo: () => apply(redoWhiteboard),
+    revert: () =>
+      apply((value) =>
+        value.past.length === 0
+          ? value
+          : {
+              past: value.past.slice(0, -1),
+              present: value.past[value.past.length - 1],
+              future: value.future
+            }
+      ),
     canUndo: canUndo(history),
     canRedo: canRedo(history)
   }

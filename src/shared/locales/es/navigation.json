@@ -253,7 +253,22 @@
     "zoom-in": "Acercar",
     "zoom-out": "Alejar",
     "zoom-fit": "Ajustar toda la pizarra",
-    "zoom-reset": "Zoom al 100 %"
+    "zoom-reset": "Zoom al 100 %",
+    "note": "Nota adhesiva",
+    "text": "Texto",
+    "place": "Colocar el objeto de la herramienta elegida en el centro de la vista",
+    "edit-text": "Editar el texto del objeto seleccionado",
+    "finish-text": "Terminar de editar el texto",
+    "duplicate": "Duplicar",
+    "copy": "Copiar",
+    "cut": "Cortar",
+    "paste": "Pegar",
+    "group": "Agrupar",
+    "ungroup": "Desagrupar",
+    "bring-forward": "Traer hacia delante",
+    "send-backward": "Enviar hacia atrás",
+    "bring-to-front": "Traer al frente",
+    "send-to-back": "Enviar al fondo"
   },
   "shortcuts": {
     "palette": "Paleta de comandos y búsqueda",

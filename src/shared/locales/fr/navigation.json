@@ -253,7 +253,22 @@
     "zoom-in": "Zoom avant",
     "zoom-out": "Zoom arrière",
     "zoom-fit": "Afficher tout le tableau blanc",
-    "zoom-reset": "Zoom à 100 %"
+    "zoom-reset": "Zoom à 100 %",
+    "note": "Note autocollante",
+    "text": "Texte",
+    "place": "Placer l'objet de l'outil choisi au milieu de la vue",
+    "edit-text": "Modifier le texte de l'objet sélectionné",
+    "finish-text": "Terminer la modification du texte",
+    "duplicate": "Dupliquer",
+    "copy": "Copier",
+    "cut": "Couper",
+    "paste": "Coller",
+    "group": "Grouper",
+    "ungroup": "Dissocier",
+    "bring-forward": "Avancer d'un plan",
+    "send-backward": "Reculer d'un plan",
+    "bring-to-front": "Mettre au premier plan",
+    "send-to-back": "Mettre à l'arrière-plan"
   },
   "shortcuts": {
     "palette": "Palette de commandes et recherche",

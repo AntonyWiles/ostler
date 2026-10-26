@@ -253,7 +253,22 @@
     "zoom-in": "Zoom in",
     "zoom-out": "Zoom out",
     "zoom-fit": "Fit the whole whiteboard",
-    "zoom-reset": "Zoom to 100%"
+    "zoom-reset": "Zoom to 100%",
+    "note": "Sticky note",
+    "text": "Text",
+    "place": "Place the chosen tool's object in the middle of the view",
+    "edit-text": "Edit the selected object's text",
+    "finish-text": "Finish editing text",
+    "duplicate": "Duplicate",
+    "copy": "Copy",
+    "cut": "Cut",
+    "paste": "Paste",
+    "group": "Group",
+    "ungroup": "Ungroup",
+    "bring-forward": "Bring forward",
+    "send-backward": "Send backward",
+    "bring-to-front": "Bring to front",
+    "send-to-back": "Send to back"
   },
   "shortcuts": {
     "palette": "Command palette and search",

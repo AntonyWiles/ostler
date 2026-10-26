@@ -454,7 +454,93 @@
       "deleted_other": "{{count}} oggetti eliminati",
       "undone": "Annullato",
       "redone": "Ripetuto",
-      "zoom": "Zoom {{percent}}%"
+      "zoom": "Zoom {{percent}}%",
+      "placed": {
+        "note": "Nota aggiunta",
+        "text": "Testo aggiunto"
+      },
+      "styled": "{{control}}: {{value}}",
+      "toFront": "Portato in primo piano",
+      "forward": "Portato avanti",
+      "backward": "Portato indietro",
+      "toBack": "Portato in secondo piano",
+      "aligned": "Allineato",
+      "distributed": "Distribuito",
+      "grouped_one": "{{count}} oggetto raggruppato",
+      "grouped_many": "{{count}} oggetti raggruppati",
+      "grouped_other": "{{count}} oggetti raggruppati",
+      "ungrouped": "Separato",
+      "duplicated_one": "{{count}} oggetto duplicato",
+      "duplicated_many": "{{count}} oggetti duplicati",
+      "duplicated_other": "{{count}} oggetti duplicati",
+      "copied_one": "{{count}} oggetto copiato",
+      "copied_many": "{{count}} oggetti copiati",
+      "copied_other": "{{count}} oggetti copiati",
+      "cut_one": "{{count}} oggetto tagliato",
+      "cut_many": "{{count}} oggetti tagliati",
+      "cut_other": "{{count}} oggetti tagliati",
+      "pasted_one": "{{count}} oggetto incollato",
+      "pasted_many": "{{count}} oggetti incollati",
+      "pasted_other": "{{count}} oggetti incollati",
+      "picturesLeftOut": "Le immagini di un altro progetto sono state escluse."
+    },
+    "textBox": {
+      "note": "Testo della nota",
+      "text": "Testo",
+      "shape": "Testo della forma",
+      "frame": "Titolo della cornice",
+      "mindmap": "Testo dell'idea"
+    },
+    "style": {
+      "bar": "Stile",
+      "colour": "Colore",
+      "textSize": "Dimensione del testo",
+      "align": "Allineamento"
+    },
+    "colours": {
+      "black": "Nero",
+      "grey": "Grigio",
+      "red": "Rosso",
+      "orange": "Arancione",
+      "yellow": "Giallo",
+      "green": "Verde",
+      "teal": "Verde acqua",
+      "blue": "Blu",
+      "purple": "Viola",
+      "pink": "Rosa"
+    },
+    "textSizes": {
+      "small": "Piccolo",
+      "medium": "Medio",
+      "large": "Grande",
+      "huge": "Enorme"
+    },
+    "aligns": {
+      "start": "Inizio",
+      "middle": "Centro",
+      "end": "Fine"
+    },
+    "arrange": {
+      "menu": "Disponi",
+      "alignLeft": "Allinea a sinistra",
+      "alignCentre": "Centra orizzontalmente",
+      "alignRight": "Allinea a destra",
+      "alignTop": "Allinea in alto",
+      "alignMiddle": "Centra verticalmente",
+      "alignBottom": "Allinea in basso",
+      "distributeHorizontally": "Distribuisci orizzontalmente",
+      "distributeVertically": "Distribuisci verticalmente"
+    },
+    "kinds": {
+      "note": "Nota",
+      "text": "Testo",
+      "shape": "Forma",
+      "connector": "Linea",
+      "pen": "Disegno",
+      "image": "Immagine",
+      "card": "Scheda",
+      "frame": "Cornice",
+      "mindmap": "Idea"
     }
   }
 }

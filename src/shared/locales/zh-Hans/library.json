@@ -432,7 +432,83 @@
       "deleted_other": "已删除 {{count}} 个对象",
       "undone": "已撤销",
       "redone": "已重做",
-      "zoom": "缩放 {{percent}}%"
+      "zoom": "缩放 {{percent}}%",
+      "placed": {
+        "note": "已添加便签",
+        "text": "已添加文字"
+      },
+      "styled": "{{control}}：{{value}}",
+      "toFront": "已置于顶层",
+      "forward": "已上移一层",
+      "backward": "已下移一层",
+      "toBack": "已置于底层",
+      "aligned": "已对齐",
+      "distributed": "已均匀分布",
+      "grouped_other": "已组合 {{count}} 个对象",
+      "ungrouped": "已取消组合",
+      "duplicated_other": "已复制出 {{count}} 个对象",
+      "copied_other": "已复制 {{count}} 个对象",
+      "cut_other": "已剪切 {{count}} 个对象",
+      "pasted_other": "已粘贴 {{count}} 个对象",
+      "picturesLeftOut": "未包含来自其他项目的图片。"
+    },
+    "textBox": {
+      "note": "便签文字",
+      "text": "文字",
+      "shape": "形状文字",
+      "frame": "框架标题",
+      "mindmap": "想法文字"
+    },
+    "style": {
+      "bar": "样式",
+      "colour": "颜色",
+      "textSize": "文字大小",
+      "align": "对齐"
+    },
+    "colours": {
+      "black": "黑色",
+      "grey": "灰色",
+      "red": "红色",
+      "orange": "橙色",
+      "yellow": "黄色",
+      "green": "绿色",
+      "teal": "青色",
+      "blue": "蓝色",
+      "purple": "紫色",
+      "pink": "粉色"
+    },
+    "textSizes": {
+      "small": "小",
+      "medium": "中",
+      "large": "大",
+      "huge": "特大"
+    },
+    "aligns": {
+      "start": "开头",
+      "middle": "居中",
+      "end": "末尾"
+    },
+    "arrange": {
+      "menu": "排列",
+      "alignLeft": "左对齐",
+      "alignCentre": "水平居中",
+      "alignRight": "右对齐",
+      "alignTop": "顶端对齐",
+      "alignMiddle": "垂直居中",
+      "alignBottom": "底端对齐",
+      "distributeHorizontally": "水平均匀分布",
+      "distributeVertically": "垂直均匀分布"
+    },
+    "kinds": {
+      "note": "便签",
+      "text": "文字",
+      "shape": "形状",
+      "connector": "线条",
+      "pen": "绘图",
+      "image": "图片",
+      "card": "卡片",
+      "frame": "框架",
+      "mindmap": "想法"
     }
   }
 }

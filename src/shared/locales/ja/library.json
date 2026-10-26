@@ -432,7 +432,83 @@
       "deleted_other": "{{count}} 個のオブジェクトを削除しました",
       "undone": "元に戻しました",
       "redone": "やり直しました",
-      "zoom": "ズーム {{percent}}%"
+      "zoom": "ズーム {{percent}}%",
+      "placed": {
+        "note": "メモを追加しました",
+        "text": "テキストを追加しました"
+      },
+      "styled": "{{control}}: {{value}}",
+      "toFront": "最前面へ移動しました",
+      "forward": "前面へ移動しました",
+      "backward": "背面へ移動しました",
+      "toBack": "最背面へ移動しました",
+      "aligned": "揃えました",
+      "distributed": "均等に配置しました",
+      "grouped_other": "{{count}} 個のオブジェクトをグループ化しました",
+      "ungrouped": "グループを解除しました",
+      "duplicated_other": "{{count}} 個のオブジェクトを複製しました",
+      "copied_other": "{{count}} 個のオブジェクトをコピーしました",
+      "cut_other": "{{count}} 個のオブジェクトを切り取りました",
+      "pasted_other": "{{count}} 個のオブジェクトを貼り付けました",
+      "picturesLeftOut": "別のプロジェクトの画像は含めませんでした。"
+    },
+    "textBox": {
+      "note": "メモのテキスト",
+      "text": "テキスト",
+      "shape": "図形のテキスト",
+      "frame": "フレームのタイトル",
+      "mindmap": "アイデアのテキスト"
+    },
+    "style": {
+      "bar": "スタイル",
+      "colour": "色",
+      "textSize": "文字サイズ",
+      "align": "配置"
+    },
+    "colours": {
+      "black": "黒",
+      "grey": "グレー",
+      "red": "赤",
+      "orange": "オレンジ",
+      "yellow": "黄",
+      "green": "緑",
+      "teal": "青緑",
+      "blue": "青",
+      "purple": "紫",
+      "pink": "ピンク"
+    },
+    "textSizes": {
+      "small": "小",
+      "medium": "中",
+      "large": "大",
+      "huge": "特大"
+    },
+    "aligns": {
+      "start": "先頭",
+      "middle": "中央",
+      "end": "末尾"
+    },
+    "arrange": {
+      "menu": "整列",
+      "alignLeft": "左揃え",
+      "alignCentre": "左右中央揃え",
+      "alignRight": "右揃え",
+      "alignTop": "上揃え",
+      "alignMiddle": "上下中央揃え",
+      "alignBottom": "下揃え",
+      "distributeHorizontally": "左右に均等配置",
+      "distributeVertically": "上下に均等配置"
+    },
+    "kinds": {
+      "note": "メモ",
+      "text": "テキスト",
+      "shape": "図形",
+      "connector": "線",
+      "pen": "手書き",
+      "image": "画像",
+      "card": "カード",
+      "frame": "フレーム",
+      "mindmap": "アイデア"
     }
   }
 }

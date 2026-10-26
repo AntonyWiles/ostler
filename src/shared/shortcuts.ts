@@ -221,7 +221,22 @@ export const WHITEBOARD_SHORTCUTS = [
   { id: 'zoom-in', keys: '+' },
   { id: 'zoom-out', keys: '-' },
   { id: 'zoom-fit', keys: 'Shift+1' },
-  { id: 'zoom-reset', keys: 'Shift+0' }
+  { id: 'zoom-reset', keys: 'Shift+0' },
+  { id: 'note', keys: 'N' },
+  { id: 'text', keys: 'T' },
+  { id: 'place', keys: 'Enter' },
+  { id: 'edit-text', keys: 'Enter' },
+  { id: 'finish-text', keys: 'Ctrl+Enter' },
+  { id: 'duplicate', keys: 'Ctrl+D' },
+  { id: 'copy', keys: 'Ctrl+C' },
+  { id: 'cut', keys: 'Ctrl+X' },
+  { id: 'paste', keys: 'Ctrl+V' },
+  { id: 'group', keys: 'Ctrl+G' },
+  { id: 'ungroup', keys: 'Ctrl+Shift+G' },
+  { id: 'bring-forward', keys: 'Ctrl+]' },
+  { id: 'send-backward', keys: 'Ctrl+[' },
+  { id: 'bring-to-front', keys: 'Ctrl+Shift+]' },
+  { id: 'send-to-back', keys: 'Ctrl+Shift+[' }
 ] as const
 
 export type WhiteboardShortcutId = (typeof WHITEBOARD_SHORTCUTS)[number]['id']

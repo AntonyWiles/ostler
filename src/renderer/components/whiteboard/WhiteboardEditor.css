@@ -118,6 +118,13 @@
   cursor: grab;
 }
 
+.wb-editor__board--note,
+.wb-editor__board--note .wb-object,
+.wb-editor__board--text,
+.wb-editor__board--text .wb-object {
+  cursor: crosshair;
+}
+
 .wb-editor__board--panning,
 .wb-editor__board--panning .wb-object {
   cursor: grabbing;
@@ -182,6 +189,110 @@
 .wb-handle--e,
 .wb-handle--w {
   cursor: ew-resize;
+}
+
+/* The style bar (StyleBar.tsx, prompt 06): along the top of the board while something is selected. */
+.wb-style-bar {
+  position: absolute;
+  top: var(--space-200);
+  left: 50%;
+  z-index: var(--z-sticky);
+  display: flex;
+  align-items: center;
+  gap: var(--space-300);
+  max-width: calc(100% - 2 * var(--space-200));
+  padding: var(--space-100) var(--space-200);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-surface-raised);
+  box-shadow: var(--shadow-md);
+  transform: translateX(-50%);
+  overflow-x: auto;
+}
+
+.wb-style-bar__swatches {
+  display: flex;
+  align-items: center;
+  gap: var(--space-100);
+}
+
+.wb-swatch {
+  width: var(--space-500);
+  height: var(--space-500);
+  padding: 0;
+  border: var(--border-width) solid var(--color-border-strong);
+  border-radius: var(--radius-full);
+  cursor: pointer;
+  /* The swatch is the colour it draws, in high contrast too. */
+  forced-color-adjust: none;
+}
+
+.wb-swatch[aria-pressed='true'] {
+  outline: var(--focus-ring-width) solid var(--color-text);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.wb-swatch:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-focus);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.wb-swatch--black {
+  background: var(--whiteboard-black);
+}
+
+.wb-swatch--grey {
+  background: var(--whiteboard-grey);
+}
+
+.wb-swatch--red {
+  background: var(--whiteboard-red);
+}
+
+.wb-swatch--orange {
+  background: var(--whiteboard-orange);
+}
+
+.wb-swatch--yellow {
+  background: var(--whiteboard-yellow);
+}
+
+.wb-swatch--green {
+  background: var(--whiteboard-green);
+}
+
+.wb-swatch--teal {
+  background: var(--whiteboard-teal);
+}
+
+.wb-swatch--blue {
+  background: var(--whiteboard-blue);
+}
+
+.wb-swatch--purple {
+  background: var(--whiteboard-purple);
+}
+
+.wb-swatch--pink {
+  background: var(--whiteboard-pink);
+}
+
+/* The text box over an object being edited (TextEditor.tsx): the app's text-field look. */
+.wb-text-editor {
+  position: absolute;
+  z-index: var(--z-sticky);
+  box-sizing: border-box;
+  margin: 0;
+  border: var(--border-width) solid var(--color-focus);
+  border-radius: var(--radius-control);
+  outline: var(--border-width) solid var(--color-focus);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-family: inherit;
+  overflow: hidden;
+  resize: none;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 @media (forced-colors: active) {

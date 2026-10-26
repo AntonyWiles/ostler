@@ -253,7 +253,22 @@
     "zoom-in": "拡大",
     "zoom-out": "縮小",
     "zoom-fit": "ホワイトボード全体を表示",
-    "zoom-reset": "100% に拡大縮小"
+    "zoom-reset": "100% に拡大縮小",
+    "note": "付箋",
+    "text": "テキスト",
+    "place": "選んだツールのオブジェクトを表示の中央に置く",
+    "edit-text": "選択したオブジェクトのテキストを編集",
+    "finish-text": "テキストの編集を終える",
+    "duplicate": "複製",
+    "copy": "コピー",
+    "cut": "切り取り",
+    "paste": "貼り付け",
+    "group": "グループ化",
+    "ungroup": "グループ解除",
+    "bring-forward": "前面へ移動",
+    "send-backward": "背面へ移動",
+    "bring-to-front": "最前面へ移動",
+    "send-to-back": "最背面へ移動"
   },
   "shortcuts": {
     "palette": "コマンドパレットと検索",

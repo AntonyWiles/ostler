@@ -253,7 +253,22 @@
     "zoom-in": "Ingrandisci",
     "zoom-out": "Riduci",
     "zoom-fit": "Adatta tutta la lavagna",
-    "zoom-reset": "Zoom al 100%"
+    "zoom-reset": "Zoom al 100%",
+    "note": "Nota adesiva",
+    "text": "Testo",
+    "place": "Posiziona l'oggetto dello strumento scelto al centro della vista",
+    "edit-text": "Modifica il testo dell'oggetto selezionato",
+    "finish-text": "Termina la modifica del testo",
+    "duplicate": "Duplica",
+    "copy": "Copia",
+    "cut": "Taglia",
+    "paste": "Incolla",
+    "group": "Raggruppa",
+    "ungroup": "Separa",
+    "bring-forward": "Porta avanti",
+    "send-backward": "Porta indietro",
+    "bring-to-front": "Porta in primo piano",
+    "send-to-back": "Porta in secondo piano"
   },
   "shortcuts": {
     "palette": "Riquadro dei comandi e ricerca",

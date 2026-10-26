@@ -444,7 +444,88 @@
       "deleted_other": "Deleted {{count}} objects",
       "undone": "Undone",
       "redone": "Redone",
-      "zoom": "Zoom {{percent}}%"
+      "zoom": "Zoom {{percent}}%",
+      "placed": {
+        "note": "Note added",
+        "text": "Text added"
+      },
+      "styled": "{{control}}: {{value}}",
+      "toFront": "Brought to front",
+      "forward": "Brought forward",
+      "backward": "Sent backward",
+      "toBack": "Sent to back",
+      "aligned": "Aligned",
+      "distributed": "Distributed",
+      "grouped_one": "Grouped {{count}} object",
+      "grouped_other": "Grouped {{count}} objects",
+      "ungrouped": "Ungrouped",
+      "duplicated_one": "Duplicated {{count}} object",
+      "duplicated_other": "Duplicated {{count}} objects",
+      "copied_one": "Copied {{count}} object",
+      "copied_other": "Copied {{count}} objects",
+      "cut_one": "Cut {{count}} object",
+      "cut_other": "Cut {{count}} objects",
+      "pasted_one": "Pasted {{count}} object",
+      "pasted_other": "Pasted {{count}} objects",
+      "picturesLeftOut": "Pictures from another project were left out."
+    },
+    "textBox": {
+      "note": "Note text",
+      "text": "Text",
+      "shape": "Shape text",
+      "frame": "Frame title",
+      "mindmap": "Idea text"
+    },
+    "style": {
+      "bar": "Style",
+      "colour": "Colour",
+      "textSize": "Text size",
+      "align": "Alignment"
+    },
+    "colours": {
+      "black": "Black",
+      "grey": "Grey",
+      "red": "Red",
+      "orange": "Orange",
+      "yellow": "Yellow",
+      "green": "Green",
+      "teal": "Teal",
+      "blue": "Blue",
+      "purple": "Purple",
+      "pink": "Pink"
+    },
+    "textSizes": {
+      "small": "Small",
+      "medium": "Medium",
+      "large": "Large",
+      "huge": "Huge"
+    },
+    "aligns": {
+      "start": "Start",
+      "middle": "Middle",
+      "end": "End"
+    },
+    "arrange": {
+      "menu": "Arrange",
+      "alignLeft": "Align left",
+      "alignCentre": "Align centres",
+      "alignRight": "Align right",
+      "alignTop": "Align top",
+      "alignMiddle": "Align middles",
+      "alignBottom": "Align bottom",
+      "distributeHorizontally": "Distribute horizontally",
+      "distributeVertically": "Distribute vertically"
+    },
+    "kinds": {
+      "note": "Note",
+      "text": "Text",
+      "shape": "Shape",
+      "connector": "Line",
+      "pen": "Drawing",
+      "image": "Picture",
+      "card": "Card",
+      "frame": "Frame",
+      "mindmap": "Idea"
     }
   }
 }

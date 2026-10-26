@@ -443,7 +443,88 @@
       "deleted_other": "{{count}} Objekte gelöscht",
       "undone": "Rückgängig gemacht",
       "redone": "Wiederholt",
-      "zoom": "Zoom {{percent}} %"
+      "zoom": "Zoom {{percent}} %",
+      "placed": {
+        "note": "Notiz hinzugefügt",
+        "text": "Text hinzugefügt"
+      },
+      "styled": "{{control}}: {{value}}",
+      "toFront": "In den Vordergrund gebracht",
+      "forward": "Eine Ebene nach vorne gebracht",
+      "backward": "Eine Ebene nach hinten gesetzt",
+      "toBack": "In den Hintergrund gesetzt",
+      "aligned": "Ausgerichtet",
+      "distributed": "Verteilt",
+      "grouped_one": "{{count}} Objekt gruppiert",
+      "grouped_other": "{{count}} Objekte gruppiert",
+      "ungrouped": "Gruppierung aufgehoben",
+      "duplicated_one": "{{count}} Objekt dupliziert",
+      "duplicated_other": "{{count}} Objekte dupliziert",
+      "copied_one": "{{count}} Objekt kopiert",
+      "copied_other": "{{count}} Objekte kopiert",
+      "cut_one": "{{count}} Objekt ausgeschnitten",
+      "cut_other": "{{count}} Objekte ausgeschnitten",
+      "pasted_one": "{{count}} Objekt eingefügt",
+      "pasted_other": "{{count}} Objekte eingefügt",
+      "picturesLeftOut": "Bilder aus einem anderen Projekt wurden weggelassen."
+    },
+    "textBox": {
+      "note": "Notiztext",
+      "text": "Text",
+      "shape": "Formtext",
+      "frame": "Rahmentitel",
+      "mindmap": "Ideentext"
+    },
+    "style": {
+      "bar": "Stil",
+      "colour": "Farbe",
+      "textSize": "Textgröße",
+      "align": "Ausrichtung"
+    },
+    "colours": {
+      "black": "Schwarz",
+      "grey": "Grau",
+      "red": "Rot",
+      "orange": "Orange",
+      "yellow": "Gelb",
+      "green": "Grün",
+      "teal": "Petrol",
+      "blue": "Blau",
+      "purple": "Lila",
+      "pink": "Rosa"
+    },
+    "textSizes": {
+      "small": "Klein",
+      "medium": "Mittel",
+      "large": "Groß",
+      "huge": "Riesig"
+    },
+    "aligns": {
+      "start": "Anfang",
+      "middle": "Mitte",
+      "end": "Ende"
+    },
+    "arrange": {
+      "menu": "Anordnen",
+      "alignLeft": "Links ausrichten",
+      "alignCentre": "Horizontal zentrieren",
+      "alignRight": "Rechts ausrichten",
+      "alignTop": "Oben ausrichten",
+      "alignMiddle": "Vertikal zentrieren",
+      "alignBottom": "Unten ausrichten",
+      "distributeHorizontally": "Horizontal verteilen",
+      "distributeVertically": "Vertikal verteilen"
+    },
+    "kinds": {
+      "note": "Notiz",
+      "text": "Text",
+      "shape": "Form",
+      "connector": "Linie",
+      "pen": "Zeichnung",
+      "image": "Bild",
+      "card": "Karte",
+      "frame": "Rahmen",
+      "mindmap": "Idee"
     }
   }
 }

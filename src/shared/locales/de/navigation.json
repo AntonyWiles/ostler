@@ -253,7 +253,22 @@
     "zoom-in": "Vergrößern",
     "zoom-out": "Verkleinern",
     "zoom-fit": "Ganzes Whiteboard einpassen",
-    "zoom-reset": "Auf 100 % zoomen"
+    "zoom-reset": "Auf 100 % zoomen",
+    "note": "Haftnotiz",
+    "text": "Text",
+    "place": "Objekt des gewählten Werkzeugs in der Mitte der Ansicht platzieren",
+    "edit-text": "Text des ausgewählten Objekts bearbeiten",
+    "finish-text": "Textbearbeitung beenden",
+    "duplicate": "Duplizieren",
+    "copy": "Kopieren",
+    "cut": "Ausschneiden",
+    "paste": "Einfügen",
+    "group": "Gruppieren",
+    "ungroup": "Gruppierung aufheben",
+    "bring-forward": "Eine Ebene nach vorne",
+    "send-backward": "Eine Ebene nach hinten",
+    "bring-to-front": "In den Vordergrund",
+    "send-to-back": "In den Hintergrund"
   },
   "shortcuts": {
     "palette": "Befehlspalette und Suche",

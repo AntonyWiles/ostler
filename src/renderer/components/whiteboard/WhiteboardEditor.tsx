@@ -5,6 +5,7 @@ import {
   useRef,
   useState,
   type KeyboardEvent,
+  type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
   type SVGProps
@@ -21,22 +22,34 @@ import {
   refreshConnectors,
   whiteboardPreciseHit
 } from '@shared/whiteboard/connectors'
+import { remapWhiteboardIds } from '@shared/whiteboard/file-format'
 import {
+  align,
+  bringForward,
+  bringToFront,
   clampZoom,
+  distribute,
   expandToGroups,
   fitRect,
   hitTest,
   moveObjects,
+  nextZ,
   nextZoomStep,
   normaliseRect,
   objectRect,
   objectsInRect,
+  rectCentre,
+  rectsIntersect,
   resizeBy,
   resizeObject,
   resizeRect,
+  sendBackward,
+  sendToBack,
   snap,
   snapPoint,
   unionRect,
+  type AlignEdge,
+  type DistributeAxis,
   type Point,
   type Rect,
   type ResizeHandle
@@ -48,14 +61,31 @@ import {
   moveMindMap,
   removeMindMapBranch
 } from '@shared/whiteboard/mind-map'
-import type { WhiteboardObjectInput } from '@shared/whiteboard/model'
-import { readingOrder } from '@shared/whiteboard/outline'
-import { Button, IconButton, VisuallyHidden, useAnnounce } from '../../ui'
 import {
+  WHITEBOARD_DEFAULT_SIZES,
+  WHITEBOARD_LIMITS,
+  defaultObject,
+  type WhiteboardObjectInput
+} from '@shared/whiteboard/model'
+import { readingOrder } from '@shared/whiteboard/outline'
+import { classifyPastedText, copiedObjectsText } from '@shared/whiteboard/paste-rules'
+import {
+  Button,
+  IconButton,
+  Menu,
+  VisuallyHidden,
+  useAnnounce,
+  type MenuEntry,
+  type MenuItem
+} from '../../ui'
+import {
+  ChevronDown,
   Hand,
   MousePointer2,
   Redo2,
   Scan,
+  StickyNote,
+  Type,
   Undo2,
   ZoomIn,
   ZoomOut,
@@ -65,8 +95,16 @@ import { isTypingTarget } from '../../utils/dom'
 import { canvasMeasure } from './measure'
 import { objectName } from './object-names'
 import { SelectionOverlay } from './SelectionOverlay'
+import { fitTextHeight, type StyleControl } from './style-controls'
+import { StyleBar } from './StyleBar'
+import { TextEditor, isTextEditable } from './TextEditor'
 import { useViewport } from './useViewport'
 import { useWhiteboardHistory } from './useWhiteboardHistory'
+import {
+  copiedWhiteboardObjects,
+  countWhiteboardPaste,
+  rememberCopiedObjects
+} from './whiteboard-clipboard'
 import { WhiteboardScene } from './WhiteboardScene'
 import './WhiteboardEditor.css'
 
@@ -83,9 +121,14 @@ export interface WhiteboardEditorProps {
   links?: ReadonlyMap<string, ItemLinkInfo>
   /** The host's own controls at the end of the top bar (save status, Back to the plan). */
   barEnd?: ReactNode
+  /**
+   * The whiteboard's project: objects copied in another project paste
+   * without their pictures, which belong to that project's Library (D16).
+   */
+  projectId?: string | null
 }
 
-export type WhiteboardToolId = 'select' | 'hand'
+export type WhiteboardToolId = 'select' | 'hand' | 'note' | 'text'
 
 interface ToolDefinition {
   id: WhiteboardToolId & WhiteboardShortcutId
@@ -97,8 +140,53 @@ interface ToolDefinition {
 /** The tool bar, in order. Later prompts add their tools here. */
 const TOOLS: readonly ToolDefinition[] = [
   { id: 'select', icon: MousePointer2, edits: false },
-  { id: 'hand', icon: Hand, edits: false }
+  { id: 'hand', icon: Hand, edits: false },
+  { id: 'note', icon: StickyNote, edits: true },
+  { id: 'text', icon: Type, edits: true }
 ]
+
+/** The tools that place an object with a click or Enter, and the kind each places. */
+type PlacingTool = 'note' | 'text'
+const isPlacingTool = (tool: WhiteboardToolId): tool is PlacingTool =>
+  tool === 'note' || tool === 'text'
+
+/** Duplicates and pasted copies land this far right and down of what they copy. */
+const COPY_OFFSET = 20
+
+type RestackAction = 'bring-to-front' | 'bring-forward' | 'send-backward' | 'send-to-back'
+const RESTACK: Record<RestackAction, { reorder: typeof bringForward; announce: string }> = {
+  'bring-to-front': { reorder: bringToFront, announce: 'library:whiteboard.announce.toFront' },
+  'bring-forward': { reorder: bringForward, announce: 'library:whiteboard.announce.forward' },
+  'send-backward': { reorder: sendBackward, announce: 'library:whiteboard.announce.backward' },
+  'send-to-back': { reorder: sendToBack, announce: 'library:whiteboard.announce.toBack' }
+}
+const ALIGN_ITEMS: readonly { edge: AlignEdge; label: string }[] = [
+  { edge: 'left', label: 'library:whiteboard.arrange.alignLeft' },
+  { edge: 'hcentre', label: 'library:whiteboard.arrange.alignCentre' },
+  { edge: 'right', label: 'library:whiteboard.arrange.alignRight' },
+  { edge: 'top', label: 'library:whiteboard.arrange.alignTop' },
+  { edge: 'vcentre', label: 'library:whiteboard.arrange.alignMiddle' },
+  { edge: 'bottom', label: 'library:whiteboard.arrange.alignBottom' }
+]
+const DISTRIBUTE_ITEMS: readonly { axis: DistributeAxis; label: string }[] = [
+  { axis: 'horizontal', label: 'library:whiteboard.arrange.distributeHorizontally' },
+  { axis: 'vertical', label: 'library:whiteboard.arrange.distributeVertically' }
+]
+
+/** A new object id (letters, digits and `-`: a valid whiteboard id). */
+const newId = () => crypto.randomUUID()
+
+/** The translated word for an object copied with no text of its own. */
+const kindWord = (object: WhiteboardObjectInput) => t(`library:whiteboard.kinds.${object.kind}`)
+
+/** An editing session: one object's words in the text box, one undo step. */
+interface EditSession {
+  id: string
+  /** Placed by this session: an empty new text is removed when editing ends. */
+  isNew: boolean
+  /** The session's undo step exists; every later change amends it. */
+  committed: boolean
+}
 
 /** Hit testing reaches this many screen pixels around an object. */
 const HIT_TOLERANCE = 6
@@ -188,6 +276,32 @@ function withConnectors(
 }
 
 /**
+ * Fresh copies of `objects` (new ids, connectors between them still
+ * attached, their own groups), moved by dx, dy and stacked above everything
+ * on the board in their order.
+ */
+function copiesOf(
+  board: readonly WhiteboardObjectInput[],
+  objects: readonly WhiteboardObjectInput[],
+  dx: number,
+  dy: number
+): WhiteboardObjectInput[] {
+  const fresh = remapWhiteboardIds(objects, newId)
+  const base = nextZ(board)
+  const moved = moveObjects(
+    fresh,
+    fresh.map((object) => object.id),
+    dx,
+    dy
+  ).map((object, index) => ({ ...object, z: base + index }))
+  const ids = new Set(moved.map((object) => object.id))
+  const refreshed = new Map(
+    refreshConnectors([...board, ...moved], ids).map((connector) => [connector.id, connector])
+  )
+  return moved.map((object) => refreshed.get(object.id) ?? object)
+}
+
+/**
  * The whiteboard editor (plan `docs/plans/whiteboards/`, prompt 05): a board
  * that pans, zooms, selects, moves, resizes, deletes, undoes and redoes, by
  * mouse, pen and keyboard. It holds the board in memory and reports every new
@@ -204,11 +318,13 @@ export function WhiteboardEditor({
   readOnly = false,
   imageUrl,
   links,
-  barEnd
+  barEnd,
+  projectId = null
 }: WhiteboardEditorProps) {
   const announce = useAnnounce()
   const history = useWhiteboardHistory(objects, version, onChange)
   const { present, list } = history
+  const rootRef = useRef<HTMLDivElement | null>(null)
   const boardRef = useRef<HTMLDivElement | null>(null)
   const afterRef = useRef<HTMLSpanElement | null>(null)
   const view = useViewport(boardRef)
@@ -229,15 +345,28 @@ export function WhiteboardEditor({
   const dragRef = useRef<Drag | null>(null)
   const fitted = useRef(false)
   const [focusId, setFocusId] = useState<string | null>(null)
+  /** The object whose words are in the text box, if any; the ref is read by handlers. */
+  const [editingId, setEditingId] = useState<string | null>(null)
+  const editRef = useRef<EditSession | null>(null)
 
-  // A new version is a new board: nothing selected, no drag.
+  // A new version is a new board: nothing selected, no drag, no text box.
   useEffect(() => {
     selectionRef.current = new Set()
     setSelection(selectionRef.current)
     setPreview(null)
     setBox(null)
     dragRef.current = null
+    editRef.current = null
+    setEditingId(null)
   }, [version])
+
+  // An object that went (an undo, a reload) takes its text box with it.
+  useEffect(() => {
+    if (editingId !== null && !present.has(editingId)) {
+      editRef.current = null
+      setEditingId(null)
+    }
+  }, [editingId, present])
 
   /** The selection, without objects an undo took away. */
   const selected = useMemo(
@@ -253,6 +382,15 @@ export function WhiteboardEditor({
   const order = useMemo(() => readingOrder(list), [list])
   const tabStop = order.find((object) => selected.has(object.id))?.id ?? order[0]?.id ?? null
   const single = selected.size === 1 ? (present.get([...selected][0]) ?? null) : null
+  /** The selected objects, in draw order (back to front). */
+  const selectedObjects = useMemo(
+    () => list.filter((object) => selected.has(object.id)),
+    [list, selected]
+  )
+  const hiddenIds = useMemo(
+    () => (editingId === null ? undefined : new Set([editingId])),
+    [editingId]
+  )
 
   const select = (ids: ReadonlySet<string>, options: { announce?: boolean } = {}) => {
     if (sameSet(selectionRef.current, ids)) return
@@ -319,8 +457,8 @@ export function WhiteboardEditor({
     announce(t('library:whiteboard.announce.resized'))
   }
 
-  const deleteSelected = () => {
-    if (selected.size === 0) return
+  /** What deleting the selection takes away: the selection and every mind-map branch under it. */
+  const removalOfSelection = (): Set<string> => {
     const gone = new Set<string>()
     for (const id of selected) {
       const object = present.get(id)
@@ -328,6 +466,12 @@ export function WhiteboardEditor({
       gone.add(id)
       if (isMindmap(object)) for (const branch of removeMindMapBranch(list, id)) gone.add(branch)
     }
+    return gone
+  }
+
+  const deleteSelected = (announcement = 'library:whiteboard.announce.deleted') => {
+    if (selected.size === 0) return
+    const gone = removalOfSelection()
     const freed = detachMissing(list, gone)
     // Focus goes to the next object left in reading order, else the last one before.
     const firstGone = order.findIndex((object) => gone.has(object.id))
@@ -336,7 +480,7 @@ export function WhiteboardEditor({
     const fallback = left[left.length - 1]
     history.commit(freed, [...gone])
     select(new Set(), { announce: false })
-    announce(t('library:whiteboard.announce.deleted', { count: gone.size }))
+    announce(t(announcement, { count: gone.size }))
     setFocusId((next ?? fallback)?.id ?? '#board')
   }
 
@@ -346,6 +490,216 @@ export function WhiteboardEditor({
     else history.redo()
     announce(t(`library:whiteboard.announce.${direction === 'undo' ? 'undone' : 'redone'}`))
   }
+
+  // --- Notes, text and editing words --------------------------------------
+
+  const startEditing = (id: string, isNew: boolean) => {
+    editRef.current = { id, isNew, committed: isNew }
+    setEditingId(id)
+  }
+
+  /** D29: a new note or text with its top-left at `at`, selected, its words open for editing. */
+  const place = (kind: PlacingTool, at: Point) => {
+    const object = defaultObject(kind, { id: newId(), x: at.x, y: at.y, z: nextZ(list) })
+    history.commit([object])
+    select(new Set([object.id]), { announce: false })
+    setTool('select')
+    announce(t(`library:whiteboard.announce.placed.${kind}`))
+    startEditing(object.id, true)
+  }
+
+  /** The keyboard path (D14): the object in the middle of the view, snapped. */
+  const placeInView = (kind: PlacingTool) => {
+    const centre = rectCentre(view.viewBox)
+    const size = WHITEBOARD_DEFAULT_SIZES[kind]
+    place(kind, snapPoint({ x: centre.x - size.width / 2, y: centre.y - size.height / 2 }))
+  }
+
+  /** One editing session is one undo step: its first change commits, the rest amend. */
+  const editText = (text: string) => {
+    const session = editRef.current
+    const object = session ? present.get(session.id) : undefined
+    if (!session || !object) return
+    const next = fitTextHeight(
+      { ...object, text: text.slice(0, WHITEBOARD_LIMITS.textChars) },
+      measure
+    )
+    history.commit(withConnectors(present, [next]), [], { amend: session.committed })
+    session.committed = true
+  }
+
+  /** Ends editing; focus goes back to the object unless it left for somewhere else. */
+  const finishEditing = (how: 'key' | 'blur' | 'pointer') => {
+    const session = editRef.current
+    if (!session) return
+    editRef.current = null
+    setEditingId(null)
+    const object = present.get(session.id)
+    if (session.isNew && object?.kind === 'text' && object.text.trim() === '') {
+      // A text placed and left empty was never there: its whole step goes.
+      history.revert()
+      select(new Set(), { announce: false })
+      if (how !== 'blur') setFocusId('#board')
+      return
+    }
+    if (how !== 'blur') setFocusId(session.id)
+  }
+
+  // --- The style bar, Arrange, Duplicate --------------------------------
+
+  /** Commits `changed` (and the connectors they move) and announces it; nothing when nothing changed. */
+  const commitAndSay = (changed: readonly WhiteboardObjectInput[], announcement: string) => {
+    const all = withConnectors(present, changed)
+    if (all.length === 0) return
+    history.commit(all)
+    announce(announcement)
+  }
+
+  const pickStyle = (control: StyleControl, value: string) => {
+    const changed = selectedObjects
+      .filter((object) => control.applies(object))
+      .map((object) => control.write(object, value, measure))
+    history.commit(withConnectors(present, changed))
+    announce(
+      t('library:whiteboard.announce.styled', {
+        control: t(control.labelKey),
+        value: t(control.optionLabelKey(value))
+      })
+    )
+  }
+
+  const restack = (action: RestackAction) => {
+    if (selected.size === 0) return
+    commitAndSay(RESTACK[action].reorder(list, selected), t(RESTACK[action].announce))
+  }
+
+  const alignSelection = (edge: AlignEdge) =>
+    commitAndSay(align(list, selected, edge), t('library:whiteboard.announce.aligned'))
+
+  const distributeSelection = (axis: DistributeAxis) =>
+    commitAndSay(distribute(list, selected, axis), t('library:whiteboard.announce.distributed'))
+
+  const group = () => {
+    if (selectedObjects.length < 2) return
+    const groupId = newId()
+    commitAndSay(
+      selectedObjects.map((object) => ({ ...object, groupId })),
+      t('library:whiteboard.announce.grouped', { count: selectedObjects.length })
+    )
+  }
+
+  const ungroup = () =>
+    commitAndSay(
+      selectedObjects
+        .filter((object) => object.groupId !== null)
+        .map((object) => ({ ...object, groupId: null })),
+      t('library:whiteboard.announce.ungrouped')
+    )
+
+  /** Puts copies on the board, selected, in one commit. */
+  const addCopies = (copies: readonly WhiteboardObjectInput[], announcement: string) => {
+    if (copies.length === 0) return
+    history.commit(copies)
+    select(new Set(copies.map((object) => object.id)), { announce: false })
+    announce(announcement)
+  }
+
+  const duplicate = () => {
+    if (selectedObjects.length === 0) return
+    addCopies(
+      copiesOf(list, selectedObjects, COPY_OFFSET, COPY_OFFSET),
+      t('library:whiteboard.announce.duplicated', { count: selectedObjects.length })
+    )
+  }
+
+  // --- Copy, cut and paste (D16) ------------------------------------------
+
+  /**
+   * Copy and Cut: the objects' text goes on the clipboard through the page's
+   * own event (off screen, Ostler's own clipboard takes it from there); the
+   * objects stay in this session's whiteboard clipboard.
+   */
+  const copyObjects = (event: ClipboardEvent, cut: boolean) => {
+    if (selected.size === 0 || !event.clipboardData || (cut && readOnly)) return
+    const ids = cut ? removalOfSelection() : selected
+    const copied = list.filter((object) => ids.has(object.id))
+    const text = copiedObjectsText(copied, kindWord)
+    event.clipboardData.setData('text/plain', text)
+    event.preventDefault()
+    rememberCopiedObjects(copied, projectId, text)
+    if (cut) deleteSelected('library:whiteboard.announce.cut')
+    else announce(t('library:whiteboard.announce.copied', { count: copied.length }))
+  }
+
+  /** Paste: only objects copied from a whiteboard; every other paste is left alone. */
+  const pasteObjects = (event: ClipboardEvent) => {
+    if (readOnly) return
+    const held = copiedWhiteboardObjects()
+    const text = event.clipboardData?.getData('text/plain') ?? ''
+    if (!held || classifyPastedText(text, { copiedText: held.text }).kind !== 'objects') return
+    event.preventDefault()
+    // Pictures belong to their own project's Library.
+    const fromElsewhere = held.projectId !== projectId
+    const objects = fromElsewhere
+      ? held.objects.filter((object) => object.kind !== 'image')
+      : held.objects
+    const leftOut = objects.length < held.objects.length
+    if (objects.length === 0) {
+      if (leftOut) announce(t('library:whiteboard.announce.picturesLeftOut'))
+      return
+    }
+    const bounds = unionRect(objects.map(objectRect)) as Rect
+    let dx: number
+    let dy: number
+    if (rectsIntersect(bounds, view.viewBox)) {
+      // Each paste lands a step further on, so pastes do not pile up.
+      const times = countWhiteboardPaste()
+      dx = COPY_OFFSET * times
+      dy = COPY_OFFSET * times
+    } else {
+      const centre = rectCentre(view.viewBox)
+      const middle = rectCentre(bounds)
+      dx = snap(centre.x - middle.x)
+      dy = snap(centre.y - middle.y)
+    }
+    const pasted = t('library:whiteboard.announce.pasted', { count: objects.length })
+    addCopies(
+      copiesOf(list, objects, dx, dy),
+      leftOut ? `${pasted} ${t('library:whiteboard.announce.picturesLeftOut')}` : pasted
+    )
+  }
+
+  /** Read by the window's clipboard listeners, which are added once. */
+  const clipboardHandlers = useRef({ copy: copyObjects, paste: pasteObjects })
+  useEffect(() => {
+    clipboardHandlers.current = { copy: copyObjects, paste: pasteObjects }
+  })
+  useEffect(() => {
+    // Only while focus is inside the editor and not in a text field.
+    const ours = () => {
+      const active = document.activeElement
+      return (
+        active !== null && rootRef.current?.contains(active) === true && !isTypingTarget(active)
+      )
+    }
+    const onCopy = (event: ClipboardEvent) => {
+      if (ours()) clipboardHandlers.current.copy(event, false)
+    }
+    const onCut = (event: ClipboardEvent) => {
+      if (ours()) clipboardHandlers.current.copy(event, true)
+    }
+    const onPaste = (event: ClipboardEvent) => {
+      if (ours()) clipboardHandlers.current.paste(event)
+    }
+    window.addEventListener('copy', onCopy)
+    window.addEventListener('cut', onCut)
+    window.addEventListener('paste', onPaste)
+    return () => {
+      window.removeEventListener('copy', onCopy)
+      window.removeEventListener('cut', onCut)
+      window.removeEventListener('paste', onPaste)
+    }
+  }, [])
 
   // --- The pointer ------------------------------------------------------
 
@@ -384,6 +738,12 @@ export function WhiteboardEditor({
 
   const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (event.button !== 0 && event.button !== 1) return
+    if (editRef.current) {
+      // A click outside the text box ends editing, and does nothing else.
+      event.preventDefault()
+      finishEditing('pointer')
+      return
+    }
     const capture = () => {
       if (event.pointerId !== undefined) event.currentTarget.setPointerCapture?.(event.pointerId)
     }
@@ -394,6 +754,12 @@ export function WhiteboardEditor({
       return
     }
     const point = view.toBoard(clientPoint(event))
+    if (isPlacingTool(tool) && !readOnly) {
+      // No focus moves to the board: the new object's text box takes it.
+      event.preventDefault()
+      place(tool, event.altKey ? point : snapPoint(point))
+      return
+    }
     const handle =
       event.target instanceof Element
         ? event.target.closest('[data-handle]')?.getAttribute('data-handle')
@@ -480,6 +846,17 @@ export function WhiteboardEditor({
     )
   }
 
+  /** A double-click on an object with words opens them for editing. */
+  const onDoubleClick = (event: ReactMouseEvent<HTMLDivElement>) => {
+    if (readOnly || editRef.current) return
+    const point = view.toBoard(clientPoint(event))
+    const hit = hitTest(list, point, HIT_TOLERANCE / viewport.zoom, whiteboardPreciseHit(present))
+    if (!hit || !isTextEditable(hit)) return
+    event.preventDefault()
+    select(new Set([hit.id]), { announce: false })
+    startEditing(hit.id, false)
+  }
+
   // The wheel pans; Ctrl+wheel, which a touchpad pinch also sends, zooms at the pointer.
   // A native listener, because React's wheel listener is passive and cannot stop the page scrolling.
   useEffect(() => {
@@ -529,6 +906,22 @@ export function WhiteboardEditor({
       } else if (key === 'a' && !event.shiftKey) {
         handled()
         select(new Set(list.map((object) => object.id)))
+      } else if (readOnly || selected.size === 0) {
+        // Copy, cut and paste come as the page's clipboard events, never as keys here.
+        return
+      } else if (key === 'd' && !event.shiftKey) {
+        handled()
+        duplicate()
+      } else if (key === 'g') {
+        handled()
+        if (event.shiftKey) ungroup()
+        else group()
+      } else if (event.code === 'BracketRight' || key === ']' || key === '}') {
+        handled()
+        restack(event.shiftKey ? 'bring-to-front' : 'bring-forward')
+      } else if (event.code === 'BracketLeft' || key === '[' || key === '{') {
+        handled()
+        restack(event.shiftKey ? 'send-to-back' : 'send-backward')
       }
       return
     }
@@ -552,6 +945,24 @@ export function WhiteboardEditor({
       if (!next) return
       handled()
       setFocusId(next.id)
+      return
+    }
+
+    if (event.key === 'Enter' && onBoard && !readOnly) {
+      // With Note or Text chosen, Enter places one in the middle of the view (D14);
+      // otherwise it opens the focused object's words.
+      if (isPlacingTool(tool)) {
+        handled()
+        placeInView(tool)
+        return
+      }
+      const id = target?.closest('[data-object-id]')?.getAttribute('data-object-id')
+      const object = id ? present.get(id) : undefined
+      if (object && isTextEditable(object)) {
+        handled()
+        select(new Set([object.id]), { announce: false })
+        startEditing(object.id, false)
+      }
       return
     }
 
@@ -580,6 +991,11 @@ export function WhiteboardEditor({
       if (selected.size === 0) return
       handled()
       deleteSelected()
+      return
+    }
+    if (event.key === 'Escape' && onBoard && isPlacingTool(tool)) {
+      handled()
+      setTool('select')
       return
     }
     if (event.key === 'Escape' && onBoard && selected.size > 0) {
@@ -639,9 +1055,41 @@ export function WhiteboardEditor({
     handleObject && handleObject.kind !== 'connector' && !readOnly ? objectRect(handleObject) : null
   const percent = Math.round(viewport.zoom * 100)
   const activeTool = spaceHeld || panning ? 'hand' : tool
+  const editingObject = editingId === null ? null : (present.get(editingId) ?? null)
+
+  /** The Arrange menu, built when it opens. */
+  const arrangeEntries = (): MenuEntry[] => {
+    const boxes = selectedObjects.filter((object) => object.kind !== 'connector').length
+    const keyed = (
+      id: RestackAction | 'group' | 'ungroup',
+      onSelect: () => void,
+      disabled = false
+    ): MenuItem => ({ label: label(id), shortcut: keysOf(id), disabled, onSelect })
+    return [
+      keyed('bring-to-front', () => restack('bring-to-front')),
+      keyed('bring-forward', () => restack('bring-forward')),
+      keyed('send-backward', () => restack('send-backward')),
+      keyed('send-to-back', () => restack('send-to-back')),
+      { type: 'separator' },
+      ...ALIGN_ITEMS.map((item): MenuItem => ({
+        label: t(item.label),
+        disabled: boxes < 2,
+        onSelect: () => alignSelection(item.edge)
+      })),
+      { type: 'separator' },
+      ...DISTRIBUTE_ITEMS.map((item): MenuItem => ({
+        label: t(item.label),
+        disabled: boxes < 3,
+        onSelect: () => distributeSelection(item.axis)
+      })),
+      { type: 'separator' },
+      keyed('group', group, selectedObjects.length < 2),
+      keyed('ungroup', ungroup, !selectedObjects.some((object) => object.groupId !== null))
+    ]
+  }
 
   return (
-    <div className="wb-editor" onKeyDown={onKeyDown} onKeyUp={onKeyUp}>
+    <div ref={rootRef} className="wb-editor" onKeyDown={onKeyDown} onKeyUp={onKeyUp}>
       <div className="wb-editor__bar">
         <div
           className="wb-editor__bar-tools"
@@ -694,6 +1142,26 @@ export function WhiteboardEditor({
             shortcut={keysOf('zoom-fit')}
             onClick={zoomFit}
           />
+          {!readOnly && (
+            <>
+              <span className="wb-editor__divider" aria-hidden="true" />
+              <Menu
+                label={t('library:whiteboard.arrange.menu')}
+                items={arrangeEntries}
+                renderTrigger={(trigger) => (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    iconEnd={ChevronDown}
+                    disabled={selected.size === 0}
+                    {...trigger}
+                  >
+                    {t('library:whiteboard.arrange.menu')}
+                  </Button>
+                )}
+              />
+            </>
+          )}
         </div>
         {barEnd && <div className="wb-editor__bar-end">{barEnd}</div>}
       </div>
@@ -741,6 +1209,7 @@ export function WhiteboardEditor({
           onPointerMove={onPointerMove}
           onPointerUp={(event) => endDrag(event, false)}
           onPointerCancel={(event) => endDrag(event, true)}
+          onDoubleClick={onDoubleClick}
         >
           <WhiteboardScene
             objects={shown}
@@ -751,6 +1220,7 @@ export function WhiteboardEditor({
             links={links}
             measure={measure}
             objectProps={objectProps}
+            hiddenIds={hiddenIds}
             grid={viewport.zoom >= GRID_MIN_ZOOM}
             interactive
             overlay={
@@ -763,6 +1233,17 @@ export function WhiteboardEditor({
             }
           />
         </div>
+        {editingObject && (
+          <TextEditor
+            object={editingObject}
+            viewport={viewport}
+            onText={editText}
+            onDone={finishEditing}
+          />
+        )}
+        {!readOnly && selectedObjects.length > 0 && (
+          <StyleBar objects={selectedObjects} onPick={pickStyle} />
+        )}
         <span ref={afterRef} tabIndex={-1} className="wb-editor__after" data-skip-target="" />
       </div>
     </div>
