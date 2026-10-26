@@ -281,7 +281,13 @@
     "paste-lines": "各行を個別の付箋として貼り付け",
     "link": "項目または Web ページにリンク",
     "open-link": "選択したオブジェクトのリンクを開く",
-    "make-tasks": "選択からタスクを作成"
+    "make-tasks": "選択からタスクを作成",
+    "mindmap": "マインドマップ",
+    "mind-map-child": "子のアイデアを追加 (入力中は Tab、選択中は Insert)",
+    "mind-map-sibling": "次のアイデアを追加 (入力中)",
+    "mind-map-new-line": "アイデア内で改行",
+    "mind-map-navigate": "マインドマップの枝に沿って移動",
+    "mind-map-move": "マインドマップ全体を移動 (中心のアイデアを選択中)"
   },
   "shortcuts": {
     "palette": "コマンドパレットと検索",

@@ -281,7 +281,13 @@
     "paste-lines": "Jede Zeile als eigene Notiz einfügen",
     "link": "Mit einem Element oder einer Webseite verknüpfen",
     "open-link": "Link des ausgewählten Objekts öffnen",
-    "make-tasks": "Aufgaben aus der Auswahl erstellen"
+    "make-tasks": "Aufgaben aus der Auswahl erstellen",
+    "mindmap": "Mindmap",
+    "mind-map-child": "Untergeordnete Idee hinzufügen (Tab beim Tippen, Einfg bei Auswahl)",
+    "mind-map-sibling": "Nächste Idee hinzufügen (beim Tippen)",
+    "mind-map-new-line": "Neue Zeile in einer Idee",
+    "mind-map-navigate": "Entlang der Zweige einer Mindmap wechseln",
+    "mind-map-move": "Ganze Mindmap verschieben (zentrale Idee ausgewählt)"
   },
   "shortcuts": {
     "palette": "Befehlspalette und Suche",

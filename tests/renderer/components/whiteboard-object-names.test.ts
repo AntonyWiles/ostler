@@ -86,8 +86,34 @@ describe('objectName', () => {
     expect(nameOf(object({ id: 'i', kind: 'image', data: { imageItemId: null } }))).toBe('Picture')
     expect(nameOf(object({ id: 'f', kind: 'frame', text: 'Ideas' }))).toBe('Frame: Ideas')
     expect(nameOf(object({ id: 'f', kind: 'frame' }))).toBe('Frame')
-    expect(nameOf(object({ id: 'm', kind: 'mindmap', text: 'Budget' }))).toBe('Idea: Budget')
-    expect(nameOf(object({ id: 'm', kind: 'mindmap' }))).toBe('Empty idea')
+    expect(nameOf(object({ id: 'm', kind: 'mindmap', text: 'Budget' }))).toBe(
+      'Central idea: Budget'
+    )
+    expect(nameOf(object({ id: 'm', kind: 'mindmap' }))).toBe('Empty central idea')
+  })
+
+  it('names a mind-map node with its level, its place among its siblings and its branches', () => {
+    const idea = (id: string, parentId: string | null, order: number, text = '') =>
+      object({ id, kind: 'mindmap', text, data: { parentId, order } })
+    const map = [
+      idea('root', null, 0, 'Launch plan'),
+      idea('budget', 'root', 0, 'Budget'),
+      idea('venue', 'root', 1, 'Venue'),
+      idea('date', 'root', 2),
+      idea('hall', 'venue', 0, 'Hall')
+    ]
+    const name = (id: string) =>
+      objectName(
+        map.find((o) => o.id === id)!,
+        objectsById(map)
+      )
+    expect(name('root')).toBe('Central idea: Launch plan, 3 branches')
+    expect(name('venue')).toBe('Idea: Venue, level 1, 2 of 3, 1 branch')
+    expect(name('budget')).toBe('Idea: Budget, level 1, 1 of 3')
+    expect(name('date')).toBe('Empty idea, level 1, 3 of 3')
+    expect(name('hall')).toBe('Idea: Hall, level 2, 1 of 1')
+    // A node whose parent is not on the board is a central idea.
+    expect(nameOf(idea('lost', 'gone', 0, 'Lost'))).toBe('Central idea: Lost')
   })
 
   it("names a card by its item's title", () => {

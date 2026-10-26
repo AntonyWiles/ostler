@@ -249,7 +249,13 @@ export const WHITEBOARD_SHORTCUTS = [
   { id: 'paste-lines', keys: 'Ctrl+Shift+V' },
   { id: 'link', keys: 'L' },
   { id: 'open-link', keys: 'O' },
-  { id: 'make-tasks', keys: 'K' }
+  { id: 'make-tasks', keys: 'K' },
+  { id: 'mindmap', keys: 'B' },
+  { id: 'mind-map-child', keys: 'Tab or Insert' },
+  { id: 'mind-map-sibling', keys: 'Enter' },
+  { id: 'mind-map-new-line', keys: 'Shift+Enter' },
+  { id: 'mind-map-navigate', keys: 'Arrow keys' },
+  { id: 'mind-map-move', keys: 'Shift+Arrow keys' }
 ] as const
 
 export type WhiteboardShortcutId = (typeof WHITEBOARD_SHORTCUTS)[number]['id']

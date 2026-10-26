@@ -442,7 +442,13 @@
       "linkedStatus": "{{name}}, lié à {{kind}} {{title}}, {{status}}",
       "linkedUntitled": "{{name}}, lié à {{kind}}",
       "linkedDeleted": "{{name}}, lié à un élément supprimé",
-      "linkedWeb": "{{name}}, lié à {{host}}"
+      "linkedWeb": "{{name}}, lié à {{host}}",
+      "centralIdea": "Idée centrale : {{text}}",
+      "centralIdeaEmpty": "Idée centrale vide",
+      "ideaPlace": "{{name}}, niveau {{level}}, {{position}} sur {{total}}",
+      "branches_one": "{{name}}, {{count}} branche",
+      "branches_many": "{{name}}, {{count}} de branches",
+      "branches_other": "{{name}}, {{count}} branches"
     },
     "shapes": {
       "rectangle": "Rectangle",
@@ -468,7 +474,8 @@
         "note": "Note ajoutée",
         "text": "Texte ajouté",
         "shape": "Ajouté : {{shape}}",
-        "frame": "Cadre ajouté"
+        "frame": "Cadre ajouté",
+        "mindmap": "Carte mentale ajoutée"
       },
       "styled": "{{control}} : {{value}}",
       "toFront": "Mis au premier plan",
@@ -524,7 +531,15 @@
       "tasksNone": "Seuls les notes, formes et nœuds de carte mentale avec du texte et sans lien créent des tâches.",
       "tasksLinked_one": "{{count}} objet lié à sa tâche",
       "tasksLinked_many": "{{count}} objets liés à leurs tâches",
-      "tasksLinked_other": "{{count}} objets liés à leurs tâches"
+      "tasksLinked_other": "{{count}} objets liés à leurs tâches",
+      "ideaAdded": "Idée ajoutée",
+      "ideaRemoved": "Idée vide supprimée",
+      "mapEndParent": "C’est l’idée centrale",
+      "mapEndChild": "Cette idée n’a pas de branches",
+      "mapEndPrevious": "Première idée de cette branche",
+      "mapEndNext": "Dernière idée de cette branche",
+      "mapMovesWithRoot": "Une carte mentale se déplace avec son idée centrale. Sélectionnez l’idée centrale pour déplacer la carte.",
+      "mapRecoloured": "Couleur appliquée à toute la carte"
     },
     "textBox": {
       "note": "Texte de la note",
@@ -690,6 +705,9 @@
       "made_one": "{{count}} tâche créée",
       "made_many": "{{count}} tâches créées",
       "made_other": "{{count}} tâches créées"
+    },
+    "mindMap": {
+      "applyToMap": "Appliquer à toute la carte"
     }
   }
 }

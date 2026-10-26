@@ -13,10 +13,14 @@ import {
   mindMapChildren,
   mindMapDepth,
   mindMapNeighbour,
+  mindMapNodeSize,
+  mindMapPlaces,
   mindMapRoot,
   mindMapSubtree,
   moveMindMap,
   newMindMapRoot,
+  recolourMindMap,
+  relayoutMindMaps,
   removeMindMapBranch,
   textSizeForDepth
 } from '../../src/shared/whiteboard/mind-map'
@@ -263,5 +267,63 @@ describe('moves', () => {
       { x: 264, y: 10.25, width: 160, height: 48 }
     )
     expect(path).toBe('M 200 32 C 232 32, 232 34.3, 264 34.3')
+  })
+})
+
+describe('sizing to words, colour and places (prompt 14)', () => {
+  /** A fixed measure: every character is 10 units wide, whatever the size. */
+  const tenPerChar = (text: string) => text.length * 10
+  const size = mindMapNodeSize(tenPerChar)
+  const withText = (base: MindmapObject, text: string): MindmapObject => ({ ...base, text })
+
+  it('mindMapNodeSize keeps short words at the default size', () => {
+    expect(size(withText(node('n', 'p'), 'Venue'))).toEqual({ width: 120, height: 48 })
+    expect(size(newMindMapRoot({ id: 'r', x: 0, y: 0, z: 1 }))).toEqual(MIND_MAP_ROOT_SIZE)
+    expect(size(newMindMapRoot({ id: 'r', x: 0, y: 0, z: 1, text: 'Launch' }))).toEqual(
+      MIND_MAP_ROOT_SIZE
+    )
+  })
+
+  it('mindMapNodeSize widens to the widest line and wraps beyond 320 units', () => {
+    // Widest line 150 + 2 × 12 padding; two lines of 18-unit text plus padding.
+    expect(size(withText(node('n', 'p'), 'a\nbbbbbbbbbbbbbbb'))).toEqual({ width: 174, height: 71 })
+    const long = withText(node('n', 'p'), 'one two three four five six seven eight')
+    expect(size(long)).toEqual({ width: 320, height: 71 })
+  })
+
+  it('mindMapNodeSize treats rootId as a central idea even with a parent', () => {
+    const orphan = node('o', 'gone')
+    expect(mindMapNodeSize(tenPerChar, 'o')(orphan).width).toBe(200)
+    expect(size(orphan).width).toBe(120)
+  })
+
+  it('relayoutMindMaps lays out the whole map of any node it is given', () => {
+    const objects = sampleMap().map((o) =>
+      o.id === 'a' ? withText(o as MindmapObject, 'abcdefghijklmnopqrst') : o
+    )
+    const changed = new Map(relayoutMindMaps(objects, ['a1'], tenPerChar).map((o) => [o.id, o]))
+    expect(changed.get('a')).toMatchObject({ x: 200 + MIND_MAP_H_GAP, width: 224 })
+    expect(changed.get('a1')).toMatchObject({ x: 200 + MIND_MAP_H_GAP + 224 + MIND_MAP_H_GAP })
+    expect(changed.has('root')).toBe(false)
+    expect(relayoutMindMaps(objects, ['note', 'missing'], tenPerChar)).toEqual([])
+  })
+
+  it('recolourMindMap returns only the nodes not yet in the colour', () => {
+    expect(ids(recolourMindMap(sampleMap(), 'root', 'blue')).sort()).toEqual(
+      ['a', 'a1', 'a2', 'b', 'c', 'root'].sort()
+    )
+    expect(recolourMindMap(sampleMap(), 'root', 'green')).toEqual([])
+    expect(recolourMindMap(sampleMap(), 'a', 'blue').every((o) => o.colour === 'blue')).toBe(true)
+  })
+
+  it('mindMapPlaces gives each node its level, place among siblings and branches', () => {
+    const places = mindMapPlaces(sampleMap())
+    expect(places.get('root')).toEqual({ depth: 0, position: 1, siblings: 1, branches: 3 })
+    expect(places.get('a')).toEqual({ depth: 1, position: 1, siblings: 3, branches: 2 })
+    expect(places.get('c')).toEqual({ depth: 1, position: 3, siblings: 3, branches: 0 })
+    expect(places.get('a2')).toEqual({ depth: 2, position: 2, siblings: 2, branches: 0 })
+    expect(places.has('note')).toBe(false)
+    const cycle = [node('x', 'y'), node('y', 'x')]
+    expect(mindMapPlaces(cycle).size).toBe(0)
   })
 })

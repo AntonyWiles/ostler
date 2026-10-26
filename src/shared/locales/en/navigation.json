@@ -281,7 +281,13 @@
     "paste-lines": "Paste each line as its own note",
     "link": "Link to an item or web page",
     "open-link": "Open the selected object’s link",
-    "make-tasks": "Make tasks from the selection"
+    "make-tasks": "Make tasks from the selection",
+    "mindmap": "Mind map",
+    "mind-map-child": "Add a child idea (Tab while typing, Insert when selected)",
+    "mind-map-sibling": "Add the next idea (while typing)",
+    "mind-map-new-line": "New line in an idea",
+    "mind-map-navigate": "Move along a mind map’s branches",
+    "mind-map-move": "Move a whole mind map (central idea selected)"
   },
   "shortcuts": {
     "palette": "Command palette and search",

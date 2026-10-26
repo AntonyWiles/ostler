@@ -67,10 +67,18 @@ import {
 } from '@shared/whiteboard/geometry'
 import type { ObjectMap } from '@shared/whiteboard/history'
 import {
+  MIND_MAP_ROOT_SIZE,
+  addMindMapChild,
+  addMindMapSibling,
   isMindmap,
+  mindMapNeighbour,
   mindMapRoot,
   moveMindMap,
-  removeMindMapBranch
+  newMindMapRoot,
+  recolourMindMap,
+  relayoutMindMaps,
+  removeMindMapBranch,
+  type MindMapDirection
 } from '@shared/whiteboard/mind-map'
 import {
   WHITEBOARD_DEFAULT_SIZES,
@@ -122,6 +130,7 @@ import {
   Link2,
   MousePointer2,
   MoveUpRight,
+  Network,
   Pen,
   RectangleHorizontal,
   Redo2,
@@ -215,6 +224,7 @@ export type WhiteboardToolId =
   | 'marker'
   | 'eraser'
   | 'connector'
+  | 'mindmap'
 
 interface ToolDefinition {
   id: WhiteboardToolId & WhiteboardShortcutId
@@ -234,7 +244,8 @@ const TOOLS: readonly ToolDefinition[] = [
   { id: 'pen', icon: Pen, edits: true },
   { id: 'marker', icon: Highlighter, edits: true },
   { id: 'eraser', icon: Eraser, edits: true },
-  { id: 'connector', icon: MoveUpRight, edits: true }
+  { id: 'connector', icon: MoveUpRight, edits: true },
+  { id: 'mindmap', icon: Network, edits: true }
 ]
 
 /** The tools that place an object with a click or Enter, and the kind each places. */
@@ -412,6 +423,17 @@ const ARROWS: Record<string, [number, number]> = {
   ArrowUp: [0, -1],
   ArrowDown: [0, 1]
 }
+
+/** D18: with a mind-map node selected the arrows move along its tree, saying so at an end. */
+const MIND_MAP_ARROWS: Record<string, { direction: MindMapDirection; end: string }> = {
+  ArrowLeft: { direction: 'parent', end: 'library:whiteboard.announce.mapEndParent' },
+  ArrowRight: { direction: 'firstChild', end: 'library:whiteboard.announce.mapEndChild' },
+  ArrowUp: { direction: 'previous', end: 'library:whiteboard.announce.mapEndPrevious' },
+  ArrowDown: { direction: 'next', end: 'library:whiteboard.announce.mapEndNext' }
+}
+
+/** Shift+arrows move a whole mind map this far, from its central idea. */
+const MIND_MAP_STEP = 10
 
 type Drag =
   | { kind: 'pan'; last: Point }
@@ -787,6 +809,32 @@ export function WhiteboardEditor({
 
   // --- Changes ----------------------------------------------------------
 
+  /**
+   * `changed` (with `deleted` gone) plus what follows from them: every mind
+   * map they touch laid out again, each node sized to its words (D18, prompt
+   * 14), and every connector that moves with them (prompt 03a).
+   */
+  const settle = (
+    changed: readonly WhiteboardObjectInput[],
+    deleted: readonly string[] = []
+  ): WhiteboardObjectInput[] => {
+    const after = new Map(present)
+    for (const id of deleted) after.delete(id)
+    for (const object of changed) after.set(object.id, object)
+    const touched = changed.filter(isMindmap).map((node) => node.id)
+    for (const id of deleted) {
+      const gone = present.get(id)
+      if (gone && isMindmap(gone) && gone.data.parentId !== null) touched.push(gone.data.parentId)
+    }
+    const merged = new Map(changed.map((object) => [object.id, object]))
+    if (touched.length > 0) {
+      for (const node of relayoutMindMaps([...after.values()], touched, measure)) {
+        merged.set(node.id, node)
+      }
+    }
+    return withConnectors(after, [...merged.values()])
+  }
+
   const moveBy = (dx: number, dy: number) => {
     const changed = withConnectors(present, moveSelection(list, selected, dx, dy))
     if (changed.length === 0) return
@@ -822,7 +870,7 @@ export function WhiteboardEditor({
     const left = order.filter((object) => !gone.has(object.id))
     const next = order.slice(firstGone).find((object) => !gone.has(object.id))
     const fallback = left[left.length - 1]
-    history.commit(freed, [...gone])
+    history.commit(settle(freed, [...gone]), [...gone])
     select(new Set(), { announce: false })
     announce(t(announcement, { count: gone.size }))
     setFocusId((next ?? fallback)?.id ?? '#board')
@@ -857,6 +905,78 @@ export function WhiteboardEditor({
     const centre = rectCentre(view.viewBox)
     const size = WHITEBOARD_DEFAULT_SIZES[kind]
     place(kind, snapPoint({ x: centre.x - size.width / 2, y: centre.y - size.height / 2 }))
+  }
+
+  // --- Mind maps (prompt 14, D18, D27) -------------------------------------
+
+  /** A new central idea with its top-left at `at`, selected, its words open for editing. */
+  const placeMindMap = (at: Point) => {
+    const root = newMindMapRoot({ id: newId(), x: at.x, y: at.y, z: nextZ(list) })
+    history.commit([root])
+    select(new Set([root.id]), { announce: false })
+    setTool('select')
+    announce(t('library:whiteboard.announce.placed.mindmap'))
+    startEditing(root.id, true)
+  }
+
+  /**
+   * A new idea straight after `fromId` (`sibling`, or a child when `fromId` is
+   * a central idea) or as its last child (`child`), with the map laid out
+   * again: one undo step, which the words typed into it amend. Its text box
+   * opens.
+   */
+  const addIdea = (fromId: string, how: 'child' | 'sibling') => {
+    const at = { id: newId(), z: nextZ(list) }
+    const sibling = how === 'sibling' ? addMindMapSibling(list, fromId, at) : null
+    const node = sibling?.node ?? addMindMapChild(list, fromId, at)
+    history.commit(settle([...(sibling?.renumbered ?? []), node]))
+    select(new Set([node.id]), { announce: false })
+    announce(t('library:whiteboard.announce.ideaAdded'))
+    startEditing(node.id, true)
+  }
+
+  /** Enter or Tab while typing in a node: its editing ends and the next idea opens. */
+  const branchFromEditing = (how: 'child' | 'sibling') => {
+    const session = editRef.current
+    const node = session ? present.get(session.id) : undefined
+    if (!session || !node || !isMindmap(node)) return
+    editRef.current = null
+    addIdea(node.id, how)
+  }
+
+  /** An arrow key on a node: selection and focus move along the tree, or the end is said. */
+  const goAlongMap = (id: string, arrowKey: string) => {
+    const { direction, end } = MIND_MAP_ARROWS[arrowKey]
+    const next = mindMapNeighbour(list, id, direction)
+    const target = next === null ? undefined : present.get(next)
+    if (!target) {
+      announce(t(end))
+      return
+    }
+    select(new Set([target.id]), { announce: false })
+    setFocusId(target.id)
+    announce(objectName(target, present, links, pictureTitles))
+  }
+
+  /** The one selected central idea, when its map has nodes in other colours. */
+  const recolourRoot =
+    !readOnly &&
+    single !== null &&
+    isMindmap(single) &&
+    mindMapRoot(list, single.id)?.id === single.id &&
+    recolourMindMap(list, single.id, single.colour).length > 0
+      ? single
+      : null
+
+  /** Apply to the whole map: every node takes the central idea's colour, in one commit. */
+  const applyColourToMap = () => {
+    if (!recolourRoot) return
+    commitAndSay(
+      recolourMindMap(list, recolourRoot.id, recolourRoot.colour),
+      t('library:whiteboard.announce.mapRecoloured')
+    )
+    // The button goes once the map is one colour: focus goes back to the central idea.
+    setFocusId(recolourRoot.id)
   }
 
   // --- Shapes, frames, pen, marker and eraser (prompt 09) ------------------
@@ -1101,7 +1221,7 @@ export function WhiteboardEditor({
       { ...object, text: text.slice(0, WHITEBOARD_LIMITS.textChars) },
       measure
     )
-    history.commit(withConnectors(present, [next]), [], { amend: session.committed })
+    history.commit(settle([next]), [], { amend: session.committed })
     session.committed = true
   }
 
@@ -1112,9 +1232,23 @@ export function WhiteboardEditor({
     editRef.current = null
     setEditingId(null)
     const object = present.get(session.id)
-    if (session.isNew && object?.kind === 'text' && object.text.trim() === '') {
-      // A text placed and left empty was never there: its whole step goes.
+    if (
+      session.isNew &&
+      (object?.kind === 'text' || object?.kind === 'mindmap') &&
+      object.text.trim() === ''
+    ) {
+      // A text or idea placed and left empty was never there: its whole step goes.
       history.revert()
+      if (object.kind === 'mindmap') {
+        announce(t('library:whiteboard.announce.ideaRemoved'))
+        // Back to the idea it grew from, if there is one.
+        const parentId = object.data.parentId
+        if (parentId !== null && present.has(parentId)) {
+          select(new Set([parentId]), { announce: false })
+          if (how !== 'blur') setFocusId(parentId)
+          return
+        }
+      }
       select(new Set(), { announce: false })
       if (how !== 'blur') setFocusId('#board')
       return
@@ -1136,7 +1270,7 @@ export function WhiteboardEditor({
     const changed = selectedObjects
       .filter((object) => control.applies(object))
       .map((object) => control.write(object, value, measure))
-    history.commit(withConnectors(present, changed))
+    history.commit(settle(changed))
     announce(
       t('library:whiteboard.announce.styled', {
         control: t(control.labelKey),
@@ -1629,6 +1763,11 @@ export function WhiteboardEditor({
       place(tool, event.altKey ? point : snapPoint(point))
       return
     }
+    if (tool === 'mindmap' && !readOnly) {
+      event.preventDefault()
+      placeMindMap(event.altKey ? point : snapPoint(point))
+      return
+    }
     if (isInkTool(tool) && !readOnly) {
       event.preventDefault()
       capture()
@@ -1988,6 +2127,11 @@ export function WhiteboardEditor({
         placeBoxInView(tool)
         return
       }
+      if (tool === 'mindmap' && !readOnly) {
+        handled()
+        placeMindMap(inViewMiddle(MIND_MAP_ROOT_SIZE))
+        return
+      }
       const id = target?.closest('[data-object-id]')?.getAttribute('data-object-id')
       const object = id ? present.get(id) : (single ?? undefined)
       if (object?.kind === 'card') {
@@ -2045,6 +2189,29 @@ export function WhiteboardEditor({
         chooseTool(picked)
         return
       }
+    }
+
+    // D18: one selected mind-map node takes Insert and the arrows for its tree.
+    const node = single !== null && isMindmap(single) ? single : null
+    if (event.key === 'Insert' && onBoard && node && !readOnly) {
+      handled()
+      addIdea(node.id, 'child')
+      return
+    }
+    if (arrow && onBoard && node) {
+      if (!event.shiftKey) {
+        handled()
+        goAlongMap(node.id, event.key)
+        return
+      }
+      if (readOnly) return
+      handled()
+      if (mindMapRoot(list, node.id)?.id === node.id) {
+        moveBy(arrow[0] * MIND_MAP_STEP, arrow[1] * MIND_MAP_STEP)
+      } else {
+        announce(t('library:whiteboard.announce.mapMovesWithRoot'))
+      }
+      return
     }
 
     if (arrow && onBoard && selected.size > 0 && !readOnly) {
@@ -2386,6 +2553,7 @@ export function WhiteboardEditor({
             }
             onText={editText}
             onDone={finishEditing}
+            onBranch={branchFromEditing}
           />
         )}
         {toolStyle ? (
@@ -2396,6 +2564,13 @@ export function WhiteboardEditor({
             <StyleBar
               objects={selectedObjects}
               onPick={pickStyle}
+              swatchExtra={
+                recolourRoot ? (
+                  <Button variant="ghost" size="sm" onClick={applyColourToMap}>
+                    {t('library:whiteboard.mindMap.applyToMap')}
+                  </Button>
+                ) : undefined
+              }
               extra={
                 connectSource || canMakeTasks ? (
                   <>

@@ -424,7 +424,11 @@
       "linkedStatus": "{{name}}、{{kind}}「{{title}}」にリンク、{{status}}",
       "linkedUntitled": "{{name}}、{{kind}}にリンク",
       "linkedDeleted": "{{name}}、削除された項目にリンク",
-      "linkedWeb": "{{name}}、{{host}} にリンク"
+      "linkedWeb": "{{name}}、{{host}} にリンク",
+      "centralIdea": "中心のアイデア: {{text}}",
+      "centralIdeaEmpty": "空の中心のアイデア",
+      "ideaPlace": "{{name}}、レベル {{level}}、{{total}} 個中 {{position}} 個目",
+      "branches_other": "{{name}}、枝 {{count}} 本"
     },
     "shapes": {
       "rectangle": "四角形",
@@ -446,7 +450,8 @@
         "note": "メモを追加しました",
         "text": "テキストを追加しました",
         "shape": "{{shape}}を追加しました",
-        "frame": "フレームを追加しました"
+        "frame": "フレームを追加しました",
+        "mindmap": "マインドマップを追加しました"
       },
       "styled": "{{control}}: {{value}}",
       "toFront": "最前面へ移動しました",
@@ -480,7 +485,15 @@
       "noLink": "リンクを開くには、リンクのあるオブジェクトを 1 つ選択してください。",
       "tasksNothingSelected": "タスクを作成するには、付箋、図形、マインドマップのノードを選択してください。",
       "tasksNone": "タスクになるのは、テキストがありリンクのない付箋、図形、マインドマップのノードだけです。",
-      "tasksLinked_other": "{{count}} 個のオブジェクトをタスクにリンクしました"
+      "tasksLinked_other": "{{count}} 個のオブジェクトをタスクにリンクしました",
+      "ideaAdded": "アイデアを追加しました",
+      "ideaRemoved": "空のアイデアを削除しました",
+      "mapEndParent": "これは中心のアイデアです",
+      "mapEndChild": "このアイデアには枝がありません",
+      "mapEndPrevious": "この枝の最初のアイデアです",
+      "mapEndNext": "この枝の最後のアイデアです",
+      "mapMovesWithRoot": "マインドマップは中心のアイデアと一緒に動きます。マップを動かすには中心のアイデアを選択してください。",
+      "mapRecoloured": "マップ全体に色を適用しました"
     },
     "textBox": {
       "note": "メモのテキスト",
@@ -634,6 +647,9 @@
       "make_other": "{{count}} 件のタスクを作成",
       "cancel": "キャンセル",
       "made_other": "{{count}} 件のタスクを作成しました"
+    },
+    "mindMap": {
+      "applyToMap": "マップ全体に適用"
     }
   }
 }

@@ -67,6 +67,7 @@ export {
   ListChecks,
   ListTodo,
   ListTree,
+  Network,
   PanelRightOpen,
   Paperclip,
   SlidersHorizontal,

@@ -433,7 +433,12 @@
       "linkedStatus": "{{name}}, verknüpft mit {{kind}} {{title}}, {{status}}",
       "linkedUntitled": "{{name}}, verknüpft mit {{kind}}",
       "linkedDeleted": "{{name}}, verknüpft mit einem gelöschten Element",
-      "linkedWeb": "{{name}}, verknüpft mit {{host}}"
+      "linkedWeb": "{{name}}, verknüpft mit {{host}}",
+      "centralIdea": "Zentrale Idee: {{text}}",
+      "centralIdeaEmpty": "Leere zentrale Idee",
+      "ideaPlace": "{{name}}, Ebene {{level}}, {{position}} von {{total}}",
+      "branches_one": "{{name}}, {{count}} Zweig",
+      "branches_other": "{{name}}, {{count}} Zweige"
     },
     "shapes": {
       "rectangle": "Rechteck",
@@ -457,7 +462,8 @@
         "note": "Notiz hinzugefügt",
         "text": "Text hinzugefügt",
         "shape": "{{shape}} hinzugefügt",
-        "frame": "Rahmen hinzugefügt"
+        "frame": "Rahmen hinzugefügt",
+        "mindmap": "Mindmap hinzugefügt"
       },
       "styled": "{{control}}: {{value}}",
       "toFront": "In den Vordergrund gebracht",
@@ -502,7 +508,15 @@
       "tasksNothingSelected": "Wählen Sie Notizen, Formen oder Mindmap-Knoten aus, um daraus Aufgaben zu erstellen.",
       "tasksNone": "Nur Notizen, Formen und Mindmap-Knoten mit Text und ohne Link ergeben Aufgaben.",
       "tasksLinked_one": "{{count}} Objekt mit seiner Aufgabe verknüpft",
-      "tasksLinked_other": "{{count}} Objekte mit ihren Aufgaben verknüpft"
+      "tasksLinked_other": "{{count}} Objekte mit ihren Aufgaben verknüpft",
+      "ideaAdded": "Idee hinzugefügt",
+      "ideaRemoved": "Leere Idee entfernt",
+      "mapEndParent": "Das ist die zentrale Idee",
+      "mapEndChild": "Diese Idee hat keine Zweige",
+      "mapEndPrevious": "Erste Idee in diesem Zweig",
+      "mapEndNext": "Letzte Idee in diesem Zweig",
+      "mapMovesWithRoot": "Eine Mindmap bewegt sich mit ihrer zentralen Idee. Wählen Sie die zentrale Idee aus, um die Mindmap zu verschieben.",
+      "mapRecoloured": "Farbe auf die ganze Mindmap angewendet"
     },
     "textBox": {
       "note": "Notiztext",
@@ -662,6 +676,9 @@
       "cancel": "Abbrechen",
       "made_one": "{{count}} Aufgabe erstellt",
       "made_other": "{{count}} Aufgaben erstellt"
+    },
+    "mindMap": {
+      "applyToMap": "Auf die ganze Mindmap anwenden"
     }
   }
 }

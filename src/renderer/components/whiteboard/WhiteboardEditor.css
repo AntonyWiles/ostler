@@ -133,7 +133,9 @@
 .wb-editor__board--eraser,
 .wb-editor__board--eraser .wb-object,
 .wb-editor__board--connector,
-.wb-editor__board--connector .wb-object {
+.wb-editor__board--connector .wb-object,
+.wb-editor__board--mindmap,
+.wb-editor__board--mindmap .wb-object {
   cursor: crosshair;
 }
 

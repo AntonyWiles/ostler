@@ -434,7 +434,12 @@
       "linkedStatus": "{{name}}, linked to {{kind}} {{title}}, {{status}}",
       "linkedUntitled": "{{name}}, linked to a {{kind}}",
       "linkedDeleted": "{{name}}, linked to a deleted item",
-      "linkedWeb": "{{name}}, linked to {{host}}"
+      "linkedWeb": "{{name}}, linked to {{host}}",
+      "centralIdea": "Central idea: {{text}}",
+      "centralIdeaEmpty": "Empty central idea",
+      "ideaPlace": "{{name}}, level {{level}}, {{position}} of {{total}}",
+      "branches_one": "{{name}}, {{count}} branch",
+      "branches_other": "{{name}}, {{count}} branches"
     },
     "shapes": {
       "rectangle": "Rectangle",
@@ -458,7 +463,8 @@
         "note": "Note added",
         "text": "Text added",
         "shape": "{{shape}} added",
-        "frame": "Frame added"
+        "frame": "Frame added",
+        "mindmap": "Mind map added"
       },
       "styled": "{{control}}: {{value}}",
       "toFront": "Brought to front",
@@ -503,7 +509,15 @@
       "tasksNothingSelected": "Select notes, shapes or mind-map nodes to make tasks from them.",
       "tasksNone": "Only notes, shapes and mind-map nodes with words and no link make tasks.",
       "tasksLinked_one": "{{count}} object linked to its task",
-      "tasksLinked_other": "{{count}} objects linked to their tasks"
+      "tasksLinked_other": "{{count}} objects linked to their tasks",
+      "ideaAdded": "Idea added",
+      "ideaRemoved": "Empty idea removed",
+      "mapEndParent": "This is the central idea",
+      "mapEndChild": "No branches from this idea",
+      "mapEndPrevious": "First idea on this branch",
+      "mapEndNext": "Last idea on this branch",
+      "mapMovesWithRoot": "A mind map moves with its central idea. Select the central idea to move the map.",
+      "mapRecoloured": "Colour applied to the whole map"
     },
     "textBox": {
       "note": "Note text",
@@ -663,6 +677,9 @@
       "cancel": "Cancel",
       "made_one": "Made {{count}} task",
       "made_other": "Made {{count}} tasks"
+    },
+    "mindMap": {
+      "applyToMap": "Apply to the whole map"
     }
   }
 }

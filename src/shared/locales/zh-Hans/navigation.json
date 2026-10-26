@@ -281,7 +281,13 @@
     "paste-lines": "将每一行粘贴为单独的便笺",
     "link": "链接到条目或网页",
     "open-link": "打开所选对象的链接",
-    "make-tasks": "从所选内容创建任务"
+    "make-tasks": "从所选内容创建任务",
+    "mindmap": "思维导图",
+    "mind-map-child": "添加子想法（输入时按 Tab，选中时按 Insert）",
+    "mind-map-sibling": "添加下一个想法（输入时）",
+    "mind-map-new-line": "在想法中换行",
+    "mind-map-navigate": "沿思维导图的分支移动",
+    "mind-map-move": "移动整个思维导图（选中中心想法时）"
   },
   "shortcuts": {
     "palette": "命令面板和搜索",

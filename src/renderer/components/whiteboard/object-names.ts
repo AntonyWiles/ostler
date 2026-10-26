@@ -1,7 +1,13 @@
 import { t } from '@shared/i18n'
 import type { ItemLinkInfo } from '@shared/ostler-api'
 import { taskStatusLabel } from '@shared/task-labels'
-import { isLinkable, objectLinkTarget, type WhiteboardObjectInput } from '@shared/whiteboard/model'
+import { mindMapPlaces, type MindMapPlace } from '@shared/whiteboard/mind-map'
+import {
+  isLinkable,
+  objectLinkTarget,
+  type MindmapObject,
+  type WhiteboardObjectInput
+} from '@shared/whiteboard/model'
 import { itemKindLabel } from '../../ui/ItemLinkChip'
 
 /** D14: a spoken name holds at most this many characters of an object's own text. */
@@ -31,6 +37,57 @@ function cardTitle(
   if (info && !info.exists) return t('common:itemLinks.deletedItem')
   if (info?.title) return spoken(info.title)
   return target ? itemKindLabel(target.kind) : ''
+}
+
+/** Every node's place in its map, worked out once per board state (`byId` is one state). */
+const placesByBoard = new WeakMap<
+  ReadonlyMap<string, WhiteboardObjectInput>,
+  Map<string, MindMapPlace>
+>()
+
+function placeOf(
+  node: MindmapObject,
+  byId: ReadonlyMap<string, WhiteboardObjectInput>
+): MindMapPlace | undefined {
+  let places = placesByBoard.get(byId)
+  if (!places) {
+    places = mindMapPlaces([...byId.values()])
+    placesByBoard.set(byId, places)
+  }
+  return places.get(node.id)
+}
+
+/**
+ * A mind-map node (prompt 14): "Central idea: Launch plan, 3 branches", or
+ * "Idea: Venue, level 1, 2 of 3, 1 branch". A node in no map (in a parent
+ * cycle) is just "Idea: …".
+ */
+function ideaName(node: MindmapObject, byId: ReadonlyMap<string, WhiteboardObjectInput>) {
+  const text = spoken(node.text)
+  const place = placeOf(node, byId)
+  if (place?.depth === 0) {
+    const name = text
+      ? t('library:whiteboard.names.centralIdea', { text })
+      : t('library:whiteboard.names.centralIdeaEmpty')
+    return withBranches(name, place.branches)
+  }
+  const name = text
+    ? t('library:whiteboard.names.idea', { text })
+    : t('library:whiteboard.names.ideaEmpty')
+  if (!place) return name
+  return withBranches(
+    t('library:whiteboard.names.ideaPlace', {
+      name,
+      level: place.depth,
+      position: place.position,
+      total: place.siblings
+    }),
+    place.branches
+  )
+}
+
+function withBranches(name: string, count: number): string {
+  return count === 0 ? name : t('library:whiteboard.names.branches', { name, count })
 }
 
 /** The name of an object on its own, without ", in a group". */
@@ -90,9 +147,7 @@ function ownName(
         ? t('library:whiteboard.names.frame', { title: text })
         : t('library:whiteboard.names.frameEmpty')
     case 'mindmap':
-      return text
-        ? t('library:whiteboard.names.idea', { text })
-        : t('library:whiteboard.names.ideaEmpty')
+      return ideaName(object, byId)
   }
 }
 

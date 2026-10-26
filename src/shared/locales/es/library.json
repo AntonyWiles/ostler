@@ -442,7 +442,13 @@
       "linkedStatus": "{{name}}, enlazado con {{kind}} {{title}}, {{status}}",
       "linkedUntitled": "{{name}}, enlazado con {{kind}}",
       "linkedDeleted": "{{name}}, enlazado con un elemento eliminado",
-      "linkedWeb": "{{name}}, enlazado con {{host}}"
+      "linkedWeb": "{{name}}, enlazado con {{host}}",
+      "centralIdea": "Idea central: {{text}}",
+      "centralIdeaEmpty": "Idea central vacía",
+      "ideaPlace": "{{name}}, nivel {{level}}, {{position}} de {{total}}",
+      "branches_one": "{{name}}, {{count}} rama",
+      "branches_many": "{{name}}, {{count}} de ramas",
+      "branches_other": "{{name}}, {{count}} ramas"
     },
     "shapes": {
       "rectangle": "Rectángulo",
@@ -468,7 +474,8 @@
         "note": "Nota añadida",
         "text": "Texto añadido",
         "shape": "Se añadió: {{shape}}",
-        "frame": "Marco añadido"
+        "frame": "Marco añadido",
+        "mindmap": "Mapa mental añadido"
       },
       "styled": "{{control}}: {{value}}",
       "toFront": "Traído al frente",
@@ -524,7 +531,15 @@
       "tasksNone": "Solo las notas, formas y nodos del mapa mental con texto y sin enlace crean tareas.",
       "tasksLinked_one": "{{count}} objeto enlazado con su tarea",
       "tasksLinked_many": "{{count}} objetos enlazados con sus tareas",
-      "tasksLinked_other": "{{count}} objetos enlazados con sus tareas"
+      "tasksLinked_other": "{{count}} objetos enlazados con sus tareas",
+      "ideaAdded": "Idea añadida",
+      "ideaRemoved": "Idea vacía eliminada",
+      "mapEndParent": "Esta es la idea central",
+      "mapEndChild": "Esta idea no tiene ramas",
+      "mapEndPrevious": "Primera idea de esta rama",
+      "mapEndNext": "Última idea de esta rama",
+      "mapMovesWithRoot": "Un mapa mental se mueve con su idea central. Selecciona la idea central para mover el mapa.",
+      "mapRecoloured": "Color aplicado a todo el mapa"
     },
     "textBox": {
       "note": "Texto de la nota",
@@ -690,6 +705,9 @@
       "made_one": "Se creó {{count}} tarea",
       "made_many": "Se crearon {{count}} tareas",
       "made_other": "Se crearon {{count}} tareas"
+    },
+    "mindMap": {
+      "applyToMap": "Aplicar a todo el mapa"
     }
   }
 }

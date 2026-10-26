@@ -281,7 +281,13 @@
     "paste-lines": "Pegar cada línea como una nota",
     "link": "Enlazar con un elemento o una página web",
     "open-link": "Abrir el enlace del objeto seleccionado",
-    "make-tasks": "Crear tareas a partir de la selección"
+    "make-tasks": "Crear tareas a partir de la selección",
+    "mindmap": "Mapa mental",
+    "mind-map-child": "Añadir una idea hija (Tab al escribir, Insert con ella seleccionada)",
+    "mind-map-sibling": "Añadir la siguiente idea (al escribir)",
+    "mind-map-new-line": "Nueva línea en una idea",
+    "mind-map-navigate": "Moverse por las ramas de un mapa mental",
+    "mind-map-move": "Mover todo un mapa mental (con la idea central seleccionada)"
   },
   "shortcuts": {
     "palette": "Paleta de comandos y búsqueda",

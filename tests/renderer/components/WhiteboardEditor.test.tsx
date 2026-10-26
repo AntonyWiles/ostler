@@ -288,7 +288,7 @@ describe('the whiteboard editor', () => {
 
   it('deletes a mind-map node with its branch', () => {
     renderEditor()
-    const idea = objectButton('Idea: Plan')
+    const idea = objectButton('Central idea: Plan, 1 branch')
     focus(idea)
     fireEvent.keyDown(idea, { key: 'Backspace' })
     expect(latest().has('root')).toBe(false)
@@ -319,7 +319,7 @@ describe('the whiteboard editor', () => {
     onChange.mockClear()
     drag(board, [380, 820], [480, 820])
     expect(onChange).not.toHaveBeenCalled()
-    expect(pressed('Idea: Budget')).toBe(true)
+    expect(pressed('Idea: Budget, level 1, 1 of 1')).toBe(true)
   })
 
   it('moves focus through the objects in reading order with Tab, and leaves after the last', () => {
@@ -340,14 +340,14 @@ describe('the whiteboard editor', () => {
       'Arrow from Buy milk to Call Sam',
       'Note: One, in a group',
       'Note: Two, in a group',
-      'Idea: Plan',
-      'Idea: Budget'
+      'Central idea: Plan, 1 branch',
+      'Idea: Budget, level 1, 1 of 1'
     ])
     // From the last object Tab is left to the browser, which moves focus past the board.
     expect(fireEvent.keyDown(document.activeElement!, { key: 'Tab' })).toBe(true)
     // Shift+Tab goes back.
     fireEvent.keyDown(document.activeElement!, { key: 'Tab', shiftKey: true })
-    expect(document.activeElement!.getAttribute('aria-label')).toBe('Idea: Plan')
+    expect(document.activeElement!.getAttribute('aria-label')).toBe('Central idea: Plan, 1 branch')
   })
 
   it('skips past the whiteboard with the skip link', () => {

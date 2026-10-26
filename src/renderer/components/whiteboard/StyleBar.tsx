@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { Fragment, type ReactNode } from 'react'
 import { t } from '@shared/i18n'
 import type { WhiteboardObjectInput } from '@shared/whiteboard/model'
 import { Button, SegmentedControl } from '../../ui'
@@ -13,6 +13,8 @@ export interface StyleBarProps {
   only?: readonly string[]
   /** Shown after the controls: actions for the selection (Connect to…, prompt 10). */
   extra?: ReactNode
+  /** Shown right after the colour swatches: Apply to the whole map (prompt 14). */
+  swatchExtra?: ReactNode
 }
 
 /**
@@ -22,7 +24,7 @@ export interface StyleBarProps {
  * `aria-pressed`, an on/off setting is one `aria-pressed` button, and the
  * rest are segmented controls.
  */
-export function StyleBar({ objects, onPick, only, extra }: StyleBarProps) {
+export function StyleBar({ objects, onPick, only, extra, swatchExtra }: StyleBarProps) {
   const controls = controlsFor(objects, only)
   if (controls.length === 0 && !extra) return null
   return (
@@ -32,27 +34,25 @@ export function StyleBar({ objects, onPick, only, extra }: StyleBarProps) {
         const label = t(control.labelKey)
         if (control.view === 'swatches') {
           return (
-            <div
-              key={control.id}
-              className="wb-style-bar__swatches"
-              role="group"
-              aria-label={label}
-            >
-              {control.options.map((option) => {
-                const name = t(control.optionLabelKey(option))
-                return (
-                  <button
-                    key={option}
-                    type="button"
-                    className={`wb-swatch wb-swatch--${option}`}
-                    aria-label={name}
-                    title={name}
-                    aria-pressed={value === option}
-                    onClick={() => onPick(control, option)}
-                  />
-                )
-              })}
-            </div>
+            <Fragment key={control.id}>
+              <div className="wb-style-bar__swatches" role="group" aria-label={label}>
+                {control.options.map((option) => {
+                  const name = t(control.optionLabelKey(option))
+                  return (
+                    <button
+                      key={option}
+                      type="button"
+                      className={`wb-swatch wb-swatch--${option}`}
+                      aria-label={name}
+                      title={name}
+                      aria-pressed={value === option}
+                      onClick={() => onPick(control, option)}
+                    />
+                  )
+                })}
+              </div>
+              {swatchExtra}
+            </Fragment>
           )
         }
         if (control.view === 'toggle') {

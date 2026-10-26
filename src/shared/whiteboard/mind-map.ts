@@ -1,4 +1,11 @@
-import type { MindmapObject, WhiteboardObjectInput, WhiteboardTextSize } from './model'
+import {
+  TEXT_SIZE_UNITS,
+  type MindmapObject,
+  type WhiteboardColour,
+  type WhiteboardObjectInput,
+  type WhiteboardTextSize
+} from './model'
+import { SHAPE_PADDING, textBlockHeight, wrapText, type MeasureText } from './text-layout'
 
 /**
  * Mind-map rules (plan `docs/plans/whiteboards/`, prompt 02c, decision D18):
@@ -17,6 +24,9 @@ export const MIND_MAP_H_GAP = 64
 export const MIND_MAP_V_GAP = 16
 export const MIND_MAP_ROOT_SIZE = { width: 200, height: 64 } as const
 export const MIND_MAP_NODE_SIZE = { width: 160, height: 48 } as const
+/** A node sized to its words (prompt 14) is at least this wide and at most `MIND_MAP_MAX_WIDTH`. */
+export const MIND_MAP_MIN_WIDTH = 120
+export const MIND_MAP_MAX_WIDTH = 320
 
 /** The keyboard moves along a map: up to the parent, down to the first child, or across siblings. */
 export type MindMapDirection = 'parent' | 'firstChild' | 'previous' | 'next'
@@ -216,6 +226,96 @@ export function layoutMindMap(
     }
   }
   return changed
+}
+
+/**
+ * The size of a node from its words (prompt 14): its widest line plus
+ * `SHAPE_PADDING` on each side, between `MIND_MAP_MIN_WIDTH` and
+ * `MIND_MAP_MAX_WIDTH` (a central idea at least `MIND_MAP_ROOT_SIZE`'s width);
+ * as tall as its words wrapped at that width, with the padding, and at least
+ * its default height. Whole units. A node is a central idea when it has no
+ * parent or is `rootId`. `measure` is the renderer's; tests pass a fixed one.
+ */
+export function mindMapNodeSize(measure: MeasureText, rootId?: string): MindMapNodeSize {
+  return (node) => {
+    const root = node.data.parentId === null || node.id === rootId
+    const least = root ? MIND_MAP_ROOT_SIZE : MIND_MAP_NODE_SIZE
+    const fontSize = TEXT_SIZE_UNITS[node.data.textSize]
+    const widest = Math.max(0, ...node.text.split('\n').map((line) => measure(line, fontSize)))
+    const width = Math.min(
+      MIND_MAP_MAX_WIDTH,
+      Math.max(root ? least.width : MIND_MAP_MIN_WIDTH, Math.ceil(widest + 2 * SHAPE_PADDING))
+    )
+    const lines = wrapText(node.text, width - 2 * SHAPE_PADDING, fontSize, measure).length
+    const height = Math.max(
+      least.height,
+      Math.ceil(textBlockHeight(lines, fontSize) + 2 * SHAPE_PADDING)
+    )
+    return { width, height }
+  }
+}
+
+/**
+ * Lays out again every map that holds one of `nodeIds` (ids that are not
+ * mind-map nodes on the board are ignored), each node sized to its words by
+ * `mindMapNodeSize(measure)`. Returns copies of only the nodes that changed.
+ */
+export function relayoutMindMaps(
+  objects: Objects,
+  nodeIds: Iterable<string>,
+  measure: MeasureText
+): MindmapObject[] {
+  const roots = new Set<string>()
+  for (const id of nodeIds) {
+    const root = mindMapRoot(objects, id)
+    if (root) roots.add(root.id)
+  }
+  return [...roots].flatMap((rootId) =>
+    layoutMindMap(objects, rootId, mindMapNodeSize(measure, rootId))
+  )
+}
+
+/** Copies of the nodes of the map under `rootId` not yet in `colour`, in it. */
+export function recolourMindMap(
+  objects: Objects,
+  rootId: string,
+  colour: WhiteboardColour
+): MindmapObject[] {
+  return mindMapSubtree(objects, rootId)
+    .filter((node) => node.colour !== colour)
+    .map((node) => ({ ...node, colour, data: { ...node.data } }))
+}
+
+/** Where a node sits in its map, as its spoken name gives it (prompt 14). */
+export interface MindMapPlace {
+  /** 0 for the central idea. */
+  depth: number
+  /** 1-based place among its parent's children, in order (1 for a central idea). */
+  position: number
+  /** How many children its parent has (1 for a central idea). */
+  siblings: number
+  /** How many children it has. */
+  branches: number
+}
+
+/**
+ * The place of every node in a map, by id, worked out in one pass. Nodes in
+ * a parent cycle are in no map and are left out.
+ */
+export function mindMapPlaces(objects: Objects): Map<string, MindMapPlace> {
+  const nodes = mindmapById(objects)
+  const index = childrenIndex(objects)
+  const places = new Map<string, MindMapPlace>()
+  const visit = (node: MindmapObject, depth: number, position: number, siblings: number) => {
+    if (places.has(node.id)) return
+    const children = index.get(node.id) ?? []
+    places.set(node.id, { depth, position, siblings, branches: children.length })
+    children.forEach((child, i) => visit(child, depth + 1, i + 1, children.length))
+  }
+  for (const node of nodes.values()) {
+    if (parentOf(nodes, node) === null) visit(node, 0, 1, 1)
+  }
+  return places
 }
 
 /** A new central idea at `at`: `MIND_MAP_ROOT_SIZE`, blue, large text. */

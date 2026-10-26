@@ -424,7 +424,11 @@
       "linkedStatus": "{{name}}，链接到{{kind}}“{{title}}”，{{status}}",
       "linkedUntitled": "{{name}}，链接到{{kind}}",
       "linkedDeleted": "{{name}}，链接到已删除的条目",
-      "linkedWeb": "{{name}}，链接到 {{host}}"
+      "linkedWeb": "{{name}}，链接到 {{host}}",
+      "centralIdea": "中心想法：{{text}}",
+      "centralIdeaEmpty": "空的中心想法",
+      "ideaPlace": "{{name}}，第 {{level}} 层，第 {{position}} 个，共 {{total}} 个",
+      "branches_other": "{{name}}，{{count}} 个分支"
     },
     "shapes": {
       "rectangle": "矩形",
@@ -446,7 +450,8 @@
         "note": "已添加便签",
         "text": "已添加文字",
         "shape": "已添加{{shape}}",
-        "frame": "已添加框架"
+        "frame": "已添加框架",
+        "mindmap": "已添加思维导图"
       },
       "styled": "{{control}}：{{value}}",
       "toFront": "已置于顶层",
@@ -480,7 +485,15 @@
       "noLink": "选择一个带链接的对象以打开链接。",
       "tasksNothingSelected": "请选择便笺、形状或思维导图节点来创建任务。",
       "tasksNone": "只有带文字且没有链接的便笺、形状和思维导图节点才能创建任务。",
-      "tasksLinked_other": "{{count}} 个对象已链接到其任务"
+      "tasksLinked_other": "{{count}} 个对象已链接到其任务",
+      "ideaAdded": "已添加想法",
+      "ideaRemoved": "已删除空想法",
+      "mapEndParent": "这是中心想法",
+      "mapEndChild": "此想法没有分支",
+      "mapEndPrevious": "此分支上的第一个想法",
+      "mapEndNext": "此分支上的最后一个想法",
+      "mapMovesWithRoot": "思维导图随其中心想法一起移动。选择中心想法即可移动整个导图。",
+      "mapRecoloured": "已将颜色应用到整个导图"
     },
     "textBox": {
       "note": "便签文字",
@@ -634,6 +647,9 @@
       "make_other": "创建 {{count}} 个任务",
       "cancel": "取消",
       "made_other": "已创建 {{count}} 个任务"
+    },
+    "mindMap": {
+      "applyToMap": "应用到整个导图"
     }
   }
 }

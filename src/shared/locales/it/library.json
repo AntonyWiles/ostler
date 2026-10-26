@@ -442,7 +442,13 @@
       "linkedStatus": "{{name}}, collegato a {{kind}} {{title}}, {{status}}",
       "linkedUntitled": "{{name}}, collegato a {{kind}}",
       "linkedDeleted": "{{name}}, collegato a un elemento eliminato",
-      "linkedWeb": "{{name}}, collegato a {{host}}"
+      "linkedWeb": "{{name}}, collegato a {{host}}",
+      "centralIdea": "Idea centrale: {{text}}",
+      "centralIdeaEmpty": "Idea centrale vuota",
+      "ideaPlace": "{{name}}, livello {{level}}, {{position}} di {{total}}",
+      "branches_one": "{{name}}, {{count}} ramo",
+      "branches_many": "{{name}}, {{count}} di rami",
+      "branches_other": "{{name}}, {{count}} rami"
     },
     "shapes": {
       "rectangle": "Rettangolo",
@@ -468,7 +474,8 @@
         "note": "Nota aggiunta",
         "text": "Testo aggiunto",
         "shape": "Aggiunto: {{shape}}",
-        "frame": "Cornice aggiunta"
+        "frame": "Cornice aggiunta",
+        "mindmap": "Mappa mentale aggiunta"
       },
       "styled": "{{control}}: {{value}}",
       "toFront": "Portato in primo piano",
@@ -524,7 +531,15 @@
       "tasksNone": "Solo note, forme e nodi della mappa mentale con testo e senza collegamento creano attività.",
       "tasksLinked_one": "{{count}} oggetto collegato alla sua attività",
       "tasksLinked_many": "{{count}} oggetti collegati alle loro attività",
-      "tasksLinked_other": "{{count}} oggetti collegati alle loro attività"
+      "tasksLinked_other": "{{count}} oggetti collegati alle loro attività",
+      "ideaAdded": "Idea aggiunta",
+      "ideaRemoved": "Idea vuota rimossa",
+      "mapEndParent": "Questa è l’idea centrale",
+      "mapEndChild": "Questa idea non ha rami",
+      "mapEndPrevious": "Prima idea di questo ramo",
+      "mapEndNext": "Ultima idea di questo ramo",
+      "mapMovesWithRoot": "Una mappa mentale si sposta con la sua idea centrale. Seleziona l’idea centrale per spostare la mappa.",
+      "mapRecoloured": "Colore applicato a tutta la mappa"
     },
     "textBox": {
       "note": "Testo della nota",
@@ -690,6 +705,9 @@
       "made_one": "Creata {{count}} attività",
       "made_many": "Create {{count}} attività",
       "made_other": "Create {{count}} attività"
+    },
+    "mindMap": {
+      "applyToMap": "Applica a tutta la mappa"
     }
   }
 }

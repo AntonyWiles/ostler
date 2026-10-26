@@ -281,7 +281,13 @@
     "paste-lines": "Colar cada linha como uma nota",
     "link": "Vincular a um item ou página da web",
     "open-link": "Abrir o vínculo do objeto selecionado",
-    "make-tasks": "Criar tarefas a partir da seleção"
+    "make-tasks": "Criar tarefas a partir da seleção",
+    "mindmap": "Mapa mental",
+    "mind-map-child": "Adicionar uma ideia filha (Tab ao digitar, Insert quando selecionada)",
+    "mind-map-sibling": "Adicionar a próxima ideia (ao digitar)",
+    "mind-map-new-line": "Nova linha em uma ideia",
+    "mind-map-navigate": "Mover-se pelos ramos de um mapa mental",
+    "mind-map-move": "Mover um mapa mental inteiro (ideia central selecionada)"
   },
   "shortcuts": {
     "palette": "Paleta de comandos e pesquisa",

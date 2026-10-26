@@ -46,6 +46,11 @@ export interface TextEditorProps {
   onText(text: string): void
   /** Escape, Ctrl+Enter or leaving the box. */
   onDone(how: 'key' | 'blur'): void
+  /**
+   * A mind-map node's keys (prompt 14, D18): Tab adds a child, Enter the next
+   * idea; Shift+Enter stays a new line. Without it, Enter is a new line.
+   */
+  onBranch?(how: 'child' | 'sibling'): void
 }
 
 /**
@@ -53,9 +58,17 @@ export interface TextEditorProps {
  * `docs/plans/whiteboards/`, prompt 06): exactly over the object in screen
  * coordinates, its font and padding scaled by the zoom. A frame's box covers
  * its title band; a connector's label box is centred on `labelAt` (prompt 10).
- * Enter is a new line; Escape and Ctrl+Enter finish.
+ * Enter is a new line; Escape and Ctrl+Enter finish. In a mind-map node
+ * Enter and Tab add the next node instead (`onBranch`).
  */
-export function TextEditor({ object, viewport, labelAt, onText, onDone }: TextEditorProps) {
+export function TextEditor({
+  object,
+  viewport,
+  labelAt,
+  onText,
+  onDone,
+  onBranch
+}: TextEditorProps) {
   const ref = useRef<HTMLTextAreaElement | null>(null)
   const done = useRef(false)
 
@@ -96,12 +109,22 @@ export function TextEditor({ object, viewport, labelAt, onText, onDone }: TextEd
           : object.data.align === 'end'
             ? 'right'
             : 'left'
-        : object.kind === 'shape' || label
+        : object.kind === 'shape' || object.kind === 'mindmap' || label
           ? 'center'
           : 'left'
   }
 
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    const plain = !event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey
+    // A key that ends an input method's composition is the input method's, not ours.
+    if (object.kind === 'mindmap' && onBranch && plain && !event.nativeEvent.isComposing) {
+      if (event.key === 'Tab' || event.key === 'Enter') {
+        event.preventDefault()
+        event.stopPropagation()
+        onBranch(event.key === 'Tab' ? 'child' : 'sibling')
+        return
+      }
+    }
     const finish =
       event.key === 'Escape' || (event.key === 'Enter' && (event.ctrlKey || event.metaKey))
     if (!finish) return
