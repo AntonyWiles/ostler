@@ -303,6 +303,51 @@ test('an open board fills the page and keeps its width while objects are styled'
   expect(await boardWidths(page)).toEqual(empty)
 })
 
+test('a text box being edited has the colours of the object in the dark theme', async () => {
+  test.setTimeout(120_000)
+  const { page, projectId } = await start({ theme: 'dark' })
+  const whiteboardId = await seedBoard(page, projectId, 'Dark board', [
+    { id: 'note-y', kind: 'note', x: 0, y: 200, width: 200, height: 200, z: 0, text: 'Yellow' },
+    {
+      id: 'shape-b',
+      kind: 'shape',
+      x: 300,
+      y: 200,
+      width: 160,
+      height: 120,
+      z: 1,
+      text: 'Solid',
+      colour: 'blue',
+      data: { shape: 'rectangle', fill: 'solid' }
+    }
+  ])
+  await openPath(page, `/projects/${projectId}/plan?whiteboard=${whiteboardId}`)
+  await expect(page.getByRole('heading', { name: 'Dark board' })).toBeVisible()
+
+  for (const [name, box] of [
+    ['Note: Yellow', 'Note text'],
+    ['Rectangle: Solid', 'Shape text']
+  ]) {
+    const shown = object(page, name)
+    // The colours the scene draws the object with, before it is hidden for editing.
+    const drawn = await shown.evaluate((group) => {
+      const text = group.querySelector('text') as SVGTextElement
+      const fill = group.querySelector('rect') as SVGRectElement
+      return { fill: getComputedStyle(fill).fill, text: getComputedStyle(text).fill }
+    })
+    await shown.dblclick()
+    const editor = page.getByRole('textbox', { name: box })
+    await expect(editor).toBeFocused()
+    const editing = await editor.evaluate((node) => {
+      const style = getComputedStyle(node)
+      return { fill: style.backgroundColor, text: style.color }
+    })
+    expect(editing).toEqual(drawn)
+    await page.keyboard.press('Escape')
+    await expect(editor).toHaveCount(0)
+  }
+})
+
 test('copies between boards, pastes lines as notes, and keeps the board after a restart', async () => {
   test.setTimeout(180_000)
   const { page, projectId } = await start()

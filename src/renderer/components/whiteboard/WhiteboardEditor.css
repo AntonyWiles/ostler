@@ -407,7 +407,10 @@
   background: var(--whiteboard-pink);
 }
 
-/* The text box over an object being edited (TextEditor.tsx): the app's text-field look. */
+/*
+ * The text box over an object being edited (TextEditor.tsx): the object's own
+ * fill and text colours are set there; the focus ring is the app's.
+ */
 .wb-text-editor {
   position: absolute;
   z-index: var(--z-sticky);
@@ -416,8 +419,6 @@
   border: var(--border-width) solid var(--color-focus);
   border-radius: var(--radius-control);
   outline: var(--border-width) solid var(--color-focus);
-  background: var(--color-surface);
-  color: var(--color-text);
   font-family: inherit;
   overflow: hidden;
   resize: none;

@@ -8,6 +8,7 @@ import {
 } from '@shared/whiteboard/geometry'
 import { TEXT_SIZE_UNITS, type WhiteboardObjectInput } from '@shared/whiteboard/model'
 import { LINE_HEIGHT_RATIO, NOTE_PADDING, SHAPE_PADDING } from '@shared/whiteboard/text-layout'
+import { paintValue, textPaint } from './paint'
 
 /** The kinds whose words are edited in place. */
 const EDITABLE_KINDS = new Set(['note', 'text', 'shape', 'frame', 'mindmap', 'connector'])
@@ -58,6 +59,8 @@ export interface TextEditorProps {
  * `docs/plans/whiteboards/`, prompt 06): exactly over the object in screen
  * coordinates, its font and padding scaled by the zoom. A frame's box covers
  * its title band; a connector's label box is centred on `labelAt` (prompt 10).
+ * It takes the object's own fill and text colours (`textPaint`), the board's
+ * paper where the object has no fill, in every theme.
  * Enter is a new line; Escape and Ctrl+Enter finish. In a mind-map node
  * Enter and Tab add the next node instead (`onBranch`).
  */
@@ -94,7 +97,11 @@ export function TextEditor({
     viewport,
     label ? { x: centre.x - width / 2, y: centre.y - height / 2 } : { x: object.x, y: object.y }
   )
+  // The object is hidden while its words are edited: the box is drawn in its colours.
+  const paint = textPaint(object)
   const style: CSSProperties = {
+    background: paintValue(paint.fill ?? 'paper'),
+    color: paintValue(paint.text),
     left: at.x,
     top: at.y,
     width: width * zoom,

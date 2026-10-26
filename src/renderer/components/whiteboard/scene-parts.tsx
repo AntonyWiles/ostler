@@ -44,6 +44,7 @@ import {
 } from '@shared/whiteboard/text-layout'
 import { ITEM_LINK_ICONS, itemKindLabel } from '../../ui/ItemLinkChip'
 import { ExternalLink, ImageOff, type LucideIcon } from '../../ui/icons'
+import { fillClass, textClass, textPaint } from './paint'
 
 /**
  * One small drawing per object kind (docs/plans/whiteboards, prompt 04a),
@@ -180,6 +181,7 @@ function BoardIcon({
 // --- The kinds --------------------------------------------------------------
 
 export function NotePart({ object, measure }: { object: NoteObject; measure: MeasureText }) {
+  const paint = textPaint(object)
   const fitted = fitText(
     object.text,
     object,
@@ -195,7 +197,7 @@ export function NotePart({ object, measure }: { object: NoteObject; measure: Mea
         width={object.width}
         height={object.height}
         rx={NOTE_CORNER}
-        className={`wb-fill-light-${object.colour}`}
+        className={fillClass(paint.fill ?? 'paper')}
       />
       {object.text !== '' && (
         <TextLines
@@ -203,7 +205,7 @@ export function NotePart({ object, measure }: { object: NoteObject; measure: Mea
           x={object.x + NOTE_PADDING}
           top={object.y + NOTE_PADDING}
           fontSize={fitted.fontSize}
-          className="wb-ink"
+          className={textClass(paint.text)}
         />
       )}
     </>
@@ -226,7 +228,7 @@ export function TextPart({ object, measure }: { object: TextObject; measure: Mea
       top={object.y}
       fontSize={fontSize}
       anchor={align}
-      className={`wb-text-${object.colour}`}
+      className={textClass(textPaint(object).text)}
     />
   )
 }
@@ -270,13 +272,10 @@ function shapeOutline(object: ShapeObject, className: string, fill: string | und
 
 export function ShapePart({ object, measure }: { object: ShapeObject; measure: MeasureText }) {
   const { colour, data } = object
-  const fillClass =
-    data.fill === 'solid'
-      ? `wb-fill-${colour}`
-      : data.fill === 'light'
-        ? `wb-fill-light-${colour}`
-        : ''
-  const className = [`wb-stroke-${colour}`, fillClass].filter(Boolean).join(' ')
+  const paint = textPaint(object)
+  const className = [`wb-stroke-${colour}`, paint.fill ? fillClass(paint.fill) : '']
+    .filter(Boolean)
+    .join(' ')
   return (
     <>
       {shapeOutline(object, className, data.fill === 'none' ? 'none' : undefined)}
@@ -284,7 +283,7 @@ export function ShapePart({ object, measure }: { object: ShapeObject; measure: M
         text={object.text}
         box={object}
         fontSize={TEXT_SIZE_UNITS[data.textSize]}
-        className={data.fill === 'solid' ? `wb-text-on-${colour}` : 'wb-ink'}
+        className={textClass(paint.text)}
         measure={measure}
       />
     </>
@@ -330,6 +329,7 @@ export function ConnectorPart({
     const textWidth = Math.max(...lines.map((text) => context.measure(text, fontSize)))
     const height = textBlockHeight(lines.length, fontSize)
     const at = connectorLabelPoint(points)
+    const paint = textPaint(object)
     label = (
       <>
         <rect
@@ -337,7 +337,7 @@ export function ConnectorPart({
           y={at.y - height / 2 - LABEL_PADDING}
           width={textWidth + 2 * LABEL_PADDING}
           height={height + 2 * LABEL_PADDING}
-          className="wb-paper"
+          className={fillClass(paint.fill ?? 'paper')}
         />
         <TextLines
           lines={lines}
@@ -345,7 +345,7 @@ export function ConnectorPart({
           top={at.y - height / 2}
           fontSize={fontSize}
           anchor="middle"
-          className="wb-ink"
+          className={textClass(paint.text)}
         />
       </>
     )
@@ -515,7 +515,7 @@ export function FramePart({ object, measure }: { object: FrameObject; measure: M
           x={x + FRAME_TITLE_PADDING}
           top={y + (FRAME_TITLE_BAND - lineHeight(fontSize)) / 2}
           fontSize={fontSize}
-          className={`wb-text-${object.colour}`}
+          className={textClass(textPaint(object).text)}
         />
       )}
     </>
@@ -523,6 +523,7 @@ export function FramePart({ object, measure }: { object: FrameObject; measure: M
 }
 
 export function MindmapPart({ object, measure }: { object: MindmapObject; measure: MeasureText }) {
+  const paint = textPaint(object)
   return (
     <>
       <rect
@@ -531,14 +532,14 @@ export function MindmapPart({ object, measure }: { object: MindmapObject; measur
         width={object.width}
         height={object.height}
         rx={Math.min(MINDMAP_CORNER, object.width / 2, object.height / 2)}
-        className={`wb-fill-light-${object.colour} wb-stroke-${object.colour}`}
+        className={`${fillClass(paint.fill ?? 'paper')} wb-stroke-${object.colour}`}
         strokeWidth={MINDMAP_STROKE}
       />
       <CentredText
         text={object.text}
         box={object}
         fontSize={TEXT_SIZE_UNITS[object.data.textSize]}
-        className="wb-ink"
+        className={textClass(paint.text)}
         measure={measure}
       />
     </>
