@@ -15,7 +15,89 @@
   }
 }
 
-/* The step list */
+/* The step list, and the Whiteboards entry under it (not a step) */
+
+.plan-page__side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-200);
+  min-width: 0;
+}
+
+.plan-page__extras {
+  padding-top: var(--space-200);
+  border-top: var(--border-width) solid var(--color-border);
+}
+
+.plan-page__step[aria-current='true'] {
+  border-color: var(--color-border);
+  background: var(--color-surface-selected);
+}
+
+/* An open whiteboard fills the page (D4) */
+
+.plan-page--board {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: calc(var(--space-1200) * 8);
+}
+
+.plan-board {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: var(--space-200);
+  min-width: 0;
+  min-height: 0;
+}
+
+.plan-board--message {
+  align-items: center;
+  justify-content: center;
+}
+
+.plan-board__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-200) var(--space-300);
+}
+
+.plan-board__title {
+  overflow: hidden;
+  margin: 0;
+  font-size: var(--text-heading);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-heading);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.plan-board__save {
+  margin: 0 0 0 auto;
+  color: var(--color-text-secondary);
+  font-size: var(--text-body-sm);
+}
+
+.plan-board__save[data-state='failed'] {
+  color: var(--color-danger);
+}
+
+.plan-board__editor {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.plan-board__editor > .wb-editor {
+  flex: 1 1 auto;
+  height: auto;
+}
 
 .plan-page__steps {
   display: flex;

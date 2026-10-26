@@ -1879,6 +1879,38 @@
       "button": "Start the project",
       "whatHappens": "This moves the project to {{name}} and opens its Overview. Its tasks show in Today and My work as before, and you can undo it.",
       "inStage": "This project is in {{name}}. The plan stays here for when you need it."
+    },
+    "whiteboards": {
+      "name": "Whiteboards",
+      "description": "Sketch ideas, map out the work and keep notes beside the plan.",
+      "count_one": "{{count}} whiteboard",
+      "count_other": "{{count}} whiteboards",
+      "loading": "Loading whiteboards",
+      "emptyTitle": "No whiteboards yet",
+      "emptyDescription": "A whiteboard holds notes, sketches and ideas, laid out however you like.",
+      "new": "New whiteboard",
+      "defaultTitle": "Whiteboard {{number}}",
+      "defaultTitle_comment": "The title of a new whiteboard. {{number}} is the smallest number not used yet: \"Whiteboard 1\", \"Whiteboard 2\".",
+      "open": "Open",
+      "openNamed": "Open {{title}}",
+      "updated": "Updated {{time}}",
+      "updated_comment": "{{time}} is a relative time, such as \"5 minutes ago\" or \"yesterday\", or a date.",
+      "back": "Back to the plan",
+      "rename": "Rename",
+      "renameTitle": "Rename whiteboard",
+      "titleLabel": "Title",
+      "cancel": "Cancel",
+      "save": "Save",
+      "saveState": {
+        "saved": "Saved",
+        "saving": "Saving",
+        "unsaved": "Not saved yet",
+        "failed": "Couldn't save: retrying"
+      },
+      "opening": "Opening the whiteboard",
+      "missingTitle": "This whiteboard isn't here any more",
+      "missingDescription": "It may have been deleted, or moved to another project.",
+      "loadFailed": "Couldn't open this whiteboard"
     }
   }
 }

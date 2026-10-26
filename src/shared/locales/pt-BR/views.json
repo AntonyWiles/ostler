@@ -2013,6 +2013,37 @@
       "button": "Começar o projeto",
       "whatHappens": "Isso move o projeto para {{name}} e abre a Visão geral dele. As tarefas continuam em Hoje e Meu trabalho como antes, e você pode desfazer.",
       "inStage": "Este projeto está em {{name}}. O plano fica aqui para quando você precisar."
+    },
+    "whiteboards": {
+      "name": "Quadros brancos",
+      "description": "Esboce ideias, organize o trabalho e guarde anotações ao lado do plano.",
+      "count_one": "{{count}} quadro branco",
+      "count_many": "{{count}} quadros brancos",
+      "count_other": "{{count}} quadros brancos",
+      "loading": "Carregando quadros brancos",
+      "emptyTitle": "Nenhum quadro branco ainda",
+      "emptyDescription": "Um quadro branco reúne anotações, esboços e ideias, dispostos como você quiser.",
+      "new": "Novo quadro branco",
+      "defaultTitle": "Quadro branco {{number}}",
+      "open": "Abrir",
+      "openNamed": "Abrir {{title}}",
+      "updated": "Atualizado {{time}}",
+      "back": "Voltar ao plano",
+      "rename": "Renomear",
+      "renameTitle": "Renomear quadro branco",
+      "titleLabel": "Título",
+      "cancel": "Cancelar",
+      "save": "Salvar",
+      "saveState": {
+        "saved": "Salvo",
+        "saving": "Salvando",
+        "unsaved": "Ainda não salvo",
+        "failed": "Não foi possível salvar: tentando de novo"
+      },
+      "opening": "Abrindo o quadro branco",
+      "missingTitle": "Este quadro branco não está mais aqui",
+      "missingDescription": "Ele pode ter sido excluído ou movido para outro projeto.",
+      "loadFailed": "Não foi possível abrir este quadro branco"
     }
   }
 }

@@ -1735,6 +1735,35 @@
       "button": "プロジェクトを開始",
       "whatHappens": "プロジェクトを {{name}} に移し、概要を開きます。タスクはこれまでどおり今日と自分の作業に表示され、元に戻すこともできます。",
       "inStage": "このプロジェクトは {{name}} にあります。計画は必要なときのためにここに残ります。"
+    },
+    "whiteboards": {
+      "name": "ホワイトボード",
+      "description": "アイデアを描き、作業を整理し、計画の横にメモを残せます。",
+      "count_other": "ホワイトボード {{count}} 件",
+      "loading": "ホワイトボードを読み込んでいます",
+      "emptyTitle": "ホワイトボードはまだありません",
+      "emptyDescription": "ホワイトボードには、メモやスケッチ、アイデアを自由に配置できます。",
+      "new": "新しいホワイトボード",
+      "defaultTitle": "ホワイトボード {{number}}",
+      "open": "開く",
+      "openNamed": "{{title}} を開く",
+      "updated": "更新: {{time}}",
+      "back": "計画に戻る",
+      "rename": "名前の変更",
+      "renameTitle": "ホワイトボードの名前の変更",
+      "titleLabel": "タイトル",
+      "cancel": "キャンセル",
+      "save": "保存",
+      "saveState": {
+        "saved": "保存済み",
+        "saving": "保存中",
+        "unsaved": "まだ保存されていません",
+        "failed": "保存できませんでした: 再試行します"
+      },
+      "opening": "ホワイトボードを開いています",
+      "missingTitle": "このホワイトボードはもうありません",
+      "missingDescription": "削除されたか、別のプロジェクトに移動された可能性があります。",
+      "loadFailed": "このホワイトボードを開けませんでした"
     }
   }
 }

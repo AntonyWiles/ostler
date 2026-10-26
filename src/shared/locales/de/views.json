@@ -1874,6 +1874,36 @@
       "button": "Projekt starten",
       "whatHappens": "Das verschiebt das Projekt nach {{name}} und öffnet seine Übersicht. Seine Aufgaben erscheinen wie bisher in Heute und Meine Arbeit, und Sie können es rückgängig machen.",
       "inStage": "Dieses Projekt ist in {{name}}. Der Plan bleibt hier, falls Sie ihn brauchen."
+    },
+    "whiteboards": {
+      "name": "Whiteboards",
+      "description": "Ideen skizzieren, die Arbeit ordnen und Notizen neben dem Plan festhalten.",
+      "count_one": "{{count}} Whiteboard",
+      "count_other": "{{count}} Whiteboards",
+      "loading": "Whiteboards werden geladen",
+      "emptyTitle": "Noch keine Whiteboards",
+      "emptyDescription": "Ein Whiteboard fasst Notizen, Skizzen und Ideen, so angeordnet, wie Sie möchten.",
+      "new": "Neues Whiteboard",
+      "defaultTitle": "Whiteboard {{number}}",
+      "open": "Öffnen",
+      "openNamed": "{{title}} öffnen",
+      "updated": "Geändert {{time}}",
+      "back": "Zurück zum Plan",
+      "rename": "Umbenennen",
+      "renameTitle": "Whiteboard umbenennen",
+      "titleLabel": "Titel",
+      "cancel": "Abbrechen",
+      "save": "Speichern",
+      "saveState": {
+        "saved": "Gespeichert",
+        "saving": "Wird gespeichert",
+        "unsaved": "Noch nicht gespeichert",
+        "failed": "Speichern fehlgeschlagen: neuer Versuch folgt"
+      },
+      "opening": "Whiteboard wird geöffnet",
+      "missingTitle": "Dieses Whiteboard gibt es nicht mehr",
+      "missingDescription": "Es wurde vielleicht gelöscht oder in ein anderes Projekt verschoben.",
+      "loadFailed": "Whiteboard konnte nicht geöffnet werden"
     }
   }
 }

@@ -123,8 +123,19 @@ export function isWrittenKind(kind: LibraryItemKind): kind is 'brief' | 'guide' 
  * The URL the main process serves an item's stored bytes on. Ids only; the
  * revision busts the cache after a re-import or restore.
  */
+/** The one rule for a Library file's address; `revision` makes a new file a new address. */
+export function libraryItemFileUrl(
+  projectId: string,
+  itemId: string,
+  which: 'file' | 'thumb',
+  revision?: number
+): string {
+  const url = `ostler-library://${encodeURIComponent(projectId)}/${encodeURIComponent(itemId)}/${which}`
+  return revision === undefined ? url : `${url}?r=${revision}`
+}
+
 export function libraryFileUrl(item: LibraryItem, which: 'file' | 'thumb'): string {
-  return `ostler-library://${encodeURIComponent(item.projectId)}/${encodeURIComponent(item.id)}/${which}?r=${item.revision}`
+  return libraryItemFileUrl(item.projectId, item.id, which, item.revision)
 }
 
 /** "just now", "5 minutes ago", "yesterday", or the date beyond a week. */

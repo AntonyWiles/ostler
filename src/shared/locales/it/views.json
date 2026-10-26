@@ -2013,6 +2013,37 @@
       "button": "Avvia il progetto",
       "whatHappens": "Il progetto passa in {{name}} e si apre la sua Panoramica. Le sue attività restano in Oggi e Il mio lavoro come prima, e puoi annullare.",
       "inStage": "Questo progetto è in {{name}}. Il piano resta qui per quando ti serve."
+    },
+    "whiteboards": {
+      "name": "Lavagne",
+      "description": "Abbozza idee, organizza il lavoro e tieni note accanto al piano.",
+      "count_one": "{{count}} lavagna",
+      "count_many": "{{count}} lavagne",
+      "count_other": "{{count}} lavagne",
+      "loading": "Caricamento delle lavagne",
+      "emptyTitle": "Ancora nessuna lavagna",
+      "emptyDescription": "Una lavagna raccoglie note, schizzi e idee, disposti come preferisci.",
+      "new": "Nuova lavagna",
+      "defaultTitle": "Lavagna {{number}}",
+      "open": "Apri",
+      "openNamed": "Apri {{title}}",
+      "updated": "Aggiornata {{time}}",
+      "back": "Torna al piano",
+      "rename": "Rinomina",
+      "renameTitle": "Rinomina la lavagna",
+      "titleLabel": "Titolo",
+      "cancel": "Annulla",
+      "save": "Salva",
+      "saveState": {
+        "saved": "Salvato",
+        "saving": "Salvataggio",
+        "unsaved": "Non ancora salvato",
+        "failed": "Impossibile salvare: nuovo tentativo in arrivo"
+      },
+      "opening": "Apertura della lavagna",
+      "missingTitle": "Questa lavagna non c’è più",
+      "missingDescription": "Potrebbe essere stata eliminata o spostata in un altro progetto.",
+      "loadFailed": "Impossibile aprire questa lavagna"
     }
   }
 }

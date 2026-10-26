@@ -2013,6 +2013,37 @@
       "button": "Démarrer le projet",
       "whatHappens": "Le projet passe dans {{name}} et sa Vue d’ensemble s’ouvre. Ses tâches restent dans Aujourd’hui et Mon travail, et vous pouvez annuler.",
       "inStage": "Ce projet est dans {{name}}. Le plan reste ici pour quand vous en aurez besoin."
+    },
+    "whiteboards": {
+      "name": "Tableaux blancs",
+      "description": "Esquissez des idées, organisez le travail et gardez des notes à côté du plan.",
+      "count_one": "{{count}} tableau blanc",
+      "count_many": "{{count}} tableaux blancs",
+      "count_other": "{{count}} tableaux blancs",
+      "loading": "Chargement des tableaux blancs",
+      "emptyTitle": "Aucun tableau blanc pour l’instant",
+      "emptyDescription": "Un tableau blanc réunit notes, croquis et idées, disposés comme vous le souhaitez.",
+      "new": "Nouveau tableau blanc",
+      "defaultTitle": "Tableau blanc {{number}}",
+      "open": "Ouvrir",
+      "openNamed": "Ouvrir {{title}}",
+      "updated": "Modifié {{time}}",
+      "back": "Retour au plan",
+      "rename": "Renommer",
+      "renameTitle": "Renommer le tableau blanc",
+      "titleLabel": "Titre",
+      "cancel": "Annuler",
+      "save": "Enregistrer",
+      "saveState": {
+        "saved": "Enregistré",
+        "saving": "Enregistrement",
+        "unsaved": "Pas encore enregistré",
+        "failed": "Échec de l’enregistrement : nouvel essai à venir"
+      },
+      "opening": "Ouverture du tableau blanc",
+      "missingTitle": "Ce tableau blanc n’est plus là",
+      "missingDescription": "Il a peut-être été supprimé ou déplacé dans un autre projet.",
+      "loadFailed": "Impossible d’ouvrir ce tableau blanc"
     }
   }
 }

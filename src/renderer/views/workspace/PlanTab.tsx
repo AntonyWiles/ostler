@@ -1,8 +1,11 @@
-import { useId, useMemo, useState, type ComponentType } from 'react'
+import { Suspense, lazy, useId, useMemo, useState, type ComponentType } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { planProgress, type PlanProgress, type PlanStep } from '@shared/planning/plan-steps'
+import { useOptionalSearchParams } from '../../hooks/useOptionalSearchParams'
+import { WHITEBOARD_PARAM, whiteboardPath } from '../../navigation/paths'
 import type { ProjectViewProps } from '../../navigation/view-props'
 import { Icon, Spinner } from '../../ui'
-import { Check, Circle } from '../../ui/icons'
+import { Check, Circle, Presentation } from '../../ui/icons'
 import type { PlanStepProps } from './plan/plan-step-props'
 import { PlanGoalStep } from './plan/PlanGoalStep'
 import { PlanMilestonesStep } from './plan/PlanMilestonesStep'
@@ -11,6 +14,7 @@ import { PlanScheduleStep } from './plan/PlanScheduleStep'
 import { PlanPeopleStep } from './plan/PlanPeopleStep'
 import { PlanStartStep } from './plan/PlanStartStep'
 import { usePlanPeople } from './plan/usePlanPeople'
+import { PlanWhiteboards, usePlanWhiteboards } from './plan/PlanWhiteboards'
 import './plan/PlanTab.css'
 import { t } from '@shared/i18n'
 
@@ -22,6 +26,13 @@ const STEP_PANES: Record<PlanStep, ComponentType<PlanStepProps>> = {
   people: PlanPeopleStep,
   start: PlanStartStep
 }
+
+/** D28: the editor's code loads only when a whiteboard opens. */
+const PlanWhiteboard = lazy(() => import('./plan/PlanWhiteboard'))
+
+/** The Whiteboards entry under the steps: not a step, never counted by `planProgress`. */
+const WHITEBOARDS = 'whiteboards'
+type PlanPane = PlanStep | typeof WHITEBOARDS
 
 /**
  * The project's Plan: its steps in a list beside the selected step's pane.
@@ -62,49 +73,137 @@ export function PlanTab({ project, ws, features, suggestTasks }: ProjectViewProp
   )
 }
 
-/** Mounts once loaded, so the page opens on the first open step and then stays where it is put. */
+/**
+ * Mounts once loaded, so the page opens on the first open step and then stays where it is put.
+ * `?whiteboard=<id>` opens that whiteboard over the whole page (D4); it stays open when the
+ * parameter goes (the task drawer's route drops it) until Back to the plan.
+ */
 function PlanPage(props: PlanStepProps) {
-  const { progress } = props
+  const { progress, project } = props
   const headingId = useId()
-  const [chosen, setChosen] = useState<PlanStep>(() => progress.firstOpenStep)
-  const step = progress.steps.includes(chosen) ? chosen : 'start'
-  const Pane = STEP_PANES[step]
+  const navigate = useNavigate()
+  const [params, setParams] = useOptionalSearchParams()
+  const asked = params.get(WHITEBOARD_PARAM)
+  const [chosen, setChosen] = useState<PlanPane>(() => progress.firstOpenStep)
+  const [openBoard, setOpenBoard] = useState<string | null>(asked)
+  const [seen, setSeen] = useState<string | null>(asked)
+  if (asked !== seen) {
+    setSeen(asked)
+    if (asked) setOpenBoard(asked)
+  }
+  const whiteboards = usePlanWhiteboards(project.id)
+
+  const openWhiteboard = (whiteboardId: string) => {
+    setOpenBoard(whiteboardId)
+    navigate(whiteboardPath(project.id, whiteboardId))
+  }
+  const backToPlan = () => {
+    setOpenBoard(null)
+    setChosen(WHITEBOARDS)
+    setParams(
+      (before) => {
+        const next = new URLSearchParams(before)
+        next.delete(WHITEBOARD_PARAM)
+        return next
+      },
+      { replace: true }
+    )
+  }
+
+  if (openBoard !== null) {
+    return (
+      <div className="plan-page plan-page--board">
+        <Suspense
+          fallback={
+            <div className="plan-board plan-board--message">
+              <Spinner label={t('views:planView.whiteboards.opening')} />
+            </div>
+          }
+        >
+          <PlanWhiteboard
+            key={openBoard}
+            projectId={project.id}
+            whiteboardId={openBoard}
+            onBack={backToPlan}
+          />
+        </Suspense>
+      </div>
+    )
+  }
+
+  const pane: PlanPane =
+    chosen === WHITEBOARDS || progress.steps.includes(chosen) ? chosen : 'start'
+  const Pane = pane === WHITEBOARDS ? null : STEP_PANES[pane]
+  const paneName =
+    pane === WHITEBOARDS
+      ? t('views:planView.whiteboards.name')
+      : t(`views:planView.step.${pane}.name`)
+  const paneDescription =
+    pane === WHITEBOARDS
+      ? t('views:planView.whiteboards.description')
+      : t(`views:planView.step.${pane}.description`)
 
   return (
     <div className="plan-page">
-      <nav aria-label={t('views:planView.stepsLabel')}>
-        <ol className="plan-page__steps">
-          {progress.steps.map((item) => {
-            const done = progress.done[item]
-            const summary = stepSummary(item, progress)
-            return (
-              <li key={item}>
-                <button
-                  type="button"
-                  className="plan-page__step"
-                  aria-current={item === step ? 'step' : undefined}
-                  onClick={() => setChosen(item)}
-                >
-                  <span className="plan-page__step-name">
-                    {t(`views:planView.step.${item}.name`)}
-                  </span>
-                  <span className="plan-page__step-mark" data-done={done}>
-                    <Icon icon={done ? Check : Circle} />
-                    {done ? t('views:planView.done') : t('views:planView.toDo')}
-                  </span>
-                  {summary && <span className="plan-page__step-summary">{summary}</span>}
-                </button>
-              </li>
-            )
-          })}
-        </ol>
-      </nav>
+      <div className="plan-page__side">
+        <nav aria-label={t('views:planView.stepsLabel')}>
+          <ol className="plan-page__steps">
+            {progress.steps.map((item) => {
+              const done = progress.done[item]
+              const summary = stepSummary(item, progress)
+              return (
+                <li key={item}>
+                  <button
+                    type="button"
+                    className="plan-page__step"
+                    aria-current={item === pane ? 'step' : undefined}
+                    onClick={() => setChosen(item)}
+                  >
+                    <span className="plan-page__step-name">
+                      {t(`views:planView.step.${item}.name`)}
+                    </span>
+                    <span className="plan-page__step-mark" data-done={done}>
+                      <Icon icon={done ? Check : Circle} />
+                      {done ? t('views:planView.done') : t('views:planView.toDo')}
+                    </span>
+                    {summary && <span className="plan-page__step-summary">{summary}</span>}
+                  </button>
+                </li>
+              )
+            })}
+          </ol>
+        </nav>
+        <ul className="plan-page__steps plan-page__extras">
+          <li>
+            <button
+              type="button"
+              className="plan-page__step"
+              aria-current={pane === WHITEBOARDS ? 'true' : undefined}
+              onClick={() => setChosen(WHITEBOARDS)}
+            >
+              <span className="plan-page__step-name">{t('views:planView.whiteboards.name')}</span>
+              <span className="plan-page__step-mark">
+                <Icon icon={Presentation} />
+              </span>
+              {whiteboards.loaded && !whiteboards.error && (
+                <span className="plan-page__step-summary">
+                  {t('views:planView.whiteboards.count', { count: whiteboards.items.length })}
+                </span>
+              )}
+            </button>
+          </li>
+        </ul>
+      </div>
       <section aria-labelledby={headingId} className="plan-page__pane">
         <div className="plan-page__pane-head">
-          <h2 id={headingId}>{t(`views:planView.step.${step}.name`)}</h2>
-          <p>{t(`views:planView.step.${step}.description`)}</p>
+          <h2 id={headingId}>{paneName}</h2>
+          <p>{paneDescription}</p>
         </div>
-        <Pane {...props} />
+        {Pane ? (
+          <Pane {...props} />
+        ) : (
+          <PlanWhiteboards projectId={project.id} list={whiteboards} onOpen={openWhiteboard} />
+        )}
       </section>
     </div>
   )

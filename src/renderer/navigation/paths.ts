@@ -100,6 +100,14 @@ export function projectOpenPath(projectId: string, stage: unknown): string {
   return projectPath(projectId, normalizeProjectStage(stage) === 'planning' ? 'plan' : 'overview')
 }
 
+/** The Plan's hand-off that opens one whiteboard, filling the page (plan `docs/plans/whiteboards/`, D4). */
+export const WHITEBOARD_PARAM = 'whiteboard'
+
+/** A whiteboard, open on the project's Plan. */
+export function whiteboardPath(projectId: string, whiteboardId: string): string {
+  return projectPath(projectId, 'plan', { [WHITEBOARD_PARAM]: whiteboardId })
+}
+
 /** The Board's hand-off that opens Customise board. */
 export const CUSTOMISE_BOARD_PARAM = 'customise'
 

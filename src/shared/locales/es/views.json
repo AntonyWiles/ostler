@@ -2013,6 +2013,37 @@
       "button": "Empezar el proyecto",
       "whatHappens": "Esto mueve el proyecto a {{name}} y abre su Resumen. Sus tareas aparecen en Hoy y Mi trabajo como antes, y puedes deshacerlo.",
       "inStage": "Este proyecto está en {{name}}. El plan se queda aquí para cuando lo necesites."
+    },
+    "whiteboards": {
+      "name": "Pizarras",
+      "description": "Esboza ideas, organiza el trabajo y guarda notas junto al plan.",
+      "count_one": "{{count}} pizarra",
+      "count_many": "{{count}} pizarras",
+      "count_other": "{{count}} pizarras",
+      "loading": "Cargando pizarras",
+      "emptyTitle": "Aún no hay pizarras",
+      "emptyDescription": "Una pizarra reúne notas, bocetos e ideas, colocados como quieras.",
+      "new": "Nueva pizarra",
+      "defaultTitle": "Pizarra {{number}}",
+      "open": "Abrir",
+      "openNamed": "Abrir {{title}}",
+      "updated": "Actualizada {{time}}",
+      "back": "Volver al plan",
+      "rename": "Cambiar nombre",
+      "renameTitle": "Cambiar nombre de la pizarra",
+      "titleLabel": "Título",
+      "cancel": "Cancelar",
+      "save": "Guardar",
+      "saveState": {
+        "saved": "Guardado",
+        "saving": "Guardando",
+        "unsaved": "Sin guardar todavía",
+        "failed": "No se pudo guardar: se volverá a intentar"
+      },
+      "opening": "Abriendo la pizarra",
+      "missingTitle": "Esta pizarra ya no está aquí",
+      "missingDescription": "Puede que se haya eliminado o movido a otro proyecto.",
+      "loadFailed": "No se pudo abrir esta pizarra"
     }
   }
 }
