@@ -252,8 +252,7 @@ async function boardWidths(page: Page) {
     const boardPage = document.querySelector('.plan-page--board') as HTMLElement
     const room = boardPage.closest('.ostler-workspace') as HTMLElement
     const style = getComputedStyle(room)
-    const inner =
-      room.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
+    const inner = room.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
     const editor = document.querySelector('.plan-board__editor') as HTMLElement
     return {
       room: Math.round(inner),
@@ -278,8 +277,27 @@ test('an open board fills the page and keeps its width while objects are styled'
 
   // Selecting brings the Style bar; the board stays as wide as it was.
   await object(page, 'Note: A note').click()
-  await expect(page.getByRole('toolbar', { name: 'Style' })).toBeVisible()
+  const styleBar = page.getByRole('toolbar', { name: 'Style' })
+  await expect(styleBar).toBeVisible()
   expect(await boardWidths(page)).toEqual(empty)
+  // The bar shows every option inside the board, and none of it over the note.
+  const fits = await styleBar.evaluate((bar) => {
+    const board = bar.closest('.wb-editor__stage') as HTMLElement
+    const inner = bar.getBoundingClientRect()
+    const outer = board.getBoundingClientRect()
+    return (
+      bar.scrollWidth <= bar.clientWidth && inner.left >= outer.left && inner.right <= outer.right
+    )
+  })
+  expect(fits).toBe(true)
+  const barBox = (await styleBar.boundingBox())!
+  const noteBox = (await object(page, 'Note: A note').boundingBox())!
+  const overlaps =
+    barBox.x < noteBox.x + noteBox.width &&
+    noteBox.x < barBox.x + barBox.width &&
+    barBox.y < noteBox.y + noteBox.height &&
+    noteBox.y < barBox.y + barBox.height
+  expect(overlaps).toBe(false)
   await page.keyboard.press('Escape')
   await expect(page.getByRole('toolbar', { name: 'Style' })).toHaveCount(0)
   expect(await boardWidths(page)).toEqual(empty)

@@ -32,10 +32,12 @@ import {
 import { remapWhiteboardIds } from '@shared/whiteboard/file-format'
 import {
   align,
+  boardToScreen,
   bringForward,
   bringToFront,
   clampZoom,
   distribute,
+  expandRect,
   expandToGroups,
   fitRect,
   hitTest,
@@ -156,7 +158,7 @@ import {
   type WhiteboardPictureSource
 } from './picture-source'
 import { ConnectorPart, FramePart, PenPart, ShapePart } from './scene-parts'
-import { SelectionOverlay } from './SelectionOverlay'
+import { HANDLE_SIZE, SelectionOverlay } from './SelectionOverlay'
 import { SHAPE_ICONS, fitTextHeight, type StyleControl } from './style-controls'
 import { StyleBar } from './StyleBar'
 import { TextEditor, isTextEditable } from './TextEditor'
@@ -2283,6 +2285,22 @@ export function WhiteboardEditor({
     .map((id) => shownById.get(id))
     .filter((object): object is WhiteboardObjectInput => object !== undefined)
     .map(objectRect)
+  /** The selection on screen with its handles, which the style bar keeps clear of. */
+  const selectionBounds = unionRect(selectedRects)
+  const selectionOnScreen = selectionBounds
+    ? (() => {
+        const corner = boardToScreen(viewport, selectionBounds)
+        return expandRect(
+          {
+            x: corner.x,
+            y: corner.y,
+            width: selectionBounds.width * viewport.zoom,
+            height: selectionBounds.height * viewport.zoom
+          },
+          HANDLE_SIZE
+        )
+      })()
+    : null
   const handleObject = single ? (shownById.get(single.id) ?? single) : null
   const handlesFor =
     handleObject && handleObject.kind !== 'connector' && !readOnly ? objectRect(handleObject) : null
@@ -2564,6 +2582,8 @@ export function WhiteboardEditor({
             <StyleBar
               objects={selectedObjects}
               onPick={pickStyle}
+              avoid={selectionOnScreen}
+              boardHeight={view.size.height}
               swatchExtra={
                 recolourRoot ? (
                   <Button variant="ghost" size="sm" onClick={applyColourToMap}>
