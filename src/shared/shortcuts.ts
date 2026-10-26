@@ -194,6 +194,44 @@ export function markupShortcutLabelKey(id: string): string {
 }
 
 /**
+ * Whiteboards (plan `docs/plans/whiteboards/`, D14, D26, D27): the editor's own
+ * keys. Like the mark-up keys, they work only while focus is inside the
+ * whiteboard editor and not in one of its fields, and the editor stops them
+ * from reaching the app-wide handler. Each label is the key
+ * `navigation:whiteboardShortcuts.<id>`; a tool's id is the editor's tool id.
+ * Later prompts append rows; keep this order.
+ */
+export const WHITEBOARD_SHORTCUTS = [
+  { id: 'select', keys: 'V' },
+  { id: 'hand', keys: 'H' },
+  { id: 'pan', keys: 'Space+drag' },
+  { id: 'next-object', keys: 'Tab' },
+  { id: 'previous-object', keys: 'Shift+Tab' },
+  { id: 'move', keys: 'Arrow keys' },
+  { id: 'move-far', keys: 'Shift+Arrow keys' },
+  { id: 'resize', keys: 'Alt+Arrow keys' },
+  { id: 'resize-far', keys: 'Shift+Alt+Arrow keys' },
+  { id: 'free-move', keys: 'Alt+drag' },
+  { id: 'keep-ratio', keys: 'Shift+drag' },
+  { id: 'select-all', keys: 'Ctrl+A' },
+  { id: 'deselect', keys: 'Escape' },
+  { id: 'delete', keys: 'Delete' },
+  { id: 'undo', keys: 'Ctrl+Z' },
+  { id: 'redo', keys: 'Ctrl+Y' },
+  { id: 'zoom-in', keys: '+' },
+  { id: 'zoom-out', keys: '-' },
+  { id: 'zoom-fit', keys: 'Shift+1' },
+  { id: 'zoom-reset', keys: 'Shift+0' }
+] as const
+
+export type WhiteboardShortcutId = (typeof WHITEBOARD_SHORTCUTS)[number]['id']
+
+/** The translation key of a whiteboard key's label. */
+export function whiteboardShortcutLabelKey(id: string): string {
+  return `navigation:whiteboardShortcuts.${id}`
+}
+
+/**
  * An entry's keys as an Electron accelerator ("Ctrl+K" → "CmdOrCtrl+K"), or
  * null for keys a menu does not show: sequences ("G then H"), ranges
  * ("Ctrl+1–9"), alternatives, and single keys ("?", "J"), which work only

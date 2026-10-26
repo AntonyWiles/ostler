@@ -397,5 +397,53 @@
   },
   "clipboard": {
     "pictureName": "Eingefügtes Bild {{date}}"
+  },
+  "whiteboard": {
+    "tools": "Werkzeuge",
+    "viewBar": "Rückgängig und Zoom",
+    "board": "Whiteboard: {{title}}",
+    "boardHelp": "Mit Tab wechseln Sie zwischen Objekten, mit den Pfeiltasten verschieben Sie die Auswahl, mit Alt und den Pfeiltasten ändern Sie ihre Größe, und mit Entf löschen Sie sie.",
+    "boardHelpReadOnly": "Mit Tab wechseln Sie zwischen Objekten.",
+    "skip": "Whiteboard überspringen",
+    "zoomLevel": "{{percent}} %",
+    "zoomLevelButton": "{{percent}} %: auf 100 % zoomen",
+    "names": {
+      "note": "Notiz: {{text}}",
+      "noteEmpty": "Leere Notiz",
+      "text": "Text: {{text}}",
+      "textEmpty": "Leerer Text",
+      "shape": "{{shape}}: {{text}}",
+      "line": "Linie von {{from}} nach {{to}}",
+      "arrow": "Pfeil von {{from}} nach {{to}}",
+      "aPoint": "einem Punkt",
+      "drawing": "Zeichnung",
+      "markerDrawing": "Markerzeichnung",
+      "picture": "Bild",
+      "card": "Karte: {{title}}",
+      "frame": "Rahmen: {{title}}",
+      "frameEmpty": "Rahmen",
+      "idea": "Idee: {{text}}",
+      "ideaEmpty": "Leere Idee",
+      "inGroup": "{{name}}, in einer Gruppe"
+    },
+    "shapes": {
+      "rectangle": "Rechteck",
+      "rounded": "Abgerundetes Rechteck",
+      "ellipse": "Ellipse",
+      "diamond": "Raute",
+      "triangle": "Dreieck"
+    },
+    "announce": {
+      "selected_one": "{{count}} Objekt ausgewählt",
+      "selected_other": "{{count}} Objekte ausgewählt",
+      "nothingSelected": "Nichts ausgewählt",
+      "moved": "Verschoben",
+      "resized": "Größe geändert",
+      "deleted_one": "{{count}} Objekt gelöscht",
+      "deleted_other": "{{count}} Objekte gelöscht",
+      "undone": "Rückgängig gemacht",
+      "redone": "Wiederholt",
+      "zoom": "Zoom {{percent}} %"
+    }
   }
 }

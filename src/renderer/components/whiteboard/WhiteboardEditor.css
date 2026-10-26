@@ -1,0 +1,197 @@
+/*
+ * The whiteboard editor (docs/plans/whiteboards, prompt 05): a top bar, a
+ * vertical tool bar on the left and the board filling the rest. The board's
+ * own colours are in WhiteboardScene.css; the selection uses theme tokens.
+ */
+
+.wb-editor {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  height: 100%;
+  min-height: 0;
+  background: var(--color-surface);
+}
+
+.wb-editor__bar {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: var(--space-300);
+  padding: var(--space-100) var(--space-200);
+  border-bottom: var(--border-width) solid var(--color-border);
+}
+
+.wb-editor__bar-tools {
+  display: flex;
+  align-items: center;
+  gap: var(--space-100);
+}
+
+.wb-editor__bar-end {
+  display: flex;
+  align-items: center;
+  gap: var(--space-200);
+  margin-left: auto;
+}
+
+.wb-editor__divider {
+  align-self: stretch;
+  width: var(--border-width);
+  margin: var(--space-100) var(--space-100);
+  background: var(--color-border);
+}
+
+.wb-editor__zoom {
+  min-width: calc(var(--space-1000) + var(--space-400));
+  font-variant-numeric: tabular-nums;
+}
+
+.wb-editor__tools {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-100);
+  padding: var(--space-200) var(--space-100);
+  border-right: var(--border-width) solid var(--color-border);
+}
+
+.wb-editor__stage {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* "Skip past the whiteboard": off the board until it has focus (WCAG 2.4.1). */
+.wb-editor__skip {
+  position: absolute;
+  top: var(--space-200);
+  left: var(--space-200);
+  z-index: var(--z-tooltip);
+  padding: var(--space-200) var(--space-300);
+  border: var(--border-width) solid var(--color-border-strong);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  color: var(--color-link);
+  font-weight: var(--weight-semibold);
+  box-shadow: var(--shadow-md);
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.wb-editor__skip:focus {
+  opacity: 1;
+  pointer-events: auto;
+  outline: var(--focus-ring-width) solid var(--color-focus);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.wb-editor__board {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  /* Pen and touch drags pan, select and move here, not the page. */
+  touch-action: none;
+  user-select: none;
+  outline: none;
+}
+
+.wb-editor__board:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-focus);
+  outline-offset: calc(-1 * var(--focus-ring-width));
+}
+
+.wb-editor__board > svg {
+  display: block;
+}
+
+.wb-editor__board--select {
+  cursor: default;
+}
+
+.wb-editor__board--select:not(.wb-editor__board--read-only) .wb-object {
+  cursor: move;
+}
+
+.wb-editor__board--hand,
+.wb-editor__board--hand .wb-object {
+  cursor: grab;
+}
+
+.wb-editor__board--panning,
+.wb-editor__board--panning .wb-object {
+  cursor: grabbing;
+}
+
+.wb-editor__after {
+  position: absolute;
+  outline: none;
+}
+
+.wb-object {
+  outline: none;
+}
+
+.wb-object:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-focus);
+  outline-offset: var(--focus-ring-offset);
+}
+
+/* The selection overlay (SelectionOverlay.tsx): widths are set in board units there. */
+.wb-selection-layer {
+  pointer-events: none;
+}
+
+.wb-selection {
+  fill: none;
+  stroke: var(--color-focus);
+}
+
+/* While focus is on the board, the selection is solid, so it reads as focus too. */
+.wb-editor__board:focus-within .wb-selection {
+  stroke-dasharray: none;
+}
+
+.wb-selection-box {
+  fill: var(--color-accent-subtle);
+  fill-opacity: 0.4;
+  stroke: var(--color-accent);
+}
+
+.wb-handle {
+  fill: var(--color-surface-raised);
+  stroke: var(--color-focus);
+  pointer-events: all;
+}
+
+.wb-handle--nw,
+.wb-handle--se {
+  cursor: nwse-resize;
+}
+
+.wb-handle--ne,
+.wb-handle--sw {
+  cursor: nesw-resize;
+}
+
+.wb-handle--n,
+.wb-handle--s {
+  cursor: ns-resize;
+}
+
+.wb-handle--e,
+.wb-handle--w {
+  cursor: ew-resize;
+}
+
+@media (forced-colors: active) {
+  .wb-selection,
+  .wb-handle {
+    stroke: Highlight;
+  }
+
+  .wb-selection-box {
+    fill: none;
+    stroke: Highlight;
+  }
+}

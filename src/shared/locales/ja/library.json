@@ -388,5 +388,51 @@
   },
   "clipboard": {
     "pictureName": "貼り付けた画像 {{date}}"
+  },
+  "whiteboard": {
+    "tools": "ツール",
+    "viewBar": "元に戻すとズーム",
+    "board": "ホワイトボード: {{title}}",
+    "boardHelp": "Tab キーでオブジェクト間を移動し、方向キーで選択範囲を移動し、Alt キーと方向キーでサイズを変更し、Delete キーで削除します。",
+    "boardHelpReadOnly": "Tab キーでオブジェクト間を移動します。",
+    "skip": "ホワイトボードをスキップ",
+    "zoomLevel": "{{percent}}%",
+    "zoomLevelButton": "{{percent}}%: 100% に拡大縮小",
+    "names": {
+      "note": "メモ: {{text}}",
+      "noteEmpty": "空のメモ",
+      "text": "テキスト: {{text}}",
+      "textEmpty": "空のテキスト",
+      "shape": "{{shape}}: {{text}}",
+      "line": "{{from}} から {{to}} への線",
+      "arrow": "{{from}} から {{to}} への矢印",
+      "aPoint": "点",
+      "drawing": "描画",
+      "markerDrawing": "マーカーの描画",
+      "picture": "画像",
+      "card": "カード: {{title}}",
+      "frame": "フレーム: {{title}}",
+      "frameEmpty": "フレーム",
+      "idea": "アイデア: {{text}}",
+      "ideaEmpty": "空のアイデア",
+      "inGroup": "{{name}} (グループ内)"
+    },
+    "shapes": {
+      "rectangle": "四角形",
+      "rounded": "角丸四角形",
+      "ellipse": "楕円",
+      "diamond": "ひし形",
+      "triangle": "三角形"
+    },
+    "announce": {
+      "selected_other": "{{count}} 個のオブジェクトを選択",
+      "nothingSelected": "選択なし",
+      "moved": "移動しました",
+      "resized": "サイズを変更しました",
+      "deleted_other": "{{count}} 個のオブジェクトを削除しました",
+      "undone": "元に戻しました",
+      "redone": "やり直しました",
+      "zoom": "ズーム {{percent}}%"
+    }
   }
 }

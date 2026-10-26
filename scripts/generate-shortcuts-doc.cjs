@@ -42,6 +42,11 @@ function loadTable(file = TABLE, stringsFile = STRINGS) {
       ...entry,
       label: t(table.markupShortcutLabelKey(entry.id))
     })),
+    whiteboardHeading: t('navigation:whiteboardShortcutsHeading'),
+    whiteboardShortcuts: (table.WHITEBOARD_SHORTCUTS ?? []).map((entry) => ({
+      ...entry,
+      label: t(table.whiteboardShortcutLabelKey(entry.id))
+    })),
     shortcutGroups: () =>
       table.shortcutGroups().map((group) => ({
         ...group,
@@ -92,6 +97,14 @@ function renderPage(table) {
   if (table.markupShortcuts && table.markupShortcuts.length > 0) {
     lines.push(`## ${table.markupHeading}`, '')
     for (const entry of table.markupShortcuts) {
+      lines.push(`- ${keysMarkdown(entry.keys)}: ${entry.label}`)
+    }
+    lines.push('')
+  }
+  // Whiteboards (docs/plans/whiteboards): keys that work only inside the whiteboard editor.
+  if (table.whiteboardShortcuts && table.whiteboardShortcuts.length > 0) {
+    lines.push(`## ${table.whiteboardHeading}`, '')
+    for (const entry of table.whiteboardShortcuts) {
       lines.push(`- ${keysMarkdown(entry.keys)}: ${entry.label}`)
     }
     lines.push('')

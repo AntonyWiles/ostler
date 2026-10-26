@@ -28,6 +28,11 @@ export interface WhiteboardSceneProps {
   overlay?: ReactNode
   /** When given, the SVG is role="img" with this name; otherwise it is aria-hidden. */
   label?: string
+  /**
+   * The editor's objects are focusable controls (prompt 05): the SVG is then
+   * neither an image nor hidden (role="none"), and the host names the board.
+   */
+  interactive?: boolean
   className?: string
 }
 
@@ -54,6 +59,7 @@ export function WhiteboardScene({
   grid = false,
   overlay,
   label,
+  interactive = false,
   className
 }: WhiteboardSceneProps) {
   const patternId = `wb-grid-${useId().replace(/[^A-Za-z0-9_-]/g, '')}`
@@ -82,7 +88,11 @@ export function WhiteboardScene({
       height={height}
       className={['wb-scene', className].filter(Boolean).join(' ')}
       fontFamily={fontFamily}
-      {...(label ? { role: 'img', 'aria-label': label } : { 'aria-hidden': true })}
+      {...(interactive
+        ? { role: 'none' }
+        : label
+          ? { role: 'img', 'aria-label': label }
+          : { 'aria-hidden': true })}
     >
       {grid && (
         <defs>

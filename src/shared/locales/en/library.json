@@ -398,5 +398,53 @@
   },
   "clipboard": {
     "pictureName": "Pasted picture {{date}}"
+  },
+  "whiteboard": {
+    "tools": "Tools",
+    "viewBar": "Undo and zoom",
+    "board": "Whiteboard: {{title}}",
+    "boardHelp": "Press Tab to move between objects, the arrow keys to move the selection, Alt and the arrow keys to resize it, and Delete to delete it.",
+    "boardHelpReadOnly": "Press Tab to move between objects.",
+    "skip": "Skip past the whiteboard",
+    "zoomLevel": "{{percent}}%",
+    "zoomLevelButton": "{{percent}}%: zoom to 100%",
+    "names": {
+      "note": "Note: {{text}}",
+      "noteEmpty": "Empty note",
+      "text": "Text: {{text}}",
+      "textEmpty": "Empty text",
+      "shape": "{{shape}}: {{text}}",
+      "line": "Line from {{from}} to {{to}}",
+      "arrow": "Arrow from {{from}} to {{to}}",
+      "aPoint": "a point",
+      "drawing": "Drawing",
+      "markerDrawing": "Marker drawing",
+      "picture": "Picture",
+      "card": "Card: {{title}}",
+      "frame": "Frame: {{title}}",
+      "frameEmpty": "Frame",
+      "idea": "Idea: {{text}}",
+      "ideaEmpty": "Empty idea",
+      "inGroup": "{{name}}, in a group"
+    },
+    "shapes": {
+      "rectangle": "Rectangle",
+      "rounded": "Rounded rectangle",
+      "ellipse": "Ellipse",
+      "diamond": "Diamond",
+      "triangle": "Triangle"
+    },
+    "announce": {
+      "selected_one": "{{count}} object selected",
+      "selected_other": "{{count}} objects selected",
+      "nothingSelected": "Nothing selected",
+      "moved": "Moved",
+      "resized": "Resized",
+      "deleted_one": "Deleted {{count}} object",
+      "deleted_other": "Deleted {{count}} objects",
+      "undone": "Undone",
+      "redone": "Redone",
+      "zoom": "Zoom {{percent}}%"
+    }
   }
 }

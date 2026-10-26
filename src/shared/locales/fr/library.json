@@ -406,5 +406,55 @@
   },
   "clipboard": {
     "pictureName": "Image collée {{date}}"
+  },
+  "whiteboard": {
+    "tools": "Outils",
+    "viewBar": "Annulation et zoom",
+    "board": "Tableau blanc : {{title}}",
+    "boardHelp": "Appuyez sur Tab pour passer d’un objet à l’autre, sur les flèches pour déplacer la sélection, sur Alt et les flèches pour la redimensionner, et sur Suppr pour la supprimer.",
+    "boardHelpReadOnly": "Appuyez sur Tab pour passer d’un objet à l’autre.",
+    "skip": "Passer le tableau blanc",
+    "zoomLevel": "{{percent}} %",
+    "zoomLevelButton": "{{percent}} % : zoom à 100 %",
+    "names": {
+      "note": "Note : {{text}}",
+      "noteEmpty": "Note vide",
+      "text": "Texte : {{text}}",
+      "textEmpty": "Texte vide",
+      "shape": "{{shape}} : {{text}}",
+      "line": "Ligne de {{from}} à {{to}}",
+      "arrow": "Flèche de {{from}} à {{to}}",
+      "aPoint": "un point",
+      "drawing": "Dessin",
+      "markerDrawing": "Dessin au surligneur",
+      "picture": "Image",
+      "card": "Carte : {{title}}",
+      "frame": "Cadre : {{title}}",
+      "frameEmpty": "Cadre",
+      "idea": "Idée : {{text}}",
+      "ideaEmpty": "Idée vide",
+      "inGroup": "{{name}}, dans un groupe"
+    },
+    "shapes": {
+      "rectangle": "Rectangle",
+      "rounded": "Rectangle arrondi",
+      "ellipse": "Ellipse",
+      "diamond": "Losange",
+      "triangle": "Triangle"
+    },
+    "announce": {
+      "selected_one": "{{count}} objet sélectionné",
+      "selected_many": "{{count}} objets sélectionnés",
+      "selected_other": "{{count}} objets sélectionnés",
+      "nothingSelected": "Aucune sélection",
+      "moved": "Déplacé",
+      "resized": "Redimensionné",
+      "deleted_one": "{{count}} objet supprimé",
+      "deleted_many": "{{count}} objets supprimés",
+      "deleted_other": "{{count}} objets supprimés",
+      "undone": "Annulé",
+      "redone": "Rétabli",
+      "zoom": "Zoom {{percent}} %"
+    }
   }
 }

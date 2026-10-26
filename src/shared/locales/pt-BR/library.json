@@ -406,5 +406,55 @@
   },
   "clipboard": {
     "pictureName": "Imagem colada {{date}}"
+  },
+  "whiteboard": {
+    "tools": "Ferramentas",
+    "viewBar": "Desfazer e zoom",
+    "board": "Quadro branco: {{title}}",
+    "boardHelp": "Pressione Tab para passar de um objeto a outro, as setas para mover a seleção, Alt e as setas para redimensioná-la e Delete para excluí-la.",
+    "boardHelpReadOnly": "Pressione Tab para passar de um objeto a outro.",
+    "skip": "Pular o quadro branco",
+    "zoomLevel": "{{percent}}%",
+    "zoomLevelButton": "{{percent}}%: zoom em 100%",
+    "names": {
+      "note": "Nota: {{text}}",
+      "noteEmpty": "Nota vazia",
+      "text": "Texto: {{text}}",
+      "textEmpty": "Texto vazio",
+      "shape": "{{shape}}: {{text}}",
+      "line": "Linha de {{from}} até {{to}}",
+      "arrow": "Seta de {{from}} até {{to}}",
+      "aPoint": "um ponto",
+      "drawing": "Desenho",
+      "markerDrawing": "Desenho com marcador",
+      "picture": "Imagem",
+      "card": "Cartão: {{title}}",
+      "frame": "Moldura: {{title}}",
+      "frameEmpty": "Moldura",
+      "idea": "Ideia: {{text}}",
+      "ideaEmpty": "Ideia vazia",
+      "inGroup": "{{name}}, em um grupo"
+    },
+    "shapes": {
+      "rectangle": "Retângulo",
+      "rounded": "Retângulo arredondado",
+      "ellipse": "Elipse",
+      "diamond": "Losango",
+      "triangle": "Triângulo"
+    },
+    "announce": {
+      "selected_one": "{{count}} objeto selecionado",
+      "selected_many": "{{count}} objetos selecionados",
+      "selected_other": "{{count}} objetos selecionados",
+      "nothingSelected": "Nada selecionado",
+      "moved": "Movido",
+      "resized": "Redimensionado",
+      "deleted_one": "{{count}} objeto excluído",
+      "deleted_many": "{{count}} objetos excluídos",
+      "deleted_other": "{{count}} objetos excluídos",
+      "undone": "Desfeito",
+      "redone": "Refeito",
+      "zoom": "Zoom {{percent}}%"
+    }
   }
 }
