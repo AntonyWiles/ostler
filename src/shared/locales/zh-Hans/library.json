@@ -394,7 +394,8 @@
   },
   "whiteboard": {
     "tools": "工具",
-    "viewBar": "撤销和缩放",
+    "viewBar": "缩放",
+    "historyBar": "撤销和重做",
     "board": "白板：{{title}}",
     "boardHelp": "按 Tab 键在对象之间移动，按方向键移动所选内容，按 Alt 和方向键调整其大小，按 Delete 键删除。",
     "boardHelpReadOnly": "按 Tab 键在对象之间移动。",

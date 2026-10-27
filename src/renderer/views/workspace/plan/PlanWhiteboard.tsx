@@ -18,10 +18,8 @@ import type {
   PictureRef,
   WhiteboardPictureSource
 } from '../../../components/whiteboard/picture-source'
-import {
-  useWhiteboardDocument,
-  type WhiteboardSaveState
-} from '../../../components/whiteboard/useWhiteboardDocument'
+import { useWhiteboardDocument } from '../../../components/whiteboard/useWhiteboardDocument'
+import { useReportSaveStatus } from '../../../shell/save-status'
 import { exportViewBox, whiteboardPng, whiteboardSvg } from '../../../components/whiteboard/export'
 import {
   Button,
@@ -41,13 +39,6 @@ import {
   libraryFileUrl,
   libraryItemFileUrl
 } from '../../project-detail/library/libraryUi'
-
-const SAVE_STATE_KEY: Record<WhiteboardSaveState, string> = {
-  saved: 'views:planView.whiteboards.saveState.saved',
-  saving: 'views:planView.whiteboards.saveState.saving',
-  unsaved: 'views:planView.whiteboards.saveState.unsaved',
-  failed: 'views:planView.whiteboards.saveState.failed'
-}
 
 export interface PlanWhiteboardProps {
   projectId: string
@@ -146,6 +137,8 @@ export function PlanWhiteboard({
   onBack
 }: PlanWhiteboardProps) {
   const doc = useWhiteboardDocument(projectId, whiteboardId)
+  // Saved, saving or not: the status bar says it (MOP-29).
+  useReportSaveStatus(doc.readOnly ? null : doc.saveState)
   const navigate = useNavigate()
   const announce = useAnnounce()
   const headingId = useId()
@@ -379,9 +372,6 @@ export function PlanWhiteboard({
             </Button>
           )}
         />
-        <p className="plan-board__save" aria-live="polite" data-state={doc.saveState}>
-          {doc.readOnly ? null : t(SAVE_STATE_KEY[doc.saveState])}
-        </p>
       </div>
       {doc.saveState === 'failed' && doc.error && (
         <InlineAlert tone="danger">{doc.error}</InlineAlert>

@@ -412,7 +412,8 @@
   },
   "whiteboard": {
     "tools": "Strumenti",
-    "viewBar": "Annulla e zoom",
+    "viewBar": "Zoom",
+    "historyBar": "Annulla e ripeti",
     "board": "Lavagna: {{title}}",
     "boardHelp": "Premi Tab per passare da un oggetto all’altro, le frecce per spostare la selezione, Alt e le frecce per ridimensionarla e Canc per eliminarla.",
     "boardHelpReadOnly": "Premi Tab per passare da un oggetto all’altro.",

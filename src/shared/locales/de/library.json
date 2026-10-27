@@ -403,7 +403,8 @@
   },
   "whiteboard": {
     "tools": "Werkzeuge",
-    "viewBar": "Rückgängig und Zoom",
+    "viewBar": "Zoom",
+    "historyBar": "Rückgängig und Wiederholen",
     "board": "Whiteboard: {{title}}",
     "boardHelp": "Mit Tab wechseln Sie zwischen Objekten, mit den Pfeiltasten verschieben Sie die Auswahl, mit Alt und den Pfeiltasten ändern Sie ihre Größe, und mit Entf löschen Sie sie.",
     "boardHelpReadOnly": "Mit Tab wechseln Sie zwischen Objekten.",

@@ -102,7 +102,7 @@ class Board {
             }
           }
         }
-        const save = document.querySelector('.plan-board__save')
+        const save = document.querySelector('.statusbar-save')
         const failed = save?.getAttribute('data-state') === 'failed'
         return { problems: problems.slice(0, 5), failed }
       })
@@ -303,7 +303,7 @@ class Board {
     const { projectId, boardId } = boardState(context)
     if (!projectId || !boardId) return
     await this.page
-      .locator('.plan-board__save[data-state="saved"]')
+      .locator('.statusbar-save[data-state="saved"]')
       .waitFor({ timeout: 8000 })
       .catch(() => {})
     const shown = await this.objects().count()
@@ -735,7 +735,7 @@ function phases(): Phase[] {
         await board.calm()
         await board.clickAt('click empty board', await board.at(0.97, 0.97))
         await board.key('Control+a')
-        const trigger = board.toolbar('Undo and zoom').getByRole('button', { name: 'Arrange' })
+        const trigger = board.toolbar('Zoom').getByRole('button', { name: 'Arrange' })
         await board.press({ locator: trigger, description: 'Arrange' })
         const items = session.page.getByRole('menuitem')
         const labels = (await items.allInnerTexts().catch(() => [])).map((text) =>
@@ -776,7 +776,7 @@ function phases(): Phase[] {
       run: async ({ session }) => {
         const board = new Board(session)
         await board.calm()
-        const bar = board.toolbar('Undo and zoom')
+        const bar = board.toolbar('Zoom')
         for (const name of [
           /^Zoom in/,
           /^Zoom in/,
@@ -925,7 +925,7 @@ function phases(): Phase[] {
         await board.calm()
         // Everything in view, nothing selected, then one note, clicked where it shows.
         await board.press({
-          locator: board.toolbar('Undo and zoom').getByRole('button', { name: /fit/i }).first(),
+          locator: board.toolbar('Zoom').getByRole('button', { name: /fit/i }).first(),
           description: 'Zoom to fit'
         })
         await board.clickAt('click empty board', await board.at(0.99, 0.99))
@@ -1012,7 +1012,7 @@ function phases(): Phase[] {
           if (await session.hand.sees(back, 800)) await session.hand.click(back)
           await newBoard(session, board, template).catch(() => {})
           await board.press({
-            locator: board.toolbar('Undo and zoom').getByRole('button', { name: /fit/i }).first(),
+            locator: board.toolbar('Zoom').getByRole('button', { name: /fit/i }).first(),
             description: 'Zoom to fit'
           })
         }
@@ -1200,7 +1200,7 @@ function phases(): Phase[] {
         if (!projectId || !boardId) return
         await openRoute(session, `/projects/${projectId}/plan?whiteboard=${boardId}`)
         await board.page
-          .locator('.plan-board__save[data-state="saved"]')
+          .locator('.statusbar-save[data-state="saved"]')
           .waitFor({ timeout: 8000 })
           .catch(() => {})
         const before = await board.objects().count()

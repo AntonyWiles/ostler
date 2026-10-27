@@ -73,6 +73,19 @@ export function extractItemLinks(markdown: string, scheme: string): ItemLinkRef[
   return [...found.values()]
 }
 
+/**
+ * The Library items a Markdown text shows as pictures (`![alt](url)`), once
+ * each: what a pasted picture leaves in a description.
+ */
+export function extractPictureLinks(markdown: string, scheme: string): ItemLinkRef[] {
+  const found = new Map<string, ItemLinkRef>()
+  for (const match of markdown.matchAll(/!\[[^\]\n]*\]\(\s*([^)\s]+)\s*\)/g)) {
+    const ref = itemLinkTarget(match[1], scheme)
+    if (ref?.kind === 'library' && !found.has(refKey(ref))) found.set(refKey(ref), ref)
+  }
+  return [...found.values()]
+}
+
 /** New ids for an imported project's items, by kind (the project file's id maps). */
 export interface ItemLinkIdMaps {
   fromProjectId: string

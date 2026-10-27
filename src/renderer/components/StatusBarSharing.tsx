@@ -5,6 +5,7 @@ import { t } from '@shared/i18n'
 import { Icon, RefreshCw, TriangleAlert, Users } from '../ui/icons'
 import { useProjectList } from '../context/OstlerContext'
 import { lazyNamed } from '../lib/lazy-named'
+import { useCalmStatus } from '../shell/save-status'
 
 const ProjectSettingsDialog = lazyNamed(
   () => import('./ProjectSettingsDialog'),
@@ -40,8 +41,10 @@ function OpenProjectSharing() {
   const location = useLocation()
   const projectId = matchPath('/projects/:projectId/*', location.pathname)?.params.projectId ?? null
   const project = useProjectList().find((candidate) => candidate.id === projectId)
-  const [state, setState] = useState<ShareState | null>(null)
+  const [loaded, setState] = useState<ShareState | null>(null)
   const [open, setOpen] = useState(false)
+  // Catching up after every change is not news: it shows only when it lasts (MOP-29).
+  const state = useCalmStatus(loaded, (value) => value?.status === 'catching-up', 3000)
 
   useEffect(() => {
     setState(null)

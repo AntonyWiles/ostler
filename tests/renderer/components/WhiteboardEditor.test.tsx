@@ -148,7 +148,7 @@ const latest = () => changes[changes.length - 1]
 const root$ = () => document.querySelector('.wb-editor')!
 const announced = () => document.querySelector('[data-announcer]')?.textContent?.trim() ?? ''
 const zoomLabel = () =>
-  within(screen.getByRole('toolbar', { name: 'Undo and zoom' })).getByRole('button', {
+  within(screen.getByRole('toolbar', { name: 'Zoom' })).getByRole('button', {
     name: /zoom to 100%$/
   }).textContent
 
@@ -437,6 +437,16 @@ describe('the whiteboard editor', () => {
     fireEvent.keyDown(note, { key: 'ArrowRight', altKey: true })
     expect(onChange).not.toHaveBeenCalled()
     expect(objectButton('Note: Buy milk')).toBeTruthy()
+  })
+
+  it('keeps undo and redo in their own bar on the board, not the top bar', () => {
+    renderEditor()
+    const history = screen.getByRole('toolbar', { name: 'Undo and redo' })
+    expect(within(history).getByRole('button', { name: 'Undo' })).toBeTruthy()
+    expect(within(history).getByRole('button', { name: 'Redo' })).toBeTruthy()
+    const zoomBar = screen.getByRole('toolbar', { name: 'Zoom' })
+    expect(within(zoomBar).queryByRole('button', { name: 'Undo' })).toBeNull()
+    expect(history.closest('.wb-editor__stage')).not.toBeNull()
   })
 
   it('replaces the objects and clears undo on a new version', () => {

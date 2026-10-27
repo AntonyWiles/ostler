@@ -36,8 +36,12 @@ describe('the status bar sharing item', () => {
       })
     })
     renderAt('/projects/p1/board')
-    expect(await screen.findByText('Shared between your PCs · catching up')).toBeInTheDocument()
-  })
+    // Catching up shows only once it has lasted a few seconds (MOP-29).
+    expect(screen.queryByText('Shared between your PCs · catching up')).toBeNull()
+    expect(
+      await screen.findByText('Shared between your PCs · catching up', undefined, { timeout: 4000 })
+    ).toBeInTheDocument()
+  }, 8000)
 
   it('shows nothing for a project that is not shared, or outside a project', async () => {
     installOstlerApi({ getShareState: async () => ({ ok: true, value: null }) })

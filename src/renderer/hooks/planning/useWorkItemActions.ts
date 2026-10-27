@@ -25,6 +25,8 @@ import { formatList } from '@shared/format'
 import { previousTaskDateChange, type TaskDateChange } from '@shared/planning/timeline'
 import { predictOrderKey } from '@shared/planning/board'
 import { t } from '@shared/i18n'
+import { BRAND } from '@shared/brand'
+import { extractPictureLinks } from '@shared/item-links'
 import { canCloseAsWontDo } from '@shared/planning/wont-do'
 import { useAddToMyDay } from '../useMyDay'
 import { undoChanges, type RescheduleChange } from '@shared/planning/reschedule'
@@ -115,6 +117,24 @@ export function useWorkItemActions(
     aiDrafts.internal.setProjectBrief(briefResult.value)
   }
 
+  /**
+   * The pictures pasted into a new task's description (kept in the Library)
+   * become its attachments once it exists, as a paste into the drawer does.
+   */
+  const attachDescriptionPictures = async (item: PlanningWorkItem) => {
+    for (const picture of extractPictureLinks(item.description, BRAND.urlScheme)) {
+      if (picture.projectId !== item.projectId) continue
+      const result = await window.ostlerAPI.attachToWorkItem(
+        item.projectId,
+        item.id,
+        picture.id,
+        'human'
+      )
+      if (!result.ok)
+        toast({ title: t('tasks:attachFiles.couldNotAttach'), body: result.error, tone: 'danger' })
+    }
+  }
+
   const createPlanningRecord = async (event: React.FormEvent) => {
     event.preventDefault()
     const { createMode } = createForm
@@ -178,9 +198,11 @@ export function useWorkItemActions(
           const dropped = droppedText(result.value.dropped)
           if (dropped)
             toast({ title: t('tasks:taskTemplates.someLeftOut'), body: dropped, tone: 'warning' })
+          await attachDescriptionPictures(result.value.workItem)
         } else {
           const result = await window.ostlerAPI.createPlanningWorkItem(projectId, input)
           assertResult(result)
+          await attachDescriptionPictures(result.value)
         }
       }
       createForm.closeCreate()

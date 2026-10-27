@@ -12,6 +12,7 @@ import { MoreDetails } from './MoreDetails'
 import { SuccessCriteriaEditor } from './SuccessCriteriaEditor'
 import { TaskDueDateField, TaskEstimateField, TaskStartDateField } from './TaskScheduleFields'
 import { WaitsOnField } from './WaitsOnField'
+import { usePasteDescriptionPictures } from './useAttachFiles'
 import { TaskLabelsField } from './TaskLabelsField'
 import { frequentLabels } from '@shared/planning/frequent-labels'
 import { CustomFieldInput } from './CustomFieldInput'
@@ -266,6 +267,10 @@ export function CreateRecordModal({
   const features = useFeatures()
   const people = usePeople()
   const taskTemplates = useTaskTemplates(ws.createMode === 'work-item' ? ws.projectId : null)
+  const pasteDescriptionPictures = usePasteDescriptionPictures(
+    ws.projectId ?? '',
+    ws.setItemDescription
+  )
   if (!ws.createMode) return null
 
   // A task template (N2.1) fills the form; the person can still edit it before Create.
@@ -494,6 +499,7 @@ export function CreateRecordModal({
               rows={4}
               value={ws.itemDescription}
               onChange={(event) => ws.setItemDescription(event.target.value)}
+              onPaste={pasteDescriptionPictures}
             />
             <div className="dialog-form__row">
               <Select

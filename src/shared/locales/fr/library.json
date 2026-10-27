@@ -412,7 +412,8 @@
   },
   "whiteboard": {
     "tools": "Outils",
-    "viewBar": "Annulation et zoom",
+    "viewBar": "Zoom",
+    "historyBar": "Annuler et rétablir",
     "board": "Tableau blanc : {{title}}",
     "boardHelp": "Appuyez sur Tab pour passer d’un objet à l’autre, sur les flèches pour déplacer la sélection, sur Alt et les flèches pour la redimensionner, et sur Suppr pour la supprimer.",
     "boardHelpReadOnly": "Appuyez sur Tab pour passer d’un objet à l’autre.",

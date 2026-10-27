@@ -404,7 +404,8 @@
   },
   "whiteboard": {
     "tools": "Tools",
-    "viewBar": "Undo and zoom",
+    "viewBar": "Zoom",
+    "historyBar": "Undo and redo",
     "board": "Whiteboard: {{title}}",
     "boardHelp": "Press Tab to move between objects, the arrow keys to move the selection, Alt and the arrow keys to resize it, and Delete to delete it.",
     "boardHelpReadOnly": "Press Tab to move between objects.",

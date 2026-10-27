@@ -75,16 +75,6 @@
   white-space: nowrap;
 }
 
-.plan-board__save {
-  margin: 0 0 0 auto;
-  color: var(--color-text-secondary);
-  font-size: var(--text-body-sm);
-}
-
-.plan-board__save[data-state='failed'] {
-  color: var(--color-danger);
-}
-
 .plan-board__editor {
   display: flex;
   flex: 1 1 auto;

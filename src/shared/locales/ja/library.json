@@ -394,7 +394,8 @@
   },
   "whiteboard": {
     "tools": "ツール",
-    "viewBar": "元に戻すとズーム",
+    "viewBar": "ズーム",
+    "historyBar": "元に戻すとやり直し",
     "board": "ホワイトボード: {{title}}",
     "boardHelp": "Tab キーでオブジェクト間を移動し、方向キーで選択範囲を移動し、Alt キーと方向キーでサイズを変更し、Delete キーで削除します。",
     "boardHelpReadOnly": "Tab キーでオブジェクト間を移動します。",

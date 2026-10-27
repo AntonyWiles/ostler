@@ -30,6 +30,11 @@
   gap: var(--space-100);
 }
 
+/* The open document's save status (StatusBarSave.tsx): quiet unless it failed. */
+.statusbar-save[data-shown='failed'] {
+  color: var(--color-danger);
+}
+
 .statusbar-alert {
   color: var(--color-warning);
 }

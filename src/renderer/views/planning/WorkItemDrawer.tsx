@@ -9,9 +9,7 @@ import {
   type ReactNode,
   type RefObject
 } from 'react'
-import { BRAND } from '@shared/brand'
-import { itemLinkUrl } from '@shared/item-links'
-import { imagesIn, useAttachFiles } from './useAttachFiles'
+import { imagesIn, pictureMarkdown, useAttachFiles } from './useAttachFiles'
 import { Markdown } from '../../ui/Markdown'
 import { useItemLinkPicker } from '../../hooks/useItemLinkPicker'
 import type { PlanningPriority, PlanningWorkItem, PlanningWorkItemStatus } from '@shared/ostler-api'
@@ -199,12 +197,7 @@ export function WorkItemDrawer({ ws }: { ws: PlanningWorkspace }) {
     const end = text?.selectionEnd ?? 0
     void attachFiles(images).then((attached) => {
       if (!text || attached.length === 0) return
-      const pictures = attached
-        .map(
-          (picture) =>
-            `![${picture.title}](${itemLinkUrl({ kind: 'library', projectId: item.projectId, id: picture.id }, BRAND.urlScheme)})`
-        )
-        .join('\n')
+      const pictures = pictureMarkdown(item.projectId, attached)
       ws.setEditDescription(text.value.slice(0, start) + pictures + text.value.slice(end))
     })
   }

@@ -412,7 +412,8 @@
   },
   "whiteboard": {
     "tools": "Herramientas",
-    "viewBar": "Deshacer y zoom",
+    "viewBar": "Zoom",
+    "historyBar": "Deshacer y rehacer",
     "board": "Pizarra: {{title}}",
     "boardHelp": "Pulsa Tab para pasar de un objeto a otro, las flechas para mover la selección, Alt y las flechas para cambiar su tamaño y Supr para eliminarla.",
     "boardHelpReadOnly": "Pulsa Tab para pasar de un objeto a otro.",

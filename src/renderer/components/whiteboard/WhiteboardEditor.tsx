@@ -2945,25 +2945,6 @@ export function WhiteboardEditor({
           role="toolbar"
           aria-label={t('library:whiteboard.viewBar')}
         >
-          {!readOnly && (
-            <>
-              <IconButton
-                icon={Undo2}
-                label={label('undo')}
-                shortcut={keysOf('undo')}
-                disabled={!history.canUndo}
-                onClick={() => step('undo')}
-              />
-              <IconButton
-                icon={Redo2}
-                label={label('redo')}
-                shortcut={keysOf('redo')}
-                disabled={!history.canRedo}
-                onClick={() => step('redo')}
-              />
-              <span className="wb-editor__divider" aria-hidden="true" />
-            </>
-          )}
           <IconButton
             icon={ZoomOut}
             label={label('zoom-out')}
@@ -3220,6 +3201,29 @@ export function WhiteboardEditor({
             }
           />
         </div>
+        {!readOnly && (
+          // The board's own undo and redo float at its lower right (MOP-28).
+          <div
+            className="wb-editor__history"
+            role="toolbar"
+            aria-label={t('library:whiteboard.historyBar')}
+          >
+            <IconButton
+              icon={Undo2}
+              label={label('undo')}
+              shortcut={keysOf('undo')}
+              disabled={!history.canUndo}
+              onClick={() => step('undo')}
+            />
+            <IconButton
+              icon={Redo2}
+              label={label('redo')}
+              shortcut={keysOf('redo')}
+              disabled={!history.canRedo}
+              onClick={() => step('redo')}
+            />
+          </div>
+        )}
         {dropHint && (
           <p className="wb-editor__drop-hint">{t('library:whiteboard.picture.dropHint')}</p>
         )}

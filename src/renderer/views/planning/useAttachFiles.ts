@@ -1,11 +1,58 @@
+import type { ClipboardEvent } from 'react'
 import type { ImportLibraryResult, LibraryItem, Result } from '@shared/ostler-api'
 import { useToast } from '../../ui'
 import { filesToImportInput } from '../project-detail/library/libraryUi'
 import { t } from '@shared/i18n'
+import { BRAND } from '@shared/brand'
+import { itemLinkUrl } from '@shared/item-links'
 
 /** The pictures among pasted or dropped files. */
 export function imagesIn(files: Iterable<File>): File[] {
   return [...files].filter((file) => file.type.startsWith('image/'))
+}
+
+/** Markdown that shows Library pictures in a text, one per line. */
+export function pictureMarkdown(projectId: string, pictures: LibraryItem[]): string {
+  return pictures
+    .map(
+      (picture) =>
+        `![${picture.title}](${itemLinkUrl({ kind: 'library', projectId, id: picture.id }, BRAND.urlScheme)})`
+    )
+    .join('\n')
+}
+
+/**
+ * A picture pasted into the description of a task not made yet: kept in the
+ * project's Library and shown in the text where the caret was. Creating the
+ * task attaches it (`extractPictureLinks`).
+ */
+export function usePasteDescriptionPictures(
+  projectId: string,
+  setDescription: (update: (text: string) => string) => void
+) {
+  const { toast } = useToast()
+  return (event: ClipboardEvent<HTMLTextAreaElement>) => {
+    const images = imagesIn(event.clipboardData.files)
+    if (images.length === 0 || !projectId) return
+    event.preventDefault()
+    const { selectionStart: start, selectionEnd: end } = event.currentTarget
+    void filesToImportInput(images)
+      .then((input) => window.ostlerAPI.importLibraryFiles(projectId, input))
+      .then((imported) => {
+        if (!imported.ok) {
+          toast({
+            title: t('tasks:attachFiles.couldNotAttach'),
+            body: imported.error,
+            tone: 'danger'
+          })
+          return
+        }
+        const items = imported.value === null ? [] : [imported.value].flat().map((r) => r.item)
+        if (items.length === 0) return
+        const pictures = pictureMarkdown(projectId, items)
+        setDescription((text) => text.slice(0, start) + pictures + text.slice(end))
+      })
+  }
 }
 
 /**

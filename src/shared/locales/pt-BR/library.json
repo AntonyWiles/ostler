@@ -412,7 +412,8 @@
   },
   "whiteboard": {
     "tools": "Ferramentas",
-    "viewBar": "Desfazer e zoom",
+    "viewBar": "Zoom",
+    "historyBar": "Desfazer e refazer",
     "board": "Quadro branco: {{title}}",
     "boardHelp": "Pressione Tab para passar de um objeto a outro, as setas para mover a seleção, Alt e as setas para redimensioná-la e Delete para excluí-la.",
     "boardHelpReadOnly": "Pressione Tab para passar de um objeto a outro.",

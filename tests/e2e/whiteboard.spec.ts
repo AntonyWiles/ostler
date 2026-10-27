@@ -409,7 +409,7 @@ test('copies between boards, pastes lines as notes, and keeps the board after a 
   await expect(board(page).locator('[data-object-id]')).toHaveCount(5)
 
   // Saved, closed and started again: every object is where it was.
-  await expect(page.locator('.plan-board__save')).toHaveText('Saved')
+  await expect(page.locator('.statusbar-save')).toHaveText('Saved')
   const before = await storedObjects(page, projectId, secondId)
   expect(before).toHaveLength(5)
   const dataDir = target!.dataDir

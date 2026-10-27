@@ -6,6 +6,7 @@ import { StatusBarTimer } from '../time/StatusBarTimer'
 import { StatusBarFocus } from '../time/StatusBarFocus'
 import { NotificationCenter } from './NotificationCenter'
 import { StatusBarSharing } from './StatusBarSharing'
+import { StatusBarSave } from './StatusBarSave'
 import './StatusBar.css'
 import { t } from '@shared/i18n'
 
@@ -81,6 +82,7 @@ export function StatusBar({ leading = null }: { leading?: ReactNode } = {}) {
         <StatusBarFocus />
         <StatusBarTimer />
         <span className="statusbar-activity" role="status" aria-live="polite">
+          <StatusBarSave />
           <StatusBarSharing />
           {features.agents && activity.running > 0 && (
             <span className="statusbar-item">
