@@ -185,6 +185,11 @@
   opacity: 0.5;
 }
 
+/* A sub-project (MOP-32) sits indented under its parent; not while collapsed. */
+.ostler-sidebar:not(.collapsed) .projects-list li.is-nested {
+  padding-inline-start: var(--space-400);
+}
+
 /* Areas (N5.1): headings that fold, each over its own list. */
 .ostler-sidebar-projects-actions {
   display: flex;

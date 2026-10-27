@@ -181,6 +181,8 @@ export { Calendar, Flame, Lock, PenTool, Phone, Shield, Terminal, TestTube } fro
 export { Maximize2, Minimize2 } from 'lucide-react'
 // Paste picture on a task, and Import from clipboard in the Library.
 export { ClipboardPaste } from 'lucide-react'
+// Nested projects (MOP-32): Move into a project, Move out of it.
+export { FolderInput } from 'lucide-react'
 // A whiteboard picture whose Library image is missing.
 export { ImageOff } from 'lucide-react'
 // The whiteboard editor's Hand tool, zoom and fit.

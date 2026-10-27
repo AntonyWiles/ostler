@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { OstlerAPI, PlanningWorkItem, RendererProject } from '@shared/ostler-api'
@@ -107,9 +107,32 @@ describe('task IDs in the drawer', () => {
     const actions = await screen.findByRole('button', { name: 'Task actions' })
     expect(document.querySelector('header')?.textContent).not.toContain('SHOP-12')
     fireEvent.click(actions)
-    expect(screen.getByText('SHOP-12').closest('[role="menu"]')).not.toBeNull()
+    const menu = screen.getByRole('menu')
+    expect(within(menu).getByText('SHOP-12')).toBeTruthy()
     fireEvent.click(screen.getByRole('menuitem', { name: /Copy branch name/ }))
     await waitFor(() => expect(copyText).toHaveBeenCalledWith('shop-12-fix-the-login'))
+  })
+
+  it('shows the ID on its bottom line, with a button that copies it', async () => {
+    const { api, copyText } = projectApi()
+    const base = await renderPlanningWorkspace({ api })
+    const task = item()
+    const ws = withWorkspace(base, {
+      selectedWorkItem: task,
+      selectedWorkItemId: task.id,
+      workItems: [task],
+      workItemsById: new Map([[task.id, task]]),
+      editTitle: task.title,
+      editStatus: task.status,
+      editDependencyIds: []
+    })
+    render(shell(<WorkItemDrawer ws={ws} />))
+    const footer = (await screen.findByRole('button', { name: 'Copy ID' })).closest(
+      '.task-drawer__footer'
+    ) as HTMLElement
+    expect(footer.textContent).toContain('SHOP-12')
+    fireEvent.click(within(footer).getByRole('button', { name: 'Copy ID' }))
+    await waitFor(() => expect(copyText).toHaveBeenCalledWith('SHOP-12'))
   })
 })
 

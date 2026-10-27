@@ -20,6 +20,19 @@ export function taskAccessibleName(title: string, id: string | null): string {
   return id ? t('tasks:taskId.nameWithId', { title, id }) : title
 }
 
+/** Copies a task's ID or branch name to the clipboard and says so in a toast. */
+export function useCopyTaskText(): (text: string) => Promise<void> {
+  const { toast } = useToast()
+  return async (text: string) => {
+    const copied = await window.ostlerAPI.copyText(text)
+    toast(
+      copied.ok
+        ? { title: t('tasks:taskId.copied', { text }) }
+        : { title: t('tasks:taskId.copyFailed'), body: copied.error, tone: 'danger' }
+    )
+  }
+}
+
 /**
  * Copy ID and Copy branch name (N9.8a), for the card's and the drawer's
  * menus: one list, so both offer the same. None for a task with no ID.
@@ -28,18 +41,10 @@ export function useTaskIdMenuItems(
   item: Pick<PlanningWorkItem, 'projectId' | 'number' | 'title'>
 ): () => MenuItem[] {
   const prefix = useProjectTaskPrefix(item.projectId)
-  const { toast } = useToast()
+  const copy = useCopyTaskText()
   return () => {
     const id = taskKey(prefix, item.number)
     if (!id || !prefix || typeof item.number !== 'number') return []
-    const copy = async (text: string) => {
-      const copied = await window.ostlerAPI.copyText(text)
-      toast(
-        copied.ok
-          ? { title: t('tasks:taskId.copied', { text }) }
-          : { title: t('tasks:taskId.copyFailed'), body: copied.error, tone: 'danger' }
-      )
-    }
     const branch = taskBranchName(prefix, item.number, item.title)
     return [
       {

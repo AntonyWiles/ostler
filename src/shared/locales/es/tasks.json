@@ -158,6 +158,8 @@
     "deselectAll": "Anular la selección de todas en {{column}}",
     "selectAll": "Seleccionar todas en {{column}}",
     "newTask": "Nueva tarea en {{column}}",
+    "columnActions": "Acciones de {{column}}",
+    "hideColumn": "Ocultar columna en esta vista",
     "noTasks": "Sin tareas",
     "noTasksYet": "Todavía no hay tareas",
     "tasksStepsProjectEach": "Las tareas son los pasos de tu proyecto. Cada columna es una etapa: arrastra una tarea a la siguiente a medida que avance el trabajo.",

@@ -27,6 +27,7 @@ import {
   type TimelineOverviewRow
 } from '@shared/planning/timeline-overview'
 import { PERF_MARKS } from '@shared/perf-marks'
+import { parentOf } from '@shared/project-nesting'
 import { t } from '@shared/i18n'
 import { useOstler } from '../../context/OstlerContext'
 import { usePeople } from '../../context/PeopleContext'
@@ -445,8 +446,10 @@ export function TimelineOverviewView() {
     if (row.kind === 'project') {
       const entry = row.entry
       const undated = entry !== null && entry.milestones.length === 0 && entry.firstDate === null
+      // A sub-project (MOP-32) sits indented under its parent, as in the sidebar.
+      const nested = parentOf(row.project, projects) !== null
       return (
-        <div className="timeline-overview__project">
+        <div className={`timeline-overview__project${nested ? ' is-nested' : ''}`}>
           <button
             type="button"
             className="timeline-group__toggle"

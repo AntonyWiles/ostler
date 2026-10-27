@@ -140,6 +140,8 @@
     "deselectAll": "取消选择 {{column}} 中的所有项",
     "selectAll": "选择 {{column}} 中的所有项",
     "newTask": "在 {{column}} 中新建任务",
+    "columnActions": "{{column}} 的操作",
+    "hideColumn": "在此视图中隐藏列",
     "noTasks": "没有任务",
     "noTasksYet": "还没有任务",
     "tasksStepsProjectEach": "任务是项目的各个步骤。每一列代表一个阶段：工作推进时，把任务拖到下一列。",

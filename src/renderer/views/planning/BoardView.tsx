@@ -20,15 +20,27 @@ import type { BoardColumn } from '../../hooks/planning/columns'
 import {
   Badge,
   Button,
+  ContextMenu,
   Dialog,
   EmptyState,
   IconButton,
   NumberField,
   StatusBadge,
   useAnnounce,
-  useReorderMotion
+  useReorderMotion,
+  type MenuEntry
 } from '../../ui'
-import { chevronClass, ChevronRight, ListChecks, Plus, SquareKanban } from '../../ui/icons'
+import {
+  chevronClass,
+  ChevronRight,
+  Columns3Cog,
+  EyeOff,
+  ListChecks,
+  Plus,
+  SquareKanban
+} from '../../ui/icons'
+import { useOptionalSearchParams } from '../../hooks/useOptionalSearchParams'
+import { CUSTOMISE_BOARD_PARAM } from '../../navigation/paths'
 import { usePeople } from '../../context/PeopleContext'
 import './BoardView.css'
 import { t } from '@shared/i18n'
@@ -235,6 +247,7 @@ export function BoardView({ ws, toolbarEnd }: { ws: PlanningWorkspace; toolbarEn
   }, [ws.workItems])
 
   const announce = useAnnounce()
+  const [params, setParams] = useOptionalSearchParams()
   const dragged = ws.draggingWorkItemId ? ws.workItemsById.get(ws.draggingWorkItemId) : undefined
   const people = usePeople()
 
@@ -457,100 +470,135 @@ export function BoardView({ ws, toolbarEnd }: { ws: PlanningWorkspace; toolbarEn
       }
     }
     const Heading = lane ? 'h4' : 'h2'
+    const createHere = () =>
+      ws.openWorkItemCreate(
+        status,
+        lane && ws.boardGroupBy === 'milestone' && lane.milestoneId ? lane.milestoneId : '',
+        target.columnId
+      )
+    // Right-click on the column's own space (MOP-36); a card keeps its own menu.
+    const columnMenu = (): MenuEntry[] => [
+      { label: t('tasks:boardView.newTask', { column }), icon: Plus, onSelect: createHere },
+      ...(items.length > 0
+        ? [
+            {
+              label: allSelected
+                ? t('tasks:boardView.deselectAll', { column })
+                : t('tasks:boardView.selectAll', { column }),
+              icon: ListChecks,
+              onSelect: () => toggleColumnSelected(items, !allSelected)
+            }
+          ]
+        : []),
+      { type: 'separator' },
+      {
+        label: t('tasks:boardView.hideColumn'),
+        icon: EyeOff,
+        disabled: ws.shownColumns.length <= 1,
+        onSelect: () => ws.setBoardHiddenColumns([...ws.boardHiddenColumns, key])
+      },
+      {
+        label: t('tasks:boardLayout.openMenu'),
+        icon: Columns3Cog,
+        onSelect: () => {
+          const next = new URLSearchParams(params)
+          next.set(CUSTOMISE_BOARD_PARAM, '1')
+          setParams(next)
+        }
+      }
+    ]
     return (
-      <section
+      <ContextMenu
         key={key}
-        className={`board-column ostler-planning-column ostler-planning-column--${status}${isDropTarget ? ' is-drop-target' : ''}`}
-        aria-label={column}
-        onDragOver={onDragOver}
-        onDragLeave={(event) => {
-          // Leaving for one of the column's own cards is not leaving it.
-          if (event.currentTarget.contains(event.relatedTarget as Node | null)) return
-          if (isDropTarget) {
-            ws.setDragOverStatus(null)
-            ws.setDragOverLaneId(null)
-          }
-        }}
-        onDrop={(event) => {
-          event.preventDefault()
-          const dataId = event.dataTransfer.getData('text/plain')
-          const milestoneId = lane && ws.boardGroupBy === 'milestone' ? lane.milestoneId : undefined
-          // A selected card carries the whole selection with it.
-          const alongside =
-            dataId && selectedSet.has(dataId) ? selectedIds.filter((id) => id !== dataId) : []
-          ws.dropWorkItem(key, milestoneId, dataId || undefined, items)
-          if (alongside.length > 0) moveAlongside(alongside, target, milestoneId)
-        }}
+        label={t('tasks:boardView.columnActions', { column })}
+        items={columnMenu}
       >
-        <header className="board-column__header" title={target.hint}>
-          <Heading className="board-column__title">
-            <StatusBadge status={status} columnId={target.columnId} />
-          </Heading>
-          <ColumnCount
-            status={status}
-            count={items.length}
-            ws={ws}
-            limited={target.columnId === null}
-          />
-          <div className="board-column__actions">
-            {items.length > 0 && (
+        <section
+          className={`board-column ostler-planning-column ostler-planning-column--${status}${isDropTarget ? ' is-drop-target' : ''}`}
+          aria-label={column}
+          onDragOver={onDragOver}
+          onDragLeave={(event) => {
+            // Leaving for one of the column's own cards is not leaving it.
+            if (event.currentTarget.contains(event.relatedTarget as Node | null)) return
+            if (isDropTarget) {
+              ws.setDragOverStatus(null)
+              ws.setDragOverLaneId(null)
+            }
+          }}
+          onDrop={(event) => {
+            event.preventDefault()
+            const dataId = event.dataTransfer.getData('text/plain')
+            const milestoneId =
+              lane && ws.boardGroupBy === 'milestone' ? lane.milestoneId : undefined
+            // A selected card carries the whole selection with it.
+            const alongside =
+              dataId && selectedSet.has(dataId) ? selectedIds.filter((id) => id !== dataId) : []
+            ws.dropWorkItem(key, milestoneId, dataId || undefined, items)
+            if (alongside.length > 0) moveAlongside(alongside, target, milestoneId)
+          }}
+        >
+          <header className="board-column__header" title={target.hint}>
+            <Heading className="board-column__title">
+              <StatusBadge status={status} columnId={target.columnId} />
+            </Heading>
+            <ColumnCount
+              status={status}
+              count={items.length}
+              ws={ws}
+              limited={target.columnId === null}
+            />
+            <div className="board-column__actions">
+              {items.length > 0 && (
+                <IconButton
+                  size="sm"
+                  icon={ListChecks}
+                  className={selecting ? 'is-visible' : undefined}
+                  label={
+                    allSelected
+                      ? t('tasks:boardView.deselectAll', { column })
+                      : t('tasks:boardView.selectAll', { column })
+                  }
+                  pressed={allSelected}
+                  onClick={() => toggleColumnSelected(items, !allSelected)}
+                />
+              )}
               <IconButton
                 size="sm"
-                icon={ListChecks}
-                className={selecting ? 'is-visible' : undefined}
-                label={
-                  allSelected
-                    ? t('tasks:boardView.deselectAll', { column })
-                    : t('tasks:boardView.selectAll', { column })
-                }
-                pressed={allSelected}
-                onClick={() => toggleColumnSelected(items, !allSelected)}
+                icon={Plus}
+                label={t('tasks:boardView.newTask', { column })}
+                onClick={createHere}
               />
-            )}
-            <IconButton
-              size="sm"
-              icon={Plus}
-              label={t('tasks:boardView.newTask', { column })}
-              onClick={() =>
-                ws.openWorkItemCreate(
-                  status,
-                  lane && ws.boardGroupBy === 'milestone' && lane.milestoneId
-                    ? lane.milestoneId
-                    : '',
-                  target.columnId
-                )
-              }
+            </div>
+          </header>
+          <div className="board-column__items">
+            <BoardColumnItems
+              items={items}
+              insertAt={insertAt}
+              draggedId={ws.draggingWorkItemId}
+              focusedId={lane ? null : focusedItemId}
+              renderCard={(item) => (
+                <MemoPlanningCard
+                  key={item.id}
+                  item={item}
+                  ws={ws}
+                  focused={!lane && item.id === focusedItemId}
+                  dragging={item.id === ws.draggingWorkItemId}
+                  selected={selectedSet.has(item.id)}
+                  selecting={selecting}
+                  showBoxes={ws.boardShowBoxes}
+                  subtaskCount={subtaskCounts.get(item.id) ?? 0}
+                  onToggle={(checked) => toggleSelected(item.id, checked)}
+                />
+              )}
             />
-          </div>
-        </header>
-        <div className="board-column__items">
-          <BoardColumnItems
-            items={items}
-            insertAt={insertAt}
-            draggedId={ws.draggingWorkItemId}
-            focusedId={lane ? null : focusedItemId}
-            renderCard={(item) => (
-              <MemoPlanningCard
-                key={item.id}
-                item={item}
-                ws={ws}
-                focused={!lane && item.id === focusedItemId}
-                dragging={item.id === ws.draggingWorkItemId}
-                selected={selectedSet.has(item.id)}
-                selecting={selecting}
-                showBoxes={ws.boardShowBoxes}
-                subtaskCount={subtaskCounts.get(item.id) ?? 0}
-                onToggle={(checked) => toggleSelected(item.id, checked)}
-              />
-            )}
-          />
-          {/* Kept while a card is dragged over: removing the node under the
+            {/* Kept while a card is dragged over: removing the node under the
               pointer mid-drag makes Chromium drop the drop. */}
-          {!ws.loading && items.length === 0 && (
-            <p className="board-column__empty">{t('tasks:boardView.noTasks')}</p>
-          )}
-        </div>
-      </section>
+            {!ws.loading && items.length === 0 && (
+              <p className="board-column__empty">{t('tasks:boardView.noTasks')}</p>
+            )}
+          </div>
+        </section>
+      </ContextMenu>
     )
   }
 

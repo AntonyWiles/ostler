@@ -1259,5 +1259,13 @@
     "removed": "已移除 {{name}}",
     "removedHereTitle": "你已被移出此项目",
     "removedHereBody": "另一位成员移除了这台电脑。这里已有的内容都会保留，但不再发送或接收更改。退出项目即可继续独自处理它。"
+  },
+  "nesting": {
+    "moveInto": "移入项目",
+    "moveOut": "移出 {{projectName}}",
+    "couldntMove": "无法移动项目",
+    "insideProject": "所属项目",
+    "insideProjectHint": "放在另一个项目中的项目会显示在它下方，并归入它的区域。项目只能嵌套一层。",
+    "topLevel": "无（顶层）"
   }
 }

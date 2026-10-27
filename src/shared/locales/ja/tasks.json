@@ -140,6 +140,8 @@
     "deselectAll": "{{column}}のすべての選択を解除",
     "selectAll": "{{column}}のすべてを選択",
     "newTask": "{{column}}に新しいタスク",
+    "columnActions": "{{column}} の操作",
+    "hideColumn": "このビューで列を非表示",
     "noTasks": "タスクなし",
     "noTasksYet": "タスクはまだありません",
     "tasksStepsProjectEach": "タスクはプロジェクトの手順です。各列は段階を表します。作業が進んだら、タスクを次の列にドラッグしてください。",

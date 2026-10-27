@@ -1365,5 +1365,13 @@
     "removed": "{{name}} a été retiré",
     "removedHereTitle": "Vous avez été retiré de ce projet",
     "removedHereBody": "Un autre membre a retiré ce PC. Tout ce qui est déjà ici reste, mais les modifications ne sont plus envoyées ni reçues. Quittez le projet pour continuer à y travailler seul."
+  },
+  "nesting": {
+    "moveInto": "Placer dans un projet",
+    "moveOut": "Sortir de {{projectName}}",
+    "couldntMove": "Impossible de déplacer le projet",
+    "insideProject": "Dans le projet",
+    "insideProjectHint": "Un projet placé dans un autre s’affiche sous celui-ci, dans son domaine. Les projets s’imbriquent sur un seul niveau.",
+    "topLevel": "Aucun (premier niveau)"
   }
 }

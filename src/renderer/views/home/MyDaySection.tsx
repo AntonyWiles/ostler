@@ -1,9 +1,7 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
 import type { MyDayTask } from '@shared/ostler-api'
 import { formatIsoDateShort } from '@shared/dates'
 import { t } from '@shared/i18n'
-import { taskPath } from '../../navigation/paths'
 import { useRepeatNotice } from '../../hooks/planning/useRepeatNotice'
 import { useReorderableList } from '../../hooks/useMyDay'
 import { Checkbox, IconButton, relativeDateText, useToast } from '../../ui'
@@ -19,6 +17,7 @@ import {
 import { FillDayButton, PassedBlocks } from '../../components/time-blocks/BlockMoves'
 import { shiftIsoDate } from '@shared/dates'
 import '../../components/time-blocks/time-blocks.css'
+import { TaskLink } from '../planning/TaskPeek'
 
 /**
  * My day on Home (N1.4): the tasks picked for today, in the person's order.
@@ -125,15 +124,16 @@ export function MyDaySection({
           const state = blockPassedState(block)
           return (
             <li key={block.id}>
-              <Link
+              <TaskLink
                 className={state.passed ? 'time-block-chip is-passed' : 'time-block-chip'}
-                to={taskPath(block.projectId, block.workItemId)}
+                projectId={block.projectId}
+                taskId={block.workItemId}
                 aria-label={`${state.label}, ${lengthText(block.lengthMinutes)}`}
               >
                 <span className="time-block-times">{clockTime(block.startMinute)}</span>
                 <span className="time-block-times">{lengthText(block.lengthMinutes)}</span>
                 <span className="time-block-chip__title">{block.title}</span>
-              </Link>
+              </TaskLink>
             </li>
           )
         })}
@@ -184,16 +184,17 @@ export function MyDaySection({
                 disabled={task.linked}
                 onChange={(event) => void setDone(task, event.target.checked)}
               />
-              <Link
+              <TaskLink
                 className="ostler-home-task__title"
-                to={taskPath(task.projectId, task.id)}
+                projectId={task.projectId}
+                taskId={task.id}
                 data-my-day-id={task.id}
                 aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
                 title={t('views:myDay.move')}
                 onKeyDown={(event) => onKeyDown(event, task)}
               >
                 {task.title}
-              </Link>
+              </TaskLink>
               <span className="ostler-home-task__meta">
                 <span className="ostler-home-task__project">
                   <span

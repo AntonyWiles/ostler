@@ -158,6 +158,8 @@
     "deselectAll": "Deseleziona tutto in {{column}}",
     "selectAll": "Seleziona tutto in {{column}}",
     "newTask": "Nuova attività in {{column}}",
+    "columnActions": "Azioni per {{column}}",
+    "hideColumn": "Nascondi colonna in questa vista",
     "noTasks": "Nessuna attività",
     "noTasksYet": "Ancora nessuna attività",
     "tasksStepsProjectEach": "Le attività sono i passi del progetto. Ogni colonna è una fase: trascina un’attività nella successiva man mano che il lavoro avanza.",

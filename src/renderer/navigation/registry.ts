@@ -317,16 +317,16 @@ export const GLOBAL_VIEWS = [
     ...lazyView(() => import('../views/undo-history/UndoHistoryView'), 'UndoHistoryView')
   },
   {
-    // The Timeline across projects (N5.4, N39): no sidebar row. Reached from
-    // the command palette and Home's Projects section (D35).
+    // The Timeline across projects (N5.4, N39): a sidebar row of its own
+    // (MOP-32), as well as the command palette and Home's Projects section.
     id: 'timeline-overview',
     scope: 'global',
     get label() {
       return t('navigation:globalViews.timelineOverview.label')
     },
     icon: ChartGantt,
-    order: 46,
-    placement: 'more',
+    order: 27,
+    placement: 'tab',
     get keywords() {
       return keywordList('navigation:globalViews.timelineOverview.keywords')
     },

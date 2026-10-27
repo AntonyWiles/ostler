@@ -14,6 +14,7 @@ import { Markdown } from '../../ui/Markdown'
 import { useItemLinkPicker } from '../../hooks/useItemLinkPicker'
 import type { PlanningPriority, PlanningWorkItem } from '@shared/ostler-api'
 import { TASK_PRIORITIES, taskPriorityLabel } from '@shared/task-labels'
+import { taskIdLabel } from '@shared/task-key'
 import { type PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
 import type { DrawerField, DrawerFailure } from '../../hooks/planning/drawer-saves'
 import {
@@ -74,7 +75,7 @@ import { DescriptionHistory } from './DescriptionHistory'
 import { TaskLabelsField } from './TaskLabelsField'
 import { frequentLabels } from '@shared/planning/frequent-labels'
 import { AssigneeField } from './AssigneeField'
-import { useTaskIdMenuItems } from './task-id'
+import { useCopyTaskText, useTaskId, useTaskIdMenuItems } from './task-id'
 import { useStickyTaskMenuItems } from '../../shell/sticky-task'
 import { TaskSubtasksSection, phaseLabel, subtaskPhasesOf } from './TaskSubtasksSection'
 import { TaskAgentRunSection } from './TaskAgentRunSection'
@@ -472,10 +473,24 @@ function DrawerParts({ ws, children }: { ws: PlanningWorkspace; children: ReactN
 }
 
 function DrawerFooter({ item }: { item: PlanningWorkItem }) {
+  const id = useTaskId(item)
+  const copy = useCopyTaskText()
   return (
     <div className="task-drawer__footer">
       <div className="task-drawer__stamps">
-        <span>
+        <span className="task-drawer__stamp-line">
+          {id && (
+            <>
+              <span className="tabular-nums">{taskIdLabel(id)}</span>
+              <IconButton
+                icon={Copy}
+                size="sm"
+                label={t('tasks:taskId.copyId')}
+                onClick={() => void copy(id)}
+              />
+              <span aria-hidden="true">·</span>
+            </>
+          )}
           {item.updatedAt && item.updatedAt !== item.createdAt
             ? t('tasks:workItemDrawer.createdUpdated', {
                 created: stampDate(item.createdAt),

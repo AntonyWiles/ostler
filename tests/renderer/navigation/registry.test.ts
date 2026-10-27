@@ -40,42 +40,42 @@ describe('navigation registry', () => {
     [
       { hasFolder: false, agents: false, ai: false },
       everyday,
-      ['home', 'inbox', 'my-work', 'settings']
+      ['home', 'inbox', 'my-work', 'timeline-overview', 'settings']
     ],
     [
       { hasFolder: false, agents: false, ai: true },
       everyday,
-      ['home', 'inbox', 'my-work', 'settings']
+      ['home', 'inbox', 'my-work', 'timeline-overview', 'settings']
     ],
     [
       { hasFolder: false, agents: true, ai: false },
       everyday,
-      ['home', 'inbox', 'my-work', 'agents', 'settings']
+      ['home', 'inbox', 'my-work', 'timeline-overview', 'agents', 'settings']
     ],
     [
       { hasFolder: false, agents: true, ai: true },
       everyday,
-      ['home', 'inbox', 'my-work', 'agents', 'settings']
+      ['home', 'inbox', 'my-work', 'timeline-overview', 'agents', 'settings']
     ],
     [
       { hasFolder: true, agents: false, ai: false },
       [...everyday, 'files', 'history'],
-      ['home', 'inbox', 'my-work', 'settings']
+      ['home', 'inbox', 'my-work', 'timeline-overview', 'settings']
     ],
     [
       { hasFolder: true, agents: false, ai: true },
       [...everyday, 'files', 'history'],
-      ['home', 'inbox', 'my-work', 'settings']
+      ['home', 'inbox', 'my-work', 'timeline-overview', 'settings']
     ],
     [
       { hasFolder: true, agents: true, ai: false },
       [...everyday, 'files', 'history', 'agents'],
-      ['home', 'inbox', 'my-work', 'agents', 'settings']
+      ['home', 'inbox', 'my-work', 'timeline-overview', 'agents', 'settings']
     ],
     [
       { hasFolder: true, agents: true, ai: true },
       [...everyday, 'files', 'history', 'agents'],
-      ['home', 'inbox', 'my-work', 'agents', 'settings']
+      ['home', 'inbox', 'my-work', 'timeline-overview', 'agents', 'settings']
     ]
   ]
 

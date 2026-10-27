@@ -10,12 +10,13 @@ import {
 import { formatDateTime } from '@shared/format'
 import { t } from '@shared/i18n'
 import { useFeatures } from '../../navigation/features'
-import { inboxPath, projectPath, taskPath } from '../../navigation/paths'
+import { inboxPath, projectPath } from '../../navigation/paths'
 import { useSpeech } from '../../hooks/useSpeech'
 import { AiByline } from '../../components/AiByline'
 import { Button, Card, InlineAlert, Skeleton } from '../../ui'
 import { Sparkles, Square, Volume2, X } from '../../ui/icons'
 import './BriefingCard.css'
+import { TaskLink } from '../planning/TaskPeek'
 
 /**
  * Since you were last here (N1.6, decision N14): what happened in every
@@ -185,9 +186,9 @@ function BriefingLineItem({ projectId, line }: { projectId: string; line: Briefi
         <span className="ostler-briefing__tasks">
           {line.tasks.map((task, index) =>
             line.link === 'task' && task.id ? (
-              <Link key={`${task.id}-${index}`} to={taskPath(projectId, task.id)}>
+              <TaskLink key={`${task.id}-${index}`} projectId={projectId} taskId={task.id}>
                 {task.title}
-              </Link>
+              </TaskLink>
             ) : (
               <span key={`${task.id ?? 'run'}-${index}`}>{task.title}</span>
             )

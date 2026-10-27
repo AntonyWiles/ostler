@@ -158,6 +158,8 @@
     "deselectAll": "Désélectionner tout dans {{column}}",
     "selectAll": "Tout sélectionner dans {{column}}",
     "newTask": "Nouvelle tâche dans {{column}}",
+    "columnActions": "Actions pour {{column}}",
+    "hideColumn": "Masquer la colonne dans cette vue",
     "noTasks": "Aucune tâche",
     "noTasksYet": "Aucune tâche pour le moment",
     "tasksStepsProjectEach": "Les tâches sont les étapes de votre projet. Chaque colonne est une étape : faites glisser une tâche vers la suivante à mesure que le travail avance.",

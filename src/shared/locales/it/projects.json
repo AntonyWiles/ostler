@@ -1365,5 +1365,13 @@
     "removed": "{{name}} è stato rimosso",
     "removedHereTitle": "Sei stato rimosso da questo progetto",
     "removedHereBody": "Un altro membro ha rimosso questo PC. Tutto ciò che è già qui resta, ma le modifiche non vengono più inviate né ricevute. Lascia il progetto per continuare a lavorarci da solo."
+  },
+  "nesting": {
+    "moveInto": "Sposta in un progetto",
+    "moveOut": "Togli da {{projectName}}",
+    "couldntMove": "Impossibile spostare il progetto",
+    "insideProject": "Dentro il progetto",
+    "insideProjectHint": "Un progetto dentro un altro compare sotto di esso, nella sua area. I progetti si annidano di un solo livello.",
+    "topLevel": "Nessuno (primo livello)"
   }
 }

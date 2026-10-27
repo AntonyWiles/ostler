@@ -1,11 +1,10 @@
-import { Link } from 'react-router-dom'
 import type { HomeChecklistItem } from '@shared/ostler-api'
 import { formatIsoDateShort, relativeDateText } from '@shared/dates'
 import { usePeople } from '../../context/PeopleContext'
-import { taskPath } from '../../navigation/paths'
 import { Avatar, Checkbox, useToast } from '../../ui'
 import { t } from '@shared/i18n'
 import './HomeView.css'
+import { TaskLink } from '../planning/TaskPeek'
 
 /**
  * Dated checklist items (N2.2) as Home and My work list them: "item, in
@@ -63,15 +62,16 @@ export function ChecklistItemRows({
               checked={false}
               onChange={() => void tick(item)}
             />
-            <Link
+            <TaskLink
               className="ostler-home-task__title"
-              to={taskPath(item.projectId, item.workItemId)}
+              projectId={item.projectId}
+              taskId={item.workItemId}
             >
               {t('views:checklistItemRows.itemInTask', {
                 text: item.text,
                 taskTitle: item.taskTitle
               })}
-            </Link>
+            </TaskLink>
             <span className="ostler-home-task__meta">
               <span className="ostler-home-task__project">
                 <span

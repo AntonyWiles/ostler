@@ -1312,5 +1312,13 @@
     "removed_other": "Removed the demo projects",
     "bringBack": "Bring them back any time from Ctrl+K: Open the sample project.",
     "couldntRemove": "Couldn't remove the demo projects"
+  },
+  "nesting": {
+    "moveInto": "Move into project",
+    "moveOut": "Move out of {{projectName}}",
+    "couldntMove": "Couldn't move the project",
+    "insideProject": "Inside project",
+    "insideProjectHint": "A project inside another shows under it, in its area. Projects nest one level deep.",
+    "topLevel": "None (top level)"
   }
 }

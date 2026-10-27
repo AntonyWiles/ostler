@@ -149,6 +149,8 @@
     "deselectAll": "Alle in {{column}} abwählen",
     "selectAll": "Alle in {{column}} auswählen",
     "newTask": "Neue Aufgabe in {{column}}",
+    "columnActions": "Aktionen für {{column}}",
+    "hideColumn": "Spalte in dieser Ansicht ausblenden",
     "noTasks": "Keine Aufgaben",
     "noTasksYet": "Noch keine Aufgaben",
     "tasksStepsProjectEach": "Aufgaben sind die Schritte Ihres Projekts. Jede Spalte ist eine Phase: Ziehen Sie eine Aufgabe in die nächste, sobald die Arbeit voranschreitet.",

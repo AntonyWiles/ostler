@@ -149,6 +149,8 @@
     "deselectAll": "Deselect all in {{column}}",
     "selectAll": "Select all in {{column}}",
     "newTask": "New task in {{column}}",
+    "columnActions": "Actions for {{column}}",
+    "hideColumn": "Hide column in this view",
     "noTasks": "No tasks",
     "noTasksYet": "No tasks yet",
     "tasksStepsProjectEach": "Tasks are the steps of your project. Each column is a stage: drag a task to the next one as work moves on.",

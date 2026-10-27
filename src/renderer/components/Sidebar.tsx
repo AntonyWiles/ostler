@@ -35,6 +35,7 @@ import { useProjectStageNames } from '../hooks/useProjectStageNames'
 import { PinnedSection } from '../pins/PinnedSection'
 import { useAreaActions } from './areas/useAreaActions'
 import { groupProjectsByArea, type ProjectArea, type ProjectAreaGroup } from '@shared/project-areas'
+import { parentOf, possibleParents } from '@shared/project-nesting'
 import {
   Collapse,
   useReorderMotion,
@@ -52,6 +53,8 @@ import {
   ArrowUp,
   chevronClass,
   ChevronRight,
+  FolderInput,
+  FolderOutput,
   Hexagon,
   Icon,
   Layers,
@@ -117,6 +120,7 @@ export function Sidebar({
     (id === 'home' && here?.kind === 'home') ||
     (id === 'inbox' && here?.kind === 'inbox') ||
     (id === 'my-work' && here?.kind === 'my-work') ||
+    (id === 'timeline-overview' && here?.kind === 'timeline-overview') ||
     (id === 'settings' && here?.kind === 'settings') ||
     (id === 'agents' && here?.kind === 'project' && here.view === 'agents')
 
@@ -336,7 +340,13 @@ function ProjectList({
     (group) => group.area !== null || group.projects.length > 0 || dragging !== null
   )
   const ids = groups.flatMap((group) => group.projects.map((project) => project.id))
-  const areaOf = new Map(shown.map((project) => [project.id, project.areaId ?? null]))
+  // The area each project shows in: a sub-project's is its parent's (MOP-32).
+  const areaOf = new Map(
+    groups.flatMap((group) =>
+      group.projects.map((project) => [project.id, group.area?.id ?? null] as const)
+    )
+  )
+  const parentOfId = new Map(shown.map((project) => [project.id, parentOf(project, shown)]))
   const groupOf = (id: string) =>
     groups.find((group) => group.projects.some((project) => project.id === id))!
 
@@ -396,6 +406,17 @@ function ProjectList({
   const toArea = (id: string, areaId: string | null) =>
     void save(movedToArea(id, areaId), id, { [id]: areaId })
 
+  /** Puts a project inside another, or (null) back at the top level (MOP-32). */
+  const setParent = async (id: string, parentProjectId: string | null) => {
+    const result = await window.ostlerAPI.updateProject(id, { parentProjectId })
+    if (!result.ok) {
+      toast({ title: t('projects:nesting.couldntMove'), body: result.error, tone: 'danger' })
+      return
+    }
+    setFocusId(id)
+    onReordered()
+  }
+
   const onKeyDown = (event: KeyboardEvent<HTMLAnchorElement>, id: string) => {
     if (!event.altKey || (event.key !== 'ArrowUp' && event.key !== 'ArrowDown')) return
     event.preventDefault()
@@ -408,6 +429,30 @@ function ProjectList({
     const groupIds = groupOf(id).projects.map((project) => project.id)
     const index = groupIds.indexOf(id)
     const current = areaOf.get(id) ?? null
+    const parent = parentOfId.get(id) ?? null
+    const parents = possibleParents(shown, id)
+    const nest = (parentProjectId: string | null) => void setParent(id, parentProjectId)
+    const nesting: MenuEntry[] = parent
+      ? [
+          {
+            label: t('projects:nesting.moveOut', { projectName: parent.name }),
+            icon: FolderOutput,
+            onSelect: () => nest(null)
+          }
+        ]
+      : parents.length > 0
+        ? [
+            {
+              type: 'group',
+              label: t('projects:nesting.moveInto'),
+              items: parents.map((candidate) => ({
+                label: candidate.name,
+                icon: FolderInput,
+                onSelect: () => nest(candidate.id)
+              }))
+            }
+          ]
+        : []
     return [
       { type: 'separator' },
       {
@@ -422,7 +467,8 @@ function ProjectList({
         disabled: index === -1 || index >= groupIds.length - 1,
         onSelect: () => void save(movedWithinArea(id, 1), id)
       },
-      ...(areas.length > 0
+      // A sub-project is in its parent's area; it moves with its parent.
+      ...(areas.length > 0 && !parent
         ? ([
             {
               type: 'group',
@@ -443,6 +489,7 @@ function ProjectList({
             }
           ] satisfies MenuEntry[])
         : []),
+      ...nesting,
       { type: 'separator' },
       {
         label: t('projects:areas.newArea'),
@@ -542,7 +589,11 @@ function ProjectList({
       <li
         key={project.id}
         data-motion-key={`project:${project.id}`}
-        className={dragging === project.id ? 'is-dragging' : undefined}
+        className={
+          [dragging === project.id && 'is-dragging', parentOfId.get(project.id) && 'is-nested']
+            .filter(Boolean)
+            .join(' ') || undefined
+        }
         onDragOver={(event) => {
           if (dragging) event.preventDefault()
         }}

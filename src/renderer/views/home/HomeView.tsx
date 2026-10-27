@@ -34,6 +34,7 @@ import {
 } from '../../navigation/paths'
 import { relativeTimeText } from '../../ui/date-text'
 import { HomeProjects, ProjectsLayoutSwitch, useProjectsLayout } from './HomeProjects'
+import { TaskLink, TaskPeekProvider } from '../planning/TaskPeek'
 import {
   Avatar,
   Badge,
@@ -150,220 +151,222 @@ export function HomeView() {
   )
 
   return (
-    <div className="ostler-home">
-      <header className="ostler-home-header">
-        <div>
-          <h1>{name ? `${greeting(new Date())}, ${name}` : greeting(new Date())}</h1>
-          <p>
-            {formatDate(new Date(), {
-              weekday: 'long',
-              day: 'numeric',
-              month: 'long'
-            })}
-          </p>
-        </div>
-        {!empty && (
-          <div className="ostler-home-header-actions">
-            <span className="ostler-home-last-review">
-              {lastReview.value === null
-                ? ''
-                : lastReview.value.record
-                  ? t('views:weeklyReview.lastReview', {
-                      when: relativeTimeText(lastReview.value.record.finishedAt)
-                    })
-                  : t('views:weeklyReview.noReviewYet')}
-            </span>
-            <Button size="sm" icon={ClipboardCheck} onClick={() => navigate(weeklyReviewPath())}>
-              {t('views:weeklyReview.start')}
-            </Button>
-            <Menu
-              label={t('views:briefing.menu')}
-              renderTrigger={(trigger) => (
-                <IconButton {...trigger} icon={Ellipsis} label={t('views:briefing.menu')} />
-              )}
-              items={[
-                ...BRIEFING_SPANS.map((hours) => ({
-                  label: SPAN_LABELS[hours](),
-                  icon: History,
-                  onSelect: () => showWhatChanged(hours)
-                })),
-                { type: 'separator' as const },
-                {
-                  label: t('views:myWeek.print'),
-                  icon: Printer,
-                  onSelect: () => void printMyWeek('printer')
-                },
-                {
-                  label: t('views:myWeek.savePdf'),
-                  icon: FileDown,
-                  onSelect: () => void printMyWeek('pdf')
-                },
-                // Open in new window (N5.8a), except in Home's own pop-out.
-                ...(popOut
-                  ? []
-                  : [
-                      { type: 'separator' as const },
-                      {
-                        label: t('navigation:popOut.openInNewWindow'),
-                        icon: AppWindow,
-                        onSelect: () => void openInNewWindow(homePath())
-                      }
-                    ])
-              ]}
-            />
+    <TaskPeekProvider>
+      <div className="ostler-home">
+        <header className="ostler-home-header">
+          <div>
+            <h1>{name ? `${greeting(new Date())}, ${name}` : greeting(new Date())}</h1>
+            <p>
+              {formatDate(new Date(), {
+                weekday: 'long',
+                day: 'numeric',
+                month: 'long'
+              })}
+            </p>
           </div>
+          {!empty && (
+            <div className="ostler-home-header-actions">
+              <span className="ostler-home-last-review">
+                {lastReview.value === null
+                  ? ''
+                  : lastReview.value.record
+                    ? t('views:weeklyReview.lastReview', {
+                        when: relativeTimeText(lastReview.value.record.finishedAt)
+                      })
+                    : t('views:weeklyReview.noReviewYet')}
+              </span>
+              <Button size="sm" icon={ClipboardCheck} onClick={() => navigate(weeklyReviewPath())}>
+                {t('views:weeklyReview.start')}
+              </Button>
+              <Menu
+                label={t('views:briefing.menu')}
+                renderTrigger={(trigger) => (
+                  <IconButton {...trigger} icon={Ellipsis} label={t('views:briefing.menu')} />
+                )}
+                items={[
+                  ...BRIEFING_SPANS.map((hours) => ({
+                    label: SPAN_LABELS[hours](),
+                    icon: History,
+                    onSelect: () => showWhatChanged(hours)
+                  })),
+                  { type: 'separator' as const },
+                  {
+                    label: t('views:myWeek.print'),
+                    icon: Printer,
+                    onSelect: () => void printMyWeek('printer')
+                  },
+                  {
+                    label: t('views:myWeek.savePdf'),
+                    icon: FileDown,
+                    onSelect: () => void printMyWeek('pdf')
+                  },
+                  // Open in new window (N5.8a), except in Home's own pop-out.
+                  ...(popOut
+                    ? []
+                    : [
+                        { type: 'separator' as const },
+                        {
+                          label: t('navigation:popOut.openInNewWindow'),
+                          icon: AppWindow,
+                          onSelect: () => void openInNewWindow(homePath())
+                        }
+                      ])
+                ]}
+              />
+            </div>
+          )}
+        </header>
+
+        {!empty && briefing && (
+          <BriefingCard since={briefing.since} away={briefing.away} onDismiss={dismissBriefing} />
         )}
-      </header>
 
-      {!empty && briefing && (
-        <BriefingCard since={briefing.since} away={briefing.away} onDismiss={dismissBriefing} />
-      )}
+        {empty ? (
+          <EmptyState
+            icon={FolderKanban}
+            title={t('views:homeView.addProjectBegin')}
+            description={t('views:homeView.projectHoldsTasksMilestones')}
+            action={
+              <Button variant="primary" icon={Plus} onClick={() => setCreatingProject(true)}>
+                {t('views:homeView.newProject')}
+              </Button>
+            }
+            secondaryAction={
+              <Button onClick={() => void openDemoProject()}>
+                {t('views:homeView.openSampleProject')}
+              </Button>
+            }
+          />
+        ) : (
+          <>
+            <GettingStartedCard />
+            <DemoProjectsOffer />
+            <HomeCountdowns today={today} />
+            <QuickAddForm />
 
-      {empty ? (
-        <EmptyState
-          icon={FolderKanban}
-          title={t('views:homeView.addProjectBegin')}
-          description={t('views:homeView.projectHoldsTasksMilestones')}
-          action={
-            <Button variant="primary" icon={Plus} onClick={() => setCreatingProject(true)}>
-              {t('views:homeView.newProject')}
-            </Button>
-          }
-          secondaryAction={
-            <Button onClick={() => void openDemoProject()}>
-              {t('views:homeView.openSampleProject')}
-            </Button>
-          }
-        />
-      ) : (
-        <>
-          <GettingStartedCard />
-          <DemoProjectsOffer />
-          <HomeCountdowns today={today} />
-          <QuickAddForm />
+            {work.value?.leftOver && (
+              <LeftOverNotice
+                leftOver={work.value.leftOver}
+                today={today}
+                onChanged={() => void work.reload()}
+              />
+            )}
 
-          {work.value?.leftOver && (
-            <LeftOverNotice
-              leftOver={work.value.leftOver}
-              today={today}
-              onChanged={() => void work.reload()}
-            />
-          )}
+            {myDay.length > 0 && (
+              <Section
+                title={t('views:myDay.title')}
+                description={t('views:myDay.description')}
+                actions={planButton}
+              >
+                <MyDaySection tasks={myDay} today={today} onChanged={() => void work.reload()} />
+              </Section>
+            )}
 
-          {myDay.length > 0 && (
-            <Section
-              title={t('views:myDay.title')}
-              description={t('views:myDay.description')}
-              actions={planButton}
-            >
-              <MyDaySection tasks={myDay} today={today} onChanged={() => void work.reload()} />
+            <div className="ostler-home-columns">
+              <Section
+                title={t('views:homeView.today')}
+                actions={
+                  <>
+                    {myDay.length === 0 && planButton}
+                    {hasOverdueTask && (
+                      <Button size="sm" icon={CalendarClock} onClick={() => setRescheduling(true)}>
+                        {t('views:reschedule.open')}
+                      </Button>
+                    )}
+                    <Link to={myWorkPath()}>{t('views:homeView.seeAllMyWork')}</Link>
+                  </>
+                }
+              >
+                <TodayEvents today={today} />
+                {work.value === null ? (
+                  <Skeleton lines={3} />
+                ) : work.value.today.length === 0 && todayItems.length === 0 ? (
+                  <p className="ostler-home-quiet">{t('views:homeView.nothingDueTodayTasks')}</p>
+                ) : (
+                  <TodayRows
+                    tasks={withoutMyDay(work.value.today, myDay)}
+                    items={todayItems}
+                    myDayIds={myDayIds}
+                    onChanged={() => void work.reload()}
+                  />
+                )}
+              </Section>
+
+              <Section
+                title={t('views:homeView.upcoming')}
+                description={t('views:homeView.dueNext7Days')}
+              >
+                {work.value === null ? (
+                  <Skeleton lines={3} />
+                ) : work.value.upcoming.length === 0 ? (
+                  <p className="ostler-home-quiet">{t('views:homeView.nothingDueNext7')}</p>
+                ) : (
+                  <UpcomingDays
+                    days={work.value.upcoming}
+                    myDayIds={myDayIds}
+                    onChanged={() => void work.reload()}
+                  />
+                )}
+              </Section>
+            </div>
+
+            {showProgress && <ProgressCard today={today} />}
+
+            <Section title={t('views:homeView.needs')}>
+              {needs.value === null ? (
+                <Skeleton lines={3} />
+              ) : needs.value.length === 0 ? (
+                <p className="ostler-home-quiet">{t('views:homeView.nothingWaiting')}</p>
+              ) : (
+                <NeedsYouRows entries={needs.value} projects={projects} onOpenPlan={setOpenPlan} />
+              )}
             </Section>
-          )}
 
-          <div className="ostler-home-columns">
             <Section
-              title={t('views:homeView.today')}
+              title={t('views:homeView.projects')}
               actions={
                 <>
-                  {myDay.length === 0 && planButton}
-                  {hasOverdueTask && (
-                    <Button size="sm" icon={CalendarClock} onClick={() => setRescheduling(true)}>
-                      {t('views:reschedule.open')}
-                    </Button>
-                  )}
-                  <Link to={myWorkPath()}>{t('views:homeView.seeAllMyWork')}</Link>
+                  <ProjectsLayoutSwitch value={projectsLayout} onChange={setProjectsLayout} />
+                  <Link to={timelineOverviewPath()}>{t('views:timelineOverview.open')}</Link>
+                  <Link to={goalsPath()}>{t('views:goals.open')}</Link>
                 </>
               }
             >
-              <TodayEvents today={today} />
-              {work.value === null ? (
-                <Skeleton lines={3} />
-              ) : work.value.today.length === 0 && todayItems.length === 0 ? (
-                <p className="ostler-home-quiet">{t('views:homeView.nothingDueTodayTasks')}</p>
-              ) : (
-                <TodayRows
-                  tasks={withoutMyDay(work.value.today, myDay)}
-                  items={todayItems}
-                  myDayIds={myDayIds}
-                  onChanged={() => void work.reload()}
-                />
-              )}
+              <HomeProjects projects={projects} areas={areas} layout={projectsLayout} />
             </Section>
-
-            <Section
-              title={t('views:homeView.upcoming')}
-              description={t('views:homeView.dueNext7Days')}
-            >
-              {work.value === null ? (
-                <Skeleton lines={3} />
-              ) : work.value.upcoming.length === 0 ? (
-                <p className="ostler-home-quiet">{t('views:homeView.nothingDueNext7')}</p>
-              ) : (
-                <UpcomingDays
-                  days={work.value.upcoming}
-                  myDayIds={myDayIds}
-                  onChanged={() => void work.reload()}
-                />
-              )}
-            </Section>
-          </div>
-
-          {showProgress && <ProgressCard today={today} />}
-
-          <Section title={t('views:homeView.needs')}>
-            {needs.value === null ? (
-              <Skeleton lines={3} />
-            ) : needs.value.length === 0 ? (
-              <p className="ostler-home-quiet">{t('views:homeView.nothingWaiting')}</p>
-            ) : (
-              <NeedsYouRows entries={needs.value} projects={projects} onOpenPlan={setOpenPlan} />
-            )}
-          </Section>
-
-          <Section
-            title={t('views:homeView.projects')}
-            actions={
-              <>
-                <ProjectsLayoutSwitch value={projectsLayout} onChange={setProjectsLayout} />
-                <Link to={timelineOverviewPath()}>{t('views:timelineOverview.open')}</Link>
-                <Link to={goalsPath()}>{t('views:goals.open')}</Link>
-              </>
-            }
-          >
-            <HomeProjects projects={projects} areas={areas} layout={projectsLayout} />
-          </Section>
-        </>
-      )}
-      <PlanMyDayDialog
-        open={planning}
-        onClose={() => setPlanning(false)}
-        today={today}
-        onChanged={() => void work.reload()}
-      />
-      <RescheduleDialog
-        open={rescheduling}
-        onClose={() => setRescheduling(false)}
-        onChanged={() => void work.reload()}
-      />
-      {openPlan && (
-        <PlanDialog
-          projectId={openPlan.projectId}
-          sessionId={openPlan.sessionId}
-          onClose={() => setOpenPlan(null)}
-          onDecided={() => void needs.reload()}
+          </>
+        )}
+        <PlanMyDayDialog
+          open={planning}
+          onClose={() => setPlanning(false)}
+          today={today}
+          onChanged={() => void work.reload()}
         />
-      )}
-      {creatingProject && (
-        <NewProjectWizard
-          onClose={() => setCreatingProject(false)}
-          onCreated={() => void refreshProjects()}
-          onOpen={(project) => {
-            setCreatingProject(false)
-            navigate(projectOpenPath(project.id, project.stage))
-          }}
+        <RescheduleDialog
+          open={rescheduling}
+          onClose={() => setRescheduling(false)}
+          onChanged={() => void work.reload()}
         />
-      )}
-    </div>
+        {openPlan && (
+          <PlanDialog
+            projectId={openPlan.projectId}
+            sessionId={openPlan.sessionId}
+            onClose={() => setOpenPlan(null)}
+            onDecided={() => void needs.reload()}
+          />
+        )}
+        {creatingProject && (
+          <NewProjectWizard
+            onClose={() => setCreatingProject(false)}
+            onCreated={() => void refreshProjects()}
+            onOpen={(project) => {
+              setCreatingProject(false)
+              navigate(projectOpenPath(project.id, project.stage))
+            }}
+          />
+        )}
+      </div>
+    </TaskPeekProvider>
   )
 }
 
@@ -611,9 +614,13 @@ function TaskRows({
                 onSelect: () => void setStatus(task, status)
               }))}
             />
-            <Link className="ostler-home-task__title" to={taskPath(task.projectId, task.id)}>
+            <TaskLink
+              className="ostler-home-task__title"
+              projectId={task.projectId}
+              taskId={task.id}
+            >
               {task.title}
-            </Link>
+            </TaskLink>
             <span className="ostler-home-task__meta">
               <span className="ostler-home-task__project">
                 <span
