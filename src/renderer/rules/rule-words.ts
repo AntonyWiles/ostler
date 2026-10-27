@@ -8,7 +8,7 @@ import type {
   PlanningRuleEffect,
   PlanningRuleTrigger
 } from '@shared/ostler-api'
-import { taskPriorityLabel, taskStatusLabel } from '@shared/task-labels'
+import { taskColumnLabel, taskPriorityLabel, taskStatusLabel } from '@shared/task-labels'
 import { currentLanguage, t } from '@shared/i18n'
 
 /** The names a rule's ids are read with, and the choices its editor offers. */
@@ -44,7 +44,7 @@ export function listWords(items: string[]): string {
 /** "When a task moves from In review to Done". */
 export function triggerWords(trigger: PlanningRuleTrigger, names: RuleNames): string {
   if (trigger.kind !== 'statusChanged') return t(`projects:rules.when.${trigger.kind}`)
-  const to = taskStatusLabel(trigger.to, names.columns)
+  const to = taskColumnLabel({ status: trigger.to, columnId: trigger.toColumnId }, names.columns)
   return trigger.from
     ? t('projects:rules.when.statusChangedFrom', {
         from: taskStatusLabel(trigger.from, names.columns),
@@ -76,7 +76,7 @@ export function conditionWords(condition: PlanningRuleCondition, names: RuleName
       })
     case 'status':
       return t(`projects:rules.if.status.${op}`, {
-        status: taskStatusLabel(condition.status, names.columns)
+        status: taskColumnLabel(condition, names.columns)
       })
     case 'assignee':
       return condition.personId === null
@@ -105,7 +105,7 @@ export function actionWords(action: PlanningRuleAction, names: RuleNames): strin
   switch (action.kind) {
     case 'setStatus':
       return t('projects:rules.then.setStatus', {
-        status: taskStatusLabel(action.status, names.columns)
+        status: taskColumnLabel(action, names.columns)
       })
     case 'setPriority':
       return t('projects:rules.then.setPriority', { priority: taskPriorityLabel(action.priority) })

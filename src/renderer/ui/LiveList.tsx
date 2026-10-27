@@ -123,7 +123,7 @@ export function LiveList({ body, projectId, result }: LiveListProps) {
                   words={task.title}
                 />
               </span>
-              <StatusBadge status={task.status} projectId={projectId} />
+              <StatusBadge status={task.status} columnId={task.columnId} projectId={projectId} />
               <span className="ui-live-list__meta">
                 {task.assigneeName ?? t('library:liveList.nobody')}
               </span>

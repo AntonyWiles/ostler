@@ -171,6 +171,7 @@ export function useWorkItemActions(
           title: createForm.itemTitle,
           description: createForm.itemDescription,
           status: createForm.itemStatus,
+          columnId: createForm.itemColumnId,
           milestoneId: createForm.itemMilestoneId || null,
           iterationId: createForm.itemIterationId || null,
           typeId: createForm.itemTypeId || null,
@@ -220,13 +221,14 @@ export function useWorkItemActions(
    */
   const moveLinkedWorkItem = async (
     item: PlanningWorkItem,
-    status: PlanningWorkItemStatus
+    status: PlanningWorkItemStatus,
+    columnId: string | null = null
   ): Promise<boolean> => {
     const task = harnessTaskFor(item)
     if (!item.linkedHarnessTaskId || !projectId) return false
     if (!task) return true
     const current = projectedStatus(item)
-    if (current === status) return true
+    if (current === status && (item.columnId ?? null) === columnId) return true
 
     if (task.status === 'claimed') {
       setError(
@@ -269,7 +271,7 @@ export function useWorkItemActions(
     await runBusy(
       t('tasks:useWorkItemActions.couldntMoveTaskTry'),
       async () => {
-        const result = await window.ostlerAPI.updatePlanningWorkItem(item.id, { status })
+        const result = await window.ostlerAPI.updatePlanningWorkItem(item.id, { status, columnId })
         assertResult(result)
         replaceItem(result.value)
         noticeRepeat(result.value)
@@ -281,23 +283,28 @@ export function useWorkItemActions(
     return true
   }
 
-  const moveWorkItem = async (item: PlanningWorkItem, status: PlanningWorkItemStatus) => {
+  /** To a status's own column, or with `columnId` to a column of the project's own (MOP-26). */
+  const moveWorkItem = async (
+    item: PlanningWorkItem,
+    status: PlanningWorkItemStatus,
+    columnId: string | null = null
+  ) => {
     if (item.linkedHarnessTaskId) {
-      await moveLinkedWorkItem(item, status)
+      await moveLinkedWorkItem(item, status, columnId)
       return
     }
-    if (item.status === status) return
-    const previous = item.status
+    if (item.status === status && (item.columnId ?? null) === columnId) return
+    const previous = { status: item.status, columnId: item.columnId ?? null }
     await runBusy(
       t('tasks:useWorkItemActions.couldntMoveTaskTry'),
       async () => {
-        patchItem(item.id, { status })
-        const result = await window.ostlerAPI.updatePlanningWorkItem(item.id, { status })
+        patchItem(item.id, { status, columnId })
+        const result = await window.ostlerAPI.updatePlanningWorkItem(item.id, { status, columnId })
         assertResult(result)
         replaceItem(result.value)
         noticeRepeat(result.value)
       },
-      { subject: item.id, onFailure: () => patchItem(item.id, { status: previous }) }
+      { subject: item.id, onFailure: () => patchItem(item.id, previous) }
     )
   }
 
@@ -307,11 +314,18 @@ export function useWorkItemActions(
    * at once, rolled back if the main process refuses it.
    */
   const placeWorkItem = async (item: PlanningWorkItem, placement: PlanningWorkItemPlacement) => {
-    const previous = { status: item.status, orderKey: item.orderKey }
+    const previous = {
+      status: item.status,
+      columnId: item.columnId ?? null,
+      orderKey: item.orderKey
+    }
     const orderKey = predictOrderKey(workItems, item.id, placement)
     const patch: Partial<PlanningWorkItem> = {}
     if (orderKey !== undefined) patch.orderKey = orderKey
-    if (placement.status !== undefined) patch.status = placement.status
+    if (placement.status !== undefined) {
+      patch.status = placement.status
+      patch.columnId = placement.columnId ?? null
+    }
     await runBusy(
       t('tasks:useWorkItemActions.couldntMoveTaskTry'),
       async () => {
@@ -330,17 +344,27 @@ export function useWorkItemActions(
     item: PlanningWorkItem,
     targetMilestoneId: string | null,
     targetStatus: PlanningWorkItemStatus,
-    beforeSave: () => void
+    beforeSave: () => void,
+    targetColumnId: string | null = null
   ) => {
-    const previous = { milestoneId: item.milestoneId, status: item.status }
+    const previous = {
+      milestoneId: item.milestoneId,
+      status: item.status,
+      columnId: item.columnId ?? null
+    }
     await runBusy(
       t('tasks:useWorkItemActions.couldntMoveTaskTry'),
       async () => {
-        patchItem(item.id, { milestoneId: targetMilestoneId, status: targetStatus })
+        patchItem(item.id, {
+          milestoneId: targetMilestoneId,
+          status: targetStatus,
+          columnId: targetColumnId
+        })
         beforeSave()
         const result = await window.ostlerAPI.updatePlanningWorkItem(item.id, {
           milestoneId: targetMilestoneId,
-          status: targetStatus
+          status: targetStatus,
+          columnId: targetColumnId
         })
         assertResult(result)
         replaceItem(result.value)
@@ -353,7 +377,8 @@ export function useWorkItemActions(
   const bulkUpdateWorkItems = async (
     itemIds: string[],
     updates:
-      (BulkUpdate & { status?: PlanningWorkItemStatus }) | ((item: PlanningWorkItem) => BulkUpdate)
+      | (BulkUpdate & { status?: PlanningWorkItemStatus; columnId?: string | null })
+      | ((item: PlanningWorkItem) => BulkUpdate)
   ) => {
     if (itemIds.length === 0) return
     if (typeof updates !== 'function' && isDateOnly(updates)) {

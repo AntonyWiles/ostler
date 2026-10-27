@@ -20,8 +20,16 @@ export const MAX_RULE_MESSAGE_LENGTH = 200
  */
 export type PlanningRuleTrigger =
   | { kind: 'taskCreated' }
-  /** To `to`; with `from`, only from that status. */
-  | { kind: 'statusChanged'; to: PlanningWorkItemStatus; from?: PlanningWorkItemStatus | null }
+  /**
+   * To `to`; with `from`, only from that status. With `toColumnId`, into
+   * that column of the project's own (MOP-26), which counts as `to`.
+   */
+  | {
+      kind: 'statusChanged'
+      to: PlanningWorkItemStatus
+      from?: PlanningWorkItemStatus | null
+      toColumnId?: string
+    }
   | { kind: 'assigneeChanged' }
   /** Every subtask of the task is Done; the rule acts on the parent. */
   | { kind: 'subtasksDone' }
@@ -49,7 +57,13 @@ export type PlanningRuleCondition =
   | { kind: 'assignee'; op: PlanningRuleOperator; personId: string | null }
   /** `milestoneId` null is "no milestone". */
   | { kind: 'milestone'; op: PlanningRuleOperator; milestoneId: string | null }
-  | { kind: 'status'; op: PlanningRuleOperator; status: PlanningWorkItemStatus }
+  /** With `columnId`, in that column of the project's own (MOP-26), which counts as `status`. */
+  | {
+      kind: 'status'
+      op: PlanningRuleOperator
+      status: PlanningWorkItemStatus
+      columnId?: string
+    }
   /** A custom field's value (R2.2): a choice option id, a number, text, a date or a tick. */
   | { kind: 'field'; op: PlanningRuleOperator; fieldId: string; value: PlanningFieldValue }
 
@@ -71,7 +85,8 @@ export const PLANNING_RULE_CONDITION_KINDS: readonly PlanningRuleConditionKind[]
  * the PC, so no rule can be made to.
  */
 export type PlanningRuleAction =
-  | { kind: 'setStatus'; status: PlanningWorkItemStatus }
+  /** With `columnId`, into that column of the project's own (MOP-26), which counts as `status`. */
+  | { kind: 'setStatus'; status: PlanningWorkItemStatus; columnId?: string }
   | { kind: 'setPriority'; priority: PlanningPriority }
   | { kind: 'setAssignee'; personId: string | null }
   | { kind: 'setMilestone'; milestoneId: string | null }

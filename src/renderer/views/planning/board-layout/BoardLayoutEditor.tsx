@@ -405,9 +405,12 @@ function ColumnsPanel({ ws }: { ws: PlanningWorkspace }) {
         </h3>
         <p className="board-layout__hint">{t('tasks:boardLayout.wipLimitsHint')}</p>
         <div className="board-layout__wip">
-          {ws.columns.map((column) => (
-            <WipLimitField key={column.status} ws={ws} status={column.status} />
-          ))}
+          {/* A limit is a status's: the project's own columns (MOP-26) have none. */}
+          {ws.columns
+            .filter((column) => column.columnId === null)
+            .map((column) => (
+              <WipLimitField key={column.status} ws={ws} status={column.status} />
+            ))}
         </div>
       </section>
       {error && <InlineAlert tone="danger">{error}</InlineAlert>}

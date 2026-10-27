@@ -14,6 +14,8 @@ import type {
   UpdatePlanningWorkItemInput
 } from '@shared/ostler-api'
 import { dependencyLinksOf } from '@shared/planning/dependency-links'
+import { placeOfKey, taskColumnKey } from '@shared/board-columns'
+import { useProjectColumns } from '../../context/ColumnsContext'
 import type { PlanningRunner } from './usePlanningRunner'
 import type { PlanningRecords } from './usePlanningRecords'
 import type { PlanningSelectors } from './usePlanningSelectors'
@@ -52,7 +54,11 @@ export function useWorkItemDrawer(
   const [selectedWorkItemId, setSelectedWorkItemId] = useState<string | null>(null)
   const [titleValue, setTitleValue] = useState('')
   const [descriptionValue, setDescriptionValue] = useState('')
-  const [statusValue, setStatusValue] = useState<PlanningWorkItemStatus>('backlog')
+  /** The column key the status shows (MOP-26): a status, or `custom:<id>`. */
+  const [statusValue, setStatusValue] = useState<string>('backlog')
+  const columnSettings = useProjectColumns(projectId)
+  const columnOf = (item: PlanningWorkItem) =>
+    taskColumnKey(item, columnSettings, selectors.projectedStatus(item))
   const [priorityValue, setPriorityValue] = useState<PlanningPriority>('medium')
   const [milestoneValue, setMilestoneValue] = useState('')
   const [iterationValue, setIterationValue] = useState('')
@@ -108,7 +114,7 @@ export function useWorkItemDrawer(
         setDescriptionValue(value as string)
         return
       case 'status':
-        setStatusValue(value as PlanningWorkItemStatus)
+        setStatusValue(value as string)
         return
       case 'priority':
         setPriorityValue(value as PlanningPriority)
@@ -163,7 +169,7 @@ export function useWorkItemDrawer(
 
   const saves = useDrawerSaves({
     item: selectedWorkItem,
-    statusOf: selectors.projectedStatus,
+    statusOf: columnOf,
     replaceRecord: (updated) => {
       const before = workItems.find((candidate) => candidate.id === updated.id)
       setWorkItems((current) =>
@@ -192,7 +198,7 @@ export function useWorkItemDrawer(
     setSelectedWorkItemId(item.id)
     setTitleValue(item.title)
     setDescriptionValue(item.description)
-    setStatusValue(selectors.projectedStatus(item))
+    setStatusValue(columnOf(item))
     setPriorityValue(item.priority)
     setMilestoneValue(item.milestoneId ?? '')
     setIterationValue(item.iterationId ?? '')
@@ -400,10 +406,16 @@ export function useWorkItemDrawer(
     setDescriptionValue(value)
     saves.change('description', value, 'pause')
   }
-  const setEditStatus = (value: PlanningWorkItemStatus) => {
-    setStatusValue(value)
-    saves.change('status', value, 'now')
+  /** A column (MOP-26) by key: a status's own, or `custom:<id>`. */
+  const setEditColumn = (key: string) => {
+    setStatusValue(key)
+    saves.change('status', key, 'now')
   }
+  /** A status's own column. */
+  const setEditStatus = (value: PlanningWorkItemStatus) => setEditColumn(value)
+  const editStatus: PlanningWorkItemStatus =
+    placeOfKey(statusValue, columnSettings)?.status ??
+    (selectedWorkItem ? selectors.projectedStatus(selectedWorkItem) : 'backlog')
   const setEditPriority = (value: PlanningPriority) => {
     setPriorityValue(value)
     saves.change('priority', value, 'now')
@@ -511,8 +523,11 @@ export function useWorkItemDrawer(
     editDescription: descriptionValue,
     setEditDescription,
     restoreDescriptionVersion,
-    editStatus: statusValue,
+    editStatus,
     setEditStatus,
+    /** The column key the drawer's status shows. */
+    editColumn: statusValue,
+    setEditColumn,
     editPriority: priorityValue,
     setEditPriority,
     editMilestoneId: milestoneValue,

@@ -1,11 +1,12 @@
 import { useRef, useState, type ReactNode } from 'react'
-import type { PlanningPriority, PlanningWorkItem, PlanningWorkItemStatus } from '@shared/ostler-api'
+import type { PlanningPriority, PlanningWorkItem } from '@shared/ostler-api'
 import { type PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
 import { Button, DateField, Popover, Select, TextField, Toolbar, useToast } from '../../ui'
 import { Ban, Bot, CalendarDays, Lightbulb, Square, Tag, Trash2, Undo2, X } from '../../ui/icons'
 import { isAiField } from '@shared/planning/ai-fields'
 import { useAiFieldFill } from '../../hooks/planning/useAiFieldFill'
 import { canCloseAsWontDo } from '@shared/planning/wont-do'
+import { placeOfKey } from '@shared/board-columns'
 import { useFeatures } from '../../navigation/features'
 import { usePeople } from '../../context/PeopleContext'
 import { peopleOptions, PRIORITY_OPTIONS } from './task-options'
@@ -76,7 +77,10 @@ export function TaskBulkBar({
     reload: ws.loadPlanning
   })
 
-  const moveTo = async (status: PlanningWorkItemStatus) => {
+  const moveTo = async (key: string) => {
+    const place = placeOfKey(key, ws.statusWords.columns)
+    if (!place) return
+    const { status, columnId } = place
     // Queued work nobody has started moves too, out of the queue; a run's does not.
     const movable = selected.filter(
       (item) => !item.linkedHarnessTaskId || ws.harnessTaskFor(item)?.status === 'pending'
@@ -84,7 +88,7 @@ export function TaskBulkBar({
     const kept = selected.length - movable.length
     await ws.bulkUpdateWorkItems(
       movable.map((item) => item.id),
-      { status }
+      { status, columnId }
     )
     if (kept > 0)
       toast({
@@ -119,12 +123,10 @@ export function TaskBulkBar({
         size="sm"
         value=""
         disabled={ws.busy}
-        onChange={(event) => void moveTo(event.target.value as PlanningWorkItemStatus)}
+        onChange={(event) => void moveTo(event.target.value)}
         options={[
           { value: '', label: t('tasks:taskBulkBar.move'), disabled: true },
-          ...ws.statusWords
-            .visible()
-            .map((status) => ({ value: status, label: ws.statusWords.label(status) }))
+          ...ws.statusWords.places().map((place) => ({ value: place.key, label: place.label }))
         ]}
       />
       <Select

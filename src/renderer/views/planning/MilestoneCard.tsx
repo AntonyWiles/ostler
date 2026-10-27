@@ -439,7 +439,11 @@ export function MilestoneCard({
             {progress.linked.map((item) => (
               <li key={item.id}>
                 <button type="button" onClick={() => ws.openWorkItem(item)}>
-                  <StatusBadge status={ws.projectedStatus(item)} iconOnly />
+                  <StatusBadge
+                    status={ws.projectedStatus(item)}
+                    columnId={item.columnId}
+                    iconOnly
+                  />
                   <span title={item.title}>{item.title}</span>
                 </button>
               </li>

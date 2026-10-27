@@ -91,7 +91,7 @@ describe('BoardView columns', () => {
     const ws = await createMockWorkspace([], { openWorkItemCreate })
     render(<BoardView ws={ws} />)
     fireEvent.click(screen.getByRole('button', { name: 'New task in Ready' }))
-    expect(openWorkItemCreate).toHaveBeenCalledWith('ready', '')
+    expect(openWorkItemCreate).toHaveBeenCalledWith('ready', '', null)
   })
 
   it('displays count / limit and does not warn when under the limit', async () => {

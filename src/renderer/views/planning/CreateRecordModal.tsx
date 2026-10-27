@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { IterationField } from '../../iterations/IterationField'
 import { TaskTypeField } from '../../task-types/TaskTypeField'
-import type { PlanningPriority, PlanningWorkItemStatus, RendererProject } from '@shared/ostler-api'
+import type { PlanningPriority, RendererProject } from '@shared/ostler-api'
 import { TASK_PRIORITIES, taskPriorityLabel } from '@shared/task-labels'
+import { columnKey, placeOfKey } from '@shared/board-columns'
 import { type CreateMode, type PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
 import { useFeatures } from '../../navigation/features'
 import { Button, Checkbox, DateField, Dialog, Select, TextArea, TextField } from '../../ui'
@@ -516,11 +517,14 @@ export function CreateRecordModal({
             <div className="dialog-form__row">
               <Select
                 label={t('tasks:createRecordModal.status')}
-                value={ws.itemStatus}
-                onChange={(event) => ws.setItemStatus(event.target.value as PlanningWorkItemStatus)}
+                value={columnKey(ws.itemStatus, ws.itemColumnId)}
+                onChange={(event) => {
+                  const place = placeOfKey(event.target.value, ws.statusWords.columns)
+                  if (place) ws.setItemColumn(place.status, place.columnId)
+                }}
                 options={ws.statusWords
-                  .visible(ws.itemStatus)
-                  .map((status) => ({ value: status, label: ws.statusWords.label(status) }))}
+                  .places(columnKey(ws.itemStatus, ws.itemColumnId))
+                  .map((place) => ({ value: place.key, label: place.label }))}
               />
               <Select
                 label={t('tasks:createRecordModal.priority')}

@@ -9,6 +9,7 @@ import type {
 } from '@shared/ostler-api'
 import { continuesSitting, isTextSittingField } from '@shared/planning/sitting'
 import { dependencyLinksOf } from '@shared/planning/dependency-links'
+import { columnIdOfKey } from '@shared/board-columns'
 
 /** How long typing must pause before its text is saved (D30: about a second). */
 export const TYPING_PAUSE_MS = 1000
@@ -167,7 +168,8 @@ export function sameSavedValue(field: DrawerField, left: unknown, right: unknown
 export function savedValueOf(
   item: PlanningWorkItem,
   field: DrawerField,
-  statusOf: (item: PlanningWorkItem) => PlanningWorkItemStatus
+  /** The task's column key (`taskColumnKey`): what the drawer's status shows (MOP-26). */
+  statusOf: (item: PlanningWorkItem) => string
 ): unknown {
   const fieldId = customFieldId(field)
   if (fieldId !== null) return item.fieldValues?.[fieldId] ?? null
@@ -209,6 +211,12 @@ export function patchFor(field: DrawerField, value: unknown): UpdatePlanningWork
   const fieldId = customFieldId(field)
   if (fieldId !== null)
     return { fieldValues: { [fieldId]: (value ?? null) as PlanningFieldValue | null } }
+  // The status is a column (MOP-26): a column of the project's own sets the
+  // status it counts as; a status alone is that status's own column.
+  if (field === 'status') {
+    const columnId = columnIdOfKey(value as string)
+    return columnId ? { columnId } : { status: value as PlanningWorkItemStatus, columnId: null }
+  }
   if (field === 'subtaskPhase') {
     const phase = value as SubtaskPhase
     return {
@@ -268,7 +276,8 @@ interface Failed {
 export interface DrawerSavesOptions {
   /** The open task, from the records. */
   item: PlanningWorkItem | null
-  statusOf: (item: PlanningWorkItem) => PlanningWorkItemStatus
+  /** The task's column key: a status, or `custom:<id>` for a column of the project's own. */
+  statusOf: (item: PlanningWorkItem) => string
   replaceRecord: (item: PlanningWorkItem) => void
   /** Shows a saved value in the editor (undo, a refresh from elsewhere, discarding a failure). */
   showValue: (field: DrawerField, value: unknown) => void

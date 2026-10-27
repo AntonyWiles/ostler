@@ -1,6 +1,7 @@
 import type {
   EstimateUnit,
   PlanningColumnSettings,
+  PlanningCustomColumn,
   PlanningPriority,
   PlanningWorkItemStatus
 } from './ostler-api'
@@ -100,6 +101,36 @@ export function taskStatusLabel(
 ): string {
   const named = columns?.names[status]?.trim()
   return named || (TASK_STATUS_LABELS[status] ?? status)
+}
+
+/**
+ * The custom column (MOP-26) a task is in: its `columnId` names one of the
+ * project's columns that counts as the task's status. Anything else (no
+ * column, a deleted one, or a status changed since by an agent or a rule)
+ * is the status's own column.
+ */
+export function customColumnOf(
+  item: { status: PlanningWorkItemStatus; columnId?: string | null },
+  columns?: Pick<PlanningColumnSettings, 'custom'> | null
+): PlanningCustomColumn | null {
+  if (!item.columnId) return null
+  return (
+    columns?.custom?.find(
+      (column) => column.id === item.columnId && column.countsAs === item.status
+    ) ?? null
+  )
+}
+
+/**
+ * A task's status word for a project (MOP-26): the name of the custom column
+ * it is in, or its status's word (`taskStatusLabel`). What the person sees
+ * as the task's status everywhere a task's own status is shown.
+ */
+export function taskColumnLabel(
+  item: { status: PlanningWorkItemStatus; columnId?: string | null },
+  columns?: Pick<PlanningColumnSettings, 'names' | 'custom'> | null
+): string {
+  return customColumnOf(item, columns)?.name ?? taskStatusLabel(item.status, columns)
 }
 
 export function taskPriorityLabel(priority: PlanningPriority): string {

@@ -176,7 +176,7 @@ describe('ListView', () => {
 
     await screen.findByText('A task cannot be done while its checklist is open')
     expect(updatePlanningWorkItem).toHaveBeenCalledTimes(1)
-    expect(updatePlanningWorkItem).toHaveBeenCalledWith('a', { status: 'done' })
+    expect(updatePlanningWorkItem).toHaveBeenCalledWith('a', { status: 'done', columnId: null })
     expect(cellIn('Write brief', 'Status')).toHaveTextContent('Ready')
   })
 

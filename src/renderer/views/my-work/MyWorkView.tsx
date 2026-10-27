@@ -336,7 +336,9 @@ export function MyWorkView() {
       cell: (task) => (
         <EditableCell
           editing={isEditing(task, 'status')}
-          display={<StatusBadge status={task.status} projectId={task.projectId} />}
+          display={
+            <StatusBadge status={task.status} columnId={task.columnId} projectId={task.projectId} />
+          }
           editor={menu(
             task,
             t('views:myWork.statusOf', { title: task.title }),

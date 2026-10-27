@@ -9,6 +9,7 @@ import type {
 import { isIsoDate, isoWeekday, shiftIsoDate, toIsoDate } from './dates'
 import { TASK_PRIORITIES, TASK_STATUSES, taskPriorityLabel, taskStatusLabel } from './task-labels'
 import { t } from './i18n'
+import { columnIdOfKey, customColumns } from './board-columns'
 import { ITERATION_CURRENT } from './planning/iterations'
 import { PLANNING_RESOLUTIONS } from './ostler-api/planning-types'
 import { isHiddenNow } from './planning/show-from'
@@ -647,6 +648,7 @@ export type FilterableTask = Pick<
   | 'title'
   | 'description'
   | 'status'
+  | 'columnId'
   | 'priority'
   | 'labels'
   | 'acceptanceCriteria'
@@ -764,8 +766,16 @@ function matchesCondition(
       )
       return op === 'notContains' ? !found : found
     }
-    case 'status':
-      return inList(status, list, '', op)
+    case 'status': {
+      // A status takes every task counting as it, its own columns' too; a
+      // column of the project's own (`custom:<id>`, MOP-26) only its tasks.
+      const column = status === task.status ? (task.columnId ?? null) : null
+      const found = list.some((entry) => {
+        const columnId = columnIdOfKey(entry)
+        return columnId === null ? entry === status : columnId === column
+      })
+      return op === 'isNot' ? !found : found
+    }
     case 'priority':
       return inList(task.priority, list, '', op)
     case 'assignee': {
@@ -921,9 +931,12 @@ function checkValue(spec: FilterOpSpec, value: unknown): string | null {
     case 'statuses':
       return isStringList(value) &&
         value.length > 0 &&
-        value.every((entry) => (TASK_STATUSES as readonly string[]).includes(entry))
+        value.every(
+          (entry) =>
+            (TASK_STATUSES as readonly string[]).includes(entry) || columnIdOfKey(entry) !== null
+        )
         ? null
-        : `a list of statuses from: ${TASK_STATUSES.join(', ')}`
+        : `a list of statuses from: ${TASK_STATUSES.join(', ')}, or custom:<column id> for a column of the project's own (GET /columns)`
     case 'priorities':
       return isStringList(value) &&
         value.length > 0 &&
@@ -1108,8 +1121,14 @@ export function describeValue(
   names: FilterNames = {}
 ): string {
   switch (condition.field) {
-    case 'status':
-      return taskStatusLabel(value as PlanningWorkItemStatus, names.columns)
+    case 'status': {
+      const columnId = columnIdOfKey(value)
+      if (columnId === null) return taskStatusLabel(value as PlanningWorkItemStatus, names.columns)
+      return (
+        customColumns(names.columns).find((column) => column.id === columnId)?.name ??
+        t('tasks:taskFilter.deletedColumn')
+      )
+    }
     case 'priority':
       return taskPriorityLabel(value as PlanningPriority)
     case 'assignee':

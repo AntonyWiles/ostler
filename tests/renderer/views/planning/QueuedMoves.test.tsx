@@ -59,7 +59,7 @@ describe('a queued task leaving Ready', () => {
   it('moves out of the queue, and Undo moves it back and queues it again', async () => {
     const { hook, item, updatePlanningWorkItem, queuePlanningWorkItem } = await queuedWorkspace()
     await act(() => hook.result.current.moveWorkItem(item, 'backlog'))
-    expect(updatePlanningWorkItem).toHaveBeenCalledWith('a', { status: 'backlog' })
+    expect(updatePlanningWorkItem).toHaveBeenCalledWith('a', { status: 'backlog', columnId: null })
     expect(hook.result.current.error).toBeNull()
 
     fireEvent.click(await screen.findByRole('button', { name: 'Undo' }))
@@ -80,7 +80,10 @@ describe('a queued task leaving Ready', () => {
     act(() => hook.result.current.openWorkItem(item))
     act(() => hook.result.current.setEditStatus('backlog'))
     await waitFor(() =>
-      expect(updatePlanningWorkItem).toHaveBeenCalledWith('a', { status: 'backlog' })
+      expect(updatePlanningWorkItem).toHaveBeenCalledWith('a', {
+        status: 'backlog',
+        columnId: null
+      })
     )
     fireEvent.click(await screen.findByRole('button', { name: 'Undo' }))
     await waitFor(() => expect(queuePlanningWorkItem).toHaveBeenCalledWith('p1', 'a'))

@@ -173,6 +173,7 @@
     "moveMilestoneAndStatus": "<strong>{{title}}</strong>を{{from}}から{{to}}に移動し、そのステータスを{{status}}に設定しますか？",
     "columnInLane": "{{lane}}の{{column}}",
     "countEdit_other": "{{count}}件のタスク。クリックしてWIP上限を編集します。",
+    "countOnly_other": "{{count}}件のタスク",
     "countLimitEdit_other": "{{count}}件（上限{{limit}}件）のタスク。クリックしてWIP上限を編集します。",
     "countOverLimitEdit_other": "{{count}}件（上限{{limit}}件）のタスク、WIP上限超過。クリックしてWIP上限を編集します。"
   },
@@ -1411,6 +1412,7 @@
     "someoneRemoved": "だれかが削除",
     "noMilestone": "マイルストーンなし",
     "deletedMilestone": "削除されたマイルストーン",
+    "deletedColumn": "削除された列",
     "noGoal": "目標なし",
     "deletedGoal": "削除された目標",
     "or": "{{words}}または{{words2}}",

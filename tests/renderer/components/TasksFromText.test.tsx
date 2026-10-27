@@ -230,7 +230,13 @@ describe('Tasks from text or a photo', () => {
       setItemPictures: vi.fn(),
       setItemDescription: vi.fn(),
       itemStatus: 'backlog',
-      statusWords: { visible: () => ['backlog'], label: () => 'Backlog' },
+      statusWords: {
+        visible: () => ['backlog'],
+        label: () => 'Backlog',
+        places: () => [{ key: 'backlog', status: 'backlog', columnId: null, label: 'Backlog' }],
+        keyOf: () => 'backlog',
+        taskLabel: () => 'Backlog'
+      },
       itemPriority: 'medium',
       itemMilestoneId: '',
       milestones: [],

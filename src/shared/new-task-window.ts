@@ -41,6 +41,8 @@ export interface NewTaskDraft {
   title: string
   description: string
   status: string
+  /** The project's own column (MOP-26) it starts in; left out or null for the status's own. */
+  columnId?: string | null
   priority: string
   milestoneId: string
   iterationId: string

@@ -22,6 +22,7 @@ interface AssignedTaskRow {
   title: string
   description: string
   status: PlanningWorkItemStatus
+  column_id: string | null
   priority: PlanningPriority
   labels: string
   acceptance_criteria: string
@@ -103,7 +104,7 @@ export function queryAssignedTasks(
 
   const rows = db
     .prepare(
-      `SELECT w.id, w.project_id, w.title, w.description, w.status, w.priority, w.labels,
+      `SELECT w.id, w.project_id, w.title, w.description, w.status, w.column_id, w.priority, w.labels,
               w.acceptance_criteria, w.target_date, w.start_date, w.assignee_id, w.milestone_id,
               m.name AS milestone_name, w.estimate, w.linked_harness_task_id, w.created_at,
               w.updated_at, w.show_from, w.someday, w.in_triage
@@ -170,6 +171,7 @@ function toAssignedTask(
     estimateUnit: project.estimateUnit ?? 'points',
     title: row.title,
     status: row.status,
+    columnId: row.column_id,
     priority: row.priority,
     targetDate: row.target_date,
     startDate: row.start_date,
@@ -203,7 +205,7 @@ export function queryWorkloadTasks(
   const byId = new Map(scope.map((project) => [project.id, project]))
   const rows = db
     .prepare(
-      `SELECT w.id, w.project_id, w.title, w.description, w.status, w.priority, w.labels,
+      `SELECT w.id, w.project_id, w.title, w.description, w.status, w.column_id, w.priority, w.labels,
               w.acceptance_criteria, w.target_date, w.start_date, w.assignee_id, w.milestone_id,
               m.name AS milestone_name, w.estimate, w.linked_harness_task_id, w.created_at,
               w.updated_at

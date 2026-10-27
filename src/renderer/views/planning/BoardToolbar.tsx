@@ -26,7 +26,7 @@ export function BoardFilterBar({ ws, end }: { ws: PlanningWorkspace; end?: React
   const [params, setParams] = useOptionalSearchParams()
   const requested = params.get(CUSTOMISE_BOARD_PARAM) !== null
   const hiddenColumns = ws.columns.filter((column) =>
-    ws.boardHiddenColumns.includes(column.status)
+    ws.boardHiddenColumns.includes(column.key)
   ).length
 
   // Opened from a link: open the panel and take the hand-off out of the address.
@@ -111,13 +111,13 @@ export function BoardFilterBar({ ws, end }: { ws: PlanningWorkspace; end?: React
  * hidden.
  */
 function BoardColumnsFields({ ws }: { ws: PlanningWorkspace }) {
-  const hidden = ws.columns.filter((column) => ws.boardHiddenColumns.includes(column.status))
+  const hidden = ws.columns.filter((column) => ws.boardHiddenColumns.includes(column.key))
   const shownCount = ws.columns.length - hidden.length
-  const toggle = (status: (typeof ws.columns)[number]['status'], show: boolean) =>
+  const toggle = (key: string, show: boolean) =>
     ws.setBoardHiddenColumns(
       show
-        ? ws.boardHiddenColumns.filter((candidate) => candidate !== status)
-        : [...ws.boardHiddenColumns, status]
+        ? ws.boardHiddenColumns.filter((candidate) => candidate !== key)
+        : [...ws.boardHiddenColumns, key]
     )
   return (
     <>
@@ -126,14 +126,14 @@ function BoardColumnsFields({ ws }: { ws: PlanningWorkspace }) {
           {t('tasks:boardToolbar.columnsShown')}
         </legend>
         {ws.columns.map((column) => {
-          const shown = !ws.boardHiddenColumns.includes(column.status)
+          const shown = !ws.boardHiddenColumns.includes(column.key)
           return (
             <Checkbox
-              key={column.status}
+              key={column.key}
               label={column.label}
               checked={shown}
               disabled={shown && shownCount <= 1}
-              onChange={(event) => toggle(column.status, event.target.checked)}
+              onChange={(event) => toggle(column.key, event.target.checked)}
             />
           )
         })}

@@ -33,6 +33,7 @@ import { MAX_SHOPPING_NAME, MAX_SHOPPING_QUANTITY, MAX_SHOPPING_UNIT } from './s
 import { MAX_BASELINES, MAX_BASELINE_NAME } from './planning/baselines'
 import {
   MAX_COLUMN_NAME_LENGTH,
+  MAX_CUSTOM_COLUMNS,
   MAX_RESOLUTION_REASON_LENGTH,
   PLANNING_RESOLUTIONS,
   type PlanningDependencyType,
@@ -71,6 +72,7 @@ import {
 import { MAX_ROTATION_PEOPLE, normalizeRecurrence, type RecurrenceRule } from './recurrence'
 import { normalizeMilestoneRepeat } from './milestone-rounds'
 import { t } from './i18n'
+import { taskStatusLabel } from './task-labels'
 import { MAX_HOURLY_RATE } from './time/billing'
 import {
   MAX_CHECK_IN_NOTE_LENGTH,
@@ -343,6 +345,12 @@ export interface PackageTask {
   showFrom?: PackageDate
   /** In Someday (N1.1a); left out when not. */
   someday?: boolean
+  /**
+   * The project's own column it is in (MOP-26), by ref into `columns.custom`;
+   * left out for its status's own column. One that names no column, or one
+   * counting as another status, is ignored.
+   */
+  columnRef?: string
   /** An idea's impact score, 1 to 5 (N1.1b); left out when none. */
   impact?: number
   /** An idea's effort score, 1 to 5 (N1.1b); left out when none. */
@@ -727,6 +735,16 @@ export interface PackageTaskTemplate {
 export interface PackageColumns {
   names: Partial<Record<PlanningWorkItemStatus, string>>
   hidden: PlanningWorkItemStatus[]
+  /** The project's own columns (MOP-26), in Board order; left out when none. */
+  custom?: PackageCustomColumn[]
+}
+
+/** A column of the project's own (MOP-26): its name and the status it counts as. */
+export interface PackageCustomColumn {
+  ref: string
+  name: string
+  countsAs: PlanningWorkItemStatus
+  hidden?: boolean
 }
 
 /** What the template picker shows: counts and the first few tasks. */
@@ -1115,7 +1133,8 @@ function parseTask(value: unknown, path: string): PackageTask {
       'impact',
       'effort',
       'roundSourceRef',
-      'number'
+      'number',
+      'columnRef'
     ]
   )
   const checklist = list(input.checklist, `${path}.checklist`, 30).map((entry, index) => {
@@ -1182,6 +1201,9 @@ function parseTask(value: unknown, path: string): PackageTask {
     ...(input.roundSourceRef === undefined || input.roundSourceRef === null
       ? {}
       : { roundSourceRef: ref(input.roundSourceRef, `${path}.roundSourceRef`) }),
+    ...(input.columnRef === undefined || input.columnRef === null
+      ? {}
+      : { columnRef: ref(input.columnRef, `${path}.columnRef`) }),
     ...parseTaskNumber(input, path),
     ...(input.fieldValues === undefined || input.fieldValues === null
       ? {}
@@ -1358,7 +1380,7 @@ const HIDEABLE_COLUMNS: PlanningWorkItemStatus[] = ['ready', 'blocked', 'review'
 /** Column names (up to 40 characters) and the hideable statuses (R2.4). */
 function parseColumns(value: unknown): PackageColumns {
   const input = record(value, 'columns')
-  fields(input, 'columns', [], ['names', 'hidden'])
+  fields(input, 'columns', [], ['names', 'hidden', 'custom'])
   const names: PackageColumns['names'] = {}
   if (input.names !== undefined && input.names !== null) {
     const given = record(input.names, 'columns.names')
@@ -1371,7 +1393,35 @@ function parseColumns(value: unknown): PackageColumns {
   const hidden = list(input.hidden, 'columns.hidden', HIDEABLE_COLUMNS.length).map((item, i) =>
     oneOf(item, HIDEABLE_COLUMNS, `columns.hidden[${i}]`, 'ready')
   )
-  return { names, hidden: TASK_STATUSES.filter((status) => hidden.includes(status)) }
+  const seen = new Set<string>()
+  const custom = list(input.custom, 'columns.custom', MAX_CUSTOM_COLUMNS).map((item, i) => {
+    const path = `columns.custom[${i}]`
+    const column = record(item, path)
+    fields(column, path, ['ref', 'name', 'countsAs'], ['hidden'])
+    const name = text(column.name, `${path}.name`, MAX_COLUMN_NAME_LENGTH, true).trim()
+    return {
+      ref: ref(column.ref, `${path}.ref`),
+      name,
+      countsAs: oneOf(column.countsAs, TASK_STATUSES, `${path}.countsAs`, 'active'),
+      ...(column.hidden === true ? { hidden: true } : {})
+    }
+  })
+  // A name twice, or a standard word, is left out: the file still imports.
+  const kept = custom.filter((column) => {
+    const lower = column.name.toLowerCase()
+    if (
+      seen.has(lower) ||
+      TASK_STATUSES.some((status) => taskStatusLabel(status).toLowerCase() === lower)
+    )
+      return false
+    seen.add(lower)
+    return true
+  })
+  return {
+    names,
+    hidden: TASK_STATUSES.filter((status) => hidden.includes(status)),
+    ...(kept.length > 0 ? { custom: kept } : {})
+  }
 }
 
 function parseField(value: unknown, path: string): PackageField {

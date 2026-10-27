@@ -16,7 +16,8 @@ import {
   type PlanningWorkItemStatus
 } from '@shared/ostler-api'
 import { RULE_PRIORITIES, RULE_STATUSES } from '@shared/planning/rules'
-import { taskPriorityLabel, taskStatusLabel } from '@shared/task-labels'
+import { taskColumnLabel, taskPriorityLabel, taskStatusLabel } from '@shared/task-labels'
+import { columnKey, orderedColumns, placeOfKey } from '@shared/board-columns'
 import { Button, IconButton, Select, SuggestField, TextArea, TextField } from '../ui'
 import { Plus, X } from '../ui/icons'
 import { ruleSentence, type RuleNames } from './rule-words'
@@ -124,6 +125,27 @@ export function RuleEditor({
     value,
     label: taskStatusLabel(value, names.columns)
   }))
+  // Every column, the project's own too (MOP-26): a status's key, or `custom:<id>`.
+  const columnOptions = orderedColumns(names.columns).map(({ status, custom }) => ({
+    value: columnKey(status, custom?.id),
+    label: taskColumnLabel({ status, columnId: custom?.id ?? null }, names.columns)
+  }))
+  /** A column's status, and `columnId` for one of the project's own (left out otherwise). */
+  const columnOf = (key: string) => {
+    const place = placeOfKey(key, names.columns)
+    return {
+      status: place?.status ?? (key as PlanningWorkItemStatus),
+      columnId: place?.columnId ?? undefined
+    }
+  }
+  const withColumn = <T extends { status: PlanningWorkItemStatus; columnId?: string }>(
+    item: T,
+    key: string
+  ): T => {
+    const { columnId: _old, ...rest } = item
+    const { status, columnId } = columnOf(key)
+    return { ...rest, status, ...(columnId ? { columnId } : {}) } as T
+  }
   const priorityOptions = RULE_PRIORITIES.map((value) => ({
     value,
     label: taskPriorityLabel(value)
@@ -198,14 +220,9 @@ export function RuleEditor({
             label={t('projects:rules.statusValue', { n })}
             hideLabel
             size="sm"
-            value={condition.status}
-            options={statusOptions}
-            onChange={(event) =>
-              setCondition(index, {
-                ...condition,
-                status: event.target.value as PlanningWorkItemStatus
-              })
-            }
+            value={columnKey(condition.status, condition.columnId)}
+            options={columnOptions}
+            onChange={(event) => setCondition(index, withColumn(condition, event.target.value))}
           />
         )
       case 'assignee':
@@ -311,11 +328,9 @@ export function RuleEditor({
             label={t('projects:rules.statusValue', { n })}
             hideLabel
             size="sm"
-            value={action.status}
-            options={statusOptions}
-            onChange={(event) =>
-              setAction(index, { ...action, status: event.target.value as PlanningWorkItemStatus })
-            }
+            value={columnKey(action.status, action.columnId)}
+            options={columnOptions}
+            onChange={(event) => setAction(index, withColumn(action, event.target.value))}
           />
         )
       case 'setPriority':
@@ -480,12 +495,20 @@ export function RuleEditor({
               <Select
                 label={t('projects:rules.toStatus')}
                 size="sm"
-                value={draft.trigger.to}
-                options={statusOptions}
-                onChange={(event) =>
-                  draft.trigger.kind === 'statusChanged' &&
-                  setTrigger({ ...draft.trigger, to: event.target.value as PlanningWorkItemStatus })
-                }
+                value={columnKey(draft.trigger.to, draft.trigger.toColumnId)}
+                options={columnOptions}
+                onChange={(event) => {
+                  if (draft.trigger.kind !== 'statusChanged') return
+                  const { toColumnId: _old, ...trigger } = draft.trigger
+                  const { status, columnId } = columnOf(event.target.value)
+                  setTrigger({
+                    ...trigger,
+                    to: status,
+                    // From and to can't be the same status.
+                    from: trigger.from === status ? null : trigger.from,
+                    ...(columnId ? { toColumnId: columnId } : {})
+                  })
+                }}
               />
             </>
           )}

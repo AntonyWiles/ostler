@@ -8,7 +8,7 @@ import { blockInstants } from '../planning/time-blocks'
 import { BRAND } from '../brand'
 import { deepLinkFor } from '../deep-link'
 import { isIsoDate, shiftIsoDate } from '../dates'
-import { taskStatusLabel } from '../task-labels'
+import { taskColumnLabel } from '../task-labels'
 import { t } from '../i18n'
 
 /*
@@ -163,7 +163,7 @@ export function buildCalendarFile(input: CalendarFileInput): { text: string; eve
     const url = deepLinkFor({ kind: 'task', projectId: input.project.id, taskId: task.id }, scheme)
     const description = [
       projectLine,
-      t('data:calendarFile.status', { status: taskStatusLabel(task.status, input.columns) }),
+      t('data:calendarFile.status', { status: taskColumnLabel(task, input.columns) }),
       assignee
         ? t('data:calendarFile.assignee', { name: assignee })
         : t('data:calendarFile.unassigned'),

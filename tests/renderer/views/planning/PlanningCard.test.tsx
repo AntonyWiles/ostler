@@ -207,7 +207,7 @@ describe('PlanningCard actions', () => {
     fireEvent.contextMenu(screen.getByRole('article', { name: 'Persist agent transcripts' }))
     expect(screen.getByRole('menu', { name: 'Actions for Persist agent transcripts' })).toBeTruthy()
     fireEvent.click(screen.getByRole('menuitem', { name: 'Done' }))
-    expect(moveWorkItem).toHaveBeenCalledWith(expect.objectContaining({ id: 'wi-1' }), 'done')
+    expect(moveWorkItem).toHaveBeenCalledWith(expect.objectContaining({ id: 'wi-1' }), 'done', null)
   })
 })
 

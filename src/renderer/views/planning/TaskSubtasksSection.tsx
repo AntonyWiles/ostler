@@ -229,7 +229,11 @@ export function TaskSubtasksSection({
                       .join(' ')}
                     {...dragProps(child, siblings)}
                   >
-                    <StatusBadge status={ws.projectedStatus(child)} iconOnly />
+                    <StatusBadge
+                      status={ws.projectedStatus(child)}
+                      columnId={child.columnId}
+                      iconOnly
+                    />
                     <button
                       type="button"
                       className="task-subtasks__open"

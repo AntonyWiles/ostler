@@ -101,6 +101,36 @@
   padding-bottom: var(--space-200);
 }
 
+/* A column of the project's own (MOP-26): set in under the status it counts as. */
+.ostler-project-columns__own {
+  padding-left: var(--space-400);
+  border-left: var(--border-width) solid var(--color-border);
+}
+
+.ostler-project-columns__own-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-100);
+}
+
+.ostler-project-columns__own-actions > :first-child {
+  margin-right: auto;
+}
+
+.ostler-project-columns__add {
+  display: grid;
+  grid-template-columns: minmax(10rem, 1fr) minmax(8rem, auto) auto;
+  align-items: end;
+  gap: var(--space-200);
+  padding-top: var(--space-200);
+  border-top: var(--border-width) solid var(--color-border);
+}
+
+.ostler-project-columns__add-hint {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
 /* Name, colour and icon: one group a Viewer of a shared project sees but can't change. */
 .project-settings-shared {
   display: contents;

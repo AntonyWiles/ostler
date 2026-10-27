@@ -16,6 +16,7 @@ import { BoardColumnItems } from './BoardColumnItems'
 import { BoardFilterBar } from './BoardToolbar'
 import { TaskBulkBar, TaskToolbarRow } from './TaskBulkBar'
 import { useBoardKeyboardNav, type BoardPlaceMove } from '../../hooks/useBoardKeyboardNav'
+import type { BoardColumn } from '../../hooks/planning/columns'
 import {
   Badge,
   Button,
@@ -37,17 +38,27 @@ import { Trans } from '../../i18n/Trans'
 function ColumnCount({
   status,
   count,
-  ws
+  ws,
+  limited = true
 }: {
   status: PlanningWorkItemStatus
   count: number
   ws: PlanningWorkspace
+  /** False for a column of the project's own (MOP-26): WIP limits are a status's. */
+  limited?: boolean
 }) {
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState<number | null>(null)
   const limit = ws.wipLimits[status]
   const overLimit = limit !== undefined && count > limit
   const word = ws.statusWords.label(status)
+
+  if (!limited)
+    return (
+      <span className="board-column__count" aria-label={t('tasks:boardView.countOnly', { count })}>
+        {count}
+      </span>
+    )
 
   if (editing) {
     return (
@@ -134,13 +145,10 @@ export function pointerIndex(
 }
 
 /** "Moved above Pay invoice, 3 of 8": what a keyboard move says. */
-function placeAnnouncement(
-  move: BoardPlaceMove,
-  label: (status: PlanningWorkItemStatus) => string
-): string {
+function placeAnnouncement(move: BoardPlaceMove): string {
   const values = { position: move.position, count: move.count }
   if (move.kind === 'column')
-    return t('tasks:boardView.movedToColumn', { ...values, column: label(move.status) })
+    return t('tasks:boardView.movedToColumn', { ...values, column: move.label })
   return t(move.kind === 'above' ? 'tasks:boardView.movedAbove' : 'tasks:boardView.movedBelow', {
     ...values,
     title: move.neighbour?.title ?? ''
@@ -195,9 +203,10 @@ export function BoardView({ ws, toolbarEnd }: { ws: PlanningWorkspace; toolbarEn
    */
   const moveAlongside = (
     ids: string[],
-    status: PlanningWorkItemStatus,
+    target: BoardColumn,
     milestoneId: string | null | undefined
   ) => {
+    const { status, columnId } = target
     const items = ids.flatMap((id) => {
       const item = ws.workItemsById.get(id)
       return item ? [item] : []
@@ -206,12 +215,13 @@ export function BoardView({ ws, toolbarEnd }: { ws: PlanningWorkspace; toolbarEn
     if (milestoneId !== undefined && free.length > 0) {
       void ws.bulkUpdateWorkItems(
         free.map((item) => item.id),
-        { status, milestoneId }
+        { status, columnId, milestoneId }
       )
     } else {
-      for (const item of free) void ws.moveWorkItem(item, status)
+      for (const item of free) void ws.moveWorkItem(item, status, columnId)
     }
-    for (const item of items) if (item.linkedHarnessTaskId) void ws.moveWorkItem(item, status)
+    for (const item of items)
+      if (item.linkedHarnessTaskId) void ws.moveWorkItem(item, status, columnId)
   }
 
   // Counted once for the board, not once per card.
@@ -299,8 +309,8 @@ export function BoardView({ ws, toolbarEnd }: { ws: PlanningWorkspace; toolbarEn
   const boardColumns = useMemo(
     () =>
       ws.shownColumns.map((column) => ({
-        status: column.status,
-        items: ws.itemsByStatus.get(column.status) ?? []
+        ...column,
+        items: ws.itemsByStatus.get(column.key) ?? []
       })),
     [ws.shownColumns, ws.itemsByStatus]
   )
@@ -311,7 +321,7 @@ export function BoardView({ ws, toolbarEnd }: { ws: PlanningWorkspace; toolbarEn
     columns: boardColumns,
     enabled: ungrouped,
     onOpen: (item) => ws.openWorkItem(item),
-    onMove: (item, status) => void ws.moveWorkItem(item, status),
+    onMove: (item, status, columnId) => void ws.moveWorkItem(item, status, columnId),
     onPlace:
       ws.boardSortBy === 'manual'
         ? (item, move) => {
@@ -321,13 +331,13 @@ export function BoardView({ ws, toolbarEnd }: { ws: PlanningWorkspace; toolbarEn
             }
             // A queued card changes column through the harness, as with Shift and an arrow.
             if (item.linkedHarnessTaskId && move.kind === 'column')
-              void ws.moveWorkItem(item, move.status)
+              void ws.moveWorkItem(item, move.status, move.columnId)
             else
               void ws.placeWorkItem(
                 item,
                 item.linkedHarnessTaskId ? { ...move.placement, status: undefined } : move.placement
               )
-            announce(placeAnnouncement(move, ws.statusWords.label))
+            announce(placeAnnouncement(move))
           }
         : undefined
   })
@@ -416,18 +426,15 @@ export function BoardView({ ws, toolbarEnd }: { ws: PlanningWorkspace; toolbarEn
                 : []
 
   /** One column, on the board or inside a lane. */
-  const renderColumn = (
-    status: PlanningWorkItemStatus,
-    items: PlanningWorkItem[],
-    lane?: Swimlane
-  ) => {
-    const word = ws.statusWords.label(status)
+  const renderColumn = (target: BoardColumn, items: PlanningWorkItem[], lane?: Swimlane) => {
+    const { status, key } = target
+    const word = target.label
     // "Ready", or "Ready in Website launch" inside a swimlane.
     const column = lane
       ? t('tasks:boardView.columnInLane', { column: word, lane: lane.title })
       : word
     const laneId = lane?.id ?? null
-    const isDropTarget = ws.dragOverStatus === status && ws.dragOverLaneId === laneId
+    const isDropTarget = ws.dragOverStatus === key && ws.dragOverLaneId === laneId
     const insertAt =
       isDropTarget && dragged
         ? dropIndex(
@@ -442,7 +449,7 @@ export function BoardView({ ws, toolbarEnd }: { ws: PlanningWorkspace; toolbarEn
     const onDragOver = (event: DragEvent<HTMLElement>) => {
       event.preventDefault()
       event.dataTransfer.dropEffect = 'move'
-      if (ws.dragOverStatus !== status) ws.setDragOverStatus(status)
+      if (ws.dragOverStatus !== key) ws.setDragOverStatus(key)
       if (ws.dragOverLaneId !== laneId) ws.setDragOverLaneId(laneId)
       if (ws.boardSortBy === 'manual') {
         const index = pointerIndex(event.currentTarget, event.clientY, items)
@@ -452,7 +459,7 @@ export function BoardView({ ws, toolbarEnd }: { ws: PlanningWorkspace; toolbarEn
     const Heading = lane ? 'h4' : 'h2'
     return (
       <section
-        key={status}
+        key={key}
         className={`board-column ostler-planning-column ostler-planning-column--${status}${isDropTarget ? ' is-drop-target' : ''}`}
         aria-label={column}
         onDragOver={onDragOver}
@@ -471,18 +478,20 @@ export function BoardView({ ws, toolbarEnd }: { ws: PlanningWorkspace; toolbarEn
           // A selected card carries the whole selection with it.
           const alongside =
             dataId && selectedSet.has(dataId) ? selectedIds.filter((id) => id !== dataId) : []
-          ws.dropWorkItem(status, milestoneId, dataId || undefined, items)
-          if (alongside.length > 0) moveAlongside(alongside, status, milestoneId)
+          ws.dropWorkItem(key, milestoneId, dataId || undefined, items)
+          if (alongside.length > 0) moveAlongside(alongside, target, milestoneId)
         }}
       >
-        <header
-          className="board-column__header"
-          title={ws.columns.find((c) => c.status === status)?.hint}
-        >
+        <header className="board-column__header" title={target.hint}>
           <Heading className="board-column__title">
-            <StatusBadge status={status} />
+            <StatusBadge status={status} columnId={target.columnId} />
           </Heading>
-          <ColumnCount status={status} count={items.length} ws={ws} />
+          <ColumnCount
+            status={status}
+            count={items.length}
+            ws={ws}
+            limited={target.columnId === null}
+          />
           <div className="board-column__actions">
             {items.length > 0 && (
               <IconButton
@@ -507,7 +516,8 @@ export function BoardView({ ws, toolbarEnd }: { ws: PlanningWorkspace; toolbarEn
                   status,
                   lane && ws.boardGroupBy === 'milestone' && lane.milestoneId
                     ? lane.milestoneId
-                    : ''
+                    : '',
+                  target.columnId
                 )
               }
             />
@@ -605,7 +615,7 @@ export function BoardView({ ws, toolbarEnd }: { ws: PlanningWorkspace; toolbarEn
           aria-label={t('tasks:boardView.planningBoard')}
           aria-busy={ws.loading}
         >
-          {boardColumns.map((column) => renderColumn(column.status, column.items))}
+          {boardColumns.map((column) => renderColumn(column, column.items))}
         </div>
       ) : (
         <div
@@ -644,8 +654,8 @@ export function BoardView({ ws, toolbarEnd }: { ws: PlanningWorkspace; toolbarEn
                   <div className="board-lane__grid" style={columnCount}>
                     {ws.shownColumns.map((column) =>
                       renderColumn(
-                        column.status,
-                        lane.items.filter((item) => ws.projectedStatus(item) === column.status),
+                        column,
+                        lane.items.filter((item) => ws.columnOf(item) === column.key),
                         lane
                       )
                     )}

@@ -1,8 +1,17 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { PlanningColumnSettings, PlanningWorkItemStatus } from '@shared/ostler-api'
-import { STANDARD_COLUMNS, visibleStatuses } from '@shared/board-columns'
-import { taskStatusLabel } from '@shared/task-labels'
+import {
+  STANDARD_COLUMNS,
+  taskColumnKey,
+  visibleColumnPlaces,
+  visibleStatuses,
+  type ColumnPlace
+} from '@shared/board-columns'
+import { taskColumnLabel, taskStatusLabel } from '@shared/task-labels'
+
+/** A task as the column helpers read it. */
+type ColumnTask = { status: PlanningWorkItemStatus; columnId?: string | null }
 
 /**
  * Every project's Board columns (R2.4, D34), read once for the whole app in
@@ -76,6 +85,15 @@ export interface StatusWords {
   label: (status: PlanningWorkItemStatus) => string
   /** The statuses to offer, in Board order; `keep` stays even when hidden. */
   visible: (keep?: PlanningWorkItemStatus | null) => PlanningWorkItemStatus[]
+  /**
+   * The columns to offer a task (MOP-26), in Board order: every status's own
+   * and the project's own columns; `keep` (a column key) stays even when hidden.
+   */
+  places: (keep?: string | null) => (ColumnPlace & { label: string })[]
+  /** The column a task is in, as a key: its status, or `custom:<id>`. */
+  keyOf: (item: ColumnTask) => string
+  /** A task's status word: its own column's name, or its status's word. */
+  taskLabel: (item: ColumnTask) => string
 }
 
 /** A project's status words and the statuses it shows. */
@@ -85,10 +103,19 @@ export function useStatusWords(projectId?: string | null): StatusWords {
     () => ({
       columns,
       label: (status) => taskStatusLabel(status, columns),
-      visible: (keep) => visibleStatuses(columns, keep)
+      visible: (keep) => visibleStatuses(columns, keep),
+      places: (keep) => visibleColumnPlaces(columns, keep),
+      keyOf: (item) => taskColumnKey(item, columns),
+      taskLabel: (item) => taskColumnLabel(item, columns)
     }),
     [columns]
   )
+}
+
+/** A task's status word for tasks of many projects (MOP-26): its column's name in its project. */
+export function useTaskStatusLabel(): (item: ColumnTask & { projectId: string }) => string {
+  const { byProject } = useContext(ColumnsContext)
+  return useCallback((item) => taskColumnLabel(item, byProject[item.projectId]), [byProject])
 }
 
 /** Labels for tasks of many projects: each task's own project's words. */

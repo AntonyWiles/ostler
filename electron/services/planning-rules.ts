@@ -87,6 +87,8 @@ export interface PlanningRulesHost {
   personExists(personId: string, projectId: string): boolean
   milestoneInProject(milestoneId: string, projectId: string): boolean
   fieldInProject(fieldId: string, projectId: string): boolean
+  /** The project's own column (MOP-26) the rule names, counting as `status`. */
+  columnInProject(columnId: string, status: string, projectId: string): boolean
 }
 
 /**
@@ -140,7 +142,7 @@ export class PlanningRules {
     if (count >= MAX_RULES_PER_PROJECT)
       throw new Refusal(t('errors:planningRules.tooMany', { max: MAX_RULES_PER_PROJECT }))
     const definition = parseRuleDefinition(input)
-    this.checkReferences(projectId, definition.conditions, definition.actions)
+    this.checkReferences(projectId, definition.trigger, definition.conditions, definition.actions)
     const rule: PlanningRule = {
       id: uuidv4(),
       projectId,
@@ -168,8 +170,12 @@ export class PlanningRules {
       actions: input.actions === undefined ? current.actions : parseRuleActions(input.actions),
       updatedAt: now
     }
-    if (input.conditions !== undefined || input.actions !== undefined)
-      this.checkReferences(rule.projectId, rule.conditions, rule.actions)
+    if (
+      input.trigger !== undefined ||
+      input.conditions !== undefined ||
+      input.actions !== undefined
+    )
+      this.checkReferences(rule.projectId, rule.trigger, rule.conditions, rule.actions)
     this.db
       .prepare(
         `UPDATE planning_rules SET name = ?, enabled = ?, trigger = ?, conditions = ?, actions = ?,
@@ -207,7 +213,12 @@ export class PlanningRules {
     if (count >= MAX_RULES_PER_PROJECT)
       throw new Refusal(t('errors:planningRules.tooMany', { max: MAX_RULES_PER_PROJECT }))
     const definition = parseRuleDefinition(saved)
-    this.checkReferences(saved.projectId, definition.conditions, definition.actions)
+    this.checkReferences(
+      saved.projectId,
+      definition.trigger,
+      definition.conditions,
+      definition.actions
+    )
     const rule: PlanningRule = {
       ...definition,
       id: saved.id,
@@ -282,12 +293,20 @@ export class PlanningRules {
       noticeIds: [],
       archived: false
     }
+    // A column deleted since, or now counting as another status: the status's own.
+    if (
+      plan.patch.columnId &&
+      !this.host.columnInProject(plan.patch.columnId, plan.patch.status ?? '', task.projectId)
+    )
+      plan.patch.columnId = null
     try {
       const fields = Object.keys(plan.patch) as (keyof RuleTaskPatch)[]
       if (fields.length > 0) {
         for (const field of fields)
           (step.before as Record<string, unknown>)[field] =
-            field === 'assigneeId' || field === 'milestoneId' ? (task[field] ?? null) : task[field]
+            field === 'assigneeId' || field === 'milestoneId' || field === 'columnId'
+              ? (task[field] ?? null)
+              : task[field]
         this.host.updateWorkItem(task.id, plan.patch, actor)
       }
       for (const text of plan.comments)
@@ -493,9 +512,10 @@ export class PlanningRules {
       )
   }
 
-  /** The people, milestones and fields a rule names are real and the project's. */
+  /** The people, milestones, fields and columns a rule names are real and the project's. */
   private checkReferences(
     projectId: string,
+    trigger: PlanningRuleTrigger,
     conditions: PlanningRuleCondition[],
     actions: PlanningRuleAction[]
   ): void {
@@ -507,13 +527,20 @@ export class PlanningRules {
       if (id !== null && !this.host.milestoneInProject(id, projectId))
         throw new Refusal(t('errors:planningRules.milestoneInvalid'))
     }
+    const column = (id: string | undefined, status: string) => {
+      if (id !== undefined && !this.host.columnInProject(id, status, projectId))
+        throw new Refusal(t('errors:planningService.columnNotFound'))
+    }
+    if (trigger.kind === 'statusChanged') column(trigger.toColumnId, trigger.to)
     for (const condition of conditions) {
+      if (condition.kind === 'status') column(condition.columnId, condition.status)
       if (condition.kind === 'assignee') person(condition.personId)
       if (condition.kind === 'milestone') milestone(condition.milestoneId)
       if (condition.kind === 'field' && !this.host.fieldInProject(condition.fieldId, projectId))
         throw new Refusal(t('errors:planningRules.fieldInvalid'))
     }
     for (const action of actions) {
+      if (action.kind === 'setStatus') column(action.columnId, action.status)
       if (action.kind === 'setAssignee') person(action.personId)
       if (action.kind === 'setMilestone') milestone(action.milestoneId)
     }

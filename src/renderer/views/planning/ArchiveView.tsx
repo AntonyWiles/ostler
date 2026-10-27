@@ -401,7 +401,7 @@ export function ArchiveView({ ws, mode }: { ws: PlanningWorkspace; mode: 'archiv
                   </span>
                 </span>
                 <span role="cell">
-                  <StatusBadge status={item.status} />
+                  <StatusBadge status={item.status} columnId={item.columnId} />
                 </span>
                 <span role="cell" className="archive-table__muted">
                   <span className="archive-table__when-label">

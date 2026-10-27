@@ -7,8 +7,8 @@ import type {
   PlanningWorkItemStatus
 } from '../ostler-api'
 import { addDays, compareIsoDates, daysFromToday, toIsoDate } from '../dates'
-import { TASK_PRIORITIES, TASK_STATUSES, taskPriorityLabel, taskStatusLabel } from '../task-labels'
-import { isStatusHidden } from '../board-columns'
+import { TASK_PRIORITIES, TASK_STATUSES, taskColumnLabel, taskPriorityLabel } from '../task-labels'
+import { columnKey, isStatusHidden, orderedColumns, taskColumnKey } from '../board-columns'
 import { t } from '../i18n'
 import { compareFieldValues } from './custom-fields'
 
@@ -394,15 +394,22 @@ export function groupTasks(
     case 'none':
       return [{ key: 'all', label: t('tasks:list.allTasks'), items: [...items], quickAdd: {} }]
     case 'status': {
-      const of = by((item) => context.projectedStatus(item))
-      return TASK_STATUSES.filter(
-        (status) => !isStatusHidden(status, context.columns) || of(status).length > 0
-      ).map((status) => ({
-        key: `status:${status}`,
-        label: taskStatusLabel(status, context.columns),
-        items: of(status),
-        quickAdd: { status }
-      }))
+      // Each status, then the project's own columns counting as it (MOP-26).
+      const of = by((item) => taskColumnKey(item, context.columns, context.projectedStatus(item)))
+      return orderedColumns(context.columns).flatMap(({ status, custom }) => {
+        const key = columnKey(status, custom?.id)
+        const hidden = custom ? custom.hidden : isStatusHidden(status, context.columns)
+        if (hidden && of(key).length === 0) return []
+        const columnId = custom?.id ?? null
+        return [
+          {
+            key: `status:${key}`,
+            label: taskColumnLabel({ status, columnId }, context.columns),
+            items: of(key),
+            quickAdd: columnId ? { status, columnId } : { status }
+          }
+        ]
+      })
     }
     case 'priority': {
       const of = by((item) => item.priority)

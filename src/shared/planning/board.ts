@@ -90,18 +90,24 @@ export function dropIndex(
  * an empty column. Every placement names `status`, so a drop into another
  * column also changes the task's status.
  */
+/** A placement's column (MOP-26), left out for the status's own. */
+function inColumn(columnId: string | null): { columnId?: string } {
+  return columnId ? { columnId } : {}
+}
+
 export function dropPlacement(
   columnItems: PlanningWorkItem[],
   dragged: PlanningWorkItem,
   insertAt: number,
-  status: PlanningWorkItemStatus
+  status: PlanningWorkItemStatus,
+  columnId: string | null = null
 ): PlanningWorkItemPlacement {
   const own = columnItems.findIndex((item) => item.id === dragged.id)
   const rest = columnItems.filter((item) => item.id !== dragged.id)
   const at = own >= 0 && own < insertAt ? insertAt - 1 : insertAt
-  if (at < rest.length) return { beforeId: rest[at].id, status }
-  if (rest.length > 0) return { afterId: rest[rest.length - 1].id, status }
-  return { position: 'end', status }
+  if (at < rest.length) return { beforeId: rest[at].id, status, ...inColumn(columnId) }
+  if (rest.length > 0) return { afterId: rest[rest.length - 1].id, status, ...inColumn(columnId) }
+  return { position: 'end', status, ...inColumn(columnId) }
 }
 
 /**
@@ -126,10 +132,12 @@ export function stepPlacement(
 export function columnPlacement(
   targetItems: PlanningWorkItem[],
   row: number,
-  status: PlanningWorkItemStatus
+  status: PlanningWorkItemStatus,
+  columnId: string | null = null
 ): PlanningWorkItemPlacement {
-  if (row < targetItems.length) return { beforeId: targetItems[row].id, status }
-  return { position: 'end', status }
+  if (row < targetItems.length)
+    return { beforeId: targetItems[row].id, status, ...inColumn(columnId) }
+  return { position: 'end', status, ...inColumn(columnId) }
 }
 
 /**

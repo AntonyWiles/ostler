@@ -1,5 +1,9 @@
 import type { PlanningFieldValue } from '../ostler-api/field-types'
-import type { PlanningRuleAction, PlanningRuleCondition } from '../ostler-api/rule-types'
+import type {
+  PlanningRuleAction,
+  PlanningRuleCondition,
+  PlanningRuleTrigger
+} from '../ostler-api/rule-types'
 
 /**
  * How a rule's references are swapped (R6.2): ids for a project file's refs
@@ -13,6 +17,30 @@ export interface RuleRefSwaps {
     fieldId: string,
     value: PlanningFieldValue
   ) => { fieldId: string; value: PlanningFieldValue } | undefined
+  /**
+   * A column of the project's own (MOP-26). One with no match is left out of
+   * the rule, which then names the status the column counted as.
+   */
+  column?: (id: string) => string | undefined
+}
+
+/** A trigger with its column (MOP-26) swapped, or without it when there is no match. */
+export function swapTriggerColumn(
+  trigger: PlanningRuleTrigger,
+  column: (id: string) => string | undefined
+): PlanningRuleTrigger {
+  if (trigger.kind !== 'statusChanged' || !trigger.toColumnId) return trigger
+  const { toColumnId, ...rest } = trigger
+  const swapped = column(toColumnId)
+  return swapped ? { ...rest, toColumnId: swapped } : rest
+}
+
+/** `columnId` swapped, or left out when there is no match. */
+function swapColumnOf<T extends { columnId?: string }>(item: T, column: RuleRefSwaps['column']): T {
+  if (!item.columnId) return item
+  const { columnId, ...rest } = item
+  const swapped = column?.(columnId)
+  return (swapped ? { ...rest, columnId: swapped } : rest) as T
 }
 
 /**
@@ -37,6 +65,8 @@ export function swapRuleRefs(
         return { ...condition, personId: swap(condition.personId, swaps.person) }
       case 'milestone':
         return { ...condition, milestoneId: swap(condition.milestoneId, swaps.milestone) }
+      case 'status':
+        return swapColumnOf(condition, swaps.column)
       case 'field': {
         const swapped = swaps.field(condition.fieldId, condition.value)
         if (!swapped) {
@@ -55,6 +85,8 @@ export function swapRuleRefs(
         return { ...action, personId: swap(action.personId, swaps.person) }
       case 'setMilestone':
         return { ...action, milestoneId: swap(action.milestoneId, swaps.milestone) }
+      case 'setStatus':
+        return swapColumnOf(action, swaps.column)
       default:
         return action
     }

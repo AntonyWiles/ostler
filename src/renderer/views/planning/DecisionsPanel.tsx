@@ -184,7 +184,7 @@ function DecisionDetail({ ws, decision }: { ws: PlanningWorkspace; decision: Pla
             {linked.map((item) => (
               <li key={item.id}>
                 <button type="button" onClick={() => ws.openWorkItem(item)}>
-                  <StatusBadge status={item.status} iconOnly />
+                  <StatusBadge status={item.status} columnId={item.columnId} iconOnly />
                   <span title={item.title}>{item.title}</span>
                 </button>
               </li>

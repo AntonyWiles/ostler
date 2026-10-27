@@ -87,6 +87,7 @@ export function queryLiveLists(
         id: item.id,
         title: item.title,
         status: item.status,
+        columnId: item.columnId ?? null,
         assigneeName: personName(item.assigneeId),
         targetDate: item.targetDate
       }))

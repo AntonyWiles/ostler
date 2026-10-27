@@ -134,6 +134,8 @@ export interface AssignedTask {
   estimateUnit: EstimateUnit
   title: string
   status: PlanningWorkItemStatus
+  /** The project's own column it is in (MOP-26), for its name. */
+  columnId?: string | null
   priority: PlanningPriority
   /** The due date, `YYYY-MM-DD`. */
   targetDate: string | null

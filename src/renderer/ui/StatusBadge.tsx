@@ -1,5 +1,5 @@
 import type { PlanningWorkItemStatus } from '@shared/ostler-api'
-import { taskStatusLabel } from '@shared/task-labels'
+import { taskColumnLabel } from '@shared/task-labels'
 import { useProjectColumns } from '../context/ColumnsContext'
 import {
   Ban,
@@ -30,12 +30,20 @@ export interface StatusBadgeProps {
   iconOnly?: boolean
   /** The task's project, for its column names (R2.4); defaults to the surrounding project. */
   projectId?: string | null
+  /** The project's own column the task is in (MOP-26): its name shows instead of the status's. */
+  columnId?: string | null
   className?: string
 }
 
 /** A task's status: its icon and its project's word for it, both from one source. */
-export function StatusBadge({ status, iconOnly = false, className, projectId }: StatusBadgeProps) {
-  const label = taskStatusLabel(status, useProjectColumns(projectId))
+export function StatusBadge({
+  status,
+  iconOnly = false,
+  className,
+  projectId,
+  columnId
+}: StatusBadgeProps) {
+  const label = taskColumnLabel({ status, columnId }, useProjectColumns(projectId))
   return (
     <span
       className={cx('ui-status-badge', `ui-status-badge--${status}`, className)}

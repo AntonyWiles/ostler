@@ -173,6 +173,7 @@
     "moveMilestoneAndStatus": "将 <strong>{{title}}</strong> 从 {{from}} 移到 {{to}}，并将其状态设为 {{status}}？",
     "columnInLane": "{{column}}，位于 {{lane}}",
     "countEdit_other": "{{count}} 个任务；点击可编辑 WIP 限制",
+    "countOnly_other": "{{count}} 个任务",
     "countLimitEdit_other": "{{count}}/{{limit}} 个任务；点击可编辑 WIP 限制",
     "countOverLimitEdit_other": "{{count}}/{{limit}} 个任务，超出 WIP 限制；点击可编辑 WIP 限制"
   },
@@ -1411,6 +1412,7 @@
     "someoneRemoved": "某人已移除",
     "noMilestone": "无里程碑",
     "deletedMilestone": "已删除的里程碑",
+    "deletedColumn": "已删除的列",
     "noGoal": "无目标",
     "deletedGoal": "已删除的目标",
     "or": "{{words}} 或 {{words2}}",

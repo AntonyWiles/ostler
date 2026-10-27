@@ -123,6 +123,7 @@ import {
   type GoalMeasureDirection
 } from '@shared/goal-measures'
 import { t } from '@shared/i18n'
+import { customColumns } from '@shared/board-columns'
 import { Refusal } from '@shared/refusal'
 import { commentPermissions } from '@shared/comment-permissions'
 import { MilestoneRounds, roundFields, type RoundColumns } from './milestone-rounds'
@@ -247,6 +248,7 @@ interface WorkItemRow {
   effort?: number | null
   in_triage?: number
   captured_by?: TriageCapture | null
+  column_id?: string | null
 }
 
 interface RecurrenceRow {
@@ -477,6 +479,10 @@ export class PlanningService {
         this.db
           .prepare('SELECT 1 FROM planning_milestones WHERE id = ? AND project_id = ?')
           .get(milestoneId, projectId) !== undefined,
+      columnInProject: (columnId, status, projectId) =>
+        customColumns(this.columns.read(projectId)).some(
+          (column) => column.id === columnId && column.countsAs === status
+        ),
       fieldInProject: (fieldId, projectId) =>
         this.fields.list(projectId).some((field) => field.id === fieldId)
     })
@@ -1442,7 +1448,11 @@ export class PlanningService {
       milestoneId,
       title: this.requiredText(input.title, 'Work item title', 200),
       description: this.optionalText(input.description, 'Work item description', 8000),
-      status: this.enumValue(input.status ?? 'backlog', WORK_ITEM_STATUSES, 'work item status'),
+      ...this.columnPlace(
+        projectId,
+        this.enumValue(input.status ?? 'backlog', WORK_ITEM_STATUSES, 'work item status'),
+        input.columnId ?? null
+      ),
       priority: this.enumValue(input.priority ?? 'medium', PRIORITIES, 'work item priority'),
       labels: this.textList(input.labels, 'Labels', 20, 80),
       acceptanceCriteria: this.textList(input.acceptanceCriteria, 'Acceptance criteria', 30, 500),
@@ -1515,8 +1525,8 @@ export class PlanningService {
              parent_work_item_id, task_code, phase_code, phase_name, subtask_phase_number, subtask_phase_name,
              verification_status, verified_by, verified_at, verification_notes, created_at, updated_at,
              import_batch_id, order_key, iteration_id, show_from, someday, type_id, plan_first, number,
-             impact, effort, in_triage, captured_by)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+             impact, effort, in_triage, captured_by, column_id)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
         )
         .run(
           item.id,
@@ -1560,7 +1570,8 @@ export class PlanningService {
           item.impact ?? null,
           item.effort ?? null,
           item.inTriage ? 1 : 0,
-          item.capturedBy ?? null
+          item.capturedBy ?? null,
+          item.columnId ?? null
         )
       this.replaceDependencies(item.id, dependencyLinksOf(item))
       this.fields.write(projectId, item.id, fieldValues)
@@ -1602,10 +1613,15 @@ export class PlanningService {
       placement.status === undefined
         ? undefined
         : this.enumValue(placement.status, WORK_ITEM_STATUSES, 'work item status')
+    // A move into a column (MOP-26) names it; a move to a status alone is its own column.
+    const columnId = status === undefined ? undefined : (placement.columnId ?? null)
     let item = current
     this.db.transaction(() => {
-      if (status !== undefined && status !== current.status)
-        item = this.updateWorkItem(workItemId, { status }, actor)
+      if (
+        status !== undefined &&
+        (status !== current.status || columnId !== (current.columnId ?? null))
+      )
+        item = this.updateWorkItem(workItemId, { status, columnId }, actor)
       item = { ...item, orderKey: this.order.place(current.projectId, workItemId, target) }
     })()
     this.changed(current.projectId)
@@ -1795,10 +1811,18 @@ export class PlanningService {
         updates.description === undefined
           ? current.description
           : this.optionalText(updates.description, 'Work item description', 8000),
-      status:
+      ...this.columnPlace(
+        current.projectId,
         updates.status === undefined
           ? current.status
           : this.enumValue(updates.status, WORK_ITEM_STATUSES, 'work item status'),
+        // A new status without a column is that status's own column.
+        updates.columnId !== undefined
+          ? updates.columnId
+          : updates.status === undefined || updates.status === current.status
+            ? (current.columnId ?? null)
+            : null
+      ),
       priority:
         updates.priority === undefined
           ? current.priority
@@ -1886,7 +1910,7 @@ export class PlanningService {
                acceptance_criteria = ?, target_date = ?, start_date = ?, assignee_id = ?, estimate = ?,
                auto_queue = ?, subtask_phase_number = ?, subtask_phase_name = ?, updated_at = ?,
                iteration_id = ?, show_from = ?, someday = ?, type_id = ?, plan_first = ?,
-               impact = ?, effort = ?
+               impact = ?, effort = ?, column_id = ?
            WHERE id = ?`
         )
         .run(
@@ -1912,6 +1936,7 @@ export class PlanningService {
           item.planFirst ?? 'default',
           item.impact ?? null,
           item.effort ?? null,
+          item.columnId ?? null,
           item.id
         )
       if (Boolean(current.inTriage) !== Boolean(item.inTriage))
@@ -1958,12 +1983,16 @@ export class PlanningService {
       if (!this.rulesOn(who)) return null
       const changes: RuleChange[] = []
       const statusChanged = item.status !== current.status
+      // A move between columns of one status is a move for rules too (MOP-26).
+      const columnChanged = (item.columnId ?? null) !== (current.columnId ?? null)
       const assigneeChanged = item.assigneeId !== current.assigneeId
       const checklistCompleted = checklistComplete(item) && !checklistComplete(current)
-      if (statusChanged || assigneeChanged || checklistCompleted)
+      if (statusChanged || columnChanged || assigneeChanged || checklistCompleted)
         changes.push({
           task: item,
-          ...(statusChanged ? { statusFrom: current.status } : {}),
+          ...(statusChanged || columnChanged
+            ? { statusFrom: current.status, columnFrom: current.columnId ?? null }
+            : {}),
           assigneeChanged,
           checklistCompleted
         })
@@ -4186,6 +4215,25 @@ export class PlanningService {
     }
   }
 
+  /**
+   * A task's status and custom column (MOP-26): a column of the project's
+   * own sets the status to the one it counts as; none (or null) is the
+   * status's own column.
+   */
+  private columnPlace(
+    projectId: string,
+    status: PlanningWorkItemStatus,
+    columnId: string | null
+  ): { status: PlanningWorkItemStatus; columnId: string | null } {
+    if (columnId === null) return { status, columnId: null }
+    if (typeof columnId !== 'string') throw new Refusal('columnId must be a column id or null')
+    const column = customColumns(this.columns.read(projectId)).find(
+      (candidate) => candidate.id === columnId
+    )
+    if (!column) throw new Refusal(t('errors:planningService.columnNotFound'))
+    return { status: column.countsAs, columnId: column.id }
+  }
+
   private toWorkItem(
     row: WorkItemRow,
     dependencyLinks: PlanningDependencyLink[],
@@ -4201,6 +4249,7 @@ export class PlanningService {
       title: row.title,
       description: row.description,
       status: row.status,
+      columnId: row.column_id ?? null,
       priority: row.priority,
       labels: this.jsonStringList(row.labels),
       acceptanceCriteria,

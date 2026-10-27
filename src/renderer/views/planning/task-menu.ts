@@ -143,16 +143,16 @@ export function taskMenuItems(
     {
       type: 'group',
       label: t('tasks:taskMenu.move'),
-      items: ws.statusWords.visible(current).map((status) => ({
-        label: ws.statusWords.label(status),
+      items: ws.statusWords.places(ws.columnOf(item)).map(({ key, status, columnId, label }) => ({
+        label,
         icon: STATUS_ICONS[status],
-        disabled: ws.busy || (linked && !queuedOnly) || current === status,
+        disabled: ws.busy || (linked && !queuedOnly) || ws.columnOf(item) === key,
         hint: linked
           ? queuedOnly
             ? t('tasks:taskMenu.queuedAgentDragBlocked')
             : t('tasks:workItemDrawer.queuedAgentStatusFollows')
           : undefined,
-        onSelect: () => void ws.moveWorkItem(item, status)
+        onSelect: () => void ws.moveWorkItem(item, status, columnId)
       }))
     },
     {

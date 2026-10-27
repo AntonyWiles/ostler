@@ -240,6 +240,8 @@ export interface LiveListTask {
   id: string
   title: string
   status: PlanningWorkItemStatus
+  /** The project's own column it is in (MOP-26), for its name. */
+  columnId?: string | null
   assigneeName: string | null
   targetDate: string | null
 }

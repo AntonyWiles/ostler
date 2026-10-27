@@ -92,7 +92,9 @@ import { deleteProjectRows } from './project-removal-service'
 import { writeProjectArchive } from './project-archive'
 import { encryptProjectFile, MIN_FILE_PASSWORD_LENGTH } from './protected-project-file'
 import { t } from '@shared/i18n'
-import { swapRuleRefs } from '@shared/planning/rule-refs'
+import { customColumns } from '@shared/board-columns'
+import { customColumnOf } from '@shared/task-labels'
+import { swapRuleRefs, swapTriggerColumn } from '@shared/planning/rule-refs'
 
 /** A saved template's id: the name of its file in `<dataDir>/templates/`. */
 const SAVED_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
@@ -494,6 +496,17 @@ export class ProjectPackageService {
       return values
     }
 
+    // The project's own columns (MOP-26), before the tasks in them.
+    const fileColumns = pkg.columns?.custom ?? []
+    const columnIds = new Map<string, { id: string; countsAs: string }>()
+    planning.columns.bringIn(projectId, fileColumns).forEach((id, index) => {
+      if (id) columnIds.set(fileColumns[index].ref, { id, countsAs: fileColumns[index].countsAs })
+    })
+    const columnOf = (task: ProjectPackage['tasks'][number]): string | null => {
+      const column = task.columnRef ? columnIds.get(task.columnRef) : undefined
+      return column && column.countsAs === task.status ? column.id : null
+    }
+
     // Every ref a task names exists before the task: parents and dependencies first.
     const taskIds = new Map<string, string>()
     for (const task of packageCreationOrder(pkg.tasks)) {
@@ -503,6 +516,7 @@ export class ProjectPackageService {
           title: task.title,
           description: task.description,
           status: task.status,
+          columnId: columnOf(task),
           priority: task.priority,
           labels: task.labels,
           acceptanceCriteria: task.checklist.map((entry) => entry.text),
@@ -673,15 +687,22 @@ export class ProjectPackageService {
         )
 
     // The Board's columns (R2.4), after the tasks: a column a task landed in stays shown.
-    if (pkg.columns) planning.columns.adopt(projectId, pkg.columns, { agentsLocked })
+    if (pkg.columns)
+      planning.columns.adopt(
+        projectId,
+        { names: pkg.columns.names, hidden: pkg.columns.hidden },
+        { agentsLocked }
+      )
 
     // Rules (R6.2) come with an exported project, never with a template. One
     // naming a person, milestone or field the file doesn't carry is left out.
     if (withTimeEntries && pkg.rules && pkg.rules.length > 0) {
       for (const rule of pkg.rules) {
+        const column = (ref: string) => columnIds.get(ref)?.id
         const swapped = swapRuleRefs(rule, {
           person: (ref) => personIds.get(ref),
           milestone: (ref) => milestoneIds.get(ref),
+          column,
           field: (ref, value) => {
             const field = fieldIds.get(ref)
             if (!field) return undefined
@@ -701,7 +722,11 @@ export class ProjectPackageService {
         })
         if (!swapped) continue
         try {
-          planning.rules.create(projectId, { ...rule, ...swapped })
+          planning.rules.create(projectId, {
+            ...rule,
+            trigger: swapTriggerColumn(rule.trigger, column),
+            ...swapped
+          })
         } catch {
           // A rule the project can't take (its limit, say) is left out like a missing ref.
         }
@@ -1292,6 +1317,11 @@ export class ProjectPackageService {
       if (!personRefs.has(personId)) personRefs.set(personId, `p${personRefs.size + 1}`)
       return personRefs.get(personId)!
     }
+    // The project's own columns (MOP-26) by ref, for the tasks in them.
+    const columns = planning.columns.get(projectId)
+    const columnRefs = new Map(
+      customColumns(columns).map((column, index) => [column.id, `column-${index + 1}`])
+    )
     const tasks: PackageTask[] = items.map((item) => {
       const task = this.exportTask(item, taskRefs, {
         template,
@@ -1308,7 +1338,9 @@ export class ProjectPackageService {
       // The task of the earlier round it came from (N5.7a), when that is in the file too.
       const roundSourceRef =
         !template && item.roundSourceId ? taskRefs.get(item.roundSourceId) : undefined
-      const withRound = roundSourceRef ? { ...withType, roundSourceRef } : withType
+      const withRoundSource = roundSourceRef ? { ...withType, roundSourceRef } : withType
+      const columnRef = customColumnOf(item, columns) ? columnRefs.get(item.columnId!) : undefined
+      const withRound = columnRef ? { ...withRoundSource, columnRef } : withRoundSource
       // Which of those values Ostler AI filled (N8.4), with the text they came from.
       const aiFills: NonNullable<PackageTask['aiFills']> = {}
       for (const [fieldId, fill] of Object.entries(item.fieldFills ?? {})) {
@@ -1438,9 +1470,11 @@ export class ProjectPackageService {
     const rules: PackageRule[] = template
       ? []
       : planning.rules.list(projectId).flatMap((rule) => {
+          const column = (id: string) => columnRefs.get(id)
           const swapped = swapRuleRefs(rule, {
             person: (id) => personRef(id) ?? undefined,
             milestone: (id) => milestoneRefs.get(id),
+            column,
             field: (fieldId, value) => {
               const ref = fieldRefs.get(fieldId)
               const field = fieldDefs.get(fieldId)
@@ -1459,7 +1493,14 @@ export class ProjectPackageService {
             }
           })
           return swapped
-            ? [{ name: rule.name, enabled: rule.enabled, trigger: rule.trigger, ...swapped }]
+            ? [
+                {
+                  name: rule.name,
+                  enabled: rule.enabled,
+                  trigger: swapTriggerColumn(rule.trigger, column),
+                  ...swapped
+                }
+              ]
             : []
         })
 
@@ -1730,9 +1771,15 @@ export class ProjectPackageService {
           }
     }
 
-    // The Board's column names and hidden columns (R2.4), when not the standard ones.
-    const columns = planning.columns.get(projectId)
-    const hasColumns = Object.keys(columns.names).length > 0 || columns.hidden.length > 0
+    // The Board's column names, hidden and own columns (R2.4, MOP-26), when not the standard ones.
+    const custom = customColumns(columns).map((column) => ({
+      ref: columnRefs.get(column.id)!,
+      name: column.name,
+      countsAs: column.countsAs,
+      ...(column.hidden ? { hidden: true } : {})
+    }))
+    const hasColumns =
+      Object.keys(columns.names).length > 0 || columns.hidden.length > 0 || custom.length > 0
 
     // The ids links in texts name (N4.4a), only when some text holds a link.
     const schemes = [`${BRAND.urlScheme}://`, `${LEGACY_NAMES.urlScheme}://`]
@@ -1799,7 +1846,15 @@ export class ProjectPackageService {
       ...(timeEntries.length > 0 ? { timeEntries } : {}),
       ...(githubLinks.length > 0 ? { githubLinks } : {}),
       ...(taskLinks.length > 0 ? { taskLinks } : {}),
-      ...(hasColumns ? { columns } : {}),
+      ...(hasColumns
+        ? {
+            columns: {
+              names: columns.names,
+              hidden: columns.hidden,
+              ...(custom.length > 0 ? { custom } : {})
+            }
+          }
+        : {}),
       library,
       ...(taskTemplates.length > 0 ? { taskTemplates } : {}),
       ...(linkIds ? { linkIds } : {}),

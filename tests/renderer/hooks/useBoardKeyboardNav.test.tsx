@@ -13,11 +13,18 @@ function columns(): BoardColumn[] {
   return [
     {
       status: 'backlog',
+      columnId: null,
+      label: 'backlog',
       items: [item('a1', 'backlog'), item('a2', 'backlog'), item('a3', 'backlog')]
     },
-    { status: 'ready', items: [item('b1', 'ready')] },
-    { status: 'active', items: [] },
-    { status: 'blocked', items: [item('c1', 'blocked'), item('c2', 'blocked')] }
+    { status: 'ready', columnId: null, label: 'ready', items: [item('b1', 'ready')] },
+    { status: 'active', columnId: null, label: 'active', items: [] },
+    {
+      status: 'blocked',
+      columnId: null,
+      label: 'blocked',
+      items: [item('c1', 'blocked'), item('c2', 'blocked')]
+    }
   ]
 }
 
@@ -91,7 +98,7 @@ describe('useBoardKeyboardNav', () => {
     render(<Harness onMove={onMove} />)
     press('j')
     press('ArrowRight', { shiftKey: true })
-    expect(onMove).toHaveBeenCalledWith(expect.objectContaining({ id: 'a1' }), 'ready')
+    expect(onMove).toHaveBeenCalledWith(expect.objectContaining({ id: 'a1' }), 'ready', null)
   })
 
   it('does not move an item off either end of the board', () => {

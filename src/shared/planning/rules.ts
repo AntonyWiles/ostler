@@ -53,8 +53,13 @@ export interface RuleChange {
   /** The task the rules look at and act on, as it is after the change. */
   task: PlanningWorkItem
   created?: boolean
-  /** The status changed, from this one (null for a new task). */
+  /**
+   * The status or column changed (MOP-26), from this status (null for a new
+   * task); the same status as the task's when only the column moved.
+   */
   statusFrom?: PlanningWorkItemStatus | null
+  /** With `statusFrom`: the custom column it left, or null for the status's own. */
+  columnFrom?: string | null
   assigneeChanged?: boolean
   /** The checklist went from not complete to complete. */
   checklistCompleted?: boolean
@@ -69,10 +74,17 @@ export function triggerFires(trigger: PlanningRuleTrigger, change: RuleChange): 
   switch (trigger.kind) {
     case 'taskCreated':
       return change.created === true
-    case 'statusChanged':
+    case 'statusChanged': {
       if (change.statusFrom === undefined || change.created) return false
       if (change.task.status !== trigger.to) return false
+      if (trigger.toColumnId) {
+        // Into that column: from another status, or from another column of it.
+        const column = change.task.columnId ?? null
+        if (column !== trigger.toColumnId) return false
+        if (change.statusFrom === trigger.to && (change.columnFrom ?? null) === column) return false
+      } else if (change.statusFrom === trigger.to) return false
       return trigger.from == null || trigger.from === change.statusFrom
+    }
     case 'assigneeChanged':
       return change.assigneeChanged === true && !change.created
     case 'subtasksDone':
@@ -112,7 +124,10 @@ export function conditionHolds(condition: PlanningRuleCondition, task: PlanningW
       case 'milestone':
         return (task.milestoneId ?? null) === condition.milestoneId
       case 'status':
-        return task.status === condition.status
+        return (
+          task.status === condition.status &&
+          (!condition.columnId || (task.columnId ?? null) === condition.columnId)
+        )
       case 'field':
         return fieldValueIs(task.fieldValues?.[condition.fieldId], condition.value)
     }
@@ -133,6 +148,8 @@ export function matchingRules(rules: readonly PlanningRule[], change: RuleChange
 /** The task fields a rule can write, and nothing else. */
 export interface RuleTaskPatch {
   status?: PlanningWorkItemStatus
+  /** With `status`: the project's own column (MOP-26), or null for the status's own. */
+  columnId?: string | null
   priority?: PlanningPriority
   assigneeId?: string | null
   milestoneId?: string | null
@@ -163,6 +180,7 @@ export function planActions(
 ): RulePlan {
   const state = {
     status: task.status,
+    columnId: task.columnId ?? null,
     priority: task.priority,
     assigneeId: task.assigneeId ?? null,
     milestoneId: task.milestoneId ?? null,
@@ -175,14 +193,20 @@ export function planActions(
     plan.effects.push({ action, outcome })
   for (const action of actions) {
     switch (action.kind) {
-      case 'setStatus':
+      case 'setStatus': {
+        const columnId = action.columnId ?? null
         if (task.linkedHarnessTaskId) effect(action, 'agentWork')
-        else if (state.status === action.status) effect(action, 'none')
+        else if (state.status === action.status && state.columnId === columnId)
+          effect(action, 'none')
         else {
+          // The column only when one is named or left: a status alone is its own column.
+          if (columnId !== null || state.columnId !== null) patch.columnId = columnId
           state.status = patch.status = action.status
+          state.columnId = columnId
           effect(action, 'change')
         }
         break
+      }
       case 'setPriority':
         if (state.priority === action.priority) effect(action, 'none')
         else {
@@ -317,10 +341,18 @@ export function parseRuleTrigger(value: unknown): PlanningRuleTrigger {
   const kind = oneOf(input.kind, PLANNING_RULE_TRIGGER_KINDS, 'triggerInvalid')
   if (kind !== 'statusChanged') return { kind } as PlanningRuleTrigger
   const to = oneOf(input.to, RULE_STATUSES, 'statusInvalid')
-  if (input.from === undefined || input.from === null) return { kind, to }
+  const column = optionalColumnId(input.toColumnId)
+  const toColumn = column ? { toColumnId: column } : {}
+  if (input.from === undefined || input.from === null) return { kind, to, ...toColumn }
   const from = oneOf(input.from, RULE_STATUSES, 'statusInvalid')
   if (from === to) refuse('statusFromSame')
-  return { kind, to, from }
+  return { kind, to, from, ...toColumn }
+}
+
+/** A column of the project's own (MOP-26) a rule names, or undefined for none. */
+function optionalColumnId(value: unknown): string | undefined {
+  if (value === undefined || value === null) return undefined
+  return idOrNull(value, 'statusInvalid') ?? undefined
 }
 
 function parseFieldValue(value: unknown): PlanningFieldValue {
@@ -343,8 +375,15 @@ export function parseRuleCondition(value: unknown): PlanningRuleCondition {
       return { kind, op, personId: idOrNull(input.personId ?? null, 'personInvalid') }
     case 'milestone':
       return { kind, op, milestoneId: idOrNull(input.milestoneId ?? null, 'milestoneInvalid') }
-    case 'status':
-      return { kind, op, status: oneOf(input.status, RULE_STATUSES, 'statusInvalid') }
+    case 'status': {
+      const columnId = optionalColumnId(input.columnId)
+      return {
+        kind,
+        op,
+        status: oneOf(input.status, RULE_STATUSES, 'statusInvalid'),
+        ...(columnId ? { columnId } : {})
+      }
+    }
     case 'field': {
       const fieldId = idOrNull(input.fieldId, 'fieldInvalid')
       if (fieldId === null) refuse('fieldInvalid')
@@ -362,8 +401,14 @@ export function parseRuleAction(value: unknown): PlanningRuleAction {
   const input = shape(value, 'actionInvalid')
   const kind = oneOf(input.kind, PLANNING_RULE_ACTION_KINDS, 'actionInvalid')
   switch (kind) {
-    case 'setStatus':
-      return { kind, status: oneOf(input.status, RULE_STATUSES, 'statusInvalid') }
+    case 'setStatus': {
+      const columnId = optionalColumnId(input.columnId)
+      return {
+        kind,
+        status: oneOf(input.status, RULE_STATUSES, 'statusInvalid'),
+        ...(columnId ? { columnId } : {})
+      }
+    }
     case 'setPriority':
       return { kind, priority: oneOf(input.priority, RULE_PRIORITIES, 'priorityInvalid') }
     case 'setAssignee':

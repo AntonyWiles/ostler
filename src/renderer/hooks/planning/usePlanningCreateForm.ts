@@ -33,7 +33,19 @@ export function usePlanningCreateForm() {
   const [milestoneTargetDate, setMilestoneTargetDate] = useState('')
   const [itemTitle, setItemTitle] = useState('')
   const [itemDescription, setItemDescription] = useState('')
-  const [itemStatus, setItemStatus] = useState<PlanningWorkItemStatus>('backlog')
+  const [itemStatus, setItemStatusValue] = useState<PlanningWorkItemStatus>('backlog')
+  /** The project's own column (MOP-26) New task starts in, or null for the status's own. */
+  const [itemColumnId, setItemColumnId] = useState<string | null>(null)
+  /** A status's own column. */
+  const setItemStatus = (status: PlanningWorkItemStatus) => {
+    setItemStatusValue(status)
+    setItemColumnId(null)
+  }
+  /** A column: a status's own, or with `columnId` one of the project's own. */
+  const setItemColumn = (status: PlanningWorkItemStatus, columnId: string | null) => {
+    setItemStatusValue(status)
+    setItemColumnId(columnId)
+  }
   const [itemPriority, setItemPriority] = useState<PlanningPriority>('medium')
   const [itemMilestoneId, setItemMilestoneId] = useState('')
   const [itemIterationId, setItemIterationId] = useState('')
@@ -115,13 +127,17 @@ export function usePlanningCreateForm() {
     resetCreateForm()
   }
 
-  const openWorkItemCreate = (status: PlanningWorkItemStatus = 'backlog', milestoneId = '') => {
+  const openWorkItemCreate = (
+    status: PlanningWorkItemStatus = 'backlog',
+    milestoneId = '',
+    columnId: string | null = null
+  ) => {
     // A task put aside comes back as it was, rather than a blank one over it.
     if (createMode === 'work-item' && createMinimised) {
       setCreateMinimised(false)
       return
     }
-    setItemStatus(status)
+    setItemColumn(status, columnId)
     setItemMilestoneId(milestoneId)
     setCreateMode('work-item')
   }
@@ -150,6 +166,7 @@ export function usePlanningCreateForm() {
     title: itemTitle,
     description: itemDescription,
     status: itemStatus,
+    columnId: itemColumnId,
     priority: itemPriority,
     milestoneId: itemMilestoneId,
     iterationId: itemIterationId,
@@ -171,7 +188,10 @@ export function usePlanningCreateForm() {
   const applyNewTaskDraft = (draft: NewTaskDraft) => {
     setItemTitle(draft.title ?? '')
     setItemDescription(draft.description ?? '')
-    setItemStatus((draft.status as PlanningWorkItemStatus) ?? 'backlog')
+    setItemColumn(
+      (draft.status as PlanningWorkItemStatus) ?? 'backlog',
+      typeof draft.columnId === 'string' ? draft.columnId : null
+    )
     setItemPriority((draft.priority as PlanningPriority) ?? 'medium')
     setItemMilestoneId(draft.milestoneId ?? '')
     setItemIterationId(draft.iterationId ?? '')
@@ -218,6 +238,8 @@ export function usePlanningCreateForm() {
     setItemDescription,
     itemStatus,
     setItemStatus,
+    itemColumnId,
+    setItemColumn,
     itemPriority,
     setItemPriority,
     itemMilestoneId,

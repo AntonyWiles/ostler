@@ -9,6 +9,10 @@ import { isTypingTarget } from '../utils/dom'
 
 export interface BoardColumn {
   status: PlanningWorkItemStatus
+  /** A column of the project's own (MOP-26), or null for the status's own. */
+  columnId: string | null
+  /** The column's name, for announcements. */
+  label: string
   items: PlanningWorkItem[]
 }
 
@@ -17,7 +21,7 @@ interface BoardKeyboardNavOptions {
   /** False while the board is not the visible surface, so the keys stay inert. */
   enabled: boolean
   onOpen: (item: PlanningWorkItem) => void
-  onMove: (item: PlanningWorkItem, status: PlanningWorkItemStatus) => void
+  onMove: (item: PlanningWorkItem, status: PlanningWorkItemStatus, columnId: string | null) => void
   /**
    * Under Manual order: Alt and an arrow key place the focused card (D31).
    * `move` says where it went, to be announced; null when it cannot go
@@ -33,6 +37,9 @@ export interface BoardPlaceMove {
   kind: 'above' | 'below' | 'column'
   neighbour?: PlanningWorkItem
   status: PlanningWorkItemStatus
+  columnId: string | null
+  /** The column's name. */
+  label: string
   /** 1-based, among `count` cards once it has moved. */
   position: number
   count: number
@@ -138,7 +145,7 @@ export function useBoardKeyboardNav({
         event.preventDefault()
         // Focus follows the card, so a run of Shift+right walks it across the
         // board without the user re-finding it after each hop.
-        move(item, target.status)
+        move(item, target.status, target.columnId)
         return
       }
 
@@ -187,6 +194,8 @@ export function useBoardKeyboardNav({
             kind: step < 0 ? 'above' : 'below',
             neighbour: items[current.row + step],
             status: column.status,
+            columnId: column.columnId,
+            label: column.label,
             position: current.row + step + 1,
             count: items.length
           }
@@ -200,9 +209,11 @@ export function useBoardKeyboardNav({
       }
       const row = Math.min(current.row, target.items.length)
       place(item, {
-        placement: columnPlacement(target.items, current.row, target.status),
+        placement: columnPlacement(target.items, current.row, target.status, target.columnId),
         kind: 'column',
         status: target.status,
+        columnId: target.columnId,
+        label: target.label,
         position: row + 1,
         count: target.items.length + 1
       })

@@ -126,7 +126,7 @@ function TaskRows({
         return (
           <li key={item.id}>
             <button type="button" className="overview-row" onClick={() => onOpen(item)}>
-              <StatusBadge status={item.status} iconOnly />
+              <StatusBadge status={item.status} columnId={item.columnId} iconOnly />
               <span className="overview-row__title" title={item.title}>
                 {item.title}
               </span>

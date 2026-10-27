@@ -278,6 +278,13 @@ export interface PlanningWorkItem {
   title: string
   description: string
   status: PlanningWorkItemStatus
+  /**
+   * The project's own column (MOP-26) the task is in, or null for the
+   * column of its status. A custom column counts as one of the six
+   * statuses, which `status` always holds, so agents, reports and anything
+   * that knows only the six read the task as that status.
+   */
+  columnId?: string | null
   priority: PlanningPriority
   labels: string[]
   acceptanceCriteria: string[]
@@ -469,6 +476,8 @@ export interface PlanningWorkItemPlacement {
   afterId?: string
   position?: 'start' | 'end'
   status?: PlanningWorkItemStatus
+  /** With `status`: the custom column (MOP-26) it moves into, or null for the status's own. */
+  columnId?: string | null
 }
 
 /** How a task was closed without being done (N1.2). Only won't do so far. */
@@ -607,6 +616,8 @@ export interface CreatePlanningWorkItemInput {
   description?: string
   milestoneId?: string | null
   status?: PlanningWorkItemStatus
+  /** A custom column (MOP-26) of the project; its status is what the column counts as. */
+  columnId?: string | null
   priority?: PlanningPriority
   labels?: string[]
   acceptanceCriteria?: string[]
@@ -710,6 +721,7 @@ export type UpdatePlanningWorkItemInput = Partial<
     | 'description'
     | 'milestoneId'
     | 'status'
+    | 'columnId'
     | 'priority'
     | 'labels'
     | 'acceptanceCriteria'
@@ -767,16 +779,38 @@ export interface PlanningColumnSettings {
   names: Partial<Record<PlanningWorkItemStatus, string>>
   /** Hidden statuses, in Board order: only ready, blocked and review. */
   hidden: PlanningWorkItemStatus[]
+  /** The project's own columns (MOP-26), in Board order; left out when there are none. */
+  custom?: PlanningCustomColumn[]
+}
+
+/**
+ * A column of the project's own (MOP-26): a status with its own name that
+ * counts as one of the six, shown on the Board after that status's column.
+ */
+export interface PlanningCustomColumn {
+  id: string
+  name: string
+  countsAs: PlanningWorkItemStatus
+  hidden: boolean
 }
 
 /** The change a person or the API asks for: a blank name restores the standard word. */
 export interface UpdatePlanningColumnSettingsInput {
   names?: Partial<Record<PlanningWorkItemStatus, string | null>>
   hidden?: PlanningWorkItemStatus[]
+  /**
+   * The project's own columns, the whole list in Board order (MOP-26). A
+   * column with a known `id` is kept and changed; one without is added; a
+   * column left out is deleted, and its tasks go back to the column it
+   * counted as.
+   */
+  custom?: { id?: string; name: string; countsAs: PlanningWorkItemStatus; hidden?: boolean }[]
 }
 
 /** The longest column name. */
 export const MAX_COLUMN_NAME_LENGTH = 40
+/** The most columns of its own a project may have (MOP-26). */
+export const MAX_CUSTOM_COLUMNS = 20
 
 export type PlanningDecisionOrigin = 'human' | 'ai-approved'
 

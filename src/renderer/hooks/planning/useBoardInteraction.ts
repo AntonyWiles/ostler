@@ -7,7 +7,6 @@ import type {
 import {
   dropIndex,
   dropPlacement,
-  groupByProjectedStatus,
   sortWorkItems,
   type BoardSortBy,
   type BoardSortDir
@@ -17,6 +16,7 @@ import { useHiddenTasks } from '../useHiddenTasks'
 import type { TaskViewSpec } from '../task-view-spec'
 import { usePeople } from '../../context/PeopleContext'
 import { TASK_STATUSES } from '@shared/task-labels'
+import { columnIdOfKey, taskColumnKey } from '@shared/board-columns'
 import { useStatusWords } from '../../context/ColumnsContext'
 import { boardColumns } from './columns'
 import type { PlanningRunner } from './usePlanningRunner'
@@ -44,12 +44,18 @@ export function useBoardInteraction(
   const people = usePeople()
   // The project's own column words and hidden columns (R2.4).
   const statusWords = useStatusWords(projectId)
+  /** The Board column a task is in (MOP-26): its own column, or its status's. */
+  const columnOf = useCallback(
+    (item: PlanningWorkItem) => taskColumnKey(item, statusWords.columns, projectedStatus(item)),
+    [statusWords.columns, projectedStatus]
+  )
   const columns = useMemo(() => {
-    const occupied = new Set(workItems.map((item) => projectedStatus(item)))
-    return boardColumns(statusWords.columns, (status) => occupied.has(status))
-  }, [statusWords.columns, workItems, projectedStatus])
+    const occupied = new Set(workItems.map(columnOf))
+    return boardColumns(statusWords.columns, (key) => occupied.has(key))
+  }, [statusWords.columns, workItems, columnOf])
   const [draggingWorkItemId, setDraggingWorkItemId] = useState<string | null>(null)
-  const [dragOverStatus, setDragOverStatus] = useState<PlanningWorkItemStatus | null>(null)
+  /** The column key (`columnKey`) a card is dragged over. */
+  const [dragOverStatus, setDragOverStatus] = useState<string | null>(null)
   const [dragOverLaneId, setDragOverLaneId] = useState<string | null>(null)
   /** Under Manual: where in the column under the pointer the card would land. */
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null)
@@ -58,6 +64,7 @@ export function useBoardInteraction(
     item: PlanningWorkItem
     targetMilestoneId: string | null
     targetStatus: PlanningWorkItemStatus
+    targetColumnId: string | null
     /** Where in the column it was dropped, under Manual. */
     placement?: PlanningWorkItemPlacement
   } | null>(null)
@@ -72,10 +79,9 @@ export function useBoardInteraction(
   // Columns this view leaves out for now, from the toolbar's Columns: the
   // project's own columns (Project settings › Board) are not changed.
   const boardHiddenColumns = boardView.options.hiddenColumns
-  const setBoardHiddenColumns = (hiddenColumns: PlanningWorkItemStatus[]) =>
-    boardView.setOptions({ hiddenColumns })
+  const setBoardHiddenColumns = (hiddenColumns: string[]) => boardView.setOptions({ hiddenColumns })
   const shownColumns = useMemo(() => {
-    const shown = columns.filter((column) => !boardHiddenColumns.includes(column.status))
+    const shown = columns.filter((column) => !boardHiddenColumns.includes(column.key))
     // Never an empty board: with every column hidden, all of them show.
     return shown.length > 0 ? shown : columns
   }, [columns, boardHiddenColumns])
@@ -130,10 +136,16 @@ export function useBoardInteraction(
     [shownWorkItems, boardSortBy, boardSortDir]
   )
 
-  const itemsByStatus = useMemo(
-    () => groupByProjectedStatus(filteredWorkItems, [...TASK_STATUSES], projectedStatus),
-    [filteredWorkItems, projectedStatus]
-  )
+  /** Each column's cards, by column key, in the order shown. */
+  const itemsByStatus = useMemo(() => {
+    const byKey = new Map<string, PlanningWorkItem[]>(columns.map((column) => [column.key, []]))
+    for (const item of filteredWorkItems) {
+      const key = columnOf(item)
+      const list = byKey.get(key) ?? byKey.get(projectedStatus(item))
+      list?.push(item)
+    }
+    return byKey
+  }, [columns, filteredWorkItems, columnOf, projectedStatus])
 
   /**
    * A card dropped on a column (`columnItems`: that column's cards as shown,
@@ -142,11 +154,14 @@ export function useBoardInteraction(
    * own column does nothing.
    */
   const dropWorkItem = (
-    status: PlanningWorkItemStatus,
+    key: string,
     targetMilestoneId?: string | null,
     draggedId?: string,
     columnItems?: PlanningWorkItem[]
   ) => {
+    const target = columns.find((column) => column.key === key)
+    const status = target?.status ?? (key as PlanningWorkItemStatus)
+    const columnId = target ? target.columnId : columnIdOfKey(key)
     const itemId = draggedId || draggingWorkItemId
     const item = workItems.find((candidate) => candidate.id === itemId)
     const pointerIndex = dragOverIndex
@@ -160,12 +175,14 @@ export function useBoardInteraction(
       ? dropIndex(columnItems, item, 'manual', boardSortDir, pointerIndex ?? columnItems.length)
       : null
     const placement =
-      manual && insertAt !== null ? dropPlacement(columnItems, item, insertAt, status) : undefined
-    const sameColumn = projectedStatus(item) === status
+      manual && insertAt !== null
+        ? dropPlacement(columnItems, item, insertAt, status, columnId)
+        : undefined
+    const sameColumn = columnOf(item) === key
     // A linked item's move is a harness action, not a milestone edit; only
     // its place within a column is the Board's to change.
     if (item.linkedHarnessTaskId) {
-      if (!sameColumn) void actions.internal.moveLinkedWorkItem(item, status)
+      if (!sameColumn) void actions.internal.moveLinkedWorkItem(item, status, columnId)
       else if (placement) void actions.placeWorkItem(item, { ...placement, status: undefined })
       return
     }
@@ -173,7 +190,13 @@ export function useBoardInteraction(
     if (boardGroupBy === 'milestone' && targetMilestoneId !== undefined) {
       const sourceMilestoneId = item.milestoneId ?? null
       if (sourceMilestoneId !== targetMilestoneId) {
-        setPendingMilestoneMove({ item, targetMilestoneId, targetStatus: status, placement })
+        setPendingMilestoneMove({
+          item,
+          targetMilestoneId,
+          targetStatus: status,
+          targetColumnId: columnId,
+          placement
+        })
         return
       }
     }
@@ -182,14 +205,19 @@ export function useBoardInteraction(
       if (placement) void actions.placeWorkItem(item, placement)
       return
     }
-    void actions.moveWorkItem(item, status)
+    void actions.moveWorkItem(item, status, columnId)
   }
 
   const confirmMilestoneMove = async () => {
     if (!pendingMilestoneMove) return
-    const { item, targetMilestoneId, targetStatus, placement } = pendingMilestoneMove
-    await actions.internal.moveWorkItemToMilestone(item, targetMilestoneId, targetStatus, () =>
-      setPendingMilestoneMove(null)
+    const { item, targetMilestoneId, targetStatus, targetColumnId, placement } =
+      pendingMilestoneMove
+    await actions.internal.moveWorkItemToMilestone(
+      item,
+      targetMilestoneId,
+      targetStatus,
+      () => setPendingMilestoneMove(null),
+      targetColumnId
     )
     if (placement) await actions.placeWorkItem(item, { ...placement, status: undefined })
   }
@@ -242,7 +270,9 @@ export function useBoardInteraction(
     filteredWorkItems,
     /** Hidden tasks the filters matched (N1.1a), and whether they are shown. */
     boardHidden,
-    itemsByStatus
+    itemsByStatus,
+    /** The Board column (key) a task is in. */
+    columnOf
   }
 }
 
@@ -272,8 +302,8 @@ export interface BoardViewOptions {
    * once something is selected (Ctrl and a click, or a column's Select all).
    */
   showBoxes: boolean
-  /** Columns this view leaves out, from the toolbar's Columns. None by default. */
-  hiddenColumns: PlanningWorkItemStatus[]
+  /** Columns this view leaves out, by column key, from View options. None by default. */
+  hiddenColumns: string[]
 }
 
 const BOARD_GROUPS: readonly BoardGroupBy[] = [
@@ -307,8 +337,11 @@ export const BOARD_VIEW_SPEC: TaskViewSpec<BoardViewOptions> = {
       hiddenColumns: Array.isArray(value.hiddenColumns)
         ? [
             ...new Set(
-              value.hiddenColumns.filter((status): status is PlanningWorkItemStatus =>
-                (TASK_STATUSES as readonly string[]).includes(status as string)
+              value.hiddenColumns.filter(
+                (key): key is string =>
+                  typeof key === 'string' &&
+                  ((TASK_STATUSES as readonly string[]).includes(key) ||
+                    columnIdOfKey(key) !== null)
               )
             )
           ]

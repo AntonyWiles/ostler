@@ -12,7 +12,7 @@ import { statusUpdateHealthLabel } from '../status-updates'
 import { BRAND } from '../brand'
 import { formatIsoDate } from '../dates'
 import { formatDate, formatNumber } from '../format'
-import { TASK_STATUSES, taskStatusLabel } from '../task-labels'
+import { TASK_STATUSES, taskColumnLabel, taskStatusLabel } from '../task-labels'
 import { currentLanguage, t } from '../i18n'
 
 /*
@@ -239,7 +239,7 @@ export function buildShareReport(input: ShareReportInput): string {
           : ''
       parts.push(
         `<tr><td>${escapeHtml(task.title)}${description}</td>` +
-          `<td class="n">${escapeHtml(taskStatusLabel(task.status, input.columns))}</td>` +
+          `<td class="n">${escapeHtml(taskColumnLabel(task, input.columns))}</td>` +
           (options.people ? `<td>${escapeHtml(person(task.assigneeId))}</td>` : '') +
           `<td class="n">${date(task.startDate)}</td>` +
           `<td class="n">${date(task.targetDate)}</td></tr>`

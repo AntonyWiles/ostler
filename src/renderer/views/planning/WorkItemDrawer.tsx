@@ -12,7 +12,7 @@ import {
 import { imagesIn, pictureMarkdown, useAttachFiles } from './useAttachFiles'
 import { Markdown } from '../../ui/Markdown'
 import { useItemLinkPicker } from '../../hooks/useItemLinkPicker'
-import type { PlanningPriority, PlanningWorkItem, PlanningWorkItemStatus } from '@shared/ostler-api'
+import type { PlanningPriority, PlanningWorkItem } from '@shared/ostler-api'
 import { TASK_PRIORITIES, taskPriorityLabel } from '@shared/task-labels'
 import { type PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
 import type { DrawerField, DrawerFailure } from '../../hooks/planning/drawer-saves'
@@ -303,13 +303,13 @@ function StatusSelect({ ws, item }: { ws: PlanningWorkspace; item: PlanningWorkI
         label={t('tasks:workItemDrawer.status')}
         hideLabel
         size="sm"
-        value={ws.editStatus}
+        value={ws.editColumn}
         disabled={linked}
         title={linked ? t('tasks:workItemDrawer.queuedAgentStatusFollows') : undefined}
-        onChange={(event) => ws.setEditStatus(event.target.value as PlanningWorkItemStatus)}
+        onChange={(event) => ws.setEditColumn(event.target.value)}
         options={ws.statusWords
-          .visible(ws.editStatus)
-          .map((status) => ({ value: status, label: ws.statusWords.label(status) }))}
+          .places(ws.editColumn)
+          .map((place) => ({ value: place.key, label: place.label }))}
       />
     </div>
   )

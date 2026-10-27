@@ -85,6 +85,7 @@ import { projectPeople } from './0078-project-people'
 import { memberLeft } from './0079-member-left'
 import { whiteboards } from './0080-whiteboards'
 import { commentPins } from './0081-comment-pins'
+import { customColumns } from './0082-custom-columns'
 
 export type { Migration } from './types'
 export { backupTimestamp } from '../backup-timestamp'
@@ -171,7 +172,8 @@ export const MIGRATIONS: readonly Migration[] = [
   projectPeople,
   memberLeft,
   whiteboards,
-  commentPins
+  commentPins,
+  customColumns
 ]
 
 /** The schema version this build writes. */

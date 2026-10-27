@@ -14,7 +14,7 @@ import {
   type ListColumnId
 } from '../planning/list'
 import { fieldValueText } from '../planning/custom-fields'
-import { taskPriorityLabel, taskStatusLabel } from '../task-labels'
+import { taskColumnLabel, taskPriorityLabel, taskStatusLabel } from '../task-labels'
 import { csvHours } from '../time/duration'
 
 /**
@@ -181,8 +181,13 @@ export function taskCellText(
       return task.title
     case 'description':
       return task.description
-    case 'status':
-      return taskStatusLabel(context.projectedStatus?.(task) ?? task.status, context.columns)
+    case 'status': {
+      // The project's own column (MOP-26) by its name; a run's status by the status's word.
+      const status = context.projectedStatus?.(task) ?? task.status
+      return status === task.status
+        ? taskColumnLabel(task, context.columns)
+        : taskStatusLabel(status, context.columns)
+    }
     case 'priority':
       return taskPriorityLabel(task.priority)
     case 'assignee':

@@ -417,17 +417,21 @@ export function listColumns(
       cell: (row) => (
         <EditableCell
           editing={isEditing(row, 'status')}
-          display={<StatusBadge status={ws.projectedStatus(row.item)} />}
+          display={
+            <StatusBadge status={ws.projectedStatus(row.item)} columnId={row.item.columnId} />
+          }
           editor={menu(
             row,
             t('views:listCells.status2', { itemTitle: row.item.title }),
-            ws.statusWords.visible(ws.projectedStatus(row.item)).map((status) => ({
-              label: ws.statusWords.label(status),
-              icon: STATUS_ICONS[status],
-              onSelect: () => {
-                if (status !== ws.projectedStatus(row.item)) save(row, { status })
-              }
-            }))
+            ws.statusWords
+              .places(ws.columnOf(row.item))
+              .map(({ key, status, columnId, label }) => ({
+                label,
+                icon: STATUS_ICONS[status],
+                onSelect: () => {
+                  if (key !== ws.columnOf(row.item)) save(row, { status, columnId })
+                }
+              }))
           )}
         />
       )

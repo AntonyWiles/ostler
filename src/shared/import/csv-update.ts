@@ -28,8 +28,8 @@ import {
 } from '../export/task-csv'
 import { fieldIdOf } from '../planning/list'
 import { parseFieldValueText } from '../planning/custom-fields'
-import { statusFromColumnWord } from '../board-columns'
-import { TASK_PRIORITIES, taskPriorityLabel } from '../task-labels'
+import { customColumnFromWord, statusFromColumnWord } from '../board-columns'
+import { customColumnOf, TASK_PRIORITIES, taskPriorityLabel } from '../task-labels'
 import { t } from '../i18n'
 import {
   analyzeCsv,
@@ -216,9 +216,13 @@ function readCell(
     }
     case 'status': {
       if (!value) throw new Unreadable(t('data:editInExcel.noSuchStatus', { text: value }))
-      const status = statusFromColumnWord(value, context.columns)
+      // A column of the project's own (MOP-26) is its status and that column.
+      const custom = customColumnFromWord(value, context.columns)
+      const status = custom?.countsAs ?? statusFromColumnWord(value, context.columns)
       if (!status) throw new Unreadable(t('data:editInExcel.noSuchStatus', { text: value }))
-      return status === task.status ? null : { status }
+      const columnId = custom?.id ?? null
+      const current = customColumnOf(task, context.columns)?.id ?? null
+      return status === task.status && columnId === current ? null : { status, columnId }
     }
     case 'priority': {
       const priority = TASK_PRIORITIES.find(
