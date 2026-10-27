@@ -14,7 +14,8 @@
     "quoteComment": "引用评论",
     "pinComment": "置顶评论",
     "unpinComment": "取消置顶评论",
-    "pinned": "已置顶"
+    "pinned": "已置顶",
+    "quoteWrote": "{{name}} 写道："
   },
   "archiveView": {
     "recycleBin": "回收站",
@@ -114,11 +115,10 @@
     "descending": "降序",
     "fieldsOnCards": "卡片上的字段",
     "showBoxes": "显示选择框",
-    "columns": "列",
-    "columnsHidden_other": "列 · 已隐藏 {{count}} 列",
     "columnsShown": "此看板上的列",
     "showAllColumns": "全部显示",
-    "columnsHint": "只会更改此视图。要重命名列或在整个项目中隐藏列，请使用“自定义看板”。"
+    "columnsHint": "只会更改此视图。要重命名列或在整个项目中隐藏列，请使用“自定义看板”。",
+    "viewOptionsHidden_other": "视图选项 · 已隐藏 {{count}} 列"
   },
   "boardView": {
     "sortedHint": "当前按 {{sort}} 排序。选择“手动排序”可手动调整卡片顺序。",
@@ -2424,7 +2424,6 @@
     }
   },
   "boardLayout": {
-    "open": "自定义看板",
     "openMore": "自定义看板…",
     "openMenu": "自定义看板…",
     "title": "自定义看板",
@@ -2485,6 +2484,8 @@
     "noPreview": "此文件无法预览。",
     "previewTitle": "预览 {{title}}",
     "showPictures": "显示图片",
-    "hidePictures": "隐藏图片"
+    "hidePictures": "隐藏图片",
+    "pictures": "图片",
+    "removePicture": "移除 {{title}}"
   }
 }

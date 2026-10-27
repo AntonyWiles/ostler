@@ -374,3 +374,40 @@ describe('the drawing tools', () => {
     expect(latest().get('sh')).toMatchObject({ text: 'Start' })
   })
 })
+
+describe('moving by the border with a drawing tool (MOP-34)', () => {
+  const shape = () =>
+    object({ id: 's1', kind: 'shape', x: 100, y: 100, width: 200, height: 100, data: {} })
+
+  it('moves a shape pressed on its edge, with the pen still chosen', () => {
+    const board = renderEditor({ objects: [shape()] })
+    key({ key: 'p' })
+    pointer('pointermove', board, [100, 150])
+    expect(board.classList.contains('wb-editor__board--on-border')).toBe(true)
+    drag(board, [
+      [100, 150],
+      [140, 170]
+    ])
+    expect(onChange).toHaveBeenCalledTimes(1)
+    expect(all()).toHaveLength(1)
+    expect(latest().get('s1')).toMatchObject({ kind: 'shape' })
+    expect(latest().get('s1')!.x).not.toBe(100)
+    expect(toolButton('Pen').getAttribute('aria-pressed')).toBe('true')
+  })
+
+  it('draws as before inside the shape and on empty board', () => {
+    const board = renderEditor({ objects: [shape()] })
+    key({ key: 'p' })
+    pointer('pointermove', board, [200, 150])
+    expect(board.classList.contains('wb-editor__board--on-border')).toBe(false)
+    drag(board, [
+      [200, 150],
+      [240, 170]
+    ])
+    expect(
+      all()
+        .map((each) => each.kind)
+        .sort()
+    ).toEqual(['pen', 'shape'])
+  })
+})

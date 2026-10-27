@@ -2,7 +2,7 @@
 import { useState } from 'react'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { Combobox, type ComboboxOption } from '@renderer/ui'
+import { Combobox, SuggestField, type ComboboxOption } from '@renderer/ui'
 import { __resetDismissableStackForTests } from '@renderer/hooks/useDismissable'
 
 afterEach(() => __resetDismissableStackForTests())
@@ -100,5 +100,36 @@ describe('Combobox', () => {
   it('cannot be used while disabled', () => {
     render(<Harness disabled />)
     expect(input()).toBeDisabled()
+  })
+})
+
+describe('SuggestField', () => {
+  function Suggest() {
+    const [value, setValue] = useState('')
+    return (
+      <>
+        <SuggestField
+          label="Category"
+          value={value}
+          onChange={setValue}
+          suggestions={['Travel', 'Tools']}
+        />
+        <output>{value || 'none'}</output>
+      </>
+    )
+  }
+
+  it('keeps typed text as the value and offers suggestions in Ostler’s own list', () => {
+    render(<Suggest />)
+    const box = screen.getByRole('combobox', { name: 'Category' })
+    fireEvent.change(box, { target: { value: 'Snacks' } })
+    expect(screen.getByRole('status')).toHaveTextContent('Snacks')
+    expect(screen.queryByRole('listbox')).toBeNull()
+    fireEvent.keyDown(box, { key: 'Tab' })
+    expect(box).toHaveValue('Snacks')
+    fireEvent.change(box, { target: { value: 'tr' } })
+    fireEvent.click(screen.getByRole('option', { name: 'Travel' }))
+    expect(screen.getByRole('status')).toHaveTextContent('Travel')
+    expect(box).toHaveValue('Travel')
   })
 })

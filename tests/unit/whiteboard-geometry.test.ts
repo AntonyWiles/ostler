@@ -6,6 +6,7 @@ import {
   ZOOM_MIN,
   align,
   boardToScreen,
+  borderHit,
   bringForward,
   bringToFront,
   clampZoom,
@@ -472,5 +473,21 @@ describe('linkBadgeRect (prompt 12)', () => {
     expect(linkBadgeRect(card)).toBeNull()
     expect(linkBadgeRect({ ...connector('l'), link: 'https://example.com' })).toBeNull()
     expect(linkBadgeRect({ ...pen('p'), link: 'https://example.com' })).toBeNull()
+  })
+})
+
+describe('borderHit (MOP-34)', () => {
+  it('finds an object by its edge only, and nothing behind the middle of one in front', () => {
+    const back = note('back', 0, 0, 1, 100)
+    const front = note('front', 50, 50, 2, 100)
+    expect(borderHit([back, front], { x: 0, y: 20 }, 4)?.id).toBe('back')
+    expect(borderHit([back, front], { x: 20, y: 20 }, 4)).toBeNull()
+    expect(borderHit([back, front], { x: 52, y: 80 }, 4)?.id).toBe('front')
+    // The back note's edge runs under the front note's middle.
+    expect(borderHit([back, front], { x: 100, y: 80 }, 4)).toBeNull()
+  })
+
+  it('takes no hold of ink', () => {
+    expect(borderHit([pen('p1')], { x: 0, y: 0 }, 4)).toBeNull()
   })
 })

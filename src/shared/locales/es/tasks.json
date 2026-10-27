@@ -14,7 +14,8 @@
     "quoteComment": "Citar comentario",
     "pinComment": "Fijar comentario",
     "unpinComment": "Desfijar comentario",
-    "pinned": "Fijado"
+    "pinned": "Fijado",
+    "quoteWrote": "{{name}} escribió:"
   },
   "archiveView": {
     "recycleBin": "Papelera de reciclaje",
@@ -130,13 +131,12 @@
     "descending": "Descendente",
     "fieldsOnCards": "Campos en las tarjetas",
     "showBoxes": "Mostrar casillas de selección",
-    "columns": "Columnas",
-    "columnsHidden_one": "Columnas · {{count}} oculta",
-    "columnsHidden_many": "Columnas · {{count}} ocultas",
-    "columnsHidden_other": "Columnas · {{count}} ocultas",
     "columnsShown": "Columnas en este tablero",
     "showAllColumns": "Mostrar todas",
-    "columnsHint": "Solo cambia esta vista. Para cambiar el nombre de las columnas u ocultarlas en todo el proyecto, usa Personalizar tablero."
+    "columnsHint": "Solo cambia esta vista. Para cambiar el nombre de las columnas u ocultarlas en todo el proyecto, usa Personalizar tablero.",
+    "viewOptionsHidden_one": "Opciones de vista · {{count}} columna oculta",
+    "viewOptionsHidden_other": "Opciones de vista · {{count}} columnas ocultas",
+    "viewOptionsHidden_many": "Opciones de vista · {{count}} columnas ocultas"
   },
   "boardView": {
     "sortedHint": "Ordenado por {{sort}}. Elige Orden manual para colocar las tarjetas a mano.",
@@ -2708,7 +2708,6 @@
     }
   },
   "boardLayout": {
-    "open": "Personalizar tablero",
     "openMore": "Personalizar tablero…",
     "openMenu": "Personalizar tablero…",
     "title": "Personalizar tablero",
@@ -2769,6 +2768,8 @@
     "noPreview": "Este archivo no tiene vista previa.",
     "previewTitle": "Vista previa de {{title}}",
     "showPictures": "Mostrar imágenes",
-    "hidePictures": "Ocultar imágenes"
+    "hidePictures": "Ocultar imágenes",
+    "pictures": "Imágenes",
+    "removePicture": "Quitar {{title}}"
   }
 }

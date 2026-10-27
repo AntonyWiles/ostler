@@ -14,7 +14,8 @@
     "quoteComment": "Quote comment",
     "pinComment": "Pin comment",
     "unpinComment": "Unpin comment",
-    "pinned": "Pinned"
+    "pinned": "Pinned",
+    "quoteWrote": "{{name}} wrote:"
   },
   "archiveView": {
     "recycleBin": "Recycle bin",
@@ -122,12 +123,11 @@
     "descending": "Descending",
     "fieldsOnCards": "Fields on cards",
     "showBoxes": "Show selection boxes",
-    "columns": "Columns",
-    "columnsHidden_one": "Columns · {{count}} hidden",
-    "columnsHidden_other": "Columns · {{count}} hidden",
     "columnsShown": "Columns on this board",
     "showAllColumns": "Show all",
-    "columnsHint": "Only this view changes. To rename columns or hide them for the whole project, use Customise board."
+    "columnsHint": "Only this view changes. To rename columns or hide them for the whole project, use Customise board.",
+    "viewOptionsHidden_one": "View options · {{count}} column hidden",
+    "viewOptionsHidden_other": "View options · {{count}} columns hidden"
   },
   "boardView": {
     "sortedHint": "Sorted by {{sort}}. Choose Manual order to arrange cards by hand.",
@@ -2585,7 +2585,6 @@
     }
   },
   "boardLayout": {
-    "open": "Customise board",
     "openMore": "Customise board…",
     "openMenu": "Customise board…",
     "title": "Customise board",
@@ -2646,6 +2645,8 @@
     "noPreview": "No preview for this file.",
     "previewTitle": "Preview {{title}}",
     "showPictures": "Show pictures",
-    "hidePictures": "Hide pictures"
+    "hidePictures": "Hide pictures",
+    "pictures": "Pictures",
+    "removePicture": "Remove {{title}}"
   }
 }

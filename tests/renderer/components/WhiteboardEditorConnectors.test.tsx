@@ -364,3 +364,41 @@ describe('the connector tool', () => {
     })
   })
 })
+
+describe('the node tool (MOP-27)', () => {
+  it('shows every object’s node points and pins both ends of a line to them', () => {
+    const board = renderEditor({ objects: [start, end] })
+    expect(document.querySelectorAll('.wb-node')).toHaveLength(0)
+    key({ key: 'j' })
+    expect(
+      toolButton('Node: join objects at the middle of their sides').getAttribute('aria-pressed')
+    ).toBe('true')
+    expect(document.querySelectorAll('.wb-node')).toHaveLength(8)
+    // From Start's bottom node to End's top node, the target node lit on the way.
+    pointer('pointerdown', board, [80, 121], { button: 0 })
+    pointer('pointermove', board, [300, 30])
+    pointer('pointermove', board, [481, 2])
+    expect(document.querySelectorAll('.wb-node--hot')).toHaveLength(1)
+    pointer('pointerup', board, [481, 2])
+    const [made] = connectors()
+    expect(made.data.from).toMatchObject({ objectId: 'a', node: 'bottom' })
+    expect(made.data.to).toMatchObject({ objectId: 'b', node: 'top' })
+    expect(document.querySelectorAll('.wb-node--hot')).toHaveLength(0)
+  })
+
+  it('pins a dragged end of a line to a node point', () => {
+    const board = renderEditor({ objects: [start, end, line] })
+    key({ key: 'v' })
+    pointer('pointerdown', objectElement('k'), [280, 60], { button: 0 })
+    pointer('pointerup', board, [280, 60])
+    const handle = document.querySelector('[data-end="to"]')!
+    pointer('pointerdown', handle, [396, 60], { button: 0 })
+    pointer('pointermove', board, [440, 20])
+    // The node points show while the end moves.
+    expect(document.querySelectorAll('.wb-node').length).toBeGreaterThan(0)
+    pointer('pointermove', board, [480, 1])
+    pointer('pointerup', board, [480, 1])
+    const [moved] = connectors()
+    expect(moved.data.to).toMatchObject({ objectId: 'b', node: 'top' })
+  })
+})

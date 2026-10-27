@@ -6,7 +6,7 @@ import type {
   PlanningWorkItemStatus
 } from '@shared/ostler-api'
 import { todayIsoDate } from '@shared/dates'
-import type { NewTaskDraft } from '@shared/new-task-window'
+import type { NewTaskDraft, NewTaskPicture } from '@shared/new-task-window'
 
 export type CreateMode = 'goal' | 'milestone' | 'work-item' | 'decision' | null
 
@@ -50,6 +50,8 @@ export function usePlanningCreateForm() {
   const [itemFieldValues, setItemFieldValues] = useState<PlanningFieldValuesInput>({})
   /** The task template (N2.1) the form was filled from; Create makes its subtasks too. */
   const [itemTemplateId, setItemTemplateId] = useState('')
+  /** Pictures pasted into the description (MOP-31), attached when the task is created. */
+  const [itemPictures, setItemPictures] = useState<NewTaskPicture[]>([])
   /** The success criteria a milestone is created with, as the checklist holds them. */
   const [milestoneCriteria, setMilestoneCriteria] = useState<string[]>([])
   /** The plan grid (several tasks at once) is open. */
@@ -95,6 +97,7 @@ export function usePlanningCreateForm() {
     setItemDependencyIds([])
     setItemFieldValues({})
     setItemTemplateId('')
+    setItemPictures([])
     setMilestoneCriteria([])
     setDecisionTitle('')
     setDecisionContext('')
@@ -160,7 +163,8 @@ export function usePlanningCreateForm() {
     estimate: itemEstimate,
     dependencyIds: itemDependencyIds,
     fieldValues: itemFieldValues,
-    templateId: itemTemplateId
+    templateId: itemTemplateId,
+    pictures: itemPictures
   })
 
   /** Opens New task filled from a draft another window handed over. */
@@ -182,6 +186,7 @@ export function usePlanningCreateForm() {
     setItemDependencyIds(Array.isArray(draft.dependencyIds) ? draft.dependencyIds : [])
     setItemFieldValues(draft.fieldValues ?? {})
     setItemTemplateId(draft.templateId ?? '')
+    setItemPictures(Array.isArray(draft.pictures) ? draft.pictures : [])
     setCreateMinimised(false)
     setCreateMode('work-item')
   }
@@ -241,6 +246,8 @@ export function usePlanningCreateForm() {
     setItemFieldValues,
     itemTemplateId,
     applyTaskTemplate,
+    itemPictures,
+    setItemPictures,
     milestoneCriteria,
     setMilestoneCriteria,
     planGridOpen,

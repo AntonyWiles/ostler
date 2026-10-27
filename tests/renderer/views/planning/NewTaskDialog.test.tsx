@@ -194,3 +194,46 @@ describe('labels a click each', () => {
     )
   })
 })
+
+describe('New task: pasted pictures (MOP-31)', () => {
+  it('shows a pasted picture as a thumbnail, not text, and attaches it on Create', async () => {
+    const { dialog } = await openNewTask()
+    const api = window.ostlerAPI as unknown as Record<string, unknown>
+    const importLibraryFiles = vi.fn(async () => ({
+      ok: true as const,
+      value: [{ item: { id: 'lib-1', title: 'Screenshot' } }]
+    }))
+    const attachToWorkItem = vi.fn(async () => ({ ok: true as const, value: null }))
+    const createPlanningWorkItem = vi.fn(async () => ({
+      ok: true as const,
+      value: makeWorkItem('w-new', { title: 'With a picture' })
+    }))
+    Object.assign(api, { importLibraryFiles, attachToWorkItem, createPlanningWorkItem })
+
+    const description = within(dialog).getByLabelText('Description', { selector: 'textarea' })
+    // jsdom's File has no arrayBuffer().
+    const picture = Object.assign(new File([], 'shot.png', { type: 'image/png' }), {
+      arrayBuffer: async () => new ArrayBuffer(3)
+    })
+    fireEvent.paste(description, { clipboardData: { files: [picture] } })
+
+    const strip = await within(dialog).findByRole('list', { name: 'Pictures' })
+    expect(within(strip).getByRole('img', { name: 'Preview Screenshot' })).toBeTruthy()
+    expect(description).toHaveValue('')
+
+    fireEvent.change(within(dialog).getByRole('textbox', { name: 'Title' }), {
+      target: { value: 'With a picture' }
+    })
+    fireEvent.submit(description.closest('form')!)
+    await waitFor(() =>
+      expect(attachToWorkItem).toHaveBeenCalledWith('p1', 'w-new', 'lib-1', 'human')
+    )
+  })
+
+  it('takes a picture off with its cross', async () => {
+    const { dialog } = await openNewTask()
+    act(() => current.setItemPictures([{ id: 'lib-1', title: 'Screenshot' }]))
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Remove Screenshot' }))
+    expect(within(dialog).queryByRole('list', { name: 'Pictures' })).toBeNull()
+  })
+})

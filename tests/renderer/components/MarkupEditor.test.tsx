@@ -198,6 +198,19 @@ describe('the mark-up editor', () => {
     expect(marks).toEqual([expect.objectContaining({ x: 210, y: 210, colour: 'blue' })])
   })
 
+  it('moves a mark taken by its border with a drawing tool still chosen (MOP-34)', async () => {
+    const stage = await renderEditor()
+    fireEvent.keyDown(layout(), { key: 'r' })
+    drag(stage, [10, 10], [60, 50])
+    // Still the box tool: a press on the mark (its border, in the app) moves it, draws nothing.
+    const mark = screen.getByRole('button', { name: 'Box, at top left' })
+    fireEvent.mouseDown(mark, { button: 0, clientX: 10, clientY: 20 })
+    fireEvent.mouseMove(document, { clientX: 210, clientY: 220 })
+    fireEvent.mouseUp(document, { clientX: 210, clientY: 220 })
+    expect(screen.getByRole('button', { name: 'Box, at bottom right' })).toBeTruthy()
+    expect(screen.getAllByRole('button', { name: /^Box,/ })).toHaveLength(1)
+  })
+
   it('undoes and redoes with Ctrl+Z and Ctrl+Y, and with its buttons', async () => {
     const stage = await renderEditor()
     drag(stage, [10, 10], [150, 150])

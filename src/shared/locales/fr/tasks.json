@@ -14,7 +14,8 @@
     "quoteComment": "Citer le commentaire",
     "pinComment": "Épingler le commentaire",
     "unpinComment": "Désépingler le commentaire",
-    "pinned": "Épinglé"
+    "pinned": "Épinglé",
+    "quoteWrote": "{{name}} a écrit :"
   },
   "archiveView": {
     "recycleBin": "Corbeille",
@@ -130,13 +131,12 @@
     "descending": "Décroissant",
     "fieldsOnCards": "Champs sur les cartes",
     "showBoxes": "Afficher les cases de sélection",
-    "columns": "Colonnes",
-    "columnsHidden_one": "Colonnes · {{count}} masquée",
-    "columnsHidden_many": "Colonnes · {{count}} masquées",
-    "columnsHidden_other": "Colonnes · {{count}} masquées",
     "columnsShown": "Colonnes de ce kanban",
     "showAllColumns": "Tout afficher",
-    "columnsHint": "Seule cette vue change. Pour renommer des colonnes ou les masquer pour tout le projet, utilisez Personnaliser le kanban."
+    "columnsHint": "Seule cette vue change. Pour renommer des colonnes ou les masquer pour tout le projet, utilisez Personnaliser le kanban.",
+    "viewOptionsHidden_one": "Options d’affichage · {{count}} colonne masquée",
+    "viewOptionsHidden_other": "Options d’affichage · {{count}} colonnes masquées",
+    "viewOptionsHidden_many": "Options d’affichage · {{count}} colonnes masquées"
   },
   "boardView": {
     "sortedHint": "Trié par {{sort}}. Choisissez Ordre manuel pour placer les cartes à la main.",
@@ -2709,7 +2709,6 @@
     }
   },
   "boardLayout": {
-    "open": "Personnaliser le kanban",
     "openMore": "Personnaliser le kanban…",
     "openMenu": "Personnaliser le kanban…",
     "title": "Personnaliser le kanban",
@@ -2770,6 +2769,8 @@
     "noPreview": "Ce fichier n’a pas d’aperçu.",
     "previewTitle": "Aperçu de {{title}}",
     "showPictures": "Afficher les images",
-    "hidePictures": "Masquer les images"
+    "hidePictures": "Masquer les images",
+    "pictures": "Images",
+    "removePicture": "Retirer {{title}}"
   }
 }

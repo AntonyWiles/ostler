@@ -364,9 +364,11 @@ async function startApp(): Promise<void> {
     create: (projectId) => {
       const win = createNewTaskWindow({
         appearance: initialAppearance(started.configStore.get().ui),
+        chrome: integration.windowOptions(),
         projectId
       })
       registerOstlerWindow(win)
+      integration.attachPopOut(win)
       return win
     },
     focus: focusWindow,

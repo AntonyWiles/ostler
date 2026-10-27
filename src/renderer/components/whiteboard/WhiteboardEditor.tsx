@@ -30,7 +30,10 @@ import {
   detachMissing,
   nearestStretch,
   withBendPoints,
+  hasNodes,
   nearestAttachTarget,
+  nearestNode,
+  nodePoint,
   refreshConnectors,
   whiteboardPreciseHit
 } from '@shared/whiteboard/connectors'
@@ -52,6 +55,7 @@ import {
   normaliseRect,
   objectRect,
   objectsInRect,
+  borderHit,
   pointInRect,
   rectCentre,
   rectContains,
@@ -89,6 +93,7 @@ import {
 import {
   WHITEBOARD_DEFAULT_SIZES,
   WHITEBOARD_LIMITS,
+  WHITEBOARD_NODES,
   WHITEBOARD_SHAPES,
   defaultColour,
   defaultObject,
@@ -104,6 +109,7 @@ import {
   type PenObject,
   type ShapeObject,
   type WhiteboardColour,
+  type WhiteboardNode,
   type WhiteboardObjectInput,
   type WhiteboardShape,
   type WhiteboardStroke
@@ -252,6 +258,7 @@ export type WhiteboardToolId =
   | 'marker'
   | 'eraser'
   | 'connector'
+  | 'node'
   | 'mindmap'
 
 interface ToolDefinition {
@@ -276,6 +283,7 @@ const TOOLS: readonly ToolDefinition[] = [
   { id: 'shape', icon: RectangleHorizontal, edits: true, group: 2 },
   { id: 'frame', icon: Frame, edits: true, group: 2 },
   { id: 'connector', icon: MoveUpRight, edits: true, group: 2 },
+  { id: 'node', icon: Waypoints, edits: true, group: 2 },
   { id: 'pen', icon: Pen, edits: true, group: 3 },
   { id: 'marker', icon: Highlighter, edits: true, group: 3 },
   { id: 'eraser', icon: Eraser, edits: true, group: 3 }
@@ -302,6 +310,23 @@ const isPlacingTool = (tool: WhiteboardToolId): tool is PlacingTool =>
 /** The tools that place with a click or Enter, or draw the object's box with a drag (prompt 09). */
 type BoxTool = 'shape' | 'frame'
 const isBoxTool = (tool: WhiteboardToolId): tool is BoxTool => tool === 'shape' || tool === 'frame'
+
+/**
+ * The tools whose press on an object's border moves the object instead
+ * (MOP-34). Not the connector, which joins what it is pressed on, nor the
+ * eraser, which rubs it out.
+ */
+const movesByBorder = (tool: WhiteboardToolId): boolean =>
+  isPlacingTool(tool) || isBoxTool(tool) || isInkTool(tool) || tool === 'mindmap'
+
+/**
+ * The tools that draw lines and arrows: the connector, and the node tool
+ * (MOP-27), which shows every object's node points and pins a line's ends to
+ * them.
+ */
+type LineTool = 'connector' | 'node'
+const isLineTool = (tool: WhiteboardToolId): tool is LineTool =>
+  tool === 'connector' || tool === 'node'
 
 /** The tools that draw freehand strokes. */
 type InkTool = 'pen' | 'marker'
@@ -444,8 +469,12 @@ interface EditSession {
   committed: boolean
 }
 
+/** A line end comes to a node point this many screen pixels away (MOP-27). */
+const NODE_REACH = 12
 /** Hit testing reaches this many screen pixels around an object. */
 const HIT_TOLERANCE = 6
+/** How many screen pixels either side of an object's edge a drawing tool takes hold of it (MOP-34). */
+const BORDER_GRAB = 5
 /** The grid's dots are drawn from this zoom up. */
 const GRID_MIN_ZOOM = 0.75
 /** Ctrl+wheel (and a touchpad pinch) zooms by this factor per wheel pixel. */
@@ -489,7 +518,14 @@ type Drag =
   | { kind: 'ink'; tool: InkTool; points: Point[] }
   | { kind: 'erase'; last: Point; hits: Set<string> }
   | { kind: 'draw-box'; tool: BoxTool; start: Point; startClient: Point }
-  | { kind: 'connect'; from: ConnectorEnd; startClient: Point; id: string }
+  | {
+      kind: 'connect'
+      from: ConnectorEnd
+      startClient: Point
+      id: string
+      /** Drawn with the node tool: its ends pin to node points (MOP-27). */
+      nodes: boolean
+    }
   | { kind: 'end'; id: string; end: 'from' | 'to'; startClient: Point }
   /** A connector's bend point dragged (`insert` false), or a new one pulled out of a stretch. */
   | { kind: 'bend'; id: string; index: number; insert: boolean; startClient: Point }
@@ -736,6 +772,8 @@ export function WhiteboardEditor({
   const [box, setBox] = useState<Rect | null>(null)
   const [spaceHeld, setSpaceHeld] = useState(false)
   const [panning, setPanning] = useState(false)
+  /** The pointer is on an object's border with a drawing tool: a press moves it (MOP-34). */
+  const [onBorder, setOnBorder] = useState(false)
   const dragRef = useRef<Drag | null>(null)
   const fitted = useRef(false)
   const [focusId, setFocusId] = useState<string | null>(null)
@@ -759,6 +797,10 @@ export function WhiteboardEditor({
   const [connectorStyle, setConnectorStyle] = useState<ConnectorStyle>(DEFAULT_CONNECTOR_STYLE)
   /** The object a connector end being dragged would stick to, outlined. */
   const [attachRect, setAttachRect] = useState<Rect | null>(null)
+  /** The node point a line end being drawn or dragged would pin to (MOP-27). */
+  const [hotNode, setHotNode] = useState<{ objectId: string; node: WhiteboardNode } | null>(null)
+  /** A line end with node points is being drawn or dragged: they show on every object. */
+  const [nodesShown, setNodesShown] = useState(false)
   /** The right-click menu: where it opens, in screen pixels, while it is open. */
   const [menuAt, setMenuAt] = useState<{
     x: number
@@ -1209,7 +1251,7 @@ export function WhiteboardEditor({
 
   /** Keeps a style for what the chosen drawing tool makes next; nothing for Select or Hand. */
   const rememberToolStyle = (control: StyleControl, value: string) => {
-    if (tool === 'connector') {
+    if (isLineTool(tool)) {
       const next = control.write(toolConnector(connectorStyle), value, measure)
       if (next.kind === 'connector') setConnectorStyle(connectorStyleOf(next))
     } else if (isInkTool(tool)) {
@@ -1241,14 +1283,24 @@ export function WhiteboardEditor({
   const attachTolerance = () => ATTACH_TOLERANCE / viewport.zoom
 
   /**
-   * Where a connector end dropped at `point` goes: stuck to the object there
-   * (not one in `exclude`), or free at the point, snapped unless Alt is held.
+   * Where a connector end dropped at `point` goes: pinned to a node point
+   * near it when `nodes` (MOP-27), stuck to the object there (not one in
+   * `exclude`), or free at the point, snapped unless Alt is held.
    */
   const endAt = (
     point: Point,
     keys: Modifiers,
-    exclude: ReadonlySet<string>
+    exclude: ReadonlySet<string>,
+    nodes = false
   ): { end: ConnectorEnd; target: WhiteboardObjectInput | null } => {
+    const pinned = nodes ? nearestNode(list, point, NODE_REACH / viewport.zoom, exclude) : null
+    if (pinned) {
+      const at = nodePoint(pinned.object, pinned.node, 0)
+      return {
+        end: { objectId: pinned.object.id, x: at.x, y: at.y, node: pinned.node },
+        target: pinned.object
+      }
+    }
     const target = nearestAttachTarget(list, point, attachTolerance(), exclude)
     const at = target || keys.altKey ? point : snapPoint(point)
     return { end: { objectId: target?.id ?? null, x: at.x, y: at.y }, target }
@@ -1266,7 +1318,7 @@ export function WhiteboardEditor({
   ): { connector: ConnectorObject; target: WhiteboardObjectInput | null } | null => {
     if (!movedFar(drag.startClient, client)) return null
     const exclude = new Set(drag.from.objectId === null ? [] : [drag.from.objectId])
-    const { end, target } = endAt(point, keys, exclude)
+    const { end, target } = endAt(point, keys, exclude, drag.nodes)
     const connector = makeConnector(
       list,
       { id: drag.id, z: nextZ(list), from: drag.from, to: end },
@@ -1286,7 +1338,8 @@ export function WhiteboardEditor({
     if (connector?.kind !== 'connector' || !movedFar(drag.startClient, client)) return null
     const other = connector.data[drag.end === 'from' ? 'to' : 'from']
     const exclude = new Set(other.objectId === null ? [] : [other.objectId])
-    const { end, target } = endAt(point, keys, exclude)
+    // A dragged end pins to the node points, which show while it moves (MOP-27).
+    const { end, target } = endAt(point, keys, exclude, true)
     const moved: ConnectorObject = { ...connector, data: { ...connector.data, [drag.end]: end } }
     const [fresh] = refreshConnectors([...list, moved], new Set([moved.id]))
     return { connector: fresh ?? moved, target }
@@ -1972,6 +2025,17 @@ export function WhiteboardEditor({
       return
     }
     const point = view.toBoard(clientPoint(event))
+    // A drawing tool pressed on an object's border moves the object (MOP-34).
+    const border =
+      movesByBorder(tool) && !readOnly ? borderHit(list, point, BORDER_GRAB / viewport.zoom) : null
+    if (border) {
+      event.preventDefault()
+      capture()
+      const ids = expandToGroups(list, [border.id])
+      select(ids)
+      dragRef.current = { kind: 'move', start: point, anchor: { x: border.x, y: border.y }, ids }
+      return
+    }
     if (isPlacingTool(tool) && !readOnly) {
       // No focus moves to the board: the new object's text box takes it.
       event.preventDefault()
@@ -2005,12 +2069,20 @@ export function WhiteboardEditor({
       dragRef.current = { kind: 'draw-box', tool, start: point, startClient: clientPoint(event) }
       return
     }
-    if (tool === 'connector' && !readOnly) {
+    if (isLineTool(tool) && !readOnly) {
       event.preventDefault()
       capture()
-      // The start sticks to the object pressed on (or near), or is free there.
-      const { end } = endAt(point, event, new Set())
-      dragRef.current = { kind: 'connect', from: end, startClient: clientPoint(event), id: newId() }
+      // The start pins to a node point (the node tool), sticks to the object pressed on (or
+      // near), or is free there.
+      const nodes = tool === 'node'
+      const { end } = endAt(point, event, new Set(), nodes)
+      dragRef.current = {
+        kind: 'connect',
+        from: end,
+        startClient: clientPoint(event),
+        id: newId(),
+        nodes
+      }
       return
     }
     const bendHandle =
@@ -2035,6 +2107,7 @@ export function WhiteboardEditor({
     if ((endHandle === 'from' || endHandle === 'to') && single?.kind === 'connector' && !readOnly) {
       event.preventDefault()
       capture()
+      setNodesShown(true)
       dragRef.current = {
         kind: 'end',
         id: single.id,
@@ -2093,7 +2166,15 @@ export function WhiteboardEditor({
 
   const onPointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
     const drag = dragRef.current
-    if (!drag) return
+    if (!drag) {
+      // Over an object's border, a drawing tool shows that a press moves it (MOP-34).
+      const over =
+        movesByBorder(tool) && !readOnly && event.pointerType !== 'touch'
+          ? borderHit(list, view.toBoard(clientPoint(event)), BORDER_GRAB / viewport.zoom) !== null
+          : false
+      if (over !== onBorder) setOnBorder(over)
+      return
+    }
     if (drag.kind === 'pan') {
       const now = clientPoint(event)
       view.panBy(now.x - drag.last.x, now.y - drag.last.y)
@@ -2142,6 +2223,9 @@ export function WhiteboardEditor({
       if (drag.kind === 'connect') setDraft(drawn?.connector ?? null)
       else setPreview(drawn ? [drawn.connector] : null)
       setAttachRect(drawn?.target ? objectRect(drawn.target) : null)
+      // The node point the end would pin to is lit up (MOP-27).
+      const end = drawn?.connector.data[drag.kind === 'connect' ? 'to' : drag.end]
+      setHotNode(end?.node && end.objectId ? { objectId: end.objectId, node: end.node } : null)
       return
     }
     if (drag.kind === 'bend') {
@@ -2167,6 +2251,8 @@ export function WhiteboardEditor({
     setErasing(new Set())
     setDraft(null)
     setAttachRect(null)
+    setHotNode(null)
+    setNodesShown(false)
     if (!drag || cancelled || drag.kind === 'pan') return
     const point = view.toBoard(clientPoint(event))
     if (drag.kind === 'ink') {
@@ -2253,7 +2339,7 @@ export function WhiteboardEditor({
       isInkTool(tool) ||
       tool === 'eraser' ||
       isBoxTool(tool) ||
-      tool === 'connector'
+      isLineTool(tool)
     ) {
       return
     }
@@ -2590,6 +2676,17 @@ export function WhiteboardEditor({
     : []
   const percent = Math.round(viewport.zoom * 100)
   const activeTool = spaceHeld || panning ? 'hand' : tool
+
+  // Every object's node points, while the node tool is out or a line end is dragged (MOP-27).
+  const nodeMarks = useMemo(() => {
+    if (readOnly || (tool !== 'node' && !nodesShown)) return []
+    return list.filter(hasNodes).flatMap((object) =>
+      WHITEBOARD_NODES.map((node) => ({
+        ...nodePoint(object, node, 0),
+        hot: hotNode?.objectId === object.id && hotNode.node === node
+      }))
+    )
+  }, [readOnly, tool, nodesShown, list, hotNode])
   const editingObject = editingId === null ? null : (present.get(editingId) ?? null)
 
   /** The stroke, shape or frame being drawn, not yet on the board; hidden from assistive technology. */
@@ -2627,7 +2724,7 @@ export function WhiteboardEditor({
       ? { object: inkPreview([], inks[tool], tool === 'marker'), only: ['colour', 'stroke'] }
       : tool === 'shape'
         ? { object: colourToolObject('shape'), only: ['colour', 'shape'] }
-        : tool === 'connector'
+        : isLineTool(tool)
           ? { object: toolConnector(connectorStyle), only: CONNECTOR_TOOL_CONTROLS }
           : isColourTool(tool)
             ? { object: colourToolObject(tool), only: ['colour'] }
@@ -2648,7 +2745,7 @@ export function WhiteboardEditor({
   const toolDot = (id: WhiteboardToolId): { colour: WhiteboardColour; light: boolean } | null =>
     isInkTool(id)
       ? { colour: inks[id].colour, light: false }
-      : id === 'connector'
+      : isLineTool(id)
         ? { colour: connectorStyle.colour, light: false }
         : isColourTool(id)
           ? { colour: toolColours[id], light: id === 'note' }
@@ -3156,6 +3253,7 @@ export function WhiteboardEditor({
             'wb-editor__board',
             `wb-editor__board--${activeTool}`,
             panning ? 'wb-editor__board--panning' : '',
+            onBorder && !panning ? 'wb-editor__board--on-border' : '',
             readOnly ? 'wb-editor__board--read-only' : ''
           ]
             .filter(Boolean)
@@ -3195,6 +3293,7 @@ export function WhiteboardEditor({
                   groups={groupOutlines}
                   groupTag={(count) => t('library:whiteboard.group.tag', { count })}
                   attachTo={attachRect}
+                  nodes={nodeMarks}
                   zoom={viewport.zoom}
                 />
               </>

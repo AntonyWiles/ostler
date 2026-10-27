@@ -17,7 +17,7 @@ import {
 } from '@shared/ostler-api'
 import { RULE_PRIORITIES, RULE_STATUSES } from '@shared/planning/rules'
 import { taskPriorityLabel, taskStatusLabel } from '@shared/task-labels'
-import { Button, IconButton, Select, TextArea, TextField } from '../ui'
+import { Button, IconButton, Select, SuggestField, TextArea, TextField } from '../ui'
 import { Plus, X } from '../ui/icons'
 import { ruleSentence, type RuleNames } from './rule-words'
 import { RuleTryOut } from './RuleTryOut'
@@ -167,13 +167,13 @@ export function RuleEditor({
     switch (condition.kind) {
       case 'label':
         return (
-          <TextField
+          <SuggestField
             label={t('projects:rules.labelName', { n })}
             hideLabel
             value={condition.label}
             maxLength={80}
-            list={`rule-labels-${projectId}`}
-            onChange={(event) => setCondition(index, { ...condition, label: event.target.value })}
+            suggestions={names.labels}
+            onChange={(label) => setCondition(index, { ...condition, label })}
           />
         )
       case 'priority':
@@ -363,13 +363,13 @@ export function RuleEditor({
       case 'addLabel':
       case 'removeLabel':
         return (
-          <TextField
+          <SuggestField
             label={t('projects:rules.labelName', { n })}
             hideLabel
             value={action.label}
             maxLength={80}
-            list={`rule-labels-${projectId}`}
-            onChange={(event) => setAction(index, { ...action, label: event.target.value })}
+            suggestions={names.labels}
+            onChange={(label) => setAction(index, { ...action, label })}
           />
         )
       case 'addChecklistItems':
@@ -432,11 +432,6 @@ export function RuleEditor({
         }
       }}
     >
-      <datalist id={`rule-labels-${projectId}`}>
-        {names.labels.map((label) => (
-          <option key={label} value={label} />
-        ))}
-      </datalist>
       <TextField
         label={t('projects:rules.name')}
         value={draft.name}

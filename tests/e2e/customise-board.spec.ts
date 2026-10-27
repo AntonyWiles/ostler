@@ -112,7 +112,8 @@ test('customises the board live, shares a view and default, and resets it from S
   await window.getByRole('link', { name: FIRST.name }).first().click()
   await window.getByRole('tab', { name: 'Board' }).click()
   await expect(window.getByLabel('Planning board')).toBeVisible()
-  await window.getByRole('button', { name: 'Customise board' }).click()
+  await window.getByRole('button', { name: 'View options' }).click()
+  await window.getByRole('button', { name: 'Customise board…' }).click()
   const panel = window.getByRole('dialog', { name: 'Customise board' })
   await expect(panel.getByRole('searchbox', { name: 'Search tasks' })).toBeVisible()
 
@@ -142,7 +143,8 @@ test('customises the board live, shares a view and default, and resets it from S
   await window.getByRole('button', { name: 'Views: Default view' }).click()
   await expect(window.getByRole('menuitemradio', { name: 'Lanes' })).toBeVisible()
   await window.keyboard.press('Escape')
-  await window.getByRole('button', { name: 'Customise board' }).click()
+  await window.getByRole('button', { name: 'View options' }).click()
+  await window.getByRole('button', { name: 'Customise board…' }).click()
   await expect(panel.getByText('Follows all projects')).toBeVisible()
 
   // Settings for all projects: reset the default to the standard board.

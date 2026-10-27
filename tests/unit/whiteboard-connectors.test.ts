@@ -13,6 +13,8 @@ import {
   detachMissing,
   distanceToSegment,
   nearestAttachTarget,
+  nearestNode,
+  nodePoint,
   nearestStretch,
   refreshConnectors,
   sideAnchor,
@@ -22,6 +24,7 @@ import {
 } from '../../src/shared/whiteboard/connectors'
 import { FRAME_TITLE_BAND, hitTest, moveObjects } from '../../src/shared/whiteboard/geometry'
 import {
+  cleanWhiteboardObject,
   defaultObject,
   objectsById,
   type ConnectorEnd,
@@ -507,5 +510,62 @@ describe('bend points', () => {
     const bent = withBendPoints(free, [{ x: 50, y: 50 }])
     const [moved] = moveObjects([bent], ['c'], 10, 20) as ConnectorObject[]
     expect(moved.data.via).toEqual([{ x: 60, y: 70 }])
+  })
+})
+
+describe('node points (MOP-27)', () => {
+  const box = shape('a', 0, 0, 100, 60)
+  const other = shape('b', 300, 0, 100, 60, 'rectangle', 2)
+
+  it('sits at the middle of each side', () => {
+    expect(nodePoint(box, 'top', 0)).toEqual({ x: 50, y: 0 })
+    expect(nodePoint(box, 'right', 0)).toEqual({ x: 100, y: 30 })
+    expect(nodePoint(box, 'bottom', 0)).toEqual({ x: 50, y: 60 })
+    expect(nodePoint(box, 'left', 4)).toEqual({ x: -4, y: 30 })
+  })
+
+  it('finds the nearest node within reach, never on a line or one left out', () => {
+    expect(nearestNode([box, other], { x: 103, y: 32 }, 12)).toMatchObject({
+      object: { id: 'a' },
+      node: 'right'
+    })
+    expect(nearestNode([box, other], { x: 200, y: 30 }, 12)).toBeNull()
+    expect(nearestNode([box], { x: 103, y: 32 }, 12, new Set(['a']))).toBeNull()
+  })
+
+  it('keeps a pinned end on its node, wherever the other end is', () => {
+    const line = connector(
+      'k',
+      { objectId: 'a', x: 50, y: 0, node: 'top' },
+      { objectId: 'b', x: 300, y: 30, node: 'left' }
+    )
+    const { start, end: finish } = connectorGeometry(line, objectsById([box, other, line]))
+    expect(start).toEqual({ x: 50, y: -CONNECTOR_GAP })
+    expect(finish).toEqual({ x: 300 - CONNECTOR_GAP, y: 30 })
+  })
+
+  it('reads a node from a saved end, drops it from a free end and refuses a wrong one', () => {
+    const saved = (from: unknown) =>
+      cleanWhiteboardObject({
+        id: 'k',
+        kind: 'connector',
+        x: 0,
+        y: 0,
+        width: 0,
+        height: 0,
+        z: 1,
+        data: { from, to: { objectId: null, x: 9, y: 9 } }
+      })
+    const pinned = saved({ objectId: 'a', x: 0, y: 0, node: 'top' })
+    expect(pinned.kind === 'connector' && pinned.data.from.node).toBe('top')
+    const free = saved({ objectId: null, x: 0, y: 0, node: 'top' })
+    expect(free.kind === 'connector' && 'node' in free.data.from).toBe(false)
+    expect(() => saved({ objectId: 'a', x: 0, y: 0, node: 'middle' })).toThrow(/node/)
+  })
+
+  it('forgets the node when the object is deleted', () => {
+    const line = connector('k', { objectId: 'a', x: 50, y: 0, node: 'top' }, end(null, 9, 9))
+    const [detached] = detachMissing([line], new Set(['a']))
+    expect(detached.data.from).toEqual({ objectId: null, x: 50, y: 0 })
   })
 })

@@ -39,6 +39,12 @@ export interface ComboboxProps extends FieldChromeProps {
   /** Shown when nothing matches. */
   emptyText?: string
   id?: string
+  /**
+   * Free text: called with the text as it is typed, which is the value, so the
+   * options are only suggestions. The box shows `value` itself.
+   */
+  onType?: (text: string) => void
+  maxLength?: number
 }
 
 /** Options whose label contains the query, case-insensitive. */
@@ -67,7 +73,9 @@ export function Combobox({
   placeholder,
   disabled,
   emptyText = t('common:combobox.noMatches'),
-  id
+  id,
+  onType,
+  maxLength
 }: ComboboxProps) {
   const ids = useFieldIds(id, { hint, error })
   const listId = useId()
@@ -78,7 +86,7 @@ export function Combobox({
   const [query, setQuery] = useState<string | null>(null)
   const [active, setActive] = useState(0)
 
-  const text = query ?? selected?.label ?? ''
+  const text = query ?? (onType ? (value ?? '') : (selected?.label ?? ''))
   const filtered = useMemo(() => filterOptions(options, query ?? ''), [options, query])
   const trimmed = (query ?? '').trim()
   const canCreate =
@@ -173,7 +181,9 @@ export function Combobox({
           placeholder={placeholder}
           disabled={disabled}
           value={text}
+          maxLength={maxLength}
           onChange={(event) => {
+            onType?.(event.target.value)
             setQuery(event.target.value)
             setActive(0)
             setOpen(true)
@@ -197,7 +207,7 @@ export function Combobox({
           <Icon icon={ChevronDown} />
         </button>
       </div>
-      {open && (
+      {open && !(onType && count === 0) && (
         <Portal>
           <div ref={floatingRef} className="ui-floating ui-combobox__popup" style={style}>
             <ul
@@ -253,5 +263,35 @@ export function Combobox({
         </Portal>
       )}
     </Field>
+  )
+}
+
+export interface SuggestFieldProps extends FieldChromeProps {
+  value: string
+  onChange: (value: string) => void
+  /** Earlier answers, offered in Ostler's own list as the person types. */
+  suggestions: readonly string[]
+  maxLength?: number
+  placeholder?: string
+  disabled?: boolean
+}
+
+/**
+ * Free text with suggestions: what a native `<datalist>` did, drawn like every
+ * other list in Ostler (MOP-33).
+ */
+export function SuggestField({ value, onChange, suggestions, ...rest }: SuggestFieldProps) {
+  const options = useMemo(
+    () => [...new Set(suggestions)].map((text) => ({ value: text, label: text })),
+    [suggestions]
+  )
+  return (
+    <Combobox
+      {...rest}
+      options={options}
+      value={value}
+      onChange={(next) => onChange(next ?? '')}
+      onType={onChange}
+    />
   )
 }

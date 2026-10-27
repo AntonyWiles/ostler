@@ -122,14 +122,12 @@ export function useWorkItemActions(
    * become its attachments once it exists, as a paste into the drawer does.
    */
   const attachDescriptionPictures = async (item: PlanningWorkItem) => {
-    for (const picture of extractPictureLinks(item.description, BRAND.urlScheme)) {
-      if (picture.projectId !== item.projectId) continue
-      const result = await window.ostlerAPI.attachToWorkItem(
-        item.projectId,
-        item.id,
-        picture.id,
-        'human'
-      )
+    const inText = extractPictureLinks(item.description, BRAND.urlScheme)
+      .filter((picture) => picture.projectId === item.projectId)
+      .map((picture) => picture.id)
+    const ids = new Set([...inText, ...createForm.itemPictures.map((picture) => picture.id)])
+    for (const id of ids) {
+      const result = await window.ostlerAPI.attachToWorkItem(item.projectId, item.id, id, 'human')
       if (!result.ok)
         toast({ title: t('tasks:attachFiles.couldNotAttach'), body: result.error, tone: 'danger' })
     }

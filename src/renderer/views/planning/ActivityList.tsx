@@ -38,6 +38,23 @@ const ACTOR_ICONS: Partial<Record<ActivityEntry['actor']['kind'], LucideIcon>> =
   rule: Zap
 }
 
+/** A comment on its way into the comment box as a quote. */
+export interface CommentQuote {
+  text: string
+  author: string
+  nonce: number
+}
+
+/** `text` as a Markdown quote, headed "**Author** wrote:" so the reply says whose words they are. */
+export function quoteMarkdown(text: string, author: string): string {
+  const lines = text
+    .trim()
+    .split('\n')
+    .map((line) => `> ${line}`.trimEnd())
+  const heading = `> ${t('tasks:activityList.quoteWrote', { name: `**${author}**` })}`
+  return [heading, '>', ...lines].join('\n')
+}
+
 /** Who did it: the person's avatar, or an icon for an agent, Ostler AI, automation or Ostler itself. */
 export function ActivityActorMark({ actor }: { actor: ActivityEntry['actor'] }) {
   const people = usePeople()
@@ -84,8 +101,9 @@ export function CommentComposer({
   projectId = null,
   quote
 }: {
-  /** Text to quote: each new `nonce` adds it to the box as a Markdown quote and focuses the box. */
-  quote?: { text: string; nonce: number } | null
+  /** Text to quote: each new `nonce` adds it to the box as a Markdown quote, headed by who wrote
+   * it, and focuses the box. */
+  quote?: CommentQuote | null
   /** The task's project: typing `[[` links to its items (N4.4a). */
   projectId?: string | null
   label?: string
@@ -105,11 +123,7 @@ export function CommentComposer({
   useEffect(() => {
     if (!quote || quote.nonce === lastQuote.current) return
     lastQuote.current = quote.nonce
-    const lines = quote.text
-      .trim()
-      .split('\n')
-      .map((line) => `> ${line}`.trimEnd())
-    const quoted = `${lines.join('\n')}\n\n`
+    const quoted = `${quoteMarkdown(quote.text, quote.author)}\n\n`
     setBody((current) => (current.trim() ? `${current.trimEnd()}\n\n${quoted}` : quoted))
     textRef.current?.focus()
   }, [quote])
@@ -197,7 +211,7 @@ function CommentEntry({
   comment: PlanningComment
   role: ShareRole | null
   myPersonId: string | null
-  onQuote?: (text: string) => void
+  onQuote?: (text: string, author: string) => void
   onChanged: () => void
   onError: (message: string) => void
 }) {
@@ -246,7 +260,7 @@ function CommentEntry({
                 size="sm"
                 icon={Quote}
                 label={t('tasks:activityList.quoteComment')}
-                onClick={() => onQuote(comment.body)}
+                onClick={() => onQuote(comment.body, entry.actor.name)}
               />
             )}
             {can.pin && (
@@ -430,7 +444,7 @@ export function ActivityList({
   /** The task's project, for what its role allows with a comment. */
   projectId?: string
   /** Quotes a comment into the comment box; without it there is no Quote button. */
-  onQuote?: (text: string) => void
+  onQuote?: (text: string, author: string) => void
   entries: ActivityEntry[]
   onChanged: () => void
   onError: (message: string) => void

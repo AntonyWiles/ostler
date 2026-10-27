@@ -14,7 +14,8 @@
     "quoteComment": "Kommentar zitieren",
     "pinComment": "Kommentar anheften",
     "unpinComment": "Kommentar lösen",
-    "pinned": "Angeheftet"
+    "pinned": "Angeheftet",
+    "quoteWrote": "{{name}} schrieb:"
   },
   "archiveView": {
     "recycleBin": "Papierkorb",
@@ -122,12 +123,11 @@
     "descending": "Absteigend",
     "fieldsOnCards": "Felder auf Karten",
     "showBoxes": "Auswahlkästchen anzeigen",
-    "columns": "Spalten",
-    "columnsHidden_one": "Spalten · {{count}} ausgeblendet",
-    "columnsHidden_other": "Spalten · {{count}} ausgeblendet",
     "columnsShown": "Spalten auf diesem Board",
     "showAllColumns": "Alle anzeigen",
-    "columnsHint": "Nur diese Ansicht ändert sich. Um Spalten umzubenennen oder für das ganze Projekt auszublenden, nutze „Board anpassen“."
+    "columnsHint": "Nur diese Ansicht ändert sich. Um Spalten umzubenennen oder für das ganze Projekt auszublenden, nutze „Board anpassen“.",
+    "viewOptionsHidden_one": "Ansichtsoptionen · {{count}} Spalte ausgeblendet",
+    "viewOptionsHidden_other": "Ansichtsoptionen · {{count}} Spalten ausgeblendet"
   },
   "boardView": {
     "sortedHint": "Sortiert nach {{sort}}. Wählen Sie „Manuelle Reihenfolge“, um die Karten von Hand anzuordnen.",
@@ -2566,7 +2566,6 @@
     }
   },
   "boardLayout": {
-    "open": "Board anpassen",
     "openMore": "Board anpassen…",
     "openMenu": "Board anpassen…",
     "title": "Board anpassen",
@@ -2627,6 +2626,8 @@
     "noPreview": "Für diese Datei gibt es keine Vorschau.",
     "previewTitle": "Vorschau von {{title}}",
     "showPictures": "Bilder anzeigen",
-    "hidePictures": "Bilder ausblenden"
+    "hidePictures": "Bilder ausblenden",
+    "pictures": "Bilder",
+    "removePicture": "{{title}} entfernen"
   }
 }

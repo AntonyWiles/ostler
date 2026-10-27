@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
 import { useOptionalSearchParams } from '../../hooks/useOptionalSearchParams'
 import { Button, Checkbox, IconButton, Popover, Toolbar } from '../../ui'
-import { Columns3, Columns3Cog, ListChecks, SlidersHorizontal } from '../../ui/icons'
+import { Columns3Cog, ListChecks, SlidersHorizontal } from '../../ui/icons'
 import { TaskFilterFields } from './TaskFilterFields'
 import { HiddenTasksNote } from './HiddenTasksNote'
 import { BoardViewOptionsFields } from './board-layout/BoardViewOptionsFields'
@@ -12,10 +12,11 @@ import './TaskToolbar.css'
 import { t } from '@shared/i18n'
 
 /**
- * The Board's one toolbar row: its views, search and filters, and grouping
- * and sorting under "View options". Customise board opens everything about
- * the Board in one panel beside it (`BoardLayoutEditor`), also from a link
- * (`boardLayoutPath`: Settings and Project settings › Board).
+ * The Board's one toolbar row: its views, search and filters, and one "View
+ * options" button (MOP-35) holding the columns this view shows, grouping and
+ * sorting, and Customise board…, which opens everything about the Board in one
+ * panel beside it (`BoardLayoutEditor`), also from a link (`boardLayoutPath`:
+ * Settings and Project settings › Board).
  * `end` holds the view's own action (Suggest tasks, when AI is set up).
  */
 export function BoardFilterBar({ ws, end }: { ws: PlanningWorkspace; end?: ReactNode }) {
@@ -24,6 +25,9 @@ export function BoardFilterBar({ ws, end }: { ws: PlanningWorkspace; end?: React
   const [customising, setCustomising] = useState(false)
   const [params, setParams] = useOptionalSearchParams()
   const requested = params.get(CUSTOMISE_BOARD_PARAM) !== null
+  const hiddenColumns = ws.columns.filter((column) =>
+    ws.boardHiddenColumns.includes(column.status)
+  ).length
 
   // Opened from a link: open the panel and take the hand-off out of the address.
   useEffect(() => {
@@ -43,7 +47,6 @@ export function BoardFilterBar({ ws, end }: { ws: PlanningWorkspace; end?: React
           <>
             <BoardTaskCount ws={ws} />
             <HiddenTasksNote hidden={ws.boardHidden} />
-            <BoardColumnsButton ws={ws} />
             <IconButton
               size="sm"
               icon={ListChecks}
@@ -60,16 +63,10 @@ export function BoardFilterBar({ ws, end }: { ws: PlanningWorkspace; end?: React
               aria-expanded={viewOpen}
               onClick={() => setViewOpen((open) => !open)}
             >
-              {t('tasks:boardToolbar.viewOptions')}
+              {hiddenColumns > 0
+                ? t('tasks:boardToolbar.viewOptionsHidden', { count: hiddenColumns })
+                : t('tasks:boardToolbar.viewOptions')}
             </Button>
-            <IconButton
-              size="sm"
-              icon={Columns3Cog}
-              label={t('tasks:boardLayout.open')}
-              aria-haspopup="dialog"
-              aria-expanded={customising}
-              onClick={() => setCustomising(true)}
-            />
             {end}
           </>
         }
@@ -85,6 +82,7 @@ export function BoardFilterBar({ ws, end }: { ws: PlanningWorkspace; end?: React
         placement="bottom-end"
         className="task-view-options"
       >
+        <BoardColumnsFields ws={ws} />
         <BoardViewOptionsFields ws={ws} />
         <Button
           size="sm"
@@ -106,14 +104,13 @@ export function BoardFilterBar({ ws, end }: { ws: PlanningWorkspace; end?: React
 }
 
 /**
- * Columns: which of the project's columns this view shows, one tick each,
- * changed in a click and put back with Show all. The project's own columns
- * (Project settings › Board) stay as they are; this is the view's, kept with
- * it like its grouping. The last column shown cannot be hidden.
+ * Columns, at the top of View options: which of the project's columns this view
+ * shows, one tick each, changed in a click and put back with Show all. The
+ * project's own columns (Project settings › Board) stay as they are; this is
+ * the view's, kept with it like its grouping. The last column shown cannot be
+ * hidden.
  */
-function BoardColumnsButton({ ws }: { ws: PlanningWorkspace }) {
-  const buttonRef = useRef<HTMLButtonElement | null>(null)
-  const [open, setOpen] = useState(false)
+function BoardColumnsFields({ ws }: { ws: PlanningWorkspace }) {
   const hidden = ws.columns.filter((column) => ws.boardHiddenColumns.includes(column.status))
   const shownCount = ws.columns.length - hidden.length
   const toggle = (status: (typeof ws.columns)[number]['status'], show: boolean) =>
@@ -124,56 +121,34 @@ function BoardColumnsButton({ ws }: { ws: PlanningWorkspace }) {
     )
   return (
     <>
-      <Button
-        ref={buttonRef}
-        size="sm"
-        variant="ghost"
-        icon={Columns3}
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        onClick={() => setOpen((current) => !current)}
-      >
-        {hidden.length > 0
-          ? t('tasks:boardToolbar.columnsHidden', { count: hidden.length })
-          : t('tasks:boardToolbar.columns')}
-      </Button>
-      <Popover
-        open={open}
-        onClose={() => setOpen(false)}
-        anchorRef={buttonRef}
-        label={t('tasks:boardToolbar.columnsShown')}
-        placement="bottom-end"
-        className="task-view-options"
-      >
-        <fieldset className="task-view-options__fields">
-          <legend className="task-view-options__legend">
-            {t('tasks:boardToolbar.columnsShown')}
-          </legend>
-          {ws.columns.map((column) => {
-            const shown = !ws.boardHiddenColumns.includes(column.status)
-            return (
-              <Checkbox
-                key={column.status}
-                label={column.label}
-                checked={shown}
-                disabled={shown && shownCount <= 1}
-                onChange={(event) => toggle(column.status, event.target.checked)}
-              />
-            )
-          })}
-        </fieldset>
-        {hidden.length > 0 && (
-          <Button
-            size="sm"
-            variant="ghost"
-            className="task-view-options__more"
-            onClick={() => ws.setBoardHiddenColumns([])}
-          >
-            {t('tasks:boardToolbar.showAllColumns')}
-          </Button>
-        )}
-        <p className="task-view-options__hint">{t('tasks:boardToolbar.columnsHint')}</p>
-      </Popover>
+      <fieldset className="task-view-options__fields">
+        <legend className="task-view-options__legend">
+          {t('tasks:boardToolbar.columnsShown')}
+        </legend>
+        {ws.columns.map((column) => {
+          const shown = !ws.boardHiddenColumns.includes(column.status)
+          return (
+            <Checkbox
+              key={column.status}
+              label={column.label}
+              checked={shown}
+              disabled={shown && shownCount <= 1}
+              onChange={(event) => toggle(column.status, event.target.checked)}
+            />
+          )
+        })}
+      </fieldset>
+      {hidden.length > 0 && (
+        <Button
+          size="sm"
+          variant="ghost"
+          className="task-view-options__more"
+          onClick={() => ws.setBoardHiddenColumns([])}
+        >
+          {t('tasks:boardToolbar.showAllColumns')}
+        </Button>
+      )}
+      <p className="task-view-options__hint">{t('tasks:boardToolbar.columnsHint')}</p>
     </>
   )
 }

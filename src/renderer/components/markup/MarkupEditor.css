@@ -132,6 +132,12 @@
   cursor: move;
 }
 
+/* A drawing tool takes hold of a mark by its border only, to move it (MOP-34). */
+.markup-editor__marks:not(.markup-editor__marks--select) .markup-editor__mark {
+  pointer-events: stroke;
+  cursor: move;
+}
+
 .markup-editor__selection {
   fill: none;
   stroke: var(--color-focus);

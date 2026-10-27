@@ -226,6 +226,8 @@ describe('Tasks from text or a photo', () => {
       itemTitle: '',
       setItemTitle: vi.fn(),
       itemDescription: '',
+      itemPictures: [],
+      setItemPictures: vi.fn(),
       setItemDescription: vi.fn(),
       itemStatus: 'backlog',
       statusWords: { visible: () => ['backlog'], label: () => 'Backlog' },

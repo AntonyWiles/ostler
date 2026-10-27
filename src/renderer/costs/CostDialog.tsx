@@ -1,4 +1,4 @@
-import { useId, useState, type KeyboardEvent } from 'react'
+import { useState } from 'react'
 import {
   MAX_COST_CATEGORY,
   MAX_COST_DESCRIPTION,
@@ -10,7 +10,7 @@ import {
 } from '@shared/money'
 import { todayIsoDate } from '@shared/dates'
 import { t } from '@shared/i18n'
-import { Button, DateField, Dialog, InlineAlert, Select, TextField } from '../ui'
+import { Button, DateField, Dialog, InlineAlert, Select, SuggestField, TextField } from '../ui'
 
 export interface CostLinkOption {
   value: string
@@ -34,33 +34,22 @@ export function CategoryField({
   value,
   onChange,
   categories,
-  hideLabel,
-  onKeyDown
+  hideLabel
 }: {
   value: string
   onChange: (value: string) => void
   categories: readonly string[]
   hideLabel?: boolean
-  onKeyDown?: (event: KeyboardEvent<HTMLInputElement>) => void
 }) {
-  const listId = useId()
   return (
-    <>
-      <TextField
-        label={t('projects:costs.category')}
-        hideLabel={hideLabel}
-        value={value}
-        maxLength={MAX_COST_CATEGORY}
-        list={listId}
-        onChange={(event) => onChange(event.target.value)}
-        onKeyDown={onKeyDown}
-      />
-      <datalist id={listId}>
-        {categories.map((category) => (
-          <option key={category} value={category} />
-        ))}
-      </datalist>
-    </>
+    <SuggestField
+      label={t('projects:costs.category')}
+      hideLabel={hideLabel}
+      value={value}
+      maxLength={MAX_COST_CATEGORY}
+      suggestions={categories}
+      onChange={onChange}
+    />
   )
 }
 

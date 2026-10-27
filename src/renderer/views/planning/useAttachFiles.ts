@@ -23,19 +23,18 @@ export function pictureMarkdown(projectId: string, pictures: LibraryItem[]): str
 
 /**
  * A picture pasted into the description of a task not made yet: kept in the
- * project's Library and shown in the text where the caret was. Creating the
- * task attaches it (`extractPictureLinks`).
+ * project's Library and handed to `addPictures`, which shows it as a
+ * thumbnail under the description (MOP-31). Creating the task attaches it.
  */
 export function usePasteDescriptionPictures(
   projectId: string,
-  setDescription: (update: (text: string) => string) => void
+  addPictures: (pictures: { id: string; title: string }[]) => void
 ) {
   const { toast } = useToast()
   return (event: ClipboardEvent<HTMLTextAreaElement>) => {
     const images = imagesIn(event.clipboardData.files)
     if (images.length === 0 || !projectId) return
     event.preventDefault()
-    const { selectionStart: start, selectionEnd: end } = event.currentTarget
     void filesToImportInput(images)
       .then((input) => window.ostlerAPI.importLibraryFiles(projectId, input))
       .then((imported) => {
@@ -48,9 +47,7 @@ export function usePasteDescriptionPictures(
           return
         }
         const items = imported.value === null ? [] : [imported.value].flat().map((r) => r.item)
-        if (items.length === 0) return
-        const pictures = pictureMarkdown(projectId, items)
-        setDescription((text) => text.slice(0, start) + pictures + text.slice(end))
+        if (items.length > 0) addPictures(items.map(({ id, title }) => ({ id, title })))
       })
   }
 }

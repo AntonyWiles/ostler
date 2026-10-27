@@ -13,6 +13,7 @@ import { SuccessCriteriaEditor } from './SuccessCriteriaEditor'
 import { TaskDueDateField, TaskEstimateField, TaskStartDateField } from './TaskScheduleFields'
 import { WaitsOnField } from './WaitsOnField'
 import { usePasteDescriptionPictures } from './useAttachFiles'
+import { NewTaskPictures } from './NewTaskPictures'
 import { TaskLabelsField } from './TaskLabelsField'
 import { frequentLabels } from '@shared/planning/frequent-labels'
 import { CustomFieldInput } from './CustomFieldInput'
@@ -267,9 +268,11 @@ export function CreateRecordModal({
   const features = useFeatures()
   const people = usePeople()
   const taskTemplates = useTaskTemplates(ws.createMode === 'work-item' ? ws.projectId : null)
-  const pasteDescriptionPictures = usePasteDescriptionPictures(
-    ws.projectId ?? '',
-    ws.setItemDescription
+  const pasteDescriptionPictures = usePasteDescriptionPictures(ws.projectId ?? '', (added) =>
+    ws.setItemPictures((current) => [
+      ...current,
+      ...added.filter((picture) => !current.some((had) => had.id === picture.id))
+    ])
   )
   if (!ws.createMode) return null
 
@@ -501,6 +504,15 @@ export function CreateRecordModal({
               onChange={(event) => ws.setItemDescription(event.target.value)}
               onPaste={pasteDescriptionPictures}
             />
+            {ws.projectId && (
+              <NewTaskPictures
+                projectId={ws.projectId}
+                pictures={ws.itemPictures}
+                onRemove={(id) =>
+                  ws.setItemPictures((current) => current.filter((picture) => picture.id !== id))
+                }
+              />
+            )}
             <div className="dialog-form__row">
               <Select
                 label={t('tasks:createRecordModal.status')}

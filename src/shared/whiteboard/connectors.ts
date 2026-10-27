@@ -8,7 +8,13 @@ import {
   type PreciseHit,
   type Rect
 } from './geometry'
-import { STROKE_UNITS, type ConnectorObject, type WhiteboardObjectInput } from './model'
+import {
+  STROKE_UNITS,
+  WHITEBOARD_NODES,
+  type ConnectorObject,
+  type WhiteboardNode,
+  type WhiteboardObjectInput
+} from './model'
 import { strokeHit } from './strokes'
 
 /**
@@ -176,6 +182,58 @@ export function sideAnchor(
   return dy >= 0 ? { x: centre.x, y: rect.y + rect.height + gap } : { x: centre.x, y: rect.y - gap }
 }
 
+/** The objects a node point belongs to: anything a line can stick to. */
+export function hasNodes(object: WhiteboardObjectInput): boolean {
+  return object.kind !== 'connector' && object.kind !== 'pen'
+}
+
+/** Where one of the target's node points is (MOP-27): the middle of that side, pushed `gap` out. */
+export function nodePoint(
+  target: WhiteboardObjectInput,
+  node: WhiteboardNode,
+  gap: number = CONNECTOR_GAP
+): Point {
+  const rect = objectRect(target)
+  const centre = rectCentre(rect)
+  switch (node) {
+    case 'top':
+      return { x: centre.x, y: rect.y - gap }
+    case 'right':
+      return { x: rect.x + rect.width + gap, y: centre.y }
+    case 'bottom':
+      return { x: centre.x, y: rect.y + rect.height + gap }
+    case 'left':
+      return { x: rect.x - gap, y: centre.y }
+  }
+}
+
+/**
+ * The node point nearest `point` within `tolerance`, on the front-most object
+ * that has one there, leaving out the ids in `exclude`; null when none is that
+ * near.
+ */
+export function nearestNode(
+  objects: readonly WhiteboardObjectInput[],
+  point: Point,
+  tolerance: number,
+  exclude?: ReadonlySet<string>
+): { object: WhiteboardObjectInput; node: WhiteboardNode } | null {
+  const ordered = drawOrder(objects)
+  let best: { object: WhiteboardObjectInput; node: WhiteboardNode; distance: number } | null = null
+  for (let index = ordered.length - 1; index >= 0; index -= 1) {
+    const object = ordered[index]
+    if (!hasNodes(object) || exclude?.has(object.id)) continue
+    for (const node of WHITEBOARD_NODES) {
+      const at = nodePoint(object, node, 0)
+      const distance = Math.hypot(at.x - point.x, at.y - point.y)
+      if (distance <= tolerance && (best === null || distance < best.distance)) {
+        best = { object, node, distance }
+      }
+    }
+  }
+  return best && { object: best.object, node: best.node }
+}
+
 // --- Geometry ---------------------------------------------------------------
 
 /** Each step between neighbours turned into a right angle, the first across when `firstAcross`, then alternating. */
@@ -212,8 +270,17 @@ export function connectorGeometry(
   const anchor = route === 'elbow' ? sideAnchor : anchorPoint
   const startAim = via[0] ?? toRef
   const endAim = via[via.length - 1] ?? fromRef
-  const start = fromObject ? anchor(fromObject, startAim) : { x: from.x, y: from.y }
-  const end = toObject ? anchor(toObject, endAim) : { x: to.x, y: to.y }
+  // An end pinned to a node point (MOP-27) stays there; any other stuck end faces the other.
+  const start = fromObject
+    ? from.node
+      ? nodePoint(fromObject, from.node)
+      : anchor(fromObject, startAim)
+    : { x: from.x, y: from.y }
+  const end = toObject
+    ? to.node
+      ? nodePoint(toObject, to.node)
+      : anchor(toObject, endAim)
+    : { x: to.x, y: to.y }
   const bends = via.map((point) => ({ x: point.x, y: point.y }))
 
   if (route === 'straight') return { points: [start, ...bends, end], start, end }
@@ -354,8 +421,8 @@ export function detachMissing(
       ...object,
       data: {
         ...object.data,
-        from: gone(from.objectId) ? { ...from, objectId: null } : { ...from },
-        to: gone(to.objectId) ? { ...to, objectId: null } : { ...to }
+        from: gone(from.objectId) ? { objectId: null, x: from.x, y: from.y } : { ...from },
+        to: gone(to.objectId) ? { objectId: null, x: to.x, y: to.y } : { ...to }
       }
     })
   }

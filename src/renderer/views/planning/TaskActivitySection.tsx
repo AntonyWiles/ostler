@@ -2,7 +2,7 @@ import { useState } from 'react'
 import type { ActivityFilter, PlanningWorkItem } from '@shared/ostler-api'
 import { useActivityFeed } from '../../hooks/planning/useActivityFeed'
 import { Button, InlineAlert, SegmentedControl, Skeleton } from '../../ui'
-import { ActivityList, CommentComposer } from './ActivityList'
+import { ActivityList, CommentComposer, type CommentQuote } from './ActivityList'
 import { CommentSummaryPanel } from './CommentSummaryPanel'
 import { TaskDrawerSection } from './TaskDrawerSection'
 import { t } from '@shared/i18n'
@@ -50,7 +50,7 @@ const EMPTY_TEXT: Record<ActivityFilter, string> = {
 export function TaskActivitySection({ item }: { item: PlanningWorkItem }) {
   const [filter, setFilter] = useState<ActivityFilter>('all')
   const [error, setError] = useState<string | null>(null)
-  const [quote, setQuote] = useState<{ text: string; nonce: number } | null>(null)
+  const [quote, setQuote] = useState<CommentQuote | null>(null)
   const feed = useActivityFeed({
     projectId: item.projectId,
     workItemId: item.id,
@@ -100,7 +100,9 @@ export function TaskActivitySection({ item }: { item: PlanningWorkItem }) {
         <ActivityList
           entries={feed.entries}
           projectId={item.projectId}
-          onQuote={(text) => setQuote((current) => ({ text, nonce: (current?.nonce ?? 0) + 1 }))}
+          onQuote={(text, author) =>
+            setQuote((current) => ({ text, author, nonce: (current?.nonce ?? 0) + 1 }))
+          }
           onChanged={() => void feed.reload()}
           onError={setError}
         />

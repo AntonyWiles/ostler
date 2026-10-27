@@ -8,7 +8,7 @@ import { usePlanningWorkspace } from '../hooks/usePlanningWorkspace'
 import { CreateRecordModal } from '../views/planning/CreateRecordModal'
 import { ShellProviders } from './AppShell'
 import { useFlushOnQuitChannel } from './flush-on-quit'
-import { useReserveTitleBar } from './TitleBar'
+import { useReserveTitleBar, WindowControls } from './TitleBar'
 import './TitleBar.css'
 import './AppShell.css'
 import './PopOutShell.css'
@@ -74,6 +74,7 @@ function NewTaskFrame({ projectId }: { projectId: string }) {
         <p className="ostler-titlebar-title">
           <span className="ostler-titlebar-place">{title}</span>
         </p>
+        <WindowControls />
       </header>
       <main className="ostler-content" tabIndex={-1}>
         <ErrorBoundary scope="view">

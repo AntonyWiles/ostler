@@ -6,6 +6,7 @@ import { Button } from '../../ui'
 import { Image as ImageIcon } from '../../ui/icons'
 import { libraryItemFileUrl } from '../project-detail/library/libraryUi'
 import { AttachmentPreview } from './AttachmentPreview'
+import './DescriptionPictures.css'
 
 const KEY = 'ostler.descriptionPicturesShown'
 

@@ -200,7 +200,9 @@ export function remapWhiteboardIds(
   }
   const end = (old: ConnectorEnd): ConnectorEnd => {
     const objectId = old.objectId === null ? null : (ids.get(old.objectId) ?? null)
-    return { objectId, x: old.x, y: old.y }
+    return objectId !== null && old.node
+      ? { objectId, x: old.x, y: old.y, node: old.node }
+      : { objectId, x: old.x, y: old.y }
   }
 
   return objects.map((original) => {

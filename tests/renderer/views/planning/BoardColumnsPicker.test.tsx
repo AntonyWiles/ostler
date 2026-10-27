@@ -42,30 +42,31 @@ const columnNames = () =>
 beforeEach(() => localStorage.clear())
 afterEach(() => __resetDismissableStackForTests())
 
-describe('Columns in the Board toolbar', () => {
+describe('Columns under View options', () => {
   it('hides and shows columns for this view in a click, even one with tasks in it', async () => {
     renderBoard([makeWorkItem('a', { title: 'Write brief', status: 'ready' })])
     await screen.findByRole('heading', { name: 'Write brief' })
     const before = columnNames()
     expect(before).toContain('Ready')
 
-    fireEvent.click(screen.getByRole('button', { name: 'Columns' }))
-    const picker = screen.getByRole('dialog', { name: 'Columns on this board' })
+    fireEvent.click(screen.getByRole('button', { name: 'View options' }))
+    const picker = screen.getByRole('group', { name: 'Columns on this board' })
     fireEvent.click(within(picker).getByRole('checkbox', { name: 'Ready' }))
 
     expect(columnNames()).not.toContain('Ready')
     expect(columnNames()).toHaveLength(before.length - 1)
     expect(screen.queryByRole('heading', { name: 'Write brief' })).toBeNull()
-    expect(screen.getByRole('button', { name: 'Columns · 1 hidden' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'View options · 1 column hidden' })).toBeTruthy()
 
-    fireEvent.click(within(picker).getByRole('button', { name: 'Show all' }))
+    const options = screen.getByRole('dialog', { name: 'View options' })
+    fireEvent.click(within(options).getByRole('button', { name: 'Show all' }))
     expect(columnNames()).toEqual(before)
   })
 
   it('keeps the last column shown', async () => {
     renderBoard([])
-    fireEvent.click(await screen.findByRole('button', { name: 'Columns' }))
-    const picker = screen.getByRole('dialog', { name: 'Columns on this board' })
+    fireEvent.click(await screen.findByRole('button', { name: 'View options' }))
+    const picker = screen.getByRole('group', { name: 'Columns on this board' })
     const boxes = within(picker).getAllByRole('checkbox')
     for (const box of boxes.slice(1)) fireEvent.click(box)
     expect(boxes[0]).toBeDisabled()

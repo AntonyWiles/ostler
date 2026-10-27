@@ -14,7 +14,8 @@
     "quoteComment": "Cita commento",
     "pinComment": "Fissa commento",
     "unpinComment": "Rimuovi commento fissato",
-    "pinned": "Fissato"
+    "pinned": "Fissato",
+    "quoteWrote": "{{name}} ha scritto:"
   },
   "archiveView": {
     "recycleBin": "Cestino",
@@ -130,13 +131,12 @@
     "descending": "Decrescente",
     "fieldsOnCards": "Campi sulle schede",
     "showBoxes": "Mostra caselle di selezione",
-    "columns": "Colonne",
-    "columnsHidden_one": "Colonne · {{count}} nascosta",
-    "columnsHidden_many": "Colonne · {{count}} nascoste",
-    "columnsHidden_other": "Colonne · {{count}} nascoste",
     "columnsShown": "Colonne di questa bacheca",
     "showAllColumns": "Mostra tutte",
-    "columnsHint": "Cambia solo questa vista. Per rinominare le colonne o nasconderle per tutto il progetto, usa Personalizza board."
+    "columnsHint": "Cambia solo questa vista. Per rinominare le colonne o nasconderle per tutto il progetto, usa Personalizza board.",
+    "viewOptionsHidden_one": "Opzioni di vista · {{count}} colonna nascosta",
+    "viewOptionsHidden_other": "Opzioni di vista · {{count}} colonne nascoste",
+    "viewOptionsHidden_many": "Opzioni di vista · {{count}} colonne nascoste"
   },
   "boardView": {
     "sortedHint": "Ordinate per {{sort}}. Scegli Ordine manuale per disporre le schede a mano.",
@@ -2709,7 +2709,6 @@
     }
   },
   "boardLayout": {
-    "open": "Personalizza board",
     "openMore": "Personalizza board…",
     "openMenu": "Personalizza board…",
     "title": "Personalizza board",
@@ -2770,6 +2769,8 @@
     "noPreview": "Questo file non ha un’anteprima.",
     "previewTitle": "Anteprima di {{title}}",
     "showPictures": "Mostra immagini",
-    "hidePictures": "Nascondi immagini"
+    "hidePictures": "Nascondi immagini",
+    "pictures": "Immagini",
+    "removePicture": "Rimuovi {{title}}"
   }
 }

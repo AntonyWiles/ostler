@@ -246,6 +246,7 @@ export const WHITEBOARD_SHORTCUTS = [
   { id: 'frame', keys: 'F' },
   { id: 'draw-square', keys: 'Shift+drag' },
   { id: 'connector', keys: 'A' },
+  { id: 'node', keys: 'J' },
   { id: 'connect-to', keys: 'C' },
   { id: 'picture', keys: 'I' },
   { id: 'paste-lines', keys: 'Ctrl+Shift+V' },

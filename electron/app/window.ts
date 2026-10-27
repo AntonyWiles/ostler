@@ -204,14 +204,17 @@ export function createStickyTaskWindow(options: {
 
 /**
  * Opens New task for `projectId` in a window of its own: through `createOstlerWindow`, on the
- * New task hash. Off screen it stays off screen, unfocused, off the taskbar and muted.
+ * New task hash, with the main window's title bar and icon (MOP-12). Off screen it stays off
+ * screen, unfocused, off the taskbar and muted.
  */
 export function createNewTaskWindow(options: {
   appearance: InitialAppearance
+  chrome?: Partial<BrowserWindowConstructorOptions>
   projectId: string
 }): BrowserWindow {
   return createOstlerWindow({
     appearance: options.appearance,
+    chrome: options.chrome,
     bounds: { width: 760, height: 820 },
     minSize: { width: 520, height: 480 },
     hash: newTaskWindowHash(options.projectId)

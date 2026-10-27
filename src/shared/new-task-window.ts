@@ -31,6 +31,12 @@ export function parseNewTaskHash(hash: string): { projectId: string } | null {
 }
 
 /** Everything New task's form holds, as handed between windows. */
+/** A picture pasted into New task, kept in the project's Library until Create attaches it. */
+export interface NewTaskPicture {
+  id: string
+  title: string
+}
+
 export interface NewTaskDraft {
   title: string
   description: string
@@ -49,6 +55,8 @@ export interface NewTaskDraft {
   dependencyIds: string[]
   fieldValues: PlanningFieldValuesInput
   templateId: string
+  /** Pasted pictures (MOP-31); absent in a draft from before they were kept apart. */
+  pictures?: NewTaskPicture[]
 }
 
 /**

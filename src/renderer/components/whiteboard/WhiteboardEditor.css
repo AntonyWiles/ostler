@@ -149,9 +149,17 @@
 .wb-editor__board--eraser .wb-object,
 .wb-editor__board--connector,
 .wb-editor__board--connector .wb-object,
+.wb-editor__board--node,
+.wb-editor__board--node .wb-object,
 .wb-editor__board--mindmap,
 .wb-editor__board--mindmap .wb-object {
   cursor: crosshair;
+}
+
+/* A drawing tool over an object's border: a press moves the object (MOP-34). */
+.wb-editor__board--on-border,
+.wb-editor__board--on-border .wb-object {
+  cursor: move;
 }
 
 /* A stroke the eraser has touched, until the drag ends and it goes. */
@@ -239,6 +247,17 @@
 .wb-attach-target {
   fill: none;
   stroke: var(--color-accent);
+}
+
+/* An object's node points while the node tool is out or a line end is dragged (MOP-27). */
+.wb-node {
+  fill: var(--color-surface-raised);
+  stroke: var(--color-accent);
+  pointer-events: none;
+}
+
+.wb-node--hot {
+  fill: var(--color-accent);
 }
 
 /* The Connect to dialog's list of objects: scrolls when the board is busy. */
@@ -474,8 +493,13 @@
 @media (forced-colors: active) {
   .wb-selection,
   .wb-handle,
-  .wb-attach-target {
+  .wb-attach-target,
+  .wb-node {
     stroke: Highlight;
+  }
+
+  .wb-node--hot {
+    fill: Highlight;
   }
 
   .wb-selection-box {

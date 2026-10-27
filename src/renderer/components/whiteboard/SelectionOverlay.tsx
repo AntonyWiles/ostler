@@ -41,8 +41,14 @@ export interface SelectionOverlayProps {
   groups?: readonly { rect: Rect; count: number }[]
   /** The words on a group's tag. */
   groupTag?: (count: number) => string
+  /** Node points to show (MOP-27); `hot` is the one a line being drawn would pin to. */
+  nodes?: readonly { x: number; y: number; hot: boolean }[]
   zoom: number
 }
+
+/** A node point's radius, and the one a line would pin to, in screen pixels. */
+const NODE_RADIUS = 4
+const HOT_NODE_RADIUS = 7
 
 /** A group tag's height and its words' size, in screen pixels. */
 const TAG_HEIGHT = 18
@@ -89,6 +95,7 @@ export function SelectionOverlay({
   splits = [],
   groups = [],
   groupTag,
+  nodes = [],
   zoom
 }: SelectionOverlayProps) {
   const line = 1 / zoom
@@ -210,6 +217,17 @@ export function SelectionOverlay({
           transform={`rotate(45 ${point.x} ${point.y})`}
           strokeWidth={line}
           data-via={index}
+        />
+      ))}
+      {nodes.map((node) => (
+        <circle
+          key={`${node.x},${node.y}`}
+          className={node.hot ? 'wb-node wb-node--hot' : 'wb-node'}
+          cx={node.x}
+          cy={node.y}
+          r={(node.hot ? HOT_NODE_RADIUS : NODE_RADIUS) / zoom}
+          strokeWidth={line}
+          data-node={node.hot ? 'hot' : ''}
         />
       ))}
       {attachTo && (

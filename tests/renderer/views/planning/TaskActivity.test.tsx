@@ -15,7 +15,8 @@ import { __resetDismissableStackForTests } from '@renderer/hooks/useDismissable'
 import {
   ActivityActorMark,
   CommentBody,
-  CommentComposer
+  CommentComposer,
+  quoteMarkdown
 } from '@renderer/views/planning/ActivityList'
 import { TaskActivitySection } from '@renderer/views/planning/TaskActivitySection'
 import { PlanningCard } from '@renderer/views/planning/PlanningCard'
@@ -61,6 +62,22 @@ function withConfig(sendMessageOn: 'enter' | 'ctrlEnter', overrides: Partial<Ost
 }
 
 describe('CommentComposer', () => {
+  it('quotes a comment headed by who wrote it (MOP-22)', async () => {
+    withConfig('ctrlEnter')
+    expect(quoteMarkdown('First\nSecond', 'Sam')).toBe('> **Sam** wrote:\n>\n> First\n> Second')
+    render(
+      <CommentComposer
+        onSubmit={async () => true}
+        quote={{ text: 'Hi', author: 'Sam', nonce: 1 }}
+      />
+    )
+    await waitFor(() =>
+      expect(screen.getByRole('textbox', { name: 'Comment' })).toHaveValue(
+        '> **Sam** wrote:\n>\n> Hi\n\n'
+      )
+    )
+  })
+
   it('sends on Ctrl+Enter, and Enter adds a line, by default', async () => {
     withConfig('ctrlEnter')
     const onSubmit = vi.fn(async () => true)

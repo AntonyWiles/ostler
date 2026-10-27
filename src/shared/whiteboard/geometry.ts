@@ -191,6 +191,36 @@ export function hitTest<T extends WhiteboardObjectInput>(
   return null
 }
 
+/**
+ * The front-most boxed object whose edge is under the point (MOP-34): with a
+ * drawing tool chosen, its border moves it without going back to Select. Ink
+ * and connectors have no border to take hold of. A point inside the middle of
+ * an object in front finds nothing, so a border behind it stays out of reach.
+ */
+export function borderHit<T extends WhiteboardObjectInput>(
+  objects: readonly T[],
+  point: Point,
+  tolerance: number
+): T | null {
+  const ordered = drawOrder(objects)
+  for (let index = ordered.length - 1; index >= 0; index -= 1) {
+    const object = ordered[index]
+    const rect = objectRect(object)
+    if (!pointInRect(point, rect, tolerance)) continue
+    const middle =
+      point.x > rect.x + tolerance &&
+      point.x < rect.x + rect.width - tolerance &&
+      point.y > rect.y + tolerance &&
+      point.y < rect.y + rect.height - tolerance
+    if (object.kind === 'pen' || object.kind === 'connector') {
+      if (middle) return null
+      continue
+    }
+    return middle ? null : object
+  }
+  return null
+}
+
 /** The objects whose box lies wholly inside `rect` (a selection box). */
 export function objectsInRect<T extends Rect>(objects: readonly T[], rect: Rect): T[] {
   return objects.filter((object) => rectContains(rect, objectRect(object)))

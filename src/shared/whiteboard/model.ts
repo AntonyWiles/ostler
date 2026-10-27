@@ -77,11 +77,21 @@ export interface BoardPoint {
   y: number
 }
 
+/** An object's node points (MOP-27): the middle of each side of its box. */
+export const WHITEBOARD_NODES = ['top', 'right', 'bottom', 'left'] as const
+export type WhiteboardNode = (typeof WHITEBOARD_NODES)[number]
+
 /** One end of a connector: stuck to an object, or free at a point. x and y are the last drawn point. */
 export interface ConnectorEnd {
   objectId: string | null
   x: number
   y: number
+  /**
+   * The node point a stuck end is pinned to (MOP-27); without one the end
+   * slides round the object's outline to face the other end. Left out when
+   * there is none, so lines drawn before nodes existed read the same.
+   */
+  node?: WhiteboardNode
 }
 
 // --- Limits and default sizes -----------------------------------------------
@@ -358,11 +368,17 @@ class ObjectReader {
 
   connectorEnd(value: unknown, field: string): ConnectorEnd {
     if (!isPlainObject(value)) this.fail(`${field} must be an object`)
-    return {
+    const end: ConnectorEnd = {
       objectId: this.idOrNull(value.objectId, `${field}.objectId`),
       x: this.coordinate(value.x, `${field}.x`),
       y: this.coordinate(value.y, `${field}.y`)
     }
+    if (value.node === undefined) return end
+    if (!(WHITEBOARD_NODES as readonly unknown[]).includes(value.node)) {
+      this.fail(`${field}.node must be one of ${WHITEBOARD_NODES.join(', ')}`)
+    }
+    // A free end has no node to be pinned to.
+    return end.objectId === null ? end : { ...end, node: value.node as WhiteboardNode }
   }
 
   /** A connector's bend points: absent or an array of at most `connectorPoints` points. */

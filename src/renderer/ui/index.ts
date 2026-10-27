@@ -14,7 +14,14 @@ export { TextArea, type TextAreaProps } from './TextArea'
 export { NumberField, type NumberFieldProps } from './NumberField'
 export { SearchField, type SearchFieldProps } from './SearchField'
 export { Select, type SelectProps, type SelectOption } from './Select'
-export { Combobox, filterOptions, type ComboboxProps, type ComboboxOption } from './Combobox'
+export {
+  Combobox,
+  SuggestField,
+  filterOptions,
+  type ComboboxProps,
+  type ComboboxOption,
+  type SuggestFieldProps
+} from './Combobox'
 export { Checkbox, type CheckboxProps } from './Checkbox'
 export { Switch, type SwitchProps } from './Switch'
 export { Radio, RadioGroup, type RadioProps, type RadioGroupProps } from './Radio'

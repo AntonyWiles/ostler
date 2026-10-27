@@ -14,7 +14,8 @@
     "quoteComment": "Citar comentário",
     "pinComment": "Fixar comentário",
     "unpinComment": "Desafixar comentário",
-    "pinned": "Fixado"
+    "pinned": "Fixado",
+    "quoteWrote": "{{name}} escreveu:"
   },
   "archiveView": {
     "recycleBin": "Lixeira",
@@ -130,13 +131,12 @@
     "descending": "Decrescente",
     "fieldsOnCards": "Campos nos cartões",
     "showBoxes": "Mostrar caixas de seleção",
-    "columns": "Colunas",
-    "columnsHidden_one": "Colunas · {{count}} oculta",
-    "columnsHidden_many": "Colunas · {{count}} ocultas",
-    "columnsHidden_other": "Colunas · {{count}} ocultas",
     "columnsShown": "Colunas neste quadro",
     "showAllColumns": "Mostrar todas",
-    "columnsHint": "Só esta visualização muda. Para renomear colunas ou ocultá-las no projeto inteiro, use Personalizar quadro."
+    "columnsHint": "Só esta visualização muda. Para renomear colunas ou ocultá-las no projeto inteiro, use Personalizar quadro.",
+    "viewOptionsHidden_one": "Opções de exibição · {{count}} coluna oculta",
+    "viewOptionsHidden_other": "Opções de exibição · {{count}} colunas ocultas",
+    "viewOptionsHidden_many": "Opções de exibição · {{count}} colunas ocultas"
   },
   "boardView": {
     "sortedHint": "Classificado por {{sort}}. Escolha Ordem manual para organizar os cartões à mão.",
@@ -2708,7 +2708,6 @@
     }
   },
   "boardLayout": {
-    "open": "Personalizar quadro",
     "openMore": "Personalizar quadro…",
     "openMenu": "Personalizar quadro…",
     "title": "Personalizar quadro",
@@ -2769,6 +2768,8 @@
     "noPreview": "Este arquivo não tem pré-visualização.",
     "previewTitle": "Pré-visualizar {{title}}",
     "showPictures": "Mostrar imagens",
-    "hidePictures": "Ocultar imagens"
+    "hidePictures": "Ocultar imagens",
+    "pictures": "Imagens",
+    "removePicture": "Remover {{title}}"
   }
 }

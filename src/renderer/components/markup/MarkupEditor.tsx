@@ -321,8 +321,10 @@ function MarkupEditorDialog({ title, saveLabel, load, onSave, onClose }: MarkupE
     beginDrag({ kind: 'draw', tool, start: point })
   }
 
+  // With any tool a mark moves when pressed on: with Select anywhere on it, with a drawing tool on
+  // its border (MOP-34), the only part of it that takes the pointer then (MarkupEditor.css).
   const onMarkMouseDown = (event: ReactMouseEvent<SVGElement>, mark: Mark) => {
-    if (tool !== 'select' || event.button !== 0 || busy) return
+    if (event.button !== 0 || busy) return
     event.preventDefault()
     event.stopPropagation()
     setSelectedId(mark.id)
@@ -625,7 +627,7 @@ function MarkupEditorDialog({ title, saveLabel, load, onSave, onClose }: MarkupE
                         />
                       )
                     const bounds = markBounds(mark, scale)
-                    return <rect key={mark.id} {...common} {...bounds} />
+                    return <rect key={mark.id} {...common} {...bounds} strokeWidth={hitWidth} />
                   })}
                   {selected && (
                     <>

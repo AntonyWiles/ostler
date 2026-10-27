@@ -14,7 +14,8 @@
     "quoteComment": "コメントを引用",
     "pinComment": "コメントを固定",
     "unpinComment": "コメントの固定を外す",
-    "pinned": "固定済み"
+    "pinned": "固定済み",
+    "quoteWrote": "{{name}} さんのコメント:"
   },
   "archiveView": {
     "recycleBin": "ごみ箱",
@@ -114,11 +115,10 @@
     "descending": "降順",
     "fieldsOnCards": "カードに表示するフィールド",
     "showBoxes": "選択ボックスを表示",
-    "columns": "列",
-    "columnsHidden_other": "列 · {{count}} 件非表示",
     "columnsShown": "このボードの列",
     "showAllColumns": "すべて表示",
-    "columnsHint": "変わるのはこのビューだけです。列の名前を変えたりプロジェクト全体で非表示にしたりするには、「ボードをカスタマイズ」を使います。"
+    "columnsHint": "変わるのはこのビューだけです。列の名前を変えたりプロジェクト全体で非表示にしたりするには、「ボードをカスタマイズ」を使います。",
+    "viewOptionsHidden_other": "表示オプション · {{count}} 列を非表示"
   },
   "boardView": {
     "sortedHint": "{{sort}}で並べ替えています。カードを手動で並べるには、手動の順序を選んでください。",
@@ -2424,7 +2424,6 @@
     }
   },
   "boardLayout": {
-    "open": "ボードをカスタマイズ",
     "openMore": "ボードをカスタマイズ…",
     "openMenu": "ボードをカスタマイズ…",
     "title": "ボードをカスタマイズ",
@@ -2485,6 +2484,8 @@
     "noPreview": "このファイルにはプレビューがありません。",
     "previewTitle": "{{title}}をプレビュー",
     "showPictures": "画像を表示",
-    "hidePictures": "画像を非表示"
+    "hidePictures": "画像を非表示",
+    "pictures": "画像",
+    "removePicture": "{{title}} を削除"
   }
 }

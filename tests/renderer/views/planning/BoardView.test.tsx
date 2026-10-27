@@ -193,6 +193,10 @@ describe('BoardView toolbar', () => {
     fireEvent.click(within(options).getByLabelText('Hide done'))
     expect(setBoardGroupBy).toHaveBeenCalledWith('goal')
     expect(setBoardHideDone).toHaveBeenCalledWith(true)
+    // One button for the view (MOP-35): no separate Columns or Customise board button.
+    expect(within(options).getByRole('group', { name: 'Columns on this board' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Columns' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Customise board' })).toBeNull()
   })
 
   /** Ctrl and a click selects a card: the boxes are off by default. */
@@ -297,7 +301,9 @@ describe('Customise board', () => {
     })
     render(inApp(<BoardView ws={ws} />))
 
-    fireEvent.click(screen.getByRole('button', { name: 'Customise board' }))
+    // One View options button (MOP-35): Customise board… is at its foot.
+    fireEvent.click(screen.getByRole('button', { name: 'View options' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Customise board…' }))
     const panel = screen.getByRole('dialog', { name: 'Customise board' })
     // The toolbar as it stands, without a second Views menu.
     expect(within(panel).getByRole('searchbox', { name: 'Search tasks' })).toBeTruthy()

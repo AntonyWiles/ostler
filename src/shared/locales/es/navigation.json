@@ -289,7 +289,8 @@
     "mind-map-navigate": "Moverse por las ramas de un mapa mental",
     "mind-map-move": "Mover una idea y su rama (la idea central mueve todo el mapa)",
     "pick-in-group": "Elegir un objeto dentro de un grupo",
-    "context-menu": "Abrir el menú de la selección"
+    "context-menu": "Abrir el menú de la selección",
+    "node": "Nodo: unir objetos por el centro de sus lados"
   },
   "shortcuts": {
     "palette": "Paleta de comandos y búsqueda",

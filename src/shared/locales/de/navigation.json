@@ -289,7 +289,8 @@
     "mind-map-navigate": "Entlang der Zweige einer Mindmap wechseln",
     "mind-map-move": "Eine Idee mit ihrem Zweig verschieben (die zentrale Idee verschiebt die ganze Mindmap)",
     "pick-in-group": "Ein Objekt innerhalb einer Gruppe wählen",
-    "context-menu": "Menü für die Auswahl öffnen"
+    "context-menu": "Menü für die Auswahl öffnen",
+    "node": "Knoten: Objekte an der Mitte ihrer Seiten verbinden"
   },
   "shortcuts": {
     "palette": "Befehlspalette und Suche",
