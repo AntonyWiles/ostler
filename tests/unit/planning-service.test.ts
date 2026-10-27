@@ -138,6 +138,70 @@ describe('PlanningService', () => {
     expect(() => service.deleteMilestone(milestone.id)).toThrow('This milestone still has tasks')
   })
 
+  it('checks the comment rule in main, by the role in a shared project', async () => {
+    const { default: Database } = await import('better-sqlite3')
+    const side = new Database(databasePath)
+    try {
+      side.exec(`
+        INSERT INTO people (id, name, initials, color, is_me, created_at, updated_at)
+          VALUES ('me', 'Me', '', '#123456', 1, 1, 1), ('them', 'Them', '', '#654321', 0, 1, 1);
+      `)
+    } catch (error) {
+      side.close()
+      throw error
+    }
+    const me = { kind: 'human', personId: 'me' } as const
+    const task = service.createWorkItem('project-one', { title: 'Talk' }, me)
+    const mine = service.addComment(task.id, 'Mine', me)
+    const theirs = service.addComment(task.id, 'Theirs', { kind: 'human', personId: 'them' })
+    // Shared afterwards, with this PC's person a Viewer to begin with.
+    side
+      .prepare(
+        `INSERT INTO sync_shares (project_id, share_id, folder, member_id, device_id, format_version, created_at, my_role)
+         VALUES ('project-one', 's1', 'C:/share', 'm1', 'dev-me', 1, 1, 'viewer')`
+      )
+      .run()
+    const setRole = (role: string) =>
+      side
+        .prepare('UPDATE sync_shares SET my_role = ? WHERE project_id = ?')
+        .run(role, 'project-one')
+    try {
+      // A Viewer edits and deletes their own comments, and pins none.
+      expect(service.updateComment(mine.id, 'Mine, edited', me).body).toBe('Mine, edited')
+      expect(() => service.pinComment(mine.id, true, me)).toThrow('Only its author')
+      expect(() => service.deleteComment(theirs.id, me)).toThrow('Only its author')
+      // An Editor pins any comment but edits and deletes only their own.
+      setRole('editor')
+      expect(service.pinComment(theirs.id, true, me).pinnedAt).toEqual(expect.any(Number))
+      expect(() => service.updateComment(theirs.id, 'Not mine', me)).toThrow('Only its author')
+      expect(() => service.deleteComment(theirs.id, me)).toThrow('Only its author')
+      // An Owner deletes anyone's, and may restore it.
+      setRole('owner')
+      expect(service.deleteComment(theirs.id, me).deletedAt).toEqual(expect.any(Number))
+      expect(service.restoreComment(theirs.id, me).deletedAt).toBeNull()
+      expect(() => service.updateComment(theirs.id, 'Still not mine', me)).toThrow(
+        'Only its author'
+      )
+    } finally {
+      side.close()
+    }
+  })
+
+  it('leaves tasks without the milestone when the person confirmed, their times kept as numbers', () => {
+    const milestone = service.createMilestone('project-one', { name: 'Going away' })
+    const task = service.createWorkItem(
+      'project-one',
+      { title: 'Stays', milestoneId: milestone.id },
+      { kind: 'human' }
+    )
+    service.deleteMilestone(milestone.id, { detachTasks: true })
+    const after = service.listWorkItems('project-one').find((item) => item.id === task.id)
+    expect(after?.milestoneId).toBeNull()
+    expect(typeof after?.updatedAt).toBe('number')
+    expect(after!.updatedAt).toBeGreaterThanOrEqual(task.updatedAt)
+    expect(service.listMilestones('project-one')).toEqual([])
+  })
+
   it('deletes unlinked work but protects linked agent execution records', () => {
     const disposable = service.createWorkItem(
       'project-one',

@@ -379,6 +379,7 @@
   },
   "planningActivity": {
     "commentWasDeleted": "That comment was deleted",
+    "commentNotYours": "Only its author can do that with this comment.",
     "writeSomethingFirst": "Write something first",
     "commentCanMostCharacters": "A comment can be at most {{MAX_COMMENT_LENGTH}} characters",
     "builtAgent": "Built-in agent",

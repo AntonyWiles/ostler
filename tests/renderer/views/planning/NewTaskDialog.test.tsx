@@ -75,22 +75,33 @@ async function openNewTask(items: PlanningWorkItem[] = [], milestones: PlanningM
 beforeEach(() => localStorage.clear())
 
 describe('New task: a milestone from the form', () => {
-  it('names a new milestone in place and chooses it', async () => {
+  it('makes a new milestone in its own dialog and chooses it', async () => {
     const { dialog, createPlanningMilestone } = await openNewTask()
     fireEvent.change(within(dialog).getByRole('combobox', { name: 'Milestone' }), {
       target: { value: 'new-milestone' }
     })
-    const name = within(dialog).getByRole('textbox', { name: "New milestone's name" })
+    const small = await screen.findByRole('dialog', { name: 'New milestone' })
+    const name = within(small).getByRole('textbox', { name: /Milestone name/ })
     fireEvent.change(name, { target: { value: 'Soft launch' } })
-    // Enter adds the milestone, and does not create the task.
-    fireEvent.keyDown(name, { key: 'Enter' })
+    fireEvent.change(within(small).getByRole('textbox', { name: 'Outcome' }), {
+      target: { value: 'People can try it' }
+    })
+    // Enter in its own form makes the milestone, and does not create the task.
+    fireEvent.submit(name.closest('form')!)
     await waitFor(() =>
-      expect(createPlanningMilestone).toHaveBeenCalledWith('p1', { name: 'Soft launch' })
+      expect(createPlanningMilestone).toHaveBeenCalledWith('p1', {
+        name: 'Soft launch',
+        outcome: 'People can try it',
+        goalId: null,
+        targetDate: null
+      })
     )
-    const select = await within(dialog).findByRole('combobox', { name: 'Milestone' })
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'New milestone' })).toBeNull())
+    const select = within(dialog).getByRole('combobox', { name: 'Milestone' })
     expect(select).toHaveValue('m-new')
     expect(within(select).getByRole('option', { name: 'Soft launch' })).toBeTruthy()
     expect(current.itemMilestoneId).toBe('m-new')
+    expect(screen.getByRole('dialog', { name: 'New task' })).toBeTruthy()
   })
 
   it('goes back to the list on Cancel without making anything', async () => {
@@ -98,7 +109,9 @@ describe('New task: a milestone from the form', () => {
     fireEvent.change(within(dialog).getByRole('combobox', { name: 'Milestone' }), {
       target: { value: 'new-milestone' }
     })
-    fireEvent.click(within(dialog).getAllByRole('button', { name: 'Cancel' })[0])
+    const small = await screen.findByRole('dialog', { name: 'New milestone' })
+    fireEvent.click(within(small).getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'New milestone' })).toBeNull())
     expect(within(dialog).getByRole('combobox', { name: 'Milestone' })).toHaveValue('')
     expect(createPlanningMilestone).not.toHaveBeenCalled()
   })

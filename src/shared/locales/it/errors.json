@@ -384,6 +384,7 @@
   },
   "planningActivity": {
     "commentWasDeleted": "Quel commento è stato eliminato",
+    "commentNotYours": "Solo il suo autore può farlo con questo commento.",
     "writeSomethingFirst": "Scrivi prima qualcosa",
     "commentCanMostCharacters": "Un commento può essere lungo al massimo {{MAX_COMMENT_LENGTH}} caratteri",
     "builtAgent": "Agente integrato",

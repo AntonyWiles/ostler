@@ -232,6 +232,7 @@ describe('Tasks from text or a photo', () => {
       itemPriority: 'medium',
       itemMilestoneId: '',
       milestones: [],
+      goals: [],
       iterations: [],
       itemIterationId: null,
       taskTypes: [],

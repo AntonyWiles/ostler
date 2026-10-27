@@ -372,6 +372,7 @@
   },
   "planningActivity": {
     "commentWasDeleted": "该评论已删除",
+    "commentNotYours": "只有这条评论的作者才能这样做。",
     "writeSomethingFirst": "请先输入内容",
     "commentCanMostCharacters": "评论最多 {{MAX_COMMENT_LENGTH}} 个字符",
     "builtAgent": "内置智能体",

@@ -192,6 +192,7 @@ describe('New task from a template', () => {
       itemPriority: 'medium',
       itemMilestoneId: '',
       milestones: [],
+      goals: [],
       iterations: [],
       itemIterationId: null,
       taskTypes: [],

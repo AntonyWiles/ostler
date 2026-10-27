@@ -372,6 +372,7 @@
   },
   "planningActivity": {
     "commentWasDeleted": "そのコメントは削除されました",
+    "commentNotYours": "このコメントでそれができるのは、書いた本人だけです。",
     "writeSomethingFirst": "先に何か入力してください",
     "commentCanMostCharacters": "コメントは{{MAX_COMMENT_LENGTH}}文字までです",
     "builtAgent": "内蔵エージェント",

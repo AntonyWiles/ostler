@@ -43,8 +43,11 @@ export class NewTaskWindows<W extends NewTaskWindowLike> {
     return null
   }
 
-  /** Opens New task in its own window with `draft`, or brings the one already open forward. */
-  open(projectId: unknown, draft: unknown): void {
+  /**
+   * Opens New task in its own window with `draft`: true. With one already open for the project,
+   * brings it forward and leaves `draft` where it was (false), so the main window keeps it.
+   */
+  open(projectId: unknown, draft: unknown): boolean {
     if (!isNewTaskProjectId(projectId)) throw new Error('Open New task for one project')
     if (!isPassableDraft(draft)) throw new Error('That task draft cannot be moved')
     if (!this.deps.projectExists(projectId)) {
@@ -53,7 +56,7 @@ export class NewTaskWindows<W extends NewTaskWindowLike> {
     const already = this.windows.get(projectId)
     if (already && !already.isDestroyed()) {
       this.deps.focus(already)
-      return
+      return false
     }
     this.outgoing.set(projectId, draft)
     const win = this.deps.create(projectId)
@@ -62,6 +65,7 @@ export class NewTaskWindows<W extends NewTaskWindowLike> {
       this.windows.delete(projectId)
       this.outgoing.delete(projectId)
     })
+    return true
   }
 
   /** The draft a New task window opened with; given once. */

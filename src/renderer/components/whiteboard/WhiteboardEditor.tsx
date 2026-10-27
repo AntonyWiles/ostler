@@ -964,11 +964,12 @@ export function WhiteboardEditor({
     select(new Set(), { announce: false })
     announce(t(announcement, { count: gone.size }))
     // Deleting is the one step that takes work away, so the app's usual Undo toast follows it
-    // (not a cut, which the paste after it undoes). Undo does nothing once the objects are back.
+    // (not a cut, which the paste after it undoes). It undoes the delete alone: once anything
+    // else has changed the board since (another step, an undo, a reload), it does nothing.
     if (announcement === 'library:whiteboard.announce.deleted') {
+      const afterDelete = history.now()
       toastUndo(t(announcement, { count: gone.size }), () => {
-        if (listRef.current.some((object) => gone.has(object.id))) return
-        history.undo()
+        if (history.now() === afterDelete) history.undo()
       })
     }
     setFocusId((next ?? fallback)?.id ?? '#board')

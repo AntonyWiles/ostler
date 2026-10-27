@@ -69,7 +69,7 @@ import {
   RECYCLE_BIN_RETENTION_DAYS,
   TRIAGE_CAPTURES
 } from '@shared/ostler-api'
-import type { ProjectUsage, ProjectUsageFact, TriageCapture } from '@shared/ostler-api'
+import type { ProjectUsage, ProjectUsageFact, ShareRole, TriageCapture } from '@shared/ostler-api'
 import {
   dependencyLinksOf,
   isDependencyLag,
@@ -124,6 +124,7 @@ import {
 } from '@shared/goal-measures'
 import { t } from '@shared/i18n'
 import { Refusal } from '@shared/refusal'
+import { commentPermissions } from '@shared/comment-permissions'
 import { MilestoneRounds, roundFields, type RoundColumns } from './milestone-rounds'
 import { taskCopyInput } from './task-copy'
 import { LINK_TARGET_KINDS, rewriteItemLinks, type ItemLinkIdMaps } from '@shared/item-links'
@@ -756,7 +757,7 @@ export class PlanningService {
   }
 
   updateComment(commentId: string, body: string, actor: PlanningActor): PlanningComment {
-    this.getComment(commentId)
+    this.allowComment(commentId, 'edit', actor)
     return this.withIndex('comment', () =>
       this.activity.updateComment(commentId, body, this.activity.requireActor(actor))
     )
@@ -764,24 +765,43 @@ export class PlanningService {
 
   /** Soft delete; `restoreComment` undoes it. A deleted comment leaves the search index. */
   deleteComment(commentId: string, actor: PlanningActor): PlanningComment {
-    this.getComment(commentId)
+    this.allowComment(commentId, 'delete', actor)
     return this.withIndex('comment', () =>
       this.activity.deleteComment(commentId, this.activity.requireActor(actor))
     )
   }
 
   pinComment(commentId: string, pinned: boolean, actor: PlanningActor): PlanningComment {
-    this.getComment(commentId)
+    this.allowComment(commentId, 'pin', actor)
     return this.withIndex('comment', () =>
       this.activity.pinComment(commentId, pinned, this.activity.requireActor(actor))
     )
   }
 
   restoreComment(commentId: string, actor: PlanningActor): PlanningComment {
-    this.getComment(commentId)
+    this.allowComment(commentId, 'delete', actor)
     return this.withIndex('comment', () =>
       this.activity.restoreComment(commentId, this.activity.requireActor(actor))
     )
+  }
+
+  /**
+   * Refuses what the comment rule (`commentPermissions`, the one the feed shows) does not let a
+   * person do with a comment, by their role in the project's share. The automation API is not a
+   * person and keeps its own reach. Restoring is undoing a delete, so it takes the same right.
+   */
+  private allowComment(
+    commentId: string,
+    action: 'edit' | 'delete' | 'pin',
+    actor: PlanningActor
+  ): void {
+    const comment = this.getComment(commentId)
+    if (actor.kind !== 'human') return
+    const share = this.db
+      .prepare('SELECT my_role FROM sync_shares WHERE project_id = ?')
+      .get(comment.projectId) as { my_role: ShareRole } | undefined
+    const can = commentPermissions(share?.my_role ?? null, comment, actor.personId ?? null)
+    if (!can[action]) throw new Refusal(t('errors:planningActivity.commentNotYours'))
   }
 
   /**
@@ -1197,7 +1217,7 @@ export class PlanningService {
         .prepare(
           'UPDATE planning_work_items SET milestone_id = NULL, updated_at = ? WHERE milestone_id = ?'
         )
-        .run(new Date().toISOString(), milestoneId)
+        .run(Date.now(), milestoneId)
       this.search.removeEntity('milestone', milestoneId)
       // A later round made from it starts its own series (N5.7a).
       this.db

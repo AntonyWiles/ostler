@@ -33,6 +33,11 @@ export interface WhiteboardHistoryApi {
   revert(): void
   canUndo: boolean
   canRedo: boolean
+  /**
+   * The present as the last commit, undo or redo left it, even before it renders. A new
+   * object after every step, so holding one tells whether a step is still the latest.
+   */
+  now(): ObjectMap
 }
 
 interface Held {
@@ -102,6 +107,7 @@ export function useWhiteboardHistory(
             }
       ),
     canUndo: canUndo(history),
-    canRedo: canRedo(history)
+    canRedo: canRedo(history),
+    now: () => latest.current.history.present
   }
 }

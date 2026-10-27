@@ -3,7 +3,7 @@ import { handleIpc } from './handle-ipc'
 
 /** What the New task window channels need: the windows. */
 export interface NewTaskWindowHandlerDependencies {
-  open(projectId: unknown, draft: unknown): void
+  open(projectId: unknown, draft: unknown): boolean
   takeOutgoing(sender: unknown): unknown
   giveBack(sender: unknown, draft: unknown): void
   takeReturned(projectId: unknown): unknown
@@ -15,8 +15,8 @@ export interface NewTaskWindowHandlerDependencies {
  */
 export function registerNewTaskWindowHandlers(deps: NewTaskWindowHandlerDependencies): void {
   handleIpc(IPC_CHANNELS.NEW_TASK_WINDOW_OPEN, (_event, projectId: unknown, draft: unknown) => {
-    deps.open(projectId, draft)
-    return { opened: true as const }
+    // Not opened: a window for the project was already open and came forward instead.
+    return { opened: deps.open(projectId, draft) }
   })
   handleIpc(IPC_CHANNELS.NEW_TASK_WINDOW_TAKE, (event) => deps.takeOutgoing(event.sender))
   handleIpc(IPC_CHANNELS.NEW_TASK_WINDOW_RETURN, (event, draft: unknown) => {

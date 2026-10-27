@@ -61,8 +61,9 @@ describe('New task window hash', () => {
 describe('NewTaskWindows', () => {
   it('opens one window per project and hands the draft over once', () => {
     const { windows, made, focused } = setup()
-    windows.open('p1', { title: 'Draft' })
-    windows.open('p1', { title: 'Other' })
+    expect(windows.open('p1', { title: 'Draft' })).toBe(true)
+    // The second draft is not taken: the window already open comes forward instead.
+    expect(windows.open('p1', { title: 'Other' })).toBe(false)
     expect(made).toHaveLength(1)
     expect(focused()).toBe(1)
     expect(windows.takeOutgoing(made[0].webContents)).toEqual({ title: 'Draft' })

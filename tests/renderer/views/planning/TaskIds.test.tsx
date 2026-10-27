@@ -7,6 +7,7 @@ import { OstlerProvider } from '@renderer/context/OstlerContext'
 import { PlanningCard } from '@renderer/views/planning/PlanningCard'
 import { WorkItemDrawer } from '@renderer/views/planning/WorkItemDrawer'
 import { ListView } from '@renderer/views/planning/list/ListView'
+import { LIST_SETTINGS_KEY, defaultListSettings } from '@renderer/views/planning/list/list-settings'
 import { usePlanningWorkspace } from '@renderer/hooks/usePlanningWorkspace'
 import { StaticFeaturesProvider } from '@renderer/navigation/features'
 import { StaticPeopleProvider } from '@renderer/context/PeopleContext'
@@ -88,7 +89,7 @@ describe('task IDs on cards', () => {
 })
 
 describe('task IDs in the drawer', () => {
-  it('shows the ID in its header and copies it from its menu', async () => {
+  it('leaves the ID out of its header and copies it from its menu', async () => {
     const { api, copyText } = projectApi()
     const base = await renderPlanningWorkspace({ api })
     const task = item()
@@ -102,9 +103,11 @@ describe('task IDs in the drawer', () => {
       editDependencyIds: []
     })
     render(shell(<WorkItemDrawer ws={ws} />))
-    const id = await screen.findByText('SHOP-12')
-    expect(id.closest('header')).not.toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'Task actions' }))
+    // The header no longer shows the ID; the task's menu still offers it and its branch name.
+    const actions = await screen.findByRole('button', { name: 'Task actions' })
+    expect(document.querySelector('header')?.textContent).not.toContain('SHOP-12')
+    fireEvent.click(actions)
+    expect(screen.getByText('SHOP-12').closest('[role="menu"]')).not.toBeNull()
     fireEvent.click(screen.getByRole('menuitem', { name: /Copy branch name/ }))
     await waitFor(() => expect(copyText).toHaveBeenCalledWith('shop-12-fix-the-login'))
   })
@@ -119,16 +122,17 @@ describe('task IDs in the List', () => {
     return <ListView ws={ws} />
   }
 
-  it('has an ID column, on by default, sortable by number', async () => {
-    const items = [
-      item({ id: 'b', title: 'Second', number: 10 }),
-      item({ id: 'c', title: 'Third', number: 9 }),
-      item({ id: 'a', title: 'First', number: 2 })
-    ]
+  const items = () => [
+    item({ id: 'b', title: 'Second', number: 10 }),
+    item({ id: 'c', title: 'Third', number: 9 }),
+    item({ id: 'a', title: 'First', number: 2 })
+  ]
+
+  function renderList() {
     installOstlerApi({
       ...emptyPlanningReads(),
       ...projectApi().api,
-      getPlanningWorkItems: async () => ({ ok: true, value: items })
+      getPlanningWorkItems: async () => ({ ok: true, value: items() })
     })
     render(
       shell(
@@ -137,6 +141,26 @@ describe('task IDs in the List', () => {
         </StaticPeopleProvider>
       )
     )
+  }
+
+  it('leaves the ID column off by default', async () => {
+    renderList()
+    await screen.findByText('Second')
+    const headers = screen.getAllByRole('columnheader').map((header) => header.textContent)
+    expect(headers.slice(0, 2)).toEqual(['', 'Title'])
+    expect(screen.queryByText('SHOP-10')).toBeNull()
+  })
+
+  it('has an ID column, once chosen, sortable by number', async () => {
+    const settings = defaultListSettings()
+    settings.columns = settings.columns.map((column) =>
+      column.id === 'key' ? { ...column, visible: true } : column
+    )
+    localStorage.setItem(
+      LIST_SETTINGS_KEY,
+      JSON.stringify({ version: 1, projects: { p1: settings } })
+    )
+    renderList()
     await screen.findByText('SHOP-10')
     const headers = screen.getAllByRole('columnheader').map((header) => header.textContent)
     expect(headers.slice(0, 3)).toEqual(['', 'ID', 'Title'])

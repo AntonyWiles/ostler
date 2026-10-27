@@ -2571,6 +2571,7 @@
   "errors:planningActivity.builtAgent": "4bdd2857aa",
   "errors:planningActivity.byRule": "2ad48e264a",
   "errors:planningActivity.commentCanMostCharacters": "6429ced2d0",
+  "errors:planningActivity.commentNotYours": "d35af6e152",
   "errors:planningActivity.commentWasDeleted": "13c290328b",
   "errors:planningActivity.connectedAgent": "45bba8e833",
   "errors:planningActivity.deletedIteration": "79561966d8",

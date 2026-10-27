@@ -51,9 +51,12 @@ export interface NewTaskDraft {
   templateId: string
 }
 
-/** What opening New task in its own window did. */
+/**
+ * What opening New task in its own window did: `opened` false when the project's window was
+ * already open and came forward instead, so the draft stays in the window that asked.
+ */
 export interface NewTaskWindowResult {
-  opened: true
+  opened: boolean
 }
 
 /** Whether a value handed over by a window is a draft main may pass on: a plain object of bounded size. */

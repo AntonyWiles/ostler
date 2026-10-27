@@ -31,12 +31,23 @@ describe('commentPermissions', () => {
     expect(commentPermissions('owner', mine, 'me')).toMatchObject({ edit: true, delete: true })
   })
 
-  it('gives a Viewer nothing', () => {
+  it('lets a Viewer quote, and edit and delete only their own comments, never pin', () => {
     expect(commentPermissions('viewer', mine, 'me')).toEqual({
-      quote: false,
+      quote: true,
+      pin: false,
+      edit: true,
+      delete: true
+    })
+    expect(commentPermissions('viewer', theirs, 'me')).toEqual({
+      quote: true,
       pin: false,
       edit: false,
       delete: false
     })
+  })
+
+  it('treats nobody as the author of a comment when this PC has no person', () => {
+    const anonymous = { authorKind: 'human', authorPersonId: null } as const
+    expect(commentPermissions('editor', anonymous, null)).toMatchObject({ edit: false })
   })
 })

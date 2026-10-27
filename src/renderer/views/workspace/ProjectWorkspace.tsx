@@ -270,7 +270,8 @@ function Workspace({
   }, [projectId, inPopOutWindow])
   const popOutNewTask = async () => {
     const result = await window.ostlerAPI.openNewTaskWindow(projectId, ws.getNewTaskDraft())
-    if (result.ok) ws.closeCreate()
+    // Only a draft that moved leaves here; with the project's window already open it stays.
+    if (result.ok && result.value.opened) ws.closeCreate()
   }
   const actions = useProjectActions()
   const quickAdd = useQuickAdd()
