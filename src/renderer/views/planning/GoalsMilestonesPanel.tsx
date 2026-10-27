@@ -320,7 +320,10 @@ export function GoalsMilestonesPanel({ ws }: { ws: PlanningWorkspace }) {
   const confirmDelete = (kind: 'goal' | 'milestone', name: string, contains: string) =>
     confirm({
       title: t('tasks:goalsMilestonesPanel.delete2', { kind, name }),
-      body: t('tasks:goalsMilestonesPanel.cantUndoneNotDeleted', { contains, kind }),
+      body:
+        kind === 'milestone'
+          ? t('tasks:goalsMilestonesPanel.milestoneKeepsTasks')
+          : t('tasks:goalsMilestonesPanel.cantUndoneNotDeleted', { contains, kind }),
       confirmLabel: t('tasks:goalsMilestonesPanel.delete3', { kind }),
       tone: 'danger'
     })

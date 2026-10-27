@@ -92,6 +92,8 @@ export interface PlanningComment {
   createdAt: number
   updatedAt: number
   deletedAt: number | null
+  /** When it was pinned to the top of the task's feed; null or absent when it is not. */
+  pinnedAt?: number | null
   /** The rule that added it (R6.2), or absent. */
   ruleName?: string | null
 }

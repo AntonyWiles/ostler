@@ -10,7 +10,11 @@
     "writeSomethingFirst": "先に何か入力してください",
     "commentDeleted": "コメントを削除しました",
     "comment": "コメント",
-    "saveComment": "コメントを保存"
+    "saveComment": "コメントを保存",
+    "quoteComment": "コメントを引用",
+    "pinComment": "コメントを固定",
+    "unpinComment": "コメントの固定を外す",
+    "pinned": "固定済み"
   },
   "archiveView": {
     "recycleBin": "ごみ箱",
@@ -214,8 +218,9 @@
     "noGoal": "目標なし",
     "noMilestone": "マイルストーンなし",
     "newMilestoneOption": "新しいマイルストーン…",
-    "newMilestoneName": "新しいマイルストーンの名前",
-    "addMilestone": "マイルストーンを追加"
+    "popOut": "別ウィンドウで開く",
+    "backToMainWindow": "メインウィンドウに戻す",
+    "newTaskIn": "{{project}}の新しいタスク"
   },
   "decisionFields": {
     "title": "タイトル",
@@ -311,7 +316,8 @@
     "saveGoal": "目標を保存",
     "saveMilestone": "マイルストーンを保存",
     "restoredGoal": "目標「{{goalTitle}}」を戻しました",
-    "restoredMilestone": "マイルストーン「{{milestoneName}}」を戻しました"
+    "restoredMilestone": "マイルストーン「{{milestoneName}}」を戻しました",
+    "milestoneKeepsTasks": "タスクは削除されません。アーカイブ済みのものも残り、マイルストーンなしになります。"
   },
   "milestoneCard": {
     "moreActions": "{{milestoneName}}のその他の操作",
@@ -629,7 +635,6 @@
   },
   "taskFilterFields": {
     "searchTasks": "タスクを検索",
-    "assignedMe": "自分に割り当て",
     "currentIteration": "現在のイテレーション"
   },
   "describeFilter": {
@@ -785,17 +790,13 @@
     "keepFor": "保存先"
   },
   "workItemAttachmentsSection": {
-    "agent": "エージェント用",
     "libraryItemsAgentGiven": "このタスクと一緒にエージェントに渡すライブラリの項目です。読み取り専用で、最大{{LIBRARY_MAX_TASK_ATTACHMENTS}}件です。",
     "attachLibrary": "ライブラリから添付",
-    "attachAgent": "エージェント用に添付",
     "rAttached": "r{{revisionAtAttach}} · {{ATTACHED_BY_LABEL}}が添付",
     "changedSinceRR": "変更あり（r{{revisionAtAttach}} → r{{currentRevision}}）",
     "agentGetsCurrentRevision": "エージェントには最新のr{{currentRevision}}が渡されます",
     "notGivenAgents": "エージェントには渡されません",
     "humanOnlyArchivedItems": "人だけが使う項目とアーカイブ済みの項目は、エージェントの実行開始時にスキップされます",
-    "removeAgentsAttachments": "{{itemTitle}}をエージェントの添付から外す",
-    "nothingAttachedAgent": "エージェント用に添付されたものはありません。",
     "upToItems_other": "最大{{count}}件の項目を添付できます"
   },
   "workItemDrawer": {
@@ -2479,6 +2480,11 @@
     "description": "このタスクのファイルと画像です。プロジェクトのライブラリに保存されます。ここにファイルをドロップするか、タスク内のどこにでも画像を貼り付けてください。",
     "dropHere": "まだ何も添付されていません。ここにファイルをドロップしてください。",
     "couldNotAttach": "ファイルを添付できませんでした",
-    "noPicture": "クリップボードに画像がありません"
+    "noPicture": "クリップボードに画像がありません",
+    "preview": "プレビュー",
+    "noPreview": "このファイルにはプレビューがありません。",
+    "previewTitle": "{{title}}をプレビュー",
+    "showPictures": "画像を表示",
+    "hidePictures": "画像を非表示"
   }
 }

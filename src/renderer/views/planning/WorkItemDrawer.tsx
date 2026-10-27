@@ -21,6 +21,7 @@ import type { DrawerField, DrawerFailure } from '../../hooks/planning/drawer-sav
 import {
   Button,
   Drawer,
+  IconButton,
   InlineAlert,
   Menu,
   PriorityIcon,
@@ -42,6 +43,7 @@ import {
   Lightbulb,
   Link2,
   ListPlus,
+  Paperclip,
   Plus,
   Sparkles,
   Trash2,
@@ -74,9 +76,8 @@ import { DescriptionHistory } from './DescriptionHistory'
 import { TaskLabelsField } from './TaskLabelsField'
 import { frequentLabels } from '@shared/planning/frequent-labels'
 import { AssigneeField } from './AssigneeField'
-import { useTaskId, useTaskIdMenuItems } from './task-id'
+import { useTaskIdMenuItems } from './task-id'
 import { useStickyTaskMenuItems } from '../../shell/sticky-task'
-import { taskIdLabel } from '@shared/task-key'
 import { TaskSubtasksSection, phaseLabel, subtaskPhasesOf } from './TaskSubtasksSection'
 import { TaskAgentRunSection } from './TaskAgentRunSection'
 import { TaskVerificationSection } from './TaskVerificationSection'
@@ -91,6 +92,7 @@ import { TaskCommitsSection } from './TaskCommitsSection'
 import { DrawerSaveStatus } from './DrawerSaveStatus'
 import { FailedSaveDialog, drawerFieldName, type FailedSaveChoice } from './FailedSaveDialog'
 import { TaskCustomFieldsSection } from './TaskCustomFieldsSection'
+import { DescriptionPictures } from './DescriptionPictures'
 import { TaskPart, TaskPartsBar, TaskPartsProvider } from './TaskParts'
 import { partsProjectUses } from './task-parts'
 import { TriageDrawerSuggestions } from './triage/TriageDrawerSuggestions'
@@ -233,14 +235,7 @@ export function WorkItemDrawer({ ws }: { ws: PlanningWorkspace }) {
         className="task-drawer"
         onKeyDown={undoWithKeyboard}
         onPaste={pastePicture}
-        headerStart={
-          item ? (
-            <>
-              <TaskIdBadge item={item} />
-              <StatusSelect ws={ws} item={item} />
-            </>
-          ) : null
-        }
+        headerStart={item ? <StatusSelect ws={ws} item={item} /> : null}
         title={
           // A one-line textarea that grows, so a long title wraps instead of
           // scrolling out of sight. Enter saves the title now.
@@ -302,13 +297,6 @@ export function WorkItemDrawer({ ws }: { ws: PlanningWorkspace }) {
       )}
     </>
   )
-}
-
-/** The task's ID (N9.8a), SHOP-12, in the header; nothing for a task with no number. */
-function TaskIdBadge({ item }: { item: PlanningWorkItem }) {
-  const id = useTaskId(item)
-  if (!id) return null
-  return <span className="task-drawer__id">{taskIdLabel(id)}</span>
 }
 
 /** The status, as a Select that reads like a StatusBadge. A queued task moves through the queue. */
@@ -520,6 +508,7 @@ function DrawerBody({
   descriptionRef: RefObject<HTMLTextAreaElement | null>
 }) {
   // Agent and AI controls appear only while their feature is on (D10, D11).
+  const { pickFiles } = useAttachFiles(item.projectId, item.id)
   const features = useFeatures()
   const project = useProjectList().find((candidate) => candidate.id === item.projectId)
   const [mode, setMode] = useState<'write' | 'preview'>('write')
@@ -736,6 +725,12 @@ function DrawerBody({
               </Button>
             )}
             {mode === 'write' && writingHelp.button}
+            <IconButton
+              size="sm"
+              icon={Paperclip}
+              label={t('tasks:attachFiles.attachFiles')}
+              onClick={() => void pickFiles()}
+            />
             <DescriptionHistory
               workItemId={item.id}
               current={ws.editDescription}
@@ -777,6 +772,7 @@ function DrawerBody({
               {...descriptionLinks.inputProps}
             />
             {descriptionLinks.picker}
+            <DescriptionPictures projectId={item.projectId} description={ws.editDescription} />
           </WritingHelpLayout>
         ) : (
           <div className="task-drawer__markdown">

@@ -164,12 +164,16 @@ export function registerPlanningHandlers({
       return planningService.updateMilestone(milestoneId, updates)
     }
   )
-  handleIpc(IPC_CHANNELS.DELETE_PLANNING_MILESTONE, async (_event, milestoneId: string) => {
-    // deleteMilestone resolves the milestone, checks its project is still
-    // registered, and refuses while work items still point at it.
-    planningService.deleteMilestone(milestoneId)
-    return undefined
-  })
+  handleIpc(
+    IPC_CHANNELS.DELETE_PLANNING_MILESTONE,
+    async (_event, milestoneId: string, options?: { detachTasks?: boolean }) => {
+      // deleteMilestone resolves the milestone and checks its project is still
+      // registered. Archived tasks are left without it; live ones too once
+      // the person confirmed (`detachTasks`), else it refuses.
+      planningService.deleteMilestone(milestoneId, { detachTasks: options?.detachTasks === true })
+      return undefined
+    }
+  )
   // Repeating rounds (N5.7a): the service resolves the milestone and checks its project.
   handleIpc(
     IPC_CHANNELS.SET_MILESTONE_REPEAT,
@@ -738,6 +742,11 @@ export function registerPlanningHandlers({
   commentIpc(
     IPC_CHANNELS.DELETE_PLANNING_COMMENT,
     (commentId) => planningService.deleteComment(commentId, human()),
+    commentProject
+  )
+  commentIpc(
+    IPC_CHANNELS.PIN_PLANNING_COMMENT,
+    (commentId, pinned) => planningService.pinComment(commentId, (pinned as unknown) === true, human()),
     commentProject
   )
   commentIpc(

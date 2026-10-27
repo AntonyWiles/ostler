@@ -770,6 +770,13 @@ export class PlanningService {
     )
   }
 
+  pinComment(commentId: string, pinned: boolean, actor: PlanningActor): PlanningComment {
+    this.getComment(commentId)
+    return this.withIndex('comment', () =>
+      this.activity.pinComment(commentId, pinned, this.activity.requireActor(actor))
+    )
+  }
+
   restoreComment(commentId: string, actor: PlanningActor): PlanningComment {
     this.getComment(commentId)
     return this.withIndex('comment', () =>
@@ -1163,12 +1170,18 @@ export class PlanningService {
     return saved
   }
 
-  deleteMilestone(milestoneId: string): void {
+  /**
+   * Deletes a milestone. Its archived tasks never block it: they are left without a milestone.
+   * Live tasks block it unless `detachTasks` is set (the person confirmed), which does the same
+   * for them; the automation API leaves it unset.
+   */
+  deleteMilestone(milestoneId: string, options: { detachTasks?: boolean } = {}): void {
     const milestone = this.requireMilestone(milestoneId)
     this.requireProject(milestone.projectId)
-    if (
-      this.listKeptWorkItems(milestone.projectId).some((item) => item.milestoneId === milestoneId)
+    const tied = this.listKeptWorkItems(milestone.projectId).filter(
+      (item) => item.milestoneId === milestoneId
     )
+    if (!options.detachTasks && tied.some((item) => item.archivedAt === null))
       throw new Refusal(t('errors:planningService.milestoneStillHasWork'))
     // A rule that sets it would fail, and refuse every change that sets it off.
     const rule = this.rules
@@ -1180,6 +1193,11 @@ export class PlanningService {
       )
     if (rule) throw new Refusal(t('errors:planningService.milestoneSetByRule', { name: rule.name }))
     this.db.transaction(() => {
+      this.db
+        .prepare(
+          'UPDATE planning_work_items SET milestone_id = NULL, updated_at = ? WHERE milestone_id = ?'
+        )
+        .run(new Date().toISOString(), milestoneId)
       this.search.removeEntity('milestone', milestoneId)
       // A later round made from it starts its own series (N5.7a).
       this.db

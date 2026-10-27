@@ -11,7 +11,7 @@ import { useProjectColumns } from '../../context/ColumnsContext'
 import type { TaskView } from '../../hooks/useTaskFilters'
 import type { PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
 import { Button, FilterBuilder, SearchField, type FilterChoices } from '../../ui'
-import { IterationCw, User } from '../../ui/icons'
+import { IterationCw } from '../../ui/icons'
 import { usePeople } from '../../context/PeopleContext'
 import { peopleOptions } from './task-options'
 import { ViewsMenu } from './ViewsMenu'
@@ -47,17 +47,6 @@ function contactChoices(
         })
       }))
     ])
-}
-
-/** "Assignee is me", the condition the "Assigned to me" toggle adds and removes. */
-function isMine(condition: TaskFilterCondition): boolean {
-  return (
-    condition.field === 'assignee' &&
-    condition.op === 'is' &&
-    Array.isArray(condition.value) &&
-    condition.value.length === 1 &&
-    condition.value[0] === 'me'
-  )
 }
 
 /** "Iteration is the current iteration", the condition the "Current iteration" toggle adds (R6.1). */
@@ -146,7 +135,6 @@ export function TaskFilterFields({
       contactName
     ]
   )
-  const mine = filters.filter.conditions.some(isMine)
   const current = filters.filter.conditions.some(isCurrentIteration)
   const hasIterations = (ws.iterations?.length ?? 0) > 0
   // This project's column words, and only the columns it shows (R2.4).
@@ -173,24 +161,6 @@ export function TaskFilterFields({
         onChange={(event) => filters.setQuery(event.target.value)}
         onClear={() => filters.setQuery('')}
       />
-      {people.me && (
-        <Button
-          size="sm"
-          variant={mine ? 'secondary' : 'ghost'}
-          icon={User}
-          aria-pressed={mine}
-          onClick={() =>
-            filters.setFilter({
-              ...filters.filter,
-              conditions: mine
-                ? filters.filter.conditions.filter((condition) => !isMine(condition))
-                : [...filters.filter.conditions, { field: 'assignee', op: 'is', value: ['me'] }]
-            })
-          }
-        >
-          {t('tasks:taskFilterFields.assignedMe')}
-        </Button>
-      )}
       {(hasIterations || current) && (
         <Button
           size="sm"

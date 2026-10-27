@@ -349,8 +349,8 @@ const api: OstlerAPI = {
     ipcRenderer.invoke(IPC_CHANNELS.CREATE_PLANNING_MILESTONE, projectId, input),
   updatePlanningMilestone: (milestoneId, updates) =>
     ipcRenderer.invoke(IPC_CHANNELS.UPDATE_PLANNING_MILESTONE, milestoneId, updates),
-  deletePlanningMilestone: (milestoneId) =>
-    ipcRenderer.invoke(IPC_CHANNELS.DELETE_PLANNING_MILESTONE, milestoneId),
+  deletePlanningMilestone: (milestoneId, options) =>
+    ipcRenderer.invoke(IPC_CHANNELS.DELETE_PLANNING_MILESTONE, milestoneId, options),
   setMilestoneRepeat: (milestoneId, input) =>
     ipcRenderer.invoke(IPC_CHANNELS.SET_MILESTONE_REPEAT, milestoneId, input),
   previewMilestoneRound: (milestoneId, input) =>
@@ -551,6 +551,8 @@ const api: OstlerAPI = {
     ipcRenderer.invoke(IPC_CHANNELS.DELETE_PLANNING_COMMENT, commentId),
   restorePlanningComment: (commentId) =>
     ipcRenderer.invoke(IPC_CHANNELS.RESTORE_PLANNING_COMMENT, commentId),
+  pinPlanningComment: (commentId, pinned) =>
+    ipcRenderer.invoke(IPC_CHANNELS.PIN_PLANNING_COMMENT, commentId, pinned),
   getPeople: (options) => ipcRenderer.invoke(IPC_CHANNELS.GET_PEOPLE, options),
   createPerson: (input) => ipcRenderer.invoke(IPC_CHANNELS.CREATE_PERSON, input),
   updatePerson: (personId, updates) =>
@@ -1001,6 +1003,12 @@ const api: OstlerAPI = {
     ipcRenderer.invoke(IPC_CHANNELS.STICKY_PIN, projectId, taskId, unpinOldest === true),
   unpinStickyTask: () => ipcRenderer.invoke(IPC_CHANNELS.STICKY_UNPIN),
   getStickyTask: () => ipcRenderer.invoke(IPC_CHANNELS.STICKY_GET),
+  openNewTaskWindow: (projectId, draft) =>
+    ipcRenderer.invoke(IPC_CHANNELS.NEW_TASK_WINDOW_OPEN, projectId, draft),
+  takeNewTaskDraft: () => ipcRenderer.invoke(IPC_CHANNELS.NEW_TASK_WINDOW_TAKE),
+  returnNewTaskToMain: (draft) => ipcRenderer.invoke(IPC_CHANNELS.NEW_TASK_WINDOW_RETURN, draft),
+  takeReturnedNewTask: (projectId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.NEW_TASK_WINDOW_TAKE_RETURNED, projectId),
   releaseStickyFocus: () => ipcRenderer.invoke(IPC_CHANNELS.STICKY_RELEASE_FOCUS),
   startSnip: () => ipcRenderer.invoke(IPC_CHANNELS.SNIP_START),
   getSnipPicture: (displayId) => ipcRenderer.invoke(IPC_CHANNELS.SNIP_GET_PICTURE, displayId),
@@ -1238,6 +1246,7 @@ const api: OstlerAPI = {
   onFlushEdits: (callback) => subscribe<number>(IPC_CHANNELS.ON_FLUSH_EDITS, callback),
   onOpenInMainWindow: (callback) =>
     subscribe<string>(IPC_CHANNELS.ON_OPEN_IN_MAIN_WINDOW, callback),
+  onNewTaskReturned: (callback) => subscribe<string>(IPC_CHANNELS.ON_NEW_TASK_RETURNED, callback),
   onUpdateState: (callback) => subscribe<UpdateState>(IPC_CHANNELS.ON_UPDATE_STATE, callback),
   onTimeChange: (callback) =>
     subscribe<{ projectId: string }>(IPC_CHANNELS.ON_TIME_CHANGE, callback),

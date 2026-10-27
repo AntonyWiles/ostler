@@ -94,7 +94,9 @@ export function useGoalsMilestones(runner: PlanningRunner, records: PlanningReco
 
   const deleteMilestone = async (milestone: PlanningMilestone) =>
     (await runBusy(t('tasks:useGoalsMilestones.couldntDeleteMilestoneTry'), async () => {
-      const result = await window.ostlerAPI.deletePlanningMilestone(milestone.id)
+      const result = await window.ostlerAPI.deletePlanningMilestone(milestone.id, {
+        detachTasks: true
+      })
       assertResult(result)
       setMilestones((current) => current.filter((candidate) => candidate.id !== milestone.id))
       return true

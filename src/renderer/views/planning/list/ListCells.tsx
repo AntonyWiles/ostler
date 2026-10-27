@@ -351,6 +351,12 @@ export function listColumns(
       width: 360,
       minWidth: 160,
       ...sortBy('title'),
+      onCellClick: (row, event) => {
+        // A plain click anywhere in the title's cell opens the task in the side drawer.
+        if (event.shiftKey || event.ctrlKey || event.metaKey || event.altKey) return
+        if (isEditing(row, 'title')) return
+        ws.openWorkItem(row.item)
+      },
       cell: (row) => {
         const collapsed = context.collapsedParents.has(row.item.id)
         return (

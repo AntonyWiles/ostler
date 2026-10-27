@@ -514,7 +514,8 @@
     "addTask": "Agregar tarea a {{groupLabel}}",
     "addTask2": "Agregar tarea",
     "customFields": "Campos personalizados",
-    "findField": "Buscar un campo"
+    "findField": "Buscar un campo",
+    "filterBy": "Filtrar por {{header}}"
   },
   "timelineOverview": {
     "title": "Cronograma de todos los proyectos",
@@ -1750,7 +1751,8 @@
       "statusUpdate": "actualización de estado",
       "personalGoal": "objetivo propio",
       "weeklyReview": "revisión semanal",
-      "baseline": "línea base"
+      "baseline": "línea base",
+      "whiteboard": "pizarra"
     },
     "fields": {
       "title": "título",
@@ -1837,7 +1839,8 @@
       "checkIns": "registros de avance",
       "goalLinks": "vínculos de objetivos",
       "baselineDates": "fechas de línea base",
-      "other": "otros detalles"
+      "other": "otros detalles",
+      "objects": "dibujo"
     },
     "empty": {
       "title": "Todavía no hay cambios",

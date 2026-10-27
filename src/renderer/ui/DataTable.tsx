@@ -15,7 +15,17 @@ import {
   type ReactNode
 } from 'react'
 import { useVirtualizer } from '@tanstack/react-virtual'
-import { ArrowDown, ArrowUp, chevronClass, ChevronRight, Icon } from './icons'
+import {
+  ArrowDown,
+  ArrowUp,
+  chevronClass,
+  ChevronDown,
+  ChevronRight,
+  Icon,
+  ListFilter
+} from './icons'
+import { IconButton } from './IconButton'
+import { Menu, type MenuItems } from './Menu'
 import { VisuallyHidden } from './VisuallyHidden'
 import { nextSort, type SortKey } from './data-table-sort'
 import { cx } from './cx'
@@ -38,6 +48,13 @@ export interface DataTableColumn<Row> {
   /** Empty values sort last in either direction. */
   isEmpty?: (row: Row) => boolean
   align?: 'start' | 'end'
+  /**
+   * A drop-down in the header offering choices for the column, such as the
+   * values to show. `active` marks it while a choice is applied.
+   */
+  filter?: { label: string; active: boolean; items: MenuItems }
+  /** A plain click anywhere in the column's cell, not only on its content. Controls inside the cell keep their own clicks. */
+  onCellClick?: (row: Row, event: MouseEvent) => void
   cell: (row: Row, state: { focused: boolean }) => ReactNode
 }
 
@@ -576,6 +593,27 @@ export function DataTable<Row>({
                   )}
                 </span>
               )}
+              {column.filter && (
+                <span
+                  className={cx('ui-data-table__filter', column.filter.active && 'is-active')}
+                  onClick={(event) => event.stopPropagation()}
+                  onDoubleClick={(event) => event.stopPropagation()}
+                >
+                  <Menu
+                    label={column.filter.label}
+                    items={column.filter.items}
+                    renderTrigger={(props) => (
+                      <IconButton
+                        size="sm"
+                        icon={column.filter!.active ? ListFilter : ChevronDown}
+                        label={column.filter!.label}
+                        tabIndex={-1}
+                        {...props}
+                      />
+                    )}
+                  />
+                </span>
+              )}
               {onColumnResize && (
                 <span
                   className="ui-data-table__resize"
@@ -738,6 +776,15 @@ export function DataTable<Row>({
               data-col={col}
               data-column={column.id}
               tabIndex={tabStop(index, col)}
+              onClick={
+                column.onCellClick
+                  ? (event: MouseEvent) => {
+                      if ((event.target as HTMLElement).closest('input, button, select, textarea'))
+                        return
+                      column.onCellClick!(entry.row, event)
+                    }
+                  : undefined
+              }
             >
               {column.cell(entry.row, { focused: index === focusEntry && col === focusCol })}
             </div>

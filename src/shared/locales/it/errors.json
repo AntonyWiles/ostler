@@ -99,7 +99,7 @@
     "placementAnchorInvalid": "beforeId e afterId devono essere un’altra attività di questo progetto",
     "placementPositionInvalid": "position deve essere start o end",
     "goalStillHasMilestones": "Questo obiettivo ha ancora dei traguardi. Eliminali o riassegnali prima di eliminare l’obiettivo.",
-    "milestoneStillHasWork": "Questo traguardo ha ancora delle attività (contano anche quelle archiviate). Eliminale o spostale in un altro traguardo prima di eliminarlo.",
+    "milestoneStillHasWork": "Questo traguardo ha ancora delle attività. Eliminale o spostale in un altro traguardo prima di eliminarlo.",
     "milestoneSetByRule": "La regola “{{name}}” sposta le attività su questo traguardo. Modifica o elimina la regola prima di eliminare il traguardo.",
     "restoreItemRecycleBin": "Ripristina prima questo elemento dal Cestino",
     "wontDoDone": "Questa attività è fatta. Archivia il lavoro concluso invece di chiuderlo come non prevista.",

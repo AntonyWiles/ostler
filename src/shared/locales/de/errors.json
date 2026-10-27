@@ -99,7 +99,7 @@
     "placementAnchorInvalid": "beforeId und afterId müssen eine andere Aufgabe dieses Projekts sein",
     "placementPositionInvalid": "position muss start oder end sein",
     "goalStillHasMilestones": "Dieses Ziel hat noch Meilensteine. Löschen oder verschieben Sie sie, bevor Sie das Ziel löschen.",
-    "milestoneStillHasWork": "Dieser Meilenstein hat noch Aufgaben (archivierte zählen mit). Löschen Sie sie oder verschieben Sie sie zu einem anderen Meilenstein, bevor Sie ihn löschen.",
+    "milestoneStillHasWork": "Dieser Meilenstein hat noch Aufgaben. Löschen Sie sie oder verschieben Sie sie zu einem anderen Meilenstein, bevor Sie ihn löschen.",
     "milestoneSetByRule": "Die Regel „{{name}}“ verschiebt Aufgaben zu diesem Meilenstein. Ändern oder löschen Sie die Regel, bevor Sie den Meilenstein löschen.",
     "restoreItemRecycleBin": "Stellen Sie dieses Element zuerst aus dem Papierkorb wieder her",
     "wontDoDone": "Diese Aufgabe ist erledigt. Archivieren Sie abgeschlossene Arbeit, statt sie als „Wird nicht gemacht“ zu schließen.",

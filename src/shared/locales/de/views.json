@@ -492,7 +492,8 @@
     "addTask": "Aufgabe zu {{groupLabel}} hinzufügen",
     "addTask2": "Aufgabe hinzufügen",
     "customFields": "Benutzerdefinierte Felder",
-    "findField": "Feld suchen"
+    "findField": "Feld suchen",
+    "filterBy": "Nach {{header}} filtern"
   },
   "timelineOverview": {
     "title": "Zeitleiste über alle Projekte",
@@ -1632,7 +1633,8 @@
       "statusUpdate": "Statusmeldung",
       "personalGoal": "Persönliches Ziel",
       "weeklyReview": "Wochenrückblick",
-      "baseline": "Basislinie"
+      "baseline": "Basislinie",
+      "whiteboard": "Whiteboard"
     },
     "fields": {
       "title": "Titel",
@@ -1719,7 +1721,8 @@
       "checkIns": "Check-ins",
       "goalLinks": "Zielverknüpfungen",
       "baselineDates": "Basislinien-Daten",
-      "other": "Weitere Angaben"
+      "other": "Weitere Angaben",
+      "objects": "Zeichnung"
     },
     "empty": {
       "title": "Noch keine Änderungen",

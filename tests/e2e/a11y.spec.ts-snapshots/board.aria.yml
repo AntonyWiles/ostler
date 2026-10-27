@@ -18,7 +18,6 @@
       - text: Search tasks
       - searchbox "Search tasks"
       - text: /
-      - button "Assigned to me"
       - group "Filters":
         - button "Add filter"
       - text: /\d+ of \d+ tasks/

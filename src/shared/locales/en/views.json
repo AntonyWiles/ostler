@@ -496,7 +496,8 @@
     "addTask": "Add task to {{groupLabel}}",
     "addTask2": "Add task",
     "customFields": "Custom fields",
-    "findField": "Find a field"
+    "findField": "Find a field",
+    "filterBy": "Filter by {{header}}"
   },
   "timelineOverview": {
     "title": "Timeline across projects",
@@ -1637,7 +1638,8 @@
       "statusUpdate": "status update",
       "personalGoal": "personal goal",
       "weeklyReview": "weekly review",
-      "baseline": "baseline"
+      "baseline": "baseline",
+      "whiteboard": "whiteboard"
     },
     "fields": {
       "title": "title",
@@ -1724,7 +1726,8 @@
       "checkIns": "check-ins",
       "goalLinks": "goal links",
       "baselineDates": "baseline dates",
-      "other": "other details"
+      "other": "other details",
+      "objects": "drawing"
     },
     "empty": {
       "title": "No changes yet",

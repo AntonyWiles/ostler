@@ -514,7 +514,8 @@
     "addTask": "Adicionar tarefa em {{groupLabel}}",
     "addTask2": "Adicionar tarefa",
     "customFields": "Campos personalizados",
-    "findField": "Pesquisar um campo"
+    "findField": "Pesquisar um campo",
+    "filterBy": "Filtrar por {{header}}"
   },
   "timelineOverview": {
     "title": "Linha do tempo entre projetos",
@@ -1750,7 +1751,8 @@
       "statusUpdate": "atualização de status",
       "personalGoal": "meta própria",
       "weeklyReview": "revisão semanal",
-      "baseline": "linha de base"
+      "baseline": "linha de base",
+      "whiteboard": "quadro branco"
     },
     "fields": {
       "title": "título",
@@ -1837,7 +1839,8 @@
       "checkIns": "registros de progresso",
       "goalLinks": "vínculos de metas",
       "baselineDates": "datas da linha de base",
-      "other": "outros detalhes"
+      "other": "outros detalhes",
+      "objects": "desenho"
     },
     "empty": {
       "title": "Nenhuma mudança ainda",

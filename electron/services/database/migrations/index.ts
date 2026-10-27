@@ -84,6 +84,7 @@ import { everyProjectOnEveryDevice } from './0077-every-project-on-every-device'
 import { projectPeople } from './0078-project-people'
 import { memberLeft } from './0079-member-left'
 import { whiteboards } from './0080-whiteboards'
+import { commentPins } from './0081-comment-pins'
 
 export type { Migration } from './types'
 export { backupTimestamp } from '../backup-timestamp'
@@ -169,7 +170,8 @@ export const MIGRATIONS: readonly Migration[] = [
   everyProjectOnEveryDevice,
   projectPeople,
   memberLeft,
-  whiteboards
+  whiteboards,
+  commentPins
 ]
 
 /** The schema version this build writes. */

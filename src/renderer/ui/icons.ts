@@ -164,6 +164,8 @@ export {
   /** Pins and shortcuts (N5.2a). */
   Pin,
   PinOff,
+  /** Quote a comment. */
+  Quote,
   /** Contacts (N6.5). */
   BookUser,
   /** Copy ID (N9.8a). */

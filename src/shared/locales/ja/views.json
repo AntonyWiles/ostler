@@ -470,7 +470,8 @@
     "addTask": "{{groupLabel}}にタスクを追加",
     "addTask2": "タスクを追加",
     "customFields": "カスタムフィールド",
-    "findField": "フィールドを検索"
+    "findField": "フィールドを検索",
+    "filterBy": "{{header}}で絞り込む"
   },
   "timelineOverview": {
     "title": "プロジェクト横断のタイムライン",
@@ -1514,7 +1515,8 @@
       "statusUpdate": "状況の更新",
       "personalGoal": "個人の目標",
       "weeklyReview": "週次レビュー",
-      "baseline": "ベースライン"
+      "baseline": "ベースライン",
+      "whiteboard": "ホワイトボード"
     },
     "fields": {
       "title": "タイトル",
@@ -1601,7 +1603,8 @@
       "checkIns": "進捗記録",
       "goalLinks": "目標のリンク",
       "baselineDates": "ベースラインの日付",
-      "other": "その他の詳細"
+      "other": "その他の詳細",
+      "objects": "描画"
     },
     "empty": {
       "title": "まだ変更はありません",

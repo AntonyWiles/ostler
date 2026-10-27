@@ -9,6 +9,7 @@ import { resolveDataDir } from './app/data-dir'
 import { moveLegacyDataFolder, renameLegacyFiles } from './app/rename-migration'
 import {
   createPopOutWindow,
+  createNewTaskWindow,
   createStickyTaskWindow,
   createWindow,
   focusWindow,
@@ -16,6 +17,8 @@ import {
   revealStickyWindow
 } from './app/window'
 import { StickyTaskWindows } from './app/sticky-task-windows'
+import { NewTaskWindows } from './app/new-task-windows'
+import { registerNewTaskWindowHandlers } from './ipc/new-task-window-handlers'
 import { registerStickyTaskHandlers } from './ipc/sticky-task-handlers'
 import { PopOutWindows } from './app/pop-out-windows'
 import { registerPopOutHandlers } from './ipc/pop-out-handlers'
@@ -354,6 +357,32 @@ async function startApp(): Promise<void> {
       // '/' only brings it forward, on whatever it shows.
       if (path !== '/') sendToWindow(mainWindow, IPC_CHANNELS.ON_OPEN_IN_MAIN_WINDOW, path)
     }
+  })
+  // New task in a window of its own: made like every window, and handing its draft back to
+  // the main window, which comes forward.
+  const newTaskWindows = new NewTaskWindows<BrowserWindow>({
+    create: (projectId) => {
+      const win = createNewTaskWindow({
+        appearance: initialAppearance(started.configStore.get().ui),
+        projectId
+      })
+      registerOstlerWindow(win)
+      return win
+    },
+    focus: focusWindow,
+    projectExists: (projectId) =>
+      started.configStore.get().projects.some((project) => project.id === projectId),
+    returned: (projectId) => {
+      if (!mainWindow || mainWindow.isDestroyed()) return
+      focusWindow(mainWindow)
+      sendToWindow(mainWindow, IPC_CHANNELS.ON_NEW_TASK_RETURNED, projectId)
+    }
+  })
+  registerNewTaskWindowHandlers({
+    open: (projectId, draft) => newTaskWindows.open(projectId, draft),
+    takeOutgoing: (sender) => newTaskWindows.takeOutgoing(sender),
+    giveBack: (sender, draft) => newTaskWindows.giveBack(sender, draft),
+    takeReturned: (projectId) => newTaskWindows.takeReturned(projectId)
   })
   // Sticky task on the desktop (N5.8b): made like every window
   // (`createOstlerWindow`), on top of others, never taking the focus.

@@ -99,7 +99,7 @@
     "placementAnchorInvalid": "beforeId e afterId precisam ser outra tarefa deste projeto",
     "placementPositionInvalid": "position precisa ser start ou end",
     "goalStillHasMilestones": "Esta meta ainda tem marcos. Exclua os marcos ou mova-os para outra meta antes de excluir esta.",
-    "milestoneStillHasWork": "Este marco ainda tem tarefas (as arquivadas também contam). Exclua-as ou mova-as para outro marco antes de excluí-lo.",
+    "milestoneStillHasWork": "Este marco ainda tem tarefas. Exclua-as ou mova-as para outro marco antes de excluí-lo.",
     "milestoneSetByRule": "A regra “{{name}}” move tarefas para este marco. Altere ou exclua a regra antes de excluir o marco.",
     "restoreItemRecycleBin": "Restaure este item da Lixeira primeiro",
     "wontDoDone": "Esta tarefa está concluída. Arquive o trabalho terminado em vez de fechá-lo como não será feita.",

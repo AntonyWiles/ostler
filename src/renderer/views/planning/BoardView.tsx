@@ -155,6 +155,10 @@ interface Swimlane {
   items: PlanningWorkItem[]
 }
 
+/** A click on one of these is theirs: it does not clear the selection. */
+const BLANK_CLICK_KEEPS =
+  'button, a, input, select, textarea, label, [role="menuitem"], [role="dialog"]'
+
 /**
  * The Kanban board: one
  * toolbar row, covered by the bulk bar while tasks are selected, then the
@@ -182,6 +186,32 @@ export function BoardView({ ws, toolbarEnd }: { ws: PlanningWorkspace; toolbarEn
         ? [...new Set([...current, ...ids])]
         : current.filter((candidate) => !ids.has(candidate))
     )
+  }
+
+  /**
+   * The rest of a dragged selection follows the card that was dropped: into
+   * the column's status (and the lane's milestone), at the end of the column
+   * under Manual. Tasks an agent holds move by the queue's own rules.
+   */
+  const moveAlongside = (
+    ids: string[],
+    status: PlanningWorkItemStatus,
+    milestoneId: string | null | undefined
+  ) => {
+    const items = ids.flatMap((id) => {
+      const item = ws.workItemsById.get(id)
+      return item ? [item] : []
+    })
+    const free = items.filter((item) => !item.linkedHarnessTaskId)
+    if (milestoneId !== undefined && free.length > 0) {
+      void ws.bulkUpdateWorkItems(
+        free.map((item) => item.id),
+        { status, milestoneId }
+      )
+    } else {
+      for (const item of free) void ws.moveWorkItem(item, status)
+    }
+    for (const item of items) if (item.linkedHarnessTaskId) void ws.moveWorkItem(item, status)
   }
 
   // Counted once for the board, not once per card.
@@ -437,12 +467,12 @@ export function BoardView({ ws, toolbarEnd }: { ws: PlanningWorkspace; toolbarEn
         onDrop={(event) => {
           event.preventDefault()
           const dataId = event.dataTransfer.getData('text/plain')
-          ws.dropWorkItem(
-            status,
-            lane && ws.boardGroupBy === 'milestone' ? lane.milestoneId : undefined,
-            dataId || undefined,
-            items
-          )
+          const milestoneId = lane && ws.boardGroupBy === 'milestone' ? lane.milestoneId : undefined
+          // A selected card carries the whole selection with it.
+          const alongside =
+            dataId && selectedSet.has(dataId) ? selectedIds.filter((id) => id !== dataId) : []
+          ws.dropWorkItem(status, milestoneId, dataId || undefined, items)
+          if (alongside.length > 0) moveAlongside(alongside, status, milestoneId)
         }}
       >
         <header
@@ -515,7 +545,27 @@ export function BoardView({ ws, toolbarEnd }: { ws: PlanningWorkspace; toolbarEn
   }
 
   return (
-    <div ref={boardRef} className="board">
+    <div
+      ref={boardRef}
+      className="board"
+      onClick={(event) => {
+        // A click on the board's empty space lets go of the selection.
+        if (!selecting) return
+        const target = event.target as HTMLElement
+        if (!target.closest('.board__columns, .board-lane')) return
+        if (target.closest(`[data-work-item-id], ${BLANK_CLICK_KEEPS}`)) return
+        setSelectedIds([])
+      }}
+      onDragOver={(event) => {
+        // Between columns and around them a dragged card is not refused.
+        if (!ws.draggingWorkItemId) return
+        event.preventDefault()
+        event.dataTransfer.dropEffect = 'move'
+      }}
+      onDrop={(event) => {
+        if (ws.draggingWorkItemId) event.preventDefault()
+      }}
+    >
       <TaskToolbarRow
         toolbar={<BoardFilterBar ws={ws} end={toolbarEnd} />}
         bulkBar={

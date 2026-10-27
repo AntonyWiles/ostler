@@ -10,7 +10,11 @@
     "writeSomethingFirst": "Escribe algo primero",
     "commentDeleted": "Comentario eliminado",
     "comment": "Comentario",
-    "saveComment": "Guardar comentario"
+    "saveComment": "Guardar comentario",
+    "quoteComment": "Citar comentario",
+    "pinComment": "Fijar comentario",
+    "unpinComment": "Desfijar comentario",
+    "pinned": "Fijado"
   },
   "archiveView": {
     "recycleBin": "Papelera de reciclaje",
@@ -240,8 +244,9 @@
     "noGoal": "Sin objetivo",
     "noMilestone": "Sin hito",
     "newMilestoneOption": "Nuevo hito…",
-    "newMilestoneName": "Nombre del nuevo hito",
-    "addMilestone": "Añadir hito"
+    "popOut": "Abrir en ventana",
+    "backToMainWindow": "Volver a la ventana principal",
+    "newTaskIn": "Nueva tarea en {{project}}"
   },
   "decisionFields": {
     "title": "Título",
@@ -341,7 +346,8 @@
     "saveGoal": "Guardar objetivo",
     "saveMilestone": "Guardar hito",
     "restoredGoal": "Se recuperó el objetivo «{{goalTitle}}»",
-    "restoredMilestone": "Se recuperó el hito «{{milestoneName}}»"
+    "restoredMilestone": "Se recuperó el hito «{{milestoneName}}»",
+    "milestoneKeepsTasks": "Sus tareas se conservan, también las archivadas, y quedan sin hito."
   },
   "milestoneCard": {
     "moreActions": "Más acciones para {{milestoneName}}",
@@ -721,7 +727,6 @@
   },
   "taskFilterFields": {
     "searchTasks": "Buscar tareas",
-    "assignedMe": "Asignadas a mí",
     "currentIteration": "Iteración actual"
   },
   "describeFilter": {
@@ -879,17 +884,13 @@
     "keepFor": "Conservar para"
   },
   "workItemAttachmentsSection": {
-    "agent": "Para el agente",
     "libraryItemsAgentGiven": "Elementos de la Biblioteca que el agente recibe con esta tarea, de solo lectura. Hasta {{LIBRARY_MAX_TASK_ATTACHMENTS}}.",
     "attachLibrary": "Adjuntar desde la Biblioteca",
-    "attachAgent": "Adjuntar para el agente",
     "rAttached": "r{{revisionAtAttach}} · adjuntado por {{ATTACHED_BY_LABEL}}",
     "changedSinceRR": "Modificado desde (r{{revisionAtAttach}} → r{{currentRevision}})",
     "agentGetsCurrentRevision": "El agente recibe la revisión actual, r{{currentRevision}}",
     "notGivenAgents": "No se da a los agentes",
     "humanOnlyArchivedItems": "Los elementos solo para personas y los archivados se omiten cuando empieza una ejecución del agente",
-    "removeAgentsAttachments": "Quitar {{itemTitle}} de los adjuntos del agente",
-    "nothingAttachedAgent": "No hay nada adjunto para el agente.",
     "upToItems_one": "Se puede adjuntar hasta {{count}} elemento",
     "upToItems_many": "Se pueden adjuntar hasta {{count}} elementos",
     "upToItems_other": "Se pueden adjuntar hasta {{count}} elementos"
@@ -2763,6 +2764,11 @@
     "description": "Archivos e imágenes de esta tarea, guardados en la Biblioteca del proyecto. Suelta archivos aquí o pega una imagen en cualquier parte de la tarea.",
     "dropHere": "Aún no hay nada adjunto. Suelta archivos aquí.",
     "couldNotAttach": "No se pudo adjuntar el archivo",
-    "noPicture": "No hay ninguna imagen en el portapapeles"
+    "noPicture": "No hay ninguna imagen en el portapapeles",
+    "preview": "Vista previa",
+    "noPreview": "Este archivo no tiene vista previa.",
+    "previewTitle": "Vista previa de {{title}}",
+    "showPictures": "Mostrar imágenes",
+    "hidePictures": "Ocultar imágenes"
   }
 }

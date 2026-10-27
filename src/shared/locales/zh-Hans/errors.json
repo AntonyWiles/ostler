@@ -99,7 +99,7 @@
     "placementAnchorInvalid": "beforeId 和 afterId 必须是本项目中的另一个任务",
     "placementPositionInvalid": "position 必须是 start 或 end",
     "goalStillHasMilestones": "此目标仍有里程碑。请先删除或重新分配它们，再删除目标。",
-    "milestoneStillHasWork": "此里程碑仍有任务（包括已归档的）。请先删除这些任务，或将其移到另一个里程碑，再删除该里程碑。",
+    "milestoneStillHasWork": "此里程碑仍有任务。请先删除这些任务，或将其移到另一个里程碑，再删除该里程碑。",
     "milestoneSetByRule": "规则“{{name}}”会将任务移到此里程碑。请先更改或删除该规则，再删除里程碑。",
     "restoreItemRecycleBin": "请先从回收站恢复此条目",
     "wontDoDone": "此任务已完成。请归档已完成的工作，而不是将其关闭为“不做”。",

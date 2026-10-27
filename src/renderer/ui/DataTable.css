@@ -93,9 +93,8 @@
   outline: none;
 }
 
-/* One ring, inside the cell, so the grid's border never clips it. Mouse
-   focus shows it too: the focused cell is where the keys act. */
-.ui-data-table__cell:focus,
+/* One ring, inside the cell, so the grid's border never clips it. Only
+   keyboard focus shows it: a click in a cell leaves no blue box behind. */
 .ui-data-table__cell:focus-visible {
   outline: var(--focus-ring-width) solid var(--color-focus);
   outline-offset: calc(-1 * var(--focus-ring-width));
@@ -213,7 +212,6 @@
 }
 
 @media (forced-colors: active) {
-  .ui-data-table__cell:focus,
   .ui-data-table__cell:focus-visible {
     outline-color: Highlight;
   }
@@ -221,4 +219,15 @@
   .ui-data-table__row.is-selected {
     outline: var(--border-width) solid Highlight;
   }
+}
+
+.ui-data-table__filter {
+  display: inline-flex;
+  align-items: center;
+  margin-inline-start: var(--space-100);
+  color: var(--color-text-muted);
+}
+
+.ui-data-table__filter.is-active {
+  color: var(--color-accent);
 }

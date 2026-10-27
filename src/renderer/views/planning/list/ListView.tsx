@@ -13,14 +13,14 @@ import {
   type ListGroupBy,
   type ListTreeRow
 } from '@shared/planning/list'
-import { ESTIMATE_UNIT_SHORT } from '@shared/task-labels'
+import { ESTIMATE_UNIT_SHORT, TASK_STATUSES } from '@shared/task-labels'
 import { compareBestFirst, type ScoreField } from '@shared/planning/idea-scores'
 import type { PlanningWorkspace } from '../../../hooks/usePlanningWorkspace'
 import type { ViewOutput } from '../../../navigation/view-props'
 import { shortcut } from '../../../navigation/shortcuts'
 import { applyTaskFilters, useTaskView } from '../../../hooks/useTaskFilters'
 import { useHiddenTasks } from '../../../hooks/useHiddenTasks'
-import type { TaskFilter } from '@shared/task-filter'
+import { ASSIGNEE_ME, ASSIGNEE_NOBODY, type TaskFilter } from '@shared/task-filter'
 import { usePeople } from '../../../context/PeopleContext'
 import { useProjectEstimateUnit, useProjectTaskPrefix } from '../../../context/OstlerContext'
 import {
@@ -441,6 +441,69 @@ export function ListView({
   const allColumns: Record<string, (typeof columnsById)[ListColumnId]> = {
     ...columnsById,
     ...fieldColumnsById
+  }
+  if (!someday) {
+    // Status and Assignee offer their values as a filter from the header; it
+    // is the same condition the filter bar edits.
+    const chosen = (field: 'status' | 'assignee'): string[] => {
+      const condition = filters.filter.conditions.find(
+        (c) => c.field === field && c.op === 'is' && Array.isArray(c.value)
+      )
+      return (condition?.value as string[] | undefined) ?? []
+    }
+    const choose = (field: 'status' | 'assignee', values: string[]) => {
+      const others = filters.filter.conditions.filter(
+        (c) => !(c.field === field && c.op === 'is' && Array.isArray(c.value))
+      )
+      filters.setFilter({
+        ...filters.filter,
+        conditions: values.length > 0 ? [...others, { field, op: 'is', value: values }] : others
+      })
+    }
+    const entries = (field: 'status' | 'assignee', options: { value: string; label: string }[]) => {
+      const now = chosen(field)
+      return [
+        ...options.map(({ value, label }) => ({
+          label,
+          checked: now.includes(value),
+          onSelect: () =>
+            choose(field, now.includes(value) ? now.filter((v) => v !== value) : [...now, value])
+        })),
+        { type: 'separator' as const },
+        {
+          label: t('views:listView.clearFilters'),
+          disabled: now.length === 0,
+          onSelect: () => choose(field, [])
+        }
+      ]
+    }
+    allColumns.status = {
+      ...allColumns.status,
+      filter: {
+        label: t('views:listView.filterBy', { header: allColumns.status.header }),
+        active: chosen('status').length > 0,
+        items: () =>
+          entries(
+            'status',
+            TASK_STATUSES.map((status) => ({ value: status, label: ws.statusWords.label(status) }))
+          )
+      }
+    }
+    allColumns.assignee = {
+      ...allColumns.assignee,
+      filter: {
+        label: t('views:listView.filterBy', { header: allColumns.assignee.header }),
+        active: chosen('assignee').length > 0,
+        items: () =>
+          entries('assignee', [
+            ...people.active.map((person) => ({
+              value: person.isMe ? ASSIGNEE_ME : person.id,
+              label: person.name
+            })),
+            { value: ASSIGNEE_NOBODY, label: t('tasks:assigneeField.unassigned') }
+          ])
+      }
+    }
   }
   const shown = (column: ListViewSettings['columns'][number]) =>
     isListColumnShown(column, taskPrefix !== null)

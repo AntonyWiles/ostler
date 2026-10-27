@@ -6,6 +6,7 @@ import type {
   PlanningWorkItemStatus
 } from '@shared/ostler-api'
 import { todayIsoDate } from '@shared/dates'
+import type { NewTaskDraft } from '@shared/new-task-window'
 
 export type CreateMode = 'goal' | 'milestone' | 'work-item' | 'decision' | null
 
@@ -141,7 +142,53 @@ export function usePlanningCreateForm() {
     setItemFieldValues(values?.fieldValues ?? {})
   }
 
+  /** New task's form as it stands, to hand to another window. */
+  const getNewTaskDraft = (): NewTaskDraft => ({
+    title: itemTitle,
+    description: itemDescription,
+    status: itemStatus,
+    priority: itemPriority,
+    milestoneId: itemMilestoneId,
+    iterationId: itemIterationId,
+    typeId: itemTypeId,
+    labels: itemLabels,
+    criteria: itemCriteria,
+    autoQueue: itemAutoQueue,
+    assigneeId: itemAssigneeId,
+    startDate: itemStartDate,
+    targetDate: itemTargetDate,
+    estimate: itemEstimate,
+    dependencyIds: itemDependencyIds,
+    fieldValues: itemFieldValues,
+    templateId: itemTemplateId
+  })
+
+  /** Opens New task filled from a draft another window handed over. */
+  const applyNewTaskDraft = (draft: NewTaskDraft) => {
+    setItemTitle(draft.title ?? '')
+    setItemDescription(draft.description ?? '')
+    setItemStatus((draft.status as PlanningWorkItemStatus) ?? 'backlog')
+    setItemPriority((draft.priority as PlanningPriority) ?? 'medium')
+    setItemMilestoneId(draft.milestoneId ?? '')
+    setItemIterationId(draft.iterationId ?? '')
+    setItemTypeId(draft.typeId ?? '')
+    setItemLabels(draft.labels ?? '')
+    setItemCriteria(draft.criteria ?? '')
+    setItemAutoQueue(draft.autoQueue === true)
+    setItemAssigneeId(draft.assigneeId ?? null)
+    setItemStartDate(draft.startDate ?? '')
+    setItemTargetDate(draft.targetDate ?? '')
+    setItemEstimate(typeof draft.estimate === 'number' ? draft.estimate : null)
+    setItemDependencyIds(Array.isArray(draft.dependencyIds) ? draft.dependencyIds : [])
+    setItemFieldValues(draft.fieldValues ?? {})
+    setItemTemplateId(draft.templateId ?? '')
+    setCreateMinimised(false)
+    setCreateMode('work-item')
+  }
+
   return {
+    getNewTaskDraft,
+    applyNewTaskDraft,
     createMode,
     setCreateMode,
     closeCreate,

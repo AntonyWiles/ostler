@@ -124,6 +124,7 @@ import {
   MenuList,
   VisuallyHidden,
   useAnnounce,
+  useToast,
   type MenuEntry,
   type MenuItem
 } from '../../ui'
@@ -711,6 +712,7 @@ export function WhiteboardEditor({
   flush
 }: WhiteboardEditorProps) {
   const announce = useAnnounce()
+  const { toastUndo } = useToast()
   const history = useWhiteboardHistory(objects, version, onChange)
   const { present, list } = history
   /** The board now, for work that finishes after an await (a picture import). */
@@ -961,6 +963,14 @@ export function WhiteboardEditor({
     history.commit(settle(freed, [...gone]), [...gone])
     select(new Set(), { announce: false })
     announce(t(announcement, { count: gone.size }))
+    // Deleting is the one step that takes work away, so the app's usual Undo toast follows it
+    // (not a cut, which the paste after it undoes). Undo does nothing once the objects are back.
+    if (announcement === 'library:whiteboard.announce.deleted') {
+      toastUndo(t(announcement, { count: gone.size }), () => {
+        if (listRef.current.some((object) => gone.has(object.id))) return
+        history.undo()
+      })
+    }
     setFocusId((next ?? fallback)?.id ?? '#board')
   }
 

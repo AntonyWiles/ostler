@@ -14,6 +14,7 @@ import { offScreen, offScreenArguments, showDesktopNotification, showOffScreen }
 import { popOutHash } from '@shared/pop-out'
 import { POP_OUT_MIN_SIZE, type PopOutPlace } from './pop-out-windows'
 import { stickyTaskHash, type StickyTaskRef } from '@shared/sticky-task'
+import { newTaskWindowHash } from '@shared/new-task-window'
 import { STICKY_MIN_SIZE } from './sticky-task-windows'
 import { attachTextMenu } from './desktop/text-menu'
 
@@ -198,6 +199,22 @@ export function createStickyTaskWindow(options: {
     minSize: STICKY_MIN_SIZE,
     hash: stickyTaskHash(options.ref),
     sticky: true
+  })
+}
+
+/**
+ * Opens New task for `projectId` in a window of its own: through `createOstlerWindow`, on the
+ * New task hash. Off screen it stays off screen, unfocused, off the taskbar and muted.
+ */
+export function createNewTaskWindow(options: {
+  appearance: InitialAppearance
+  projectId: string
+}): BrowserWindow {
+  return createOstlerWindow({
+    appearance: options.appearance,
+    bounds: { width: 760, height: 820 },
+    minSize: { width: 520, height: 480 },
+    hash: newTaskWindowHash(options.projectId)
   })
 }
 

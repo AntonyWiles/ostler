@@ -1581,9 +1581,6 @@ test('assigns a task to me, sets its due date and ticks its checklist, and the c
     status: 'ready'
   })
 
-  // "Assigned to me" filters the Board in one click.
-  await window.getByRole('button', { name: 'Assigned to me' }).click()
-  await expect(window.getByText('1 of 1 tasks')).toBeVisible()
 })
 
 test('comments on a task, changes its priority, and sees both in its activity', async () => {

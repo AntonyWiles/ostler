@@ -2,21 +2,22 @@ import { useState } from 'react'
 import type { LibraryItem, PlanningWorkItem } from '@shared/ostler-api'
 import { LIBRARY_MAX_TASK_ATTACHMENTS } from '@shared/ostler-api'
 import { LibraryAttachPicker } from '../../components/LibraryAttachPicker'
-import { KIND_LABEL } from '../project-detail/library/libraryUi'
+import { KIND_LABEL, libraryFileUrl } from '../project-detail/library/libraryUi'
 import { ATTACHED_BY_LABEL, useWorkItemAttachments } from './useWorkItemAttachments'
 import { Badge, Button, IconButton, InlineAlert } from '../../ui'
 import { Paperclip, X } from '../../ui/icons'
 import { TaskDrawerSection } from './TaskDrawerSection'
+import { AttachmentPreview } from './AttachmentPreview'
 import { AttachDropZone, AttachFilesButtons } from './WorkItemAttachedFilesSection'
 import { MarkUpCopyButton } from '../../components/markup/MarkUpCopyButton'
 import { t } from '@shared/i18n'
 
 /**
- * "For the agent": library items attached for this work item's agent. The
- * task text lists them, and every coding session can read them, read-only:
- * an embedded one as copies, an external one over the harness API. Only
- * items Ostler AI may read can be attached; nothing else in the Library
- * reaches an agent.
+ * "Attachments" with agents on: the files and Library items attached to this
+ * work item, the same list as with agents off. A coding session is also given
+ * them, read-only: an embedded one as copies, an external one over the harness
+ * API. Only items Ostler AI may read reach an agent; the agent line is quiet
+ * and shows once something is attached.
  */
 export function WorkItemAttachmentsSection({ workItem }: { workItem: PlanningWorkItem }) {
   const { projectId, id: workItemId } = workItem
@@ -26,6 +27,7 @@ export function WorkItemAttachmentsSection({ workItem }: { workItem: PlanningWor
   )
   const [library, setLibrary] = useState<LibraryItem[] | null>(null)
   const [pickerOpen, setPickerOpen] = useState(false)
+  const [previewId, setPreviewId] = useState<string | null>(null)
 
   const openPicker = async () => {
     if (pickerOpen) {
@@ -39,10 +41,14 @@ export function WorkItemAttachmentsSection({ workItem }: { workItem: PlanningWor
 
   return (
     <TaskDrawerSection
-      title={t('tasks:workItemAttachmentsSection.agent')}
-      description={t('tasks:workItemAttachmentsSection.libraryItemsAgentGiven', {
-        LIBRARY_MAX_TASK_ATTACHMENTS
-      })}
+      title={t('tasks:workItemAttachedFiles.title')}
+      description={
+        attachments.length > 0
+          ? t('tasks:workItemAttachmentsSection.libraryItemsAgentGiven', {
+              LIBRARY_MAX_TASK_ATTACHMENTS
+            })
+          : t('tasks:attachFiles.description')
+      }
       part={{ id: 'attachments', inUse: attachments.length > 0, start: () => void openPicker() }}
       actions={
         <div className="task-drawer__picker-anchor">
@@ -68,7 +74,7 @@ export function WorkItemAttachmentsSection({ workItem }: { workItem: PlanningWor
                 void (isAttached(item.id) ? detach(item.id) : attach(item.id, 'human'))
               }
               onClose={() => setPickerOpen(false)}
-              label={t('tasks:workItemAttachmentsSection.attachAgent')}
+              label={t('tasks:workItemAttachmentsSection.attachLibrary')}
             />
           )}
         </div>
@@ -82,7 +88,19 @@ export function WorkItemAttachmentsSection({ workItem }: { workItem: PlanningWor
                 attachment.item.aiAccess === 'human-only' || Boolean(attachment.item.archivedAt)
               return (
                 <li key={attachment.item.id} className="task-library-list__row">
-                  <span className="task-library-list__open">
+                  {attachment.item.kind === 'image' && attachment.item.file && (
+                    <img
+                      className="task-library-list__thumb"
+                      src={libraryFileUrl(attachment.item, 'thumb')}
+                      alt=""
+                    />
+                  )}
+                  <button
+                    type="button"
+                    className="task-library-list__open"
+                    title={t('tasks:attachFiles.previewTitle', { title: attachment.item.title })}
+                    onClick={() => setPreviewId(attachment.item.id)}
+                  >
                     <span className="task-library-list__kind">
                       {KIND_LABEL[attachment.item.kind]}
                     </span>
@@ -93,7 +111,7 @@ export function WorkItemAttachmentsSection({ workItem }: { workItem: PlanningWor
                         ATTACHED_BY_LABEL: ATTACHED_BY_LABEL[attachment.attachedBy]
                       })}
                     </span>
-                  </span>
+                  </button>
                   {attachment.changedSince && (
                     <Badge
                       tone="warning"
@@ -119,8 +137,8 @@ export function WorkItemAttachmentsSection({ workItem }: { workItem: PlanningWor
                   <IconButton
                     size="sm"
                     icon={X}
-                    label={t('tasks:workItemAttachmentsSection.removeAgentsAttachments', {
-                      itemTitle: attachment.item.title
+                    label={t('tasks:workItemAttachedFiles.remove', {
+                      title: attachment.item.title
                     })}
                     onClick={() => void detach(attachment.item.id)}
                   />
@@ -129,12 +147,17 @@ export function WorkItemAttachmentsSection({ workItem }: { workItem: PlanningWor
             })}
           </ul>
         ) : (
-          <p className="task-drawer__muted">
-            {t('tasks:workItemAttachmentsSection.nothingAttachedAgent')}
-          </p>
+          <p className="task-drawer__muted">{t('tasks:attachFiles.dropHere')}</p>
         )}
       </AttachDropZone>
       {error && <InlineAlert tone="danger">{error}</InlineAlert>}
+      {previewId && (
+        <AttachmentPreview
+          projectId={projectId}
+          itemId={previewId}
+          onClose={() => setPreviewId(null)}
+        />
+      )}
     </TaskDrawerSection>
   )
 }

@@ -24,7 +24,7 @@ import { useTaskTemplates } from '../../task-templates/useTaskTemplates'
 import { templateFormValues } from '@shared/task-templates'
 import { fieldsForType, fillFromTypeTemplate, taskTypeOf } from '@shared/task-type-fields'
 import { todayIsoDate } from '@shared/dates'
-import { Maximize2, Minimize2 } from '../../ui/icons'
+import { AppWindow, ExternalLink, Maximize2, Minimize2 } from '../../ui/icons'
 import './planning-dialogs.css'
 import { t } from '@shared/i18n'
 
@@ -123,25 +123,36 @@ const NEW_MILESTONE = 'new-milestone'
 
 /**
  * A new task's milestone: one of the project's, or **New milestone…**, which
- * names a new one in place and chooses it, so the task need not wait for a
- * trip to Milestones. The rest of the milestone (outcome, date) is filled in
- * later on Milestones.
+ * opens a small dialog for the milestone's name, outcome, goal and due date,
+ * creates it and chooses it, so the task need not wait for a trip to
+ * Milestones. The success criteria are added later on Milestones.
  */
 function NewTaskMilestoneField({ ws }: { ws: PlanningWorkspace }) {
-  const [naming, setNaming] = useState(false)
+  const [creating, setCreating] = useState(false)
   const [name, setName] = useState('')
+  const [outcome, setOutcome] = useState('')
+  const [goalId, setGoalId] = useState('')
+  const [targetDate, setTargetDate] = useState('')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const stop = () => {
-    setNaming(false)
+    setCreating(false)
     setName('')
+    setOutcome('')
+    setGoalId('')
+    setTargetDate('')
     setError(null)
   }
   const add = async () => {
     const text = name.trim()
     if (!text || saving) return
     setSaving(true)
-    const result = await window.ostlerAPI.createPlanningMilestone(ws.projectId, { name: text })
+    const result = await window.ostlerAPI.createPlanningMilestone(ws.projectId, {
+      name: text,
+      outcome: outcome.trim() || undefined,
+      goalId: goalId || null,
+      targetDate: targetDate || null
+    })
     setSaving(false)
     if (!result.ok) {
       setError(result.error)
@@ -151,69 +162,106 @@ function NewTaskMilestoneField({ ws }: { ws: PlanningWorkspace }) {
     ws.setItemMilestoneId(result.value.id)
     stop()
   }
-  if (naming)
-    return (
-      <div className="create-task__new-milestone">
-        <TextField
-          label={t('tasks:createRecordModal.newMilestoneName')}
-          autoFocus
-          value={name}
-          error={error ?? undefined}
-          placeholder={t('tasks:createRecordModal.meaningfulDeliveryPoint')}
-          onChange={(event) => setName(event.target.value)}
-          onKeyDown={(event) => {
-            // Enter adds the milestone; it does not create the task.
-            if (event.key === 'Enter') {
-              event.preventDefault()
-              void add()
-            }
-            if (event.key === 'Escape') {
-              event.preventDefault()
-              event.stopPropagation()
-              stop()
-            }
-          }}
-        />
-        <Button
-          variant="secondary"
-          loading={saving}
-          disabled={!name.trim()}
-          onClick={() => void add()}
-        >
-          {t('tasks:createRecordModal.addMilestone')}
-        </Button>
-        <Button variant="ghost" onClick={stop}>
-          {t('tasks:createRecordModal.cancel')}
-        </Button>
-      </div>
-    )
   return (
-    <Select
-      label={t('tasks:createRecordModal.milestone')}
-      value={ws.itemMilestoneId}
-      onChange={(event) => {
-        if (event.target.value === NEW_MILESTONE) setNaming(true)
-        else ws.setItemMilestoneId(event.target.value)
-      }}
-      options={[
-        { value: '', label: t('tasks:createRecordModal.noMilestone') },
-        ...ws.milestones.map((milestone) => ({
-          value: milestone.id,
-          label: milestone.name
-        })),
-        { value: NEW_MILESTONE, label: t('tasks:createRecordModal.newMilestoneOption') }
-      ]}
-    />
+    <>
+      <Select
+        label={t('tasks:createRecordModal.milestone')}
+        value={ws.itemMilestoneId}
+        onChange={(event) => {
+          if (event.target.value === NEW_MILESTONE) setCreating(true)
+          else ws.setItemMilestoneId(event.target.value)
+        }}
+        options={[
+          { value: '', label: t('tasks:createRecordModal.noMilestone') },
+          ...ws.milestones.map((milestone) => ({
+            value: milestone.id,
+            label: milestone.name
+          })),
+          { value: NEW_MILESTONE, label: t('tasks:createRecordModal.newMilestoneOption') }
+        ]}
+      />
+      <Dialog
+        open={creating}
+        size="md"
+        onClose={stop}
+        canDismiss={!saving}
+        title={t('tasks:createRecordModal.newMilestone')}
+        description={t('tasks:createRecordModal.pointDeliverLinkTasks')}
+        footer={
+          <>
+            <Button variant="ghost" onClick={stop} disabled={saving}>
+              {t('tasks:createRecordModal.cancel')}
+            </Button>
+            <Button
+              variant="primary"
+              loading={saving}
+              disabled={!name.trim()}
+              onClick={() => void add()}
+            >
+              {t('tasks:createRecordModal.createMilestone')}
+            </Button>
+          </>
+        }
+      >
+        {/* Its own form, so Enter here never submits the task behind it. */}
+        <form
+          className="dialog-form"
+          onSubmit={(event) => {
+            event.preventDefault()
+            event.stopPropagation()
+            void add()
+          }}
+        >
+          <TextField
+            label={t('tasks:createRecordModal.milestoneName')}
+            data-autofocus
+            value={name}
+            error={error ?? undefined}
+            placeholder={t('tasks:createRecordModal.meaningfulDeliveryPoint')}
+            onChange={(event) => setName(event.target.value)}
+            required
+          />
+          <TextArea
+            label={t('tasks:createRecordModal.outcome')}
+            rows={3}
+            value={outcome}
+            onChange={(event) => setOutcome(event.target.value)}
+          />
+          <div className="dialog-form__row">
+            <Select
+              label={t('tasks:createRecordModal.goal')}
+              value={goalId}
+              onChange={(event) => setGoalId(event.target.value)}
+              options={[
+                { value: '', label: t('tasks:createRecordModal.noGoal') },
+                ...ws.goals.map((goal) => ({ value: goal.id, label: goal.title }))
+              ]}
+            />
+            <DateField
+              label={t('tasks:createRecordModal.dueDate')}
+              value={targetDate}
+              onChange={setTargetDate}
+            />
+          </div>
+        </form>
+      </Dialog>
+    </>
   )
 }
 
 /** The create dialog for goals, milestones, decisions and tasks. */
 export function CreateRecordModal({
   ws,
-  selectedProject
+  selectedProject,
+  onPopOut,
+  onReturn
 }: {
   ws: PlanningWorkspace
   selectedProject: RendererProject | undefined
+  /** In a main-window view: moves New task into a window of its own. */
+  onPopOut?: () => void
+  /** In New task's own window: hands the task back to the main window. */
+  onReturn?: () => void
 }) {
   const features = useFeatures()
   const people = usePeople()
@@ -311,7 +359,23 @@ export function CreateRecordModal({
       }
       footer={
         <>
-          {ws.createMode === 'work-item' && (
+          {ws.createMode === 'work-item' && onReturn && (
+            <Button
+              variant="ghost"
+              icon={AppWindow}
+              className="create-task__minimise"
+              disabled={ws.busy}
+              onClick={onReturn}
+            >
+              {t('tasks:createRecordModal.backToMainWindow')}
+            </Button>
+          )}
+          {ws.createMode === 'work-item' && onPopOut && (
+            <Button variant="ghost" icon={ExternalLink} disabled={ws.busy} onClick={onPopOut}>
+              {t('tasks:createRecordModal.popOut')}
+            </Button>
+          )}
+          {ws.createMode === 'work-item' && !onReturn && (
             <Button
               variant="ghost"
               icon={Minimize2}

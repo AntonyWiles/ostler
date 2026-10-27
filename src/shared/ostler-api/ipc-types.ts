@@ -431,6 +431,7 @@ import type {
 import type { VCardContact } from '../vcard'
 import type { PopOutInfo, PopOutOpenResult } from '../pop-out'
 import type { StickyPinResult, StickyTaskRef } from '../sticky-task'
+import type { NewTaskDraft, NewTaskWindowResult } from '../new-task-window'
 import type { GoalCheckInResult } from './planning-types'
 import type {
   EventQuery,
@@ -749,6 +750,7 @@ export const IPC_CHANNELS = {
   UPDATE_PLANNING_COMMENT: 'ostler:update-planning-comment',
   DELETE_PLANNING_COMMENT: 'ostler:delete-planning-comment',
   RESTORE_PLANNING_COMMENT: 'ostler:restore-planning-comment',
+  PIN_PLANNING_COMMENT: 'ostler:pin-planning-comment',
   GET_PEOPLE: 'ostler:get-people',
   CREATE_PERSON: 'ostler:create-person',
   UPDATE_PERSON: 'ostler:update-person',
@@ -1160,6 +1162,11 @@ export const IPC_CHANNELS = {
   ON_FOCUS_CHANGE: 'ostler:on-focus-change',
   ON_FLUSH_EDITS: 'ostler:on-flush-edits',
   ON_OPEN_IN_MAIN_WINDOW: 'ostler:on-open-in-main-window',
+  NEW_TASK_WINDOW_OPEN: 'ostler:new-task-window-open',
+  NEW_TASK_WINDOW_TAKE: 'ostler:new-task-window-take',
+  NEW_TASK_WINDOW_RETURN: 'ostler:new-task-window-return',
+  NEW_TASK_WINDOW_TAKE_RETURNED: 'ostler:new-task-window-take-returned',
+  ON_NEW_TASK_RETURNED: 'ostler:on-new-task-returned',
 
   // Windows integration (P8.2)
   SET_MENU_CONTEXT: 'ostler:set-menu-context',
@@ -1714,7 +1721,11 @@ export interface OstlerAPI {
     milestoneId: string,
     updates: UpdatePlanningMilestoneInput
   ): Promise<Result<PlanningMilestone>>
-  deletePlanningMilestone(milestoneId: string): Promise<Result<void>>
+  /** Archived tasks are left without the milestone; live ones too with `detachTasks`, else it refuses. */
+  deletePlanningMilestone(
+    milestoneId: string,
+    options?: { detachTasks?: boolean }
+  ): Promise<Result<void>>
   /** Repeat this round (N5.7a): sets the schedule, or with null stops repeating. */
   setMilestoneRepeat(
     milestoneId: string,
@@ -2048,6 +2059,8 @@ export interface OstlerAPI {
   /** Soft delete; `restorePlanningComment` is the undo. */
   deletePlanningComment(commentId: string): Promise<Result<PlanningComment>>
   restorePlanningComment(commentId: string): Promise<Result<PlanningComment>>
+  /** Pins a comment to the top of its task's feed, or takes the pin off. */
+  pinPlanningComment(commentId: string, pinned: boolean): Promise<Result<PlanningComment>>
   /**
    * People to assign work to: the address book and every project's own people
    * (`projectId`). Archived people only with `includeArchived`.
@@ -2828,6 +2841,16 @@ export interface OstlerAPI {
   unpinStickyTask(): Promise<Result<void>>
   /** The task this sticky window shows, or null in any other window. */
   getStickyTask(): Promise<Result<StickyTaskRef | null>>
+  /** Moves a half-written New task into a window of its own, with its draft. */
+  openNewTaskWindow(projectId: string, draft: NewTaskDraft): Promise<Result<NewTaskWindowResult>>
+  /** In a New task window: the draft it opened with, once. */
+  takeNewTaskDraft(): Promise<Result<NewTaskDraft | null>>
+  /** In a New task window: hands the draft back to the main window and closes. */
+  returnNewTaskToMain(draft: NewTaskDraft): Promise<Result<void>>
+  /** In the main window: the draft a New task window handed back for a project, once. */
+  takeReturnedNewTask(projectId: string): Promise<Result<NewTaskDraft | null>>
+  /** A New task window handed a draft back: the project it belongs to. */
+  onNewTaskReturned(callback: (projectId: string) => void): () => void
   /** Esc in a sticky window: the focus goes back to the app before it, and the window stays. */
   releaseStickyFocus(): Promise<Result<void>>
 

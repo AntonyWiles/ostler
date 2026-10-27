@@ -10,7 +10,11 @@
     "writeSomethingFirst": "Schreiben Sie zuerst etwas",
     "commentDeleted": "Kommentar gelöscht",
     "comment": "Kommentar",
-    "saveComment": "Kommentar speichern"
+    "saveComment": "Kommentar speichern",
+    "quoteComment": "Kommentar zitieren",
+    "pinComment": "Kommentar anheften",
+    "unpinComment": "Kommentar lösen",
+    "pinned": "Angeheftet"
   },
   "archiveView": {
     "recycleBin": "Papierkorb",
@@ -227,8 +231,9 @@
     "noGoal": "Kein Ziel",
     "noMilestone": "Kein Meilenstein",
     "newMilestoneOption": "Neuer Meilenstein …",
-    "newMilestoneName": "Name des neuen Meilensteins",
-    "addMilestone": "Meilenstein hinzufügen"
+    "popOut": "In eigenem Fenster",
+    "backToMainWindow": "Zurück zum Hauptfenster",
+    "newTaskIn": "Neue Aufgabe in {{project}}"
   },
   "decisionFields": {
     "title": "Titel",
@@ -326,7 +331,8 @@
     "saveGoal": "Ziel speichern",
     "saveMilestone": "Meilenstein speichern",
     "restoredGoal": "Das Ziel „{{goalTitle}}“ wurde zurückgeholt",
-    "restoredMilestone": "Der Meilenstein „{{milestoneName}}“ wurde zurückgeholt"
+    "restoredMilestone": "Der Meilenstein „{{milestoneName}}“ wurde zurückgeholt",
+    "milestoneKeepsTasks": "Seine Aufgaben bleiben erhalten, auch archivierte, und haben danach keinen Meilenstein."
   },
   "milestoneCard": {
     "moreActions": "Weitere Aktionen für {{milestoneName}}",
@@ -675,7 +681,6 @@
   },
   "taskFilterFields": {
     "searchTasks": "Aufgaben suchen",
-    "assignedMe": "Mir zugewiesen",
     "currentIteration": "Aktuelle Iteration"
   },
   "describeFilter": {
@@ -832,17 +837,13 @@
     "keepFor": "Behalten für"
   },
   "workItemAttachmentsSection": {
-    "agent": "Für den Agenten",
     "libraryItemsAgentGiven": "Bibliothekselemente, die der Agent mit dieser Aufgabe erhält, nur lesbar. Bis zu {{LIBRARY_MAX_TASK_ATTACHMENTS}}.",
     "attachLibrary": "Aus der Bibliothek anhängen",
-    "attachAgent": "Für Agenten anhängen",
     "rAttached": "r{{revisionAtAttach}} · angehängt von {{ATTACHED_BY_LABEL}}",
     "changedSinceRR": "Geändert seit (r{{revisionAtAttach}} → r{{currentRevision}})",
     "agentGetsCurrentRevision": "Der Agent erhält die aktuelle Revision, r{{currentRevision}}",
     "notGivenAgents": "Nicht an Agenten übergeben",
     "humanOnlyArchivedItems": "Nur für Menschen bestimmte und archivierte Elemente werden übersprungen, wenn ein Agentenlauf startet",
-    "removeAgentsAttachments": "{{itemTitle}} aus den Anhängen des Agenten entfernen",
-    "nothingAttachedAgent": "Nichts für den Agenten angehängt.",
     "upToItems_one": "Bis zu {{count}} Element kann angehängt werden",
     "upToItems_other": "Bis zu {{count}} Elemente können angehängt werden"
   },
@@ -2621,6 +2622,11 @@
     "description": "Dateien und Bilder für diese Aufgabe, aufbewahrt in der Bibliothek des Projekts. Lege Dateien hier ab oder füge ein Bild irgendwo in der Aufgabe ein.",
     "dropHere": "Noch nichts angehängt. Lege Dateien hier ab.",
     "couldNotAttach": "Die Datei konnte nicht angehängt werden",
-    "noPicture": "In der Zwischenablage ist kein Bild"
+    "noPicture": "In der Zwischenablage ist kein Bild",
+    "preview": "Vorschau",
+    "noPreview": "Für diese Datei gibt es keine Vorschau.",
+    "previewTitle": "Vorschau von {{title}}",
+    "showPictures": "Bilder anzeigen",
+    "hidePictures": "Bilder ausblenden"
   }
 }

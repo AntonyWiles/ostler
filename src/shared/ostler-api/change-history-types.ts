@@ -31,7 +31,8 @@ export const CHANGE_SUBJECT_KINDS = [
   'statusUpdate',
   'personalGoal',
   'weeklyReview',
-  'baseline'
+  'baseline',
+  'whiteboard'
 ] as const
 
 export type ChangeSubjectKind = (typeof CHANGE_SUBJECT_KINDS)[number]
@@ -60,7 +61,8 @@ export const CHANGE_ASPECTS = [
   'timeBlocks',
   'checkIns',
   'goalLinks',
-  'baselineDates'
+  'baselineDates',
+  'objects'
 ] as const
 
 export type ChangeAspect = (typeof CHANGE_ASPECTS)[number]

@@ -253,6 +253,25 @@ function Workspace({
     safetyPoll: features.agents
   })
   const nextTasks = useAiNextTasks(projectId, () => ws.loadPlanning())
+  // A New task window handed its task back: it opens here as it was left (main window only).
+  const inPopOutWindow = usePopOutRoute() !== null
+  const wsHolder = useRef(ws)
+  wsHolder.current = ws
+  useEffect(() => {
+    if (inPopOutWindow) return
+    const takeBack = () =>
+      void window.ostlerAPI.takeReturnedNewTask(projectId).then((result) => {
+        if (result.ok && result.value) wsHolder.current.applyNewTaskDraft(result.value)
+      })
+    takeBack()
+    return window.ostlerAPI.onNewTaskReturned((returned) => {
+      if (returned === projectId) takeBack()
+    })
+  }, [projectId, inPopOutWindow])
+  const popOutNewTask = async () => {
+    const result = await window.ostlerAPI.openNewTaskWindow(projectId, ws.getNewTaskDraft())
+    if (result.ok) ws.closeCreate()
+  }
   const actions = useProjectActions()
   const quickAdd = useQuickAdd()
   const { toast } = useToast()
@@ -863,7 +882,13 @@ function Workspace({
       </div>
 
       <Suspense fallback={null}>
-        {ws.createMode && <CreateRecordModal ws={ws} selectedProject={project} />}
+        {ws.createMode && (
+          <CreateRecordModal
+            ws={ws}
+            selectedProject={project}
+            onPopOut={ws.createMode === 'work-item' ? () => void popOutNewTask() : undefined}
+          />
+        )}
         {ws.planGridOpen && <PlanGridDialog ws={ws} project={project} />}
         {baselineDialog === 'save' && (
           <SaveBaselineDialog projectId={project.id} onClose={() => setBaselineDialog(null)} />

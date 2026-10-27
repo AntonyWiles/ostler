@@ -10,7 +10,11 @@
     "writeSomethingFirst": "Écrivez d’abord quelque chose",
     "commentDeleted": "Commentaire supprimé",
     "comment": "Commentaire",
-    "saveComment": "Enregistrer le commentaire"
+    "saveComment": "Enregistrer le commentaire",
+    "quoteComment": "Citer le commentaire",
+    "pinComment": "Épingler le commentaire",
+    "unpinComment": "Désépingler le commentaire",
+    "pinned": "Épinglé"
   },
   "archiveView": {
     "recycleBin": "Corbeille",
@@ -240,8 +244,9 @@
     "noGoal": "Aucun objectif",
     "noMilestone": "Aucun jalon",
     "newMilestoneOption": "Nouveau jalon…",
-    "newMilestoneName": "Nom du nouveau jalon",
-    "addMilestone": "Ajouter le jalon"
+    "popOut": "Ouvrir dans une fenêtre",
+    "backToMainWindow": "Retour à la fenêtre principale",
+    "newTaskIn": "Nouvelle tâche dans {{project}}"
   },
   "decisionFields": {
     "title": "Titre",
@@ -341,7 +346,8 @@
     "saveGoal": "Enregistrer l’objectif",
     "saveMilestone": "Enregistrer le jalon",
     "restoredGoal": "Objectif « {{goalTitle}} » désarchivé",
-    "restoredMilestone": "Jalon « {{milestoneName}} » désarchivé"
+    "restoredMilestone": "Jalon « {{milestoneName}} » désarchivé",
+    "milestoneKeepsTasks": "Ses tâches sont conservées, y compris les archivées, et n’ont plus de jalon."
   },
   "milestoneCard": {
     "moreActions": "Autres actions pour {{milestoneName}}",
@@ -721,7 +727,6 @@
   },
   "taskFilterFields": {
     "searchTasks": "Rechercher des tâches",
-    "assignedMe": "Attribuées à moi",
     "currentIteration": "Itération en cours"
   },
   "describeFilter": {
@@ -879,17 +884,13 @@
     "keepFor": "Conserver pour"
   },
   "workItemAttachmentsSection": {
-    "agent": "Pour l’agent",
     "libraryItemsAgentGiven": "Éléments de la Bibliothèque confiés à l’agent avec cette tâche, en lecture seule. Jusqu’à {{LIBRARY_MAX_TASK_ATTACHMENTS}}.",
     "attachLibrary": "Joindre depuis la Bibliothèque",
-    "attachAgent": "Joindre pour l’agent",
     "rAttached": "r{{revisionAtAttach}} · joint par {{ATTACHED_BY_LABEL}}",
     "changedSinceRR": "Modifié depuis (r{{revisionAtAttach}} → r{{currentRevision}})",
     "agentGetsCurrentRevision": "L’agent reçoit la révision actuelle, r{{currentRevision}}",
     "notGivenAgents": "Non confié aux agents",
     "humanOnlyArchivedItems": "Les éléments réservés aux personnes et les éléments archivés sont ignorés au démarrage d’une exécution d’agent",
-    "removeAgentsAttachments": "Retirer {{itemTitle}} des pièces jointes de l’agent",
-    "nothingAttachedAgent": "Rien n’est joint pour l’agent.",
     "upToItems_one": "Jusqu’à {{count}} élément peut être joint",
     "upToItems_many": "Jusqu’à {{count}} éléments peuvent être joints",
     "upToItems_other": "Jusqu’à {{count}} éléments peuvent être joints"
@@ -2764,6 +2765,11 @@
     "description": "Les fichiers et images de cette tâche, gardés dans la Bibliothèque du projet. Déposez des fichiers ici ou collez une image n’importe où dans la tâche.",
     "dropHere": "Rien de joint pour l’instant. Déposez des fichiers ici.",
     "couldNotAttach": "Impossible de joindre le fichier",
-    "noPicture": "Le presse-papiers ne contient pas d’image"
+    "noPicture": "Le presse-papiers ne contient pas d’image",
+    "preview": "Aperçu",
+    "noPreview": "Ce fichier n’a pas d’aperçu.",
+    "previewTitle": "Aperçu de {{title}}",
+    "showPictures": "Afficher les images",
+    "hidePictures": "Masquer les images"
   }
 }

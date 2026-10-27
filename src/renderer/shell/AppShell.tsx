@@ -238,6 +238,16 @@ function Shell() {
   // A link in a pop-out to somewhere else opens here (N5.8a).
   useEffect(() => window.ostlerAPI.onOpenInMainWindow((path) => navigate(path)), [navigate])
 
+  // A task handed back from its own window opens in its project, whose view takes it.
+  useEffect(
+    () =>
+      window.ostlerAPI.onNewTaskReturned((projectId) => {
+        if (!location.pathname.startsWith(`/projects/${projectId}/`))
+          navigate(projectPath(projectId))
+      }),
+    [navigate, location.pathname]
+  )
+
   // The application menu, the title bar's menu button and the tray (P8.2).
   const help = useHelp()
   const { setAppearance } = useAppearance()

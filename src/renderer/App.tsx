@@ -7,6 +7,7 @@ import { CalendarsProvider } from './context/CalendarsContext'
 import { PeopleProvider } from './context/PeopleContext'
 import { AppShell } from './shell/AppShell'
 import { PopOutShell } from './shell/PopOutShell'
+import { NewTaskWindow } from './shell/NewTaskWindow'
 import { StickyTaskWindow } from './sticky/StickyTaskWindow'
 import type { StickyTaskRef } from '@shared/sticky-task'
 import { HomeView } from './views/home/HomeView'
@@ -89,8 +90,13 @@ function startPath(popOutRoute: string | null, sticky: boolean): string {
  */
 export function App({
   popOutRoute = null,
-  stickyTask = null
-}: { popOutRoute?: string | null; stickyTask?: StickyTaskRef | null } = {}) {
+  stickyTask = null,
+  newTask = null
+}: {
+  popOutRoute?: string | null
+  stickyTask?: StickyTaskRef | null
+  newTask?: { projectId: string } | null
+} = {}) {
   return (
     <LocaleProvider>
       <ErrorBoundary scope="app">
@@ -107,12 +113,16 @@ export function App({
                           <DaysOffProvider>
                             <CalendarsProvider>
                               <MemoryRouter
-                                initialEntries={[startPath(popOutRoute, stickyTask !== null)]}
+                                initialEntries={[
+                                  startPath(popOutRoute, stickyTask !== null || newTask !== null)
+                                ]}
                               >
-                                {!popOutRoute && !stickyTask && <DemoLanguageOffer />}
+                                {!popOutRoute && !stickyTask && !newTask && <DemoLanguageOffer />}
                                 <LanguageBoundary>
                                   {stickyTask ? (
                                     <StickyTaskWindow taskRef={stickyTask} />
+                                  ) : newTask ? (
+                                    <NewTaskWindow projectId={newTask.projectId} />
                                   ) : (
                                     <FirstRunGate>
                                       <Routes>

@@ -470,7 +470,8 @@
     "addTask": "在 {{groupLabel}} 中添加任务",
     "addTask2": "添加任务",
     "customFields": "自定义字段",
-    "findField": "查找字段"
+    "findField": "查找字段",
+    "filterBy": "按{{header}}筛选"
   },
   "timelineOverview": {
     "title": "跨项目时间线",
@@ -1514,7 +1515,8 @@
       "statusUpdate": "状态更新",
       "personalGoal": "个人目标",
       "weeklyReview": "每周回顾",
-      "baseline": "基线"
+      "baseline": "基线",
+      "whiteboard": "白板"
     },
     "fields": {
       "title": "标题",
@@ -1601,7 +1603,8 @@
       "checkIns": "进度记录",
       "goalLinks": "目标关联",
       "baselineDates": "基线日期",
-      "other": "其他详情"
+      "other": "其他详情",
+      "objects": "绘图"
     },
     "empty": {
       "title": "还没有更改",

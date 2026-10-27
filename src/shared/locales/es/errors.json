@@ -99,7 +99,7 @@
     "placementAnchorInvalid": "beforeId y afterId deben ser otra tarea de este proyecto",
     "placementPositionInvalid": "position debe ser start o end",
     "goalStillHasMilestones": "Este objetivo todavía tiene hitos. Elimínalos o reasígnalos antes de eliminar el objetivo.",
-    "milestoneStillHasWork": "Este hito todavía tiene tareas (también cuentan las archivadas). Elimínalas o muévelas a otro hito antes de eliminarlo.",
+    "milestoneStillHasWork": "Este hito todavía tiene tareas. Elimínalas o muévelas a otro hito antes de eliminarlo.",
     "milestoneSetByRule": "La regla «{{name}}» mueve tareas a este hito. Cambia o elimina la regla antes de eliminar el hito.",
     "restoreItemRecycleBin": "Primero restaura este elemento desde la Papelera de reciclaje",
     "wontDoDone": "Esta tarea está terminada. Archiva el trabajo terminado en lugar de cerrarlo como No se hará.",

@@ -16,6 +16,7 @@ import {
 } from '@shared/print-route'
 import { parseSnipHash } from '@shared/snip'
 import { parsePopOutHash } from '@shared/pop-out'
+import { parseNewTaskHash } from '@shared/new-task-window'
 import { parseStickyTaskHash } from '@shared/sticky-task'
 import { App } from './App'
 import { lazyNamed } from './lib/lazy-named'
@@ -42,6 +43,8 @@ const snipRoute = parseSnipHash(window.location.hash.slice(1))
 const popOutRoute = parsePopOutHash(window.location.hash.slice(1))
 // A sticky task (N5.8b) opens the same page on the sticky route: one task, on top.
 const stickyTask = parseStickyTaskHash(window.location.hash.slice(1))
+// New task in a window of its own opens the same page on the new-task route: the form alone.
+const newTask = parseNewTaskHash(window.location.hash.slice(1))
 
 // Only the print window needs the print page, so it loads only there.
 const PrintPage = lazyNamed(() => import('./views/print/PrintPage'), 'PrintPage')
@@ -110,7 +113,7 @@ createRoot(root).render(
         <WhiteboardPrintPage route={whiteboardRoute} />
       </Suspense>
     ) : (
-      <App popOutRoute={popOutRoute} stickyTask={stickyTask} />
+      <App popOutRoute={popOutRoute} stickyTask={stickyTask} newTask={newTask} />
     )}
   </StrictMode>
 )

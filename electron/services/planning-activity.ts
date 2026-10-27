@@ -58,6 +58,7 @@ interface CommentRow {
   created_at: number
   updated_at: number
   deleted_at: number | null
+  pinned_at?: number | null
   rule_name?: string | null
 }
 
@@ -466,6 +467,18 @@ export class PlanningActivity {
     return { ...current, deletedAt }
   }
 
+  /** Pins a comment to the top of its task's feed, or takes the pin off. Not an edit. */
+  pinComment(commentId: string, pinned: boolean, actor: PlanningActor): PlanningComment {
+    this.commentAuthor(actor)
+    const current = this.getComment(commentId)
+    if (current.deletedAt) throw new Error(t('errors:planningActivity.commentWasDeleted'))
+    const pinnedAt = pinned ? (current.pinnedAt ?? Date.now()) : null
+    this.db
+      .prepare('UPDATE planning_comments SET pinned_at = ? WHERE id = ?')
+      .run(pinnedAt, commentId)
+    return { ...current, pinnedAt }
+  }
+
   restoreComment(commentId: string, actor: PlanningActor): PlanningComment {
     this.commentAuthor(actor)
     const current = this.getComment(commentId)
@@ -511,6 +524,7 @@ export class PlanningActivity {
       createdAt: row.created_at,
       updatedAt: row.updated_at,
       deletedAt: row.deleted_at,
+      ...(row.pinned_at ? { pinnedAt: row.pinned_at } : {}),
       ...(row.rule_name ? { ruleName: row.rule_name } : {})
     }
   }

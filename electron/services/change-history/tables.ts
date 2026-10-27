@@ -7,8 +7,8 @@ import type { ChangeAspect, ChangeSubjectKind } from '@shared/ostler-api'
  * models that describe changes rather than hold them (activity, status
  * history, description versions, rule runs, the search and link indexes),
  * counters that must never go back (task numbers), what agents and the
- * harness own, Library items (their files live on disk) and whiteboard objects
- * (they follow their Library item), and what is fetched from outside
+ * harness own, Library items (their files live on disk; a whiteboard's objects
+ * are tracked, as changes to the whiteboard), and what is fetched from outside
  * (calendars, GitHub, commit links).
  */
 export interface TrackedTable {
@@ -82,6 +82,11 @@ export const TRACKED_TABLES: Readonly<Record<string, TrackedTable>> = {
     kind: 'personalGoal',
     parent: { kind: 'personalGoal', column: 'personal_goal_id', aspect: 'goalLinks' }
   },
+  // A whiteboard's drawing is a change to the whiteboard (the Library item is not tracked itself).
+  whiteboard_objects: {
+    kind: 'whiteboard',
+    parent: { kind: 'whiteboard', column: 'whiteboard_id', aspect: 'objects' }
+  },
   planning_baseline_entries: {
     kind: 'baseline',
     parent: { kind: 'baseline', column: 'baseline_id', aspect: 'baselineDates' }
@@ -97,7 +102,8 @@ export const PARENT_NAMES: Partial<Record<ChangeSubjectKind, { table: string; co
   task: { table: 'planning_work_items', column: 'title' },
   goal: { table: 'planning_goals', column: 'title' },
   personalGoal: { table: 'personal_goals', column: 'title' },
-  baseline: { table: 'planning_baselines', column: 'name' }
+  baseline: { table: 'planning_baselines', column: 'name' },
+  whiteboard: { table: 'library_items', column: 'title' }
 }
 
 /**

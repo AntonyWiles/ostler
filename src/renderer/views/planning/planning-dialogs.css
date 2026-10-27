@@ -204,19 +204,6 @@
   min-width: 0;
 }
 
-/* New milestone… in a new task: its name and Add, where the Milestone list was. */
-.create-task__new-milestone {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: var(--space-200);
-}
-
-.create-task__new-milestone > .ui-field {
-  flex: 1 1 16rem;
-  min-width: 0;
-}
-
 /* A decision text field with Improve writing above it (N8.2). */
 .decision-text {
   display: flex;

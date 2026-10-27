@@ -514,7 +514,8 @@
     "addTask": "Ajouter une tâche à {{groupLabel}}",
     "addTask2": "Ajouter une tâche",
     "customFields": "Champs personnalisés",
-    "findField": "Rechercher un champ"
+    "findField": "Rechercher un champ",
+    "filterBy": "Filtrer par {{header}}"
   },
   "timelineOverview": {
     "title": "Chronologie de tous les projets",
@@ -1750,7 +1751,8 @@
       "statusUpdate": "point d’étape",
       "personalGoal": "objectif personnel",
       "weeklyReview": "revue hebdomadaire",
-      "baseline": "référence"
+      "baseline": "référence",
+      "whiteboard": "tableau blanc"
     },
     "fields": {
       "title": "titre",
@@ -1837,7 +1839,8 @@
       "checkIns": "points d’étape",
       "goalLinks": "liens d’objectifs",
       "baselineDates": "dates de référence",
-      "other": "autres détails"
+      "other": "autres détails",
+      "objects": "dessin"
     },
     "empty": {
       "title": "Aucune modification pour le moment",

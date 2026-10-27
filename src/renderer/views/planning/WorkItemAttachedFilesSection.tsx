@@ -7,6 +7,7 @@ import { Button, IconButton } from '../../ui'
 import { ClipboardPaste, Paperclip, X } from '../../ui/icons'
 import { TaskDrawerSection } from './TaskDrawerSection'
 import { MarkUpCopyButton } from '../../components/markup/MarkUpCopyButton'
+import { AttachmentPreview } from './AttachmentPreview'
 import { t } from '@shared/i18n'
 
 /**
@@ -74,6 +75,7 @@ export function AttachDropZone({
 export function WorkItemAttachedFilesSection({ workItem }: { workItem: PlanningWorkItem }) {
   const { attachments, detach } = useWorkItemAttachments(workItem.projectId, workItem.id)
   const { pickFiles } = useAttachFiles(workItem.projectId, workItem.id)
+  const [previewId, setPreviewId] = useState<string | null>(null)
   return (
     <TaskDrawerSection
       title={t('tasks:workItemAttachedFiles.title')}
@@ -93,10 +95,15 @@ export function WorkItemAttachedFilesSection({ workItem }: { workItem: PlanningW
                     alt=""
                   />
                 )}
-                <span className="task-library-list__open">
+                <button
+                  type="button"
+                  className="task-library-list__open"
+                  title={t('tasks:attachFiles.previewTitle', { title: item.title })}
+                  onClick={() => setPreviewId(item.id)}
+                >
                   <span className="task-library-list__kind">{KIND_LABEL[item.kind]}</span>
                   <span className="task-library-list__title">{item.title}</span>
-                </span>
+                </button>
                 <MarkUpCopyButton item={item} workItemId={workItem.id} compact />
                 <IconButton
                   size="sm"
@@ -111,6 +118,13 @@ export function WorkItemAttachedFilesSection({ workItem }: { workItem: PlanningW
           <p className="task-drawer__muted">{t('tasks:attachFiles.dropHere')}</p>
         )}
       </AttachDropZone>
+      {previewId && (
+        <AttachmentPreview
+          projectId={workItem.projectId}
+          itemId={previewId}
+          onClose={() => setPreviewId(null)}
+        />
+      )}
     </TaskDrawerSection>
   )
 }

@@ -1,7 +1,7 @@
-import { useId, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Markdown } from '../../ui/Markdown'
 import { useItemLinkPicker } from '../../hooks/useItemLinkPicker'
-import type { ActivityEntry, PlanningComment } from '@shared/ostler-api'
+import type { ActivityEntry, PlanningComment, ShareRole } from '@shared/ostler-api'
 import { usePeople } from '../../context/PeopleContext'
 import { useConfig } from '../../hooks/useConfig'
 import { isChatSendShortcut } from '../../utils/chatSendKey'
@@ -13,7 +13,9 @@ import {
   ChevronRight,
   Icon,
   Pencil,
+  Pin,
   Plug,
+  Quote,
   Settings,
   Sparkles,
   Trash2,
@@ -22,6 +24,8 @@ import {
   type LucideIcon
 } from '../../ui/icons'
 import { PersonAvatar } from './AssigneeField'
+import { commentPermissions } from '@shared/comment-permissions'
+import { useMyShareRole } from '../../hooks/useMyShareRole'
 import './Activity.css'
 import { t } from '@shared/i18n'
 import { groupActivity, type ActivityFeedItem } from '@shared/activity-groups'
@@ -77,8 +81,11 @@ export function CommentComposer({
   onSubmit,
   onCancel,
   autoFocus,
-  projectId = null
+  projectId = null,
+  quote
 }: {
+  /** Text to quote: each new `nonce` adds it to the box as a Markdown quote and focuses the box. */
+  quote?: { text: string; nonce: number } | null
   /** The task's project: typing `[[` links to its items (N4.4a). */
   projectId?: string | null
   label?: string
@@ -94,6 +101,18 @@ export function CommentComposer({
   const [busy, setBusy] = useState(false)
   const textRef = useRef<HTMLTextAreaElement>(null)
   const links = useItemLinkPicker({ projectId, value: body, onChange: setBody, textRef })
+  const lastQuote = useRef(0)
+  useEffect(() => {
+    if (!quote || quote.nonce === lastQuote.current) return
+    lastQuote.current = quote.nonce
+    const lines = quote.text
+      .trim()
+      .split('\n')
+      .map((line) => `> ${line}`.trimEnd())
+    const quoted = `${lines.join('\n')}\n\n`
+    setBody((current) => (current.trim() ? `${current.trimEnd()}\n\n${quoted}` : quoted))
+    textRef.current?.focus()
+  }, [quote])
   const submit = async () => {
     if (!body.trim() || busy) return
     setBusy(true)
@@ -168,15 +187,28 @@ export function CommentBody({ body, projectId }: { body: string; projectId?: str
 function CommentEntry({
   entry,
   comment,
+  role,
+  myPersonId,
+  onQuote,
   onChanged,
   onError
 }: {
   entry: ActivityEntry
   comment: PlanningComment
+  role: ShareRole | null
+  myPersonId: string | null
+  onQuote?: (text: string) => void
   onChanged: () => void
   onError: (message: string) => void
 }) {
   const { toastUndo } = useToast()
+  const can = commentPermissions(role, comment, myPersonId)
+  const pinned = Boolean(comment.pinnedAt)
+  const togglePin = async () => {
+    const result = await window.ostlerAPI.pinPlanningComment(comment.id, !pinned)
+    if (!result.ok) return onError(result.error)
+    onChanged()
+  }
   const [editing, setEditing] = useState(false)
   const edited = comment.updatedAt > comment.createdAt
 
@@ -198,23 +230,52 @@ function CommentEntry({
         <>
           <strong className="activity-row__actor">{entry.actor.name}</strong>
           {edited && <span className="activity-row__muted"> {t('tasks:activityList.edited')}</span>}
+          {pinned && (
+            <span className="activity-row__muted activity-row__pinned">
+              {' '}
+              <Icon icon={Pin} /> {t('tasks:activityList.pinned')}
+            </span>
+          )}
         </>
       }
       actions={
         editing ? null : (
           <>
-            <IconButton
-              size="sm"
-              icon={Pencil}
-              label={t('tasks:activityList.editComment')}
-              onClick={() => setEditing(true)}
-            />
-            <IconButton
-              size="sm"
-              icon={Trash2}
-              label={t('tasks:activityList.deleteComment')}
-              onClick={() => void remove()}
-            />
+            {can.quote && onQuote && (
+              <IconButton
+                size="sm"
+                icon={Quote}
+                label={t('tasks:activityList.quoteComment')}
+                onClick={() => onQuote(comment.body)}
+              />
+            )}
+            {can.pin && (
+              <IconButton
+                size="sm"
+                icon={Pin}
+                label={
+                  pinned ? t('tasks:activityList.unpinComment') : t('tasks:activityList.pinComment')
+                }
+                aria-pressed={pinned}
+                onClick={() => void togglePin()}
+              />
+            )}
+            {can.edit && (
+              <IconButton
+                size="sm"
+                icon={Pencil}
+                label={t('tasks:activityList.editComment')}
+                onClick={() => setEditing(true)}
+              />
+            )}
+            {can.delete && (
+              <IconButton
+                size="sm"
+                icon={Trash2}
+                label={t('tasks:activityList.deleteComment')}
+                onClick={() => void remove()}
+              />
+            )}
           </>
         )
       }
@@ -362,8 +423,14 @@ export function ActivityList({
   onError,
   onOpenTask,
   canOpenTask = () => true,
-  grouped = false
+  grouped = false,
+  projectId,
+  onQuote
 }: {
+  /** The task's project, for what its role allows with a comment. */
+  projectId?: string
+  /** Quotes a comment into the comment box; without it there is no Quote button. */
+  onQuote?: (text: string) => void
   entries: ActivityEntry[]
   onChanged: () => void
   onError: (message: string) => void
@@ -372,10 +439,19 @@ export function ActivityList({
   canOpenTask?: (workItemId: string) => boolean
   grouped?: boolean
 }) {
-  const items: ActivityFeedItem[] = useMemo(
-    () => (grouped ? groupActivity(entries) : entries.map((entry) => ({ kind: 'entry', entry }))),
-    [entries, grouped]
-  )
+  const role = useMyShareRole(projectId ?? null)
+  const myPersonId = usePeople().me?.id ?? null
+  const items: ActivityFeedItem[] = useMemo(() => {
+    const feed: ActivityFeedItem[] = grouped
+      ? groupActivity(entries)
+      : entries.map((entry) => ({ kind: 'entry', entry }))
+    // Pinned comments stay at the top of a task's feed, newest pin first.
+    const pinnedAt = (item: ActivityFeedItem) =>
+      item.kind === 'entry' && item.entry.kind === 'comment'
+        ? (item.entry.comment?.pinnedAt ?? 0)
+        : 0
+    return projectId && !grouped ? [...feed].sort((a, b) => pinnedAt(b) - pinnedAt(a)) : feed
+  }, [entries, grouped, projectId])
   return (
     <ul className="activity-list">
       {items.map((item) => {
@@ -401,6 +477,9 @@ export function ActivityList({
               key={entry.id}
               entry={entry}
               comment={entry.comment}
+              role={role}
+              myPersonId={myPersonId}
+              onQuote={onQuote}
               onChanged={onChanged}
               onError={onError}
             />

@@ -10,7 +10,11 @@
     "writeSomethingFirst": "先写点内容",
     "commentDeleted": "评论已删除",
     "comment": "评论",
-    "saveComment": "保存评论"
+    "saveComment": "保存评论",
+    "quoteComment": "引用评论",
+    "pinComment": "置顶评论",
+    "unpinComment": "取消置顶评论",
+    "pinned": "已置顶"
   },
   "archiveView": {
     "recycleBin": "回收站",
@@ -214,8 +218,9 @@
     "noGoal": "无目标",
     "noMilestone": "无里程碑",
     "newMilestoneOption": "新建里程碑…",
-    "newMilestoneName": "新里程碑的名称",
-    "addMilestone": "添加里程碑"
+    "popOut": "在新窗口中打开",
+    "backToMainWindow": "返回主窗口",
+    "newTaskIn": "{{project}}中的新任务"
   },
   "decisionFields": {
     "title": "标题",
@@ -311,7 +316,8 @@
     "saveGoal": "保存目标",
     "saveMilestone": "保存里程碑",
     "restoredGoal": "已找回目标“{{goalTitle}}”",
-    "restoredMilestone": "已找回里程碑“{{milestoneName}}”"
+    "restoredMilestone": "已找回里程碑“{{milestoneName}}”",
+    "milestoneKeepsTasks": "其任务会保留（包括已归档的），并变为没有里程碑。"
   },
   "milestoneCard": {
     "moreActions": "{{milestoneName}} 的更多操作",
@@ -629,7 +635,6 @@
   },
   "taskFilterFields": {
     "searchTasks": "搜索任务",
-    "assignedMe": "分配给我",
     "currentIteration": "当前迭代"
   },
   "describeFilter": {
@@ -785,17 +790,13 @@
     "keepFor": "保留范围"
   },
   "workItemAttachmentsSection": {
-    "agent": "给智能体",
     "libraryItemsAgentGiven": "随此任务提供给智能体的资料库条目，仅可读取。最多 {{LIBRARY_MAX_TASK_ATTACHMENTS}} 个。",
     "attachLibrary": "从资料库附加",
-    "attachAgent": "为智能体附加",
     "rAttached": "r{{revisionAtAttach}} · 由 {{ATTACHED_BY_LABEL}} 附加",
     "changedSinceRR": "自 r{{revisionAtAttach}} 起已更改（→ r{{currentRevision}}）",
     "agentGetsCurrentRevision": "智能体获取的是当前版本 r{{currentRevision}}",
     "notGivenAgents": "不提供给智能体",
     "humanOnlyArchivedItems": "仅供人工使用的条目和已归档条目，会在智能体运行开始时被跳过",
-    "removeAgentsAttachments": "从智能体的附件中移除 {{itemTitle}}",
-    "nothingAttachedAgent": "没有为智能体附加任何内容。",
     "upToItems_other": "最多可附加 {{count}} 个条目"
   },
   "workItemDrawer": {
@@ -2479,6 +2480,11 @@
     "description": "此任务的文件和图片，保存在项目的资料库中。将文件拖放到此处，或在任务中的任意位置粘贴图片。",
     "dropHere": "尚未附加任何内容。将文件拖放到此处。",
     "couldNotAttach": "无法附加文件",
-    "noPicture": "剪贴板中没有图片"
+    "noPicture": "剪贴板中没有图片",
+    "preview": "预览",
+    "noPreview": "此文件无法预览。",
+    "previewTitle": "预览 {{title}}",
+    "showPictures": "显示图片",
+    "hidePictures": "隐藏图片"
   }
 }

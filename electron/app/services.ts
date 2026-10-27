@@ -759,6 +759,7 @@ function afterChangeUndone(rows: UndoneRow[]): void {
   const projects = new Set<string>()
   const columns = new Set<string>()
   const global = new Set<string>()
+  const libraries = new Set<string>()
   for (const row of rows) {
     if (row.projectId) projects.add(row.projectId)
     const type = UNDO_SEARCH_TYPES[row.table]
@@ -770,6 +771,7 @@ function afterChangeUndone(rows: UndoneRow[]): void {
     }
     if (row.table === 'planning_column_settings' || row.table === 'planning_wip_limits')
       if (row.projectId) columns.add(row.projectId)
+    if (row.table === 'whiteboard_objects' && row.projectId) libraries.add(row.projectId)
     if (row.table === 'people') global.add('people')
     if (row.table === 'contacts' || row.table === 'task_contacts') global.add('contacts')
     if (row.table === 'days_off') global.add('daysOff')
@@ -778,6 +780,13 @@ function afterChangeUndone(rows: UndoneRow[]): void {
     sendToRenderer(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
       projectId,
       field: 'planning',
+      data: null
+    })
+  // An open whiteboard reloads its objects on a 'library' change.
+  for (const projectId of libraries)
+    sendToRenderer(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
+      projectId,
+      field: 'library',
       data: null
     })
   for (const projectId of columns)

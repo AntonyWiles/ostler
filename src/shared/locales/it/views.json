@@ -514,7 +514,8 @@
     "addTask": "Aggiungi un’attività a {{groupLabel}}",
     "addTask2": "Aggiungi attività",
     "customFields": "Campi personalizzati",
-    "findField": "Trova un campo"
+    "findField": "Trova un campo",
+    "filterBy": "Filtra per {{header}}"
   },
   "timelineOverview": {
     "title": "Timeline tra progetti",
@@ -1750,7 +1751,8 @@
       "statusUpdate": "aggiornamento di stato",
       "personalGoal": "obiettivo personale",
       "weeklyReview": "revisione settimanale",
-      "baseline": "baseline"
+      "baseline": "baseline",
+      "whiteboard": "lavagna"
     },
     "fields": {
       "title": "titolo",
@@ -1837,7 +1839,8 @@
       "checkIns": "avanzamenti",
       "goalLinks": "collegamenti agli obiettivi",
       "baselineDates": "date di baseline",
-      "other": "altri dettagli"
+      "other": "altri dettagli",
+      "objects": "disegno"
     },
     "empty": {
       "title": "Nessuna modifica ancora",

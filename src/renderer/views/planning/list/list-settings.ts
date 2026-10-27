@@ -20,7 +20,7 @@ import type { SortKey } from '../../../ui'
 
 export { LIST_COLUMN_IDS, type ListColumnId, type ListColumnKey } from '@shared/planning/list'
 
-const DEFAULT_VISIBLE: readonly ListColumnId[] = ['key', 'title', 'status', 'assignee', 'due']
+const DEFAULT_VISIBLE: readonly ListColumnId[] = ['title', 'status', 'assignee', 'due']
 
 export interface ListColumnSetting {
   /** A built-in column, or a custom field's (`field:<id>`, R2.2). */

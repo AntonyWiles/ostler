@@ -10,7 +10,11 @@
     "writeSomethingFirst": "Scrivi prima qualcosa",
     "commentDeleted": "Commento eliminato",
     "comment": "Commento",
-    "saveComment": "Salva commento"
+    "saveComment": "Salva commento",
+    "quoteComment": "Cita commento",
+    "pinComment": "Fissa commento",
+    "unpinComment": "Rimuovi commento fissato",
+    "pinned": "Fissato"
   },
   "archiveView": {
     "recycleBin": "Cestino",
@@ -240,8 +244,9 @@
     "noGoal": "Nessun obiettivo",
     "noMilestone": "Nessun traguardo",
     "newMilestoneOption": "Nuovo traguardo…",
-    "newMilestoneName": "Nome del nuovo traguardo",
-    "addMilestone": "Aggiungi traguardo"
+    "popOut": "Apri in una finestra",
+    "backToMainWindow": "Torna alla finestra principale",
+    "newTaskIn": "Nuova attività in {{project}}"
   },
   "decisionFields": {
     "title": "Titolo",
@@ -341,7 +346,8 @@
     "saveGoal": "Salva obiettivo",
     "saveMilestone": "Salva traguardo",
     "restoredGoal": "Obiettivo “{{goalTitle}}” riportato",
-    "restoredMilestone": "Traguardo “{{milestoneName}}” riportato"
+    "restoredMilestone": "Traguardo “{{milestoneName}}” riportato",
+    "milestoneKeepsTasks": "Le sue attività restano, anche quelle archiviate, e rimangono senza traguardo."
   },
   "milestoneCard": {
     "moreActions": "Altre azioni per {{milestoneName}}",
@@ -721,7 +727,6 @@
   },
   "taskFilterFields": {
     "searchTasks": "Cerca attività",
-    "assignedMe": "Assegnate a me",
     "currentIteration": "Iterazione corrente"
   },
   "describeFilter": {
@@ -879,17 +884,13 @@
     "keepFor": "Conserva per"
   },
   "workItemAttachmentsSection": {
-    "agent": "Per l’agente",
     "libraryItemsAgentGiven": "Elementi della Libreria che l’agente riceve con questa attività, in sola lettura. Fino a {{LIBRARY_MAX_TASK_ATTACHMENTS}}.",
     "attachLibrary": "Allega dalla Libreria",
-    "attachAgent": "Allega per l’agente",
     "rAttached": "r{{revisionAtAttach}} · allegato da {{ATTACHED_BY_LABEL}}",
     "changedSinceRR": "Modificato da (r{{revisionAtAttach}} → r{{currentRevision}})",
     "agentGetsCurrentRevision": "L’agente riceve la revisione corrente, r{{currentRevision}}",
     "notGivenAgents": "Non dato agli agenti",
     "humanOnlyArchivedItems": "Gli elementi riservati alle persone e quelli archiviati vengono saltati quando parte un’esecuzione dell’agente",
-    "removeAgentsAttachments": "Rimuovi {{itemTitle}} dagli allegati dell’agente",
-    "nothingAttachedAgent": "Nessun allegato per l’agente.",
     "upToItems_one": "Si può allegare fino a {{count}} elemento",
     "upToItems_many": "Si possono allegare fino a {{count}} elementi",
     "upToItems_other": "Si possono allegare fino a {{count}} elementi"
@@ -2764,6 +2765,11 @@
     "description": "File e immagini di questa attività, conservati nella Libreria del progetto. Trascina qui i file o incolla un’immagine in qualsiasi punto dell’attività.",
     "dropHere": "Ancora niente allegato. Trascina qui i file.",
     "couldNotAttach": "Impossibile allegare il file",
-    "noPicture": "Negli appunti non c’è nessuna immagine"
+    "noPicture": "Negli appunti non c’è nessuna immagine",
+    "preview": "Anteprima",
+    "noPreview": "Questo file non ha un’anteprima.",
+    "previewTitle": "Anteprima di {{title}}",
+    "showPictures": "Mostra immagini",
+    "hidePictures": "Nascondi immagini"
   }
 }

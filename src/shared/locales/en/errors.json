@@ -100,7 +100,7 @@
     "placementAnchorInvalid": "beforeId and afterId must be another task of this project",
     "placementPositionInvalid": "position must be start or end",
     "goalStillHasMilestones": "This goal still has milestones. Delete or reassign them before deleting the goal.",
-    "milestoneStillHasWork": "This milestone still has tasks (archived ones count). Delete them or move them to another milestone before deleting it.",
+    "milestoneStillHasWork": "This milestone still has tasks. Delete them or move them to another milestone before deleting it.",
     "milestoneSetByRule": "The rule “{{name}}” moves tasks to this milestone. Change or delete the rule before deleting the milestone.",
     "restoreItemRecycleBin": "Restore this item from the recycle bin first",
     "wontDoDone": "This task is done. Archive finished work instead of closing it as won’t do.",

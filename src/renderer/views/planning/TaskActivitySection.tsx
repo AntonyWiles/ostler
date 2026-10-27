@@ -50,6 +50,7 @@ const EMPTY_TEXT: Record<ActivityFilter, string> = {
 export function TaskActivitySection({ item }: { item: PlanningWorkItem }) {
   const [filter, setFilter] = useState<ActivityFilter>('all')
   const [error, setError] = useState<string | null>(null)
+  const [quote, setQuote] = useState<{ text: string; nonce: number } | null>(null)
   const feed = useActivityFeed({
     projectId: item.projectId,
     workItemId: item.id,
@@ -73,6 +74,7 @@ export function TaskActivitySection({ item }: { item: PlanningWorkItem }) {
     >
       <CommentComposer
         projectId={item.projectId}
+        quote={quote}
         onSubmit={async (body) => {
           const result = await window.ostlerAPI.addPlanningComment(item.id, body)
           if (!result.ok) {
@@ -97,6 +99,8 @@ export function TaskActivitySection({ item }: { item: PlanningWorkItem }) {
       ) : (
         <ActivityList
           entries={feed.entries}
+          projectId={item.projectId}
+          onQuote={(text) => setQuote((current) => ({ text, nonce: (current?.nonce ?? 0) + 1 }))}
           onChanged={() => void feed.reload()}
           onError={setError}
         />

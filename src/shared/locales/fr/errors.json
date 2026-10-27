@@ -99,7 +99,7 @@
     "placementAnchorInvalid": "beforeId et afterId doivent être une autre tâche de ce projet",
     "placementPositionInvalid": "position doit être start ou end",
     "goalStillHasMilestones": "Cet objectif contient encore des jalons. Supprimez-les ou réaffectez-les avant de supprimer l’objectif.",
-    "milestoneStillHasWork": "Ce jalon contient encore des tâches (les tâches archivées comptent). Supprimez-les ou déplacez-les vers un autre jalon avant de le supprimer.",
+    "milestoneStillHasWork": "Ce jalon contient encore des tâches. Supprimez-les ou déplacez-les vers un autre jalon avant de le supprimer.",
     "milestoneSetByRule": "La règle « {{name}} » déplace des tâches vers ce jalon. Modifiez ou supprimez la règle avant de supprimer le jalon.",
     "restoreItemRecycleBin": "Restaurez d’abord cet élément depuis la Corbeille",
     "wontDoDone": "Cette tâche est terminée. Archivez le travail achevé au lieu de la clore comme « Abandonnée ».",

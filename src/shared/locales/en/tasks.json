@@ -10,7 +10,11 @@
     "writeSomethingFirst": "Write something first",
     "commentDeleted": "Comment deleted",
     "comment": "Comment",
-    "saveComment": "Save comment"
+    "saveComment": "Save comment",
+    "quoteComment": "Quote comment",
+    "pinComment": "Pin comment",
+    "unpinComment": "Unpin comment",
+    "pinned": "Pinned"
   },
   "archiveView": {
     "recycleBin": "Recycle bin",
@@ -229,8 +233,9 @@
     "noGoal": "No goal",
     "noMilestone": "No milestone",
     "newMilestoneOption": "New milestone…",
-    "newMilestoneName": "New milestone's name",
-    "addMilestone": "Add milestone"
+    "popOut": "Pop out",
+    "backToMainWindow": "Back to main window",
+    "newTaskIn": "New task in {{project}}"
   },
   "decisionFields": {
     "title": "Title",
@@ -328,7 +333,8 @@
     "saveGoal": "Save goal",
     "saveMilestone": "Save milestone",
     "restoredGoal": "Brought back the goal \"{{goalTitle}}\"",
-    "restoredMilestone": "Brought back the milestone \"{{milestoneName}}\""
+    "restoredMilestone": "Brought back the milestone \"{{milestoneName}}\"",
+    "milestoneKeepsTasks": "Its tasks are kept, archived ones too, and are left without a milestone."
   },
   "milestoneCard": {
     "moreActions": "More actions for {{milestoneName}}",
@@ -680,7 +686,6 @@
   },
   "taskFilterFields": {
     "searchTasks": "Search tasks",
-    "assignedMe": "Assigned to me",
     "currentIteration": "Current iteration"
   },
   "describeFilter": {
@@ -837,17 +842,13 @@
     "keepFor": "Keep for"
   },
   "workItemAttachmentsSection": {
-    "agent": "For the agent",
     "libraryItemsAgentGiven": "Library items the agent is given with this task, read-only. Up to {{LIBRARY_MAX_TASK_ATTACHMENTS}}.",
     "attachLibrary": "Attach from Library",
-    "attachAgent": "Attach for agent",
     "rAttached": "r{{revisionAtAttach}} · attached by {{ATTACHED_BY_LABEL}}",
     "changedSinceRR": "Changed since (r{{revisionAtAttach}} → r{{currentRevision}})",
     "agentGetsCurrentRevision": "The agent gets the current revision, r{{currentRevision}}",
     "notGivenAgents": "Not given to agents",
     "humanOnlyArchivedItems": "Human-only and archived items are skipped when an agent run starts",
-    "removeAgentsAttachments": "Remove {{itemTitle}} from the agent's attachments",
-    "nothingAttachedAgent": "Nothing attached for the agent.",
     "upToItems_one": "Up to {{count}} item can be attached",
     "upToItems_other": "Up to {{count}} items can be attached"
   },
@@ -2640,6 +2641,11 @@
     "description": "Files and pictures for this task, kept in the project's Library. Drop files here, or paste a picture anywhere in the task.",
     "dropHere": "Nothing attached yet. Drop files here.",
     "couldNotAttach": "Couldn't attach the file",
-    "noPicture": "There's no picture on the clipboard"
+    "noPicture": "There's no picture on the clipboard",
+    "preview": "Preview",
+    "noPreview": "No preview for this file.",
+    "previewTitle": "Preview {{title}}",
+    "showPictures": "Show pictures",
+    "hidePictures": "Hide pictures"
   }
 }
