@@ -1,7 +1,25 @@
 /* The task drawer and its sections. The panel itself is ui/Drawer. */
 
+/* The status and actions share the top row; the title has the next one to itself. */
 .task-drawer .ui-drawer__header {
+  flex-wrap: wrap;
   align-items: center;
+  row-gap: var(--space-200);
+}
+
+.task-drawer .ui-drawer__actions {
+  order: 1;
+  margin-left: auto;
+}
+
+.task-drawer .ui-drawer__titles {
+  order: 2;
+  flex-basis: 100%;
+}
+
+.task-drawer .ui-drawer__title {
+  font-size: var(--text-heading);
+  line-height: var(--leading-heading);
 }
 
 .task-drawer .ui-drawer__body {
@@ -60,18 +78,149 @@
   border-color: var(--color-focus);
 }
 
+/*
+ * The body has three levels, so the eye finds its way: the title, the task's
+ * own content (description, checklist and the sections after it, each opened
+ * by a heading over a rule), and its properties, which read as a quiet list
+ * of label and value. The drawer's own width decides the layout, not the
+ * window's: narrow and default widths stack properties over the content; a
+ * wide drawer puts them in a column beside it.
+ */
+.task-drawer .ui-drawer__body {
+  container: task-drawer / inline-size;
+}
+
 .task-drawer__form {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-auto-flow: row dense;
+  align-items: start;
   gap: var(--space-500);
   padding: var(--space-400) var(--space-500) var(--space-600);
 }
 
-/* Fields grid: two columns, wide fields across both. */
+.task-drawer__properties,
+.task-drawer__main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-400);
+  min-width: 0;
+}
+
+.task-drawer__main {
+  gap: var(--space-500);
+}
+
+@container task-drawer (min-width: 760px) {
+  .task-drawer__form {
+    grid-template-columns: minmax(0, 1fr) minmax(300px, 34%);
+    column-gap: var(--space-800);
+  }
+
+  .task-drawer__form > * {
+    grid-column: 1 / -1;
+  }
+
+  .task-drawer__form > .task-drawer__main {
+    grid-column: 1;
+  }
+
+  .task-drawer__form > .task-drawer__properties {
+    grid-column: 2;
+    padding-left: var(--space-500);
+    border-left: var(--border-width) solid var(--color-border);
+  }
+}
+
+/*
+ * Properties: one row each, the label on the left in muted small type and the
+ * value on the right. Controls show their box only on hover and focus, so the
+ * values stand out rather than a stack of empty-looking boxes.
+ */
 .task-drawer__fields {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-300) var(--space-400);
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-100);
+}
+
+.task-drawer__fields .ui-field {
+  display: grid;
+  /* The value stays near its label, however wide the drawer. */
+  grid-template-columns: 7.5rem minmax(0, 22rem);
+  align-items: center;
+  column-gap: var(--space-300);
+  row-gap: var(--space-050);
+}
+
+.task-drawer__fields .ui-field > :not(.ui-field__label) {
+  grid-column: 2;
+}
+
+/* Lined up with the first line of its value, which may wrap onto a second. */
+.task-drawer__fields .ui-field__label {
+  display: flex;
+  align-self: start;
+  align-items: center;
+  min-height: var(--control-height-sm);
+  grid-column: 1;
+  color: var(--color-text-muted);
+  font-weight: var(--weight-regular);
+  overflow-wrap: anywhere;
+}
+
+/* The narrowest drawer has no room beside the label: stack it again. */
+@container task-drawer (max-width: 359px) {
+  .task-drawer__fields {
+    gap: var(--space-300);
+  }
+
+  .task-drawer__fields .ui-field {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .task-drawer__fields .ui-field > :not(.ui-field__label) {
+    grid-column: 1;
+  }
+}
+
+/* A text area keeps its box: empty, it would otherwise not show at all. */
+.task-drawer__fields .ui-input-box:not(.ui-textarea),
+.task-drawer__fields .ui-select > select,
+.task-checklist__row .ui-input-box {
+  background: transparent;
+  border-color: transparent;
+}
+
+/* A free-text box keeps a light outline: empty, it would otherwise not show. */
+.task-drawer__fields .ui-input-box:has(> input[type='text']:not([role='combobox'])),
+.task-drawer__fields .ui-input-box:has(> input:not([type], [role='combobox'])) {
+  border-color: var(--color-border);
+}
+
+.task-drawer__fields .ui-number-field input {
+  text-align: left;
+}
+
+.task-drawer__fields .ui-number-field .ui-input-box {
+  max-width: 8rem;
+}
+
+.task-drawer__fields .ui-input-box:hover,
+.task-drawer__fields .ui-select > select:hover,
+.task-checklist__row .ui-input-box:hover {
+  background: var(--color-surface);
+  border-color: var(--color-border-strong);
+}
+
+.task-drawer__fields .ui-input-box:focus-within,
+.task-drawer__fields .ui-select > select:focus,
+.task-checklist__row .ui-input-box:focus-within {
+  background: var(--color-surface);
+  border-color: var(--color-focus);
+}
+
+.task-drawer__fields .is-invalid .ui-input-box {
+  border-color: var(--color-danger);
 }
 
 .task-drawer__field-wide {
@@ -95,8 +244,14 @@
   min-height: var(--control-height-sm);
 }
 
+/* Each section after the first opens over a rule, so sections read as blocks. */
+.task-drawer__main > * + * {
+  padding-top: var(--space-500);
+  border-top: var(--border-width) solid var(--color-border);
+}
+
 .task-drawer__section-title {
-  font-size: var(--text-body);
+  font-size: var(--text-heading-sm);
   font-weight: var(--weight-semibold);
 }
 
@@ -615,12 +770,13 @@ button.task-library-list__open:hover .task-library-list__title {
 /* Assignee: the picker, with "Assign to me" beside it. */
 .assignee-field {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-end;
   gap: var(--space-200);
 }
 
 .assignee-field > .ui-field {
-  flex: 1;
+  flex: 1 1 16rem;
   min-width: 0;
 }
 

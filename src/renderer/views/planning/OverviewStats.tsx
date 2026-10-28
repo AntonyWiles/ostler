@@ -43,7 +43,12 @@ export function OverviewStats({ ws }: { ws: PlanningWorkspace }) {
 
 function StatTile({ label, value, tone }: { label: string; value: string; tone?: 'danger' }) {
   return (
-    <div className="overview-stats__tile" data-tone={tone}>
+    // Nothing to count ("0", "—") reads quietly, so a number worth seeing stands out.
+    <div
+      className="overview-stats__tile"
+      data-tone={tone}
+      data-empty={value === '0' || value === '—' ? true : undefined}
+    >
       <dt>{label}</dt>
       <dd>{value}</dd>
     </div>

@@ -13,6 +13,38 @@
   align-items: center;
 }
 
+/* Setup tips: offers, not news, so they sit last and stay quiet. */
+.overview__tips {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-200);
+}
+
+.overview__tips:empty {
+  display: none;
+}
+
+.overview__tips .ui-inline-alert {
+  background: transparent;
+  border-style: dashed;
+}
+
+.overview__tips .ui-inline-alert__icon {
+  color: var(--color-text-muted);
+}
+
+.overview__tips .ui-inline-alert__text {
+  font-size: var(--text-body-sm);
+}
+
+.overview__tips .ui-inline-alert__title {
+  font-weight: var(--weight-medium);
+}
+
+.overview__tips .ui-inline-alert__body {
+  color: var(--color-text-secondary);
+}
+
 .overview__columns {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -28,6 +60,38 @@
 
 /* Two columns once the workspace has the room, beside a drawer or not. */
 @container project-detail (min-width: 1000px) {
+  /* Setup tips: offers, not news, so they sit last and stay quiet. */
+  .overview__tips {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-200);
+  }
+
+  .overview__tips:empty {
+    display: none;
+  }
+
+  .overview__tips .ui-inline-alert {
+    background: transparent;
+    border-style: dashed;
+  }
+
+  .overview__tips .ui-inline-alert__icon {
+    color: var(--color-text-muted);
+  }
+
+  .overview__tips .ui-inline-alert__text {
+    font-size: var(--text-body-sm);
+  }
+
+  .overview__tips .ui-inline-alert__title {
+    font-weight: var(--weight-medium);
+  }
+
+  .overview__tips .ui-inline-alert__body {
+    color: var(--color-text-secondary);
+  }
+
   .overview__columns {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     align-items: start;
@@ -63,18 +127,43 @@
   flex: 1 1 auto;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: var(--space-300);
+  /* Four numbers read together; on a wide screen they do not spread apart. */
+  max-width: 56rem;
   margin: 0;
 }
 
+/*
+ * The numbers read as one quiet strip; a tile takes a box and colour only
+ * when it needs attention (overdue work), and a count of nothing is muted.
+ */
 .overview-stats__tile {
   display: flex;
   flex-direction: column-reverse;
   gap: var(--space-050);
   min-width: 0;
-  padding: var(--space-300);
-  border: var(--border-width) solid var(--color-border);
+  padding: var(--space-200) var(--space-300);
+  border: var(--border-width) solid transparent;
   border-radius: var(--radius-md);
-  background: var(--color-surface);
+}
+
+.overview-stats__tile + .overview-stats__tile {
+  border-left-color: var(--color-border);
+  border-radius: 0;
+}
+
+.overview-stats__tile[data-tone='danger'] {
+  background: var(--color-danger-subtle);
+  border-color: var(--color-danger);
+  border-radius: var(--radius-md);
+}
+
+.overview-stats__tile[data-tone='danger'] + .overview-stats__tile {
+  border-left-color: transparent;
+}
+
+.overview-stats__tile[data-empty] dd {
+  color: var(--color-text-muted);
+  font-weight: var(--weight-regular);
 }
 
 .overview-stats__tile dt {

@@ -38,33 +38,40 @@ export function needsYouItems(ws: PlanningWorkspace, agents: boolean): NeedsYouI
 }
 
 /**
- * The Overview's work sections, in order: Needs you (blocked tasks, and with
- * agents on their questions, reported blockers and changes to review), In
- * progress, then Up next.
+ * Needs you: blocked tasks, and with agents on their questions, reported
+ * blockers and changes to review. The Overview shows it first, above the
+ * numbers, because it is what someone opening a project has to act on.
  */
-export function OverviewWork({ ws }: { ws: PlanningWorkspace }) {
+export function OverviewNeedsYou({ ws }: { ws: PlanningWorkspace }) {
   const features = useFeatures()
   const needsYou = needsYouItems(ws, features.agents)
 
   return (
-    <>
-      <Section title={t('tasks:overviewWork.needs')}>
-        {needsYou.length === 0 ? (
-          <Card>
-            <p className="overview-quiet">
-              <Icon icon={CircleCheck} />
-              {features.agents
-                ? t('tasks:overviewWork.nothingBlockedNoAgent')
-                : t('tasks:overviewWork.nothingBlocked')}
-            </p>
-          </Card>
-        ) : (
-          <NeedsYouList items={needsYou} />
-        )}
-        {features.agents && <AgentQuestionsPanel ws={ws} />}
-        {features.agents && <BlockersPanel ws={ws} projectId={ws.projectId} />}
-      </Section>
+    <Section title={t('tasks:overviewWork.needs')}>
+      {needsYou.length === 0 ? (
+        <Card>
+          <p className="overview-quiet">
+            <Icon icon={CircleCheck} />
+            {features.agents
+              ? t('tasks:overviewWork.nothingBlockedNoAgent')
+              : t('tasks:overviewWork.nothingBlocked')}
+          </p>
+        </Card>
+      ) : (
+        <NeedsYouList items={needsYou} />
+      )}
+      {features.agents && <AgentQuestionsPanel ws={ws} />}
+      {features.agents && <BlockersPanel ws={ws} projectId={ws.projectId} />}
+    </Section>
+  )
+}
 
+/** The Overview's work in hand: In progress, then Up next. */
+export function OverviewWork({ ws }: { ws: PlanningWorkspace }) {
+  const features = useFeatures()
+
+  return (
+    <>
       <Section title={t('tasks:overviewWork.progress')}>
         {ws.activeNow.length === 0 ? (
           <Card>

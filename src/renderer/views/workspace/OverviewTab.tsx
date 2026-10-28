@@ -6,7 +6,7 @@ import { projectPath, settingsPath } from '../../navigation/paths'
 import { OverviewStats } from '../planning/OverviewStats'
 import { OverviewShortcuts } from '../../pins/OverviewShortcuts'
 import { StatusUpdateSection } from '../../components/status-updates/StatusUpdateSection'
-import { OverviewWork } from '../planning/OverviewWork'
+import { OverviewNeedsYou, OverviewWork } from '../planning/OverviewWork'
 import { MilestonesGlance } from '../planning/MilestonesGlance'
 import { RecentActivity } from '../planning/RecentActivity'
 import { AiSummarySection } from '../planning/AiSummarySection'
@@ -68,9 +68,10 @@ function useDismissedTip(key: string): { dismissed: boolean; dismiss: () => void
 
 /**
  * Overview, a calm dashboard in panes, so it fits on a screen rather than
- * running on. Summary: its Shortcuts (N5.2a), the status, four numbers, then
- * Needs you, In progress, Up next and Recent activity beside milestones at a
- * glance, the budget, the brief, the AI summary (AI on) and the notes chat.
+ * running on. Summary: its Shortcuts (N5.2a), the status, Needs you, four
+ * numbers, the workstreams, then In progress, Up next and Recent activity
+ * beside milestones at a glance, the budget, the brief, the AI summary (AI on)
+ * and the notes chat. Setup tips come last: they are offers, not news.
  * Insights: the charts (P6.2). Code, with a folder linked or agents on: the
  * folder's drift and Git status and the agent task prompt. The pane last
  * chosen is remembered per viewer.
@@ -135,36 +136,9 @@ export function OverviewTab({ project, ws, features }: ProjectViewProps) {
           {/* Status updates are the whole project's: a workstream's Overview shows its own
               status in its header, and the updates stay on the project's Overview. */}
           {!ws.subprojectScope && <StatusUpdateSection project={project} />}
+          <OverviewNeedsYou ws={ws} />
           <OverviewStats ws={ws} />
           {!ws.subprojectScope && <OverviewWorkstreams project={project} ws={ws} />}
-          {!features.hasFolder && !folderTip.dismissed && (
-            <InlineAlert
-              tone="info"
-              title={t('navigation:overviewTab.softwareProject')}
-              action={{
-                label: t('navigation:overviewTab.linkFolder'),
-                onClick: () => setConfiguring(true)
-              }}
-              onDismiss={folderTip.dismiss}
-            >
-              {features.agents
-                ? t('navigation:overviewTab.linkFolderBrowseFiles')
-                : t('navigation:overviewTab.linkFolderBrowseFiles2')}
-            </InlineAlert>
-          )}
-          {!features.ai && !aiTip.dismissed && (
-            <InlineAlert
-              tone="info"
-              title={t('navigation:overviewTab.canHelpPlan')}
-              action={{
-                label: t('navigation:overviewTab.setUpAi'),
-                onClick: () => navigate(settingsPath('ai'))
-              }}
-              onDismiss={aiTip.dismiss}
-            >
-              {t('navigation:overviewTab.canSuggestTasksBreak')}
-            </InlineAlert>
-          )}
 
           <div className="overview__columns">
             <div className="overview__column">
@@ -192,6 +166,37 @@ export function OverviewTab({ project, ws, features }: ProjectViewProps) {
                 </Section>
               )}
             </div>
+          </div>
+
+          <div className="overview__tips">
+            {!features.hasFolder && !folderTip.dismissed && (
+              <InlineAlert
+                tone="info"
+                title={t('navigation:overviewTab.softwareProject')}
+                action={{
+                  label: t('navigation:overviewTab.linkFolder'),
+                  onClick: () => setConfiguring(true)
+                }}
+                onDismiss={folderTip.dismiss}
+              >
+                {features.agents
+                  ? t('navigation:overviewTab.linkFolderBrowseFiles')
+                  : t('navigation:overviewTab.linkFolderBrowseFiles2')}
+              </InlineAlert>
+            )}
+            {!features.ai && !aiTip.dismissed && (
+              <InlineAlert
+                tone="info"
+                title={t('navigation:overviewTab.canHelpPlan')}
+                action={{
+                  label: t('navigation:overviewTab.setUpAi'),
+                  onClick: () => navigate(settingsPath('ai'))
+                }}
+                onDismiss={aiTip.dismiss}
+              >
+                {t('navigation:overviewTab.canSuggestTasksBreak')}
+              </InlineAlert>
+            )}
           </div>
         </>
       )}
