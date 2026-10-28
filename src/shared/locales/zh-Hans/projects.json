@@ -1250,6 +1250,8 @@
     "stopInvitesBody": "已受邀但尚未加入的人需要新的邀请。已在项目中的人不受影响。",
     "stopInvitesConfirm": "停用旧邀请",
     "stopInvitesDone": "旧邀请已停用",
+    "awaySwitch": "向此项目中的人显示我的不在日期",
+    "awayHint": "只共享日期，不共享名称，并且仅限尚未到来的日期。",
     "historyInvitesStopped": "{{by}} 停用了之前的所有邀请",
     "historyInvitesStoppedNoBy": "之前的所有邀请已停用",
     "historyLine": "{{text}} · {{date}}",

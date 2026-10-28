@@ -572,6 +572,10 @@ const api: OstlerAPI = {
   deletePerson: (personId, options) =>
     ipcRenderer.invoke(IPC_CHANNELS.DELETE_PERSON, personId, options),
   getDaysOff: (query) => ipcRenderer.invoke(IPC_CHANNELS.GET_DAYS_OFF, query),
+  getSharedAway: (query) => ipcRenderer.invoke(IPC_CHANNELS.GET_SHARED_AWAY, query),
+  getAwaySharing: (projectId) => ipcRenderer.invoke(IPC_CHANNELS.GET_AWAY_SHARING, projectId),
+  setAwaySharing: (projectId, shared) =>
+    ipcRenderer.invoke(IPC_CHANNELS.SET_AWAY_SHARING, projectId, shared),
   createDayOff: (input) => ipcRenderer.invoke(IPC_CHANNELS.CREATE_DAY_OFF, input),
   updateDayOff: (dayOffId, updates) =>
     ipcRenderer.invoke(IPC_CHANNELS.UPDATE_DAY_OFF, dayOffId, updates),

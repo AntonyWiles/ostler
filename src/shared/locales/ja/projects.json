@@ -1250,6 +1250,8 @@
     "stopInvitesBody": "招待したがまだ参加していない人には、新しい招待が必要になります。すでにプロジェクトにいる人には影響しません。",
     "stopInvitesConfirm": "以前の招待を無効にする",
     "stopInvitesDone": "以前の招待を無効にしました",
+    "awaySwitch": "このプロジェクトのメンバーに不在の日を表示する",
+    "awayHint": "共有されるのは日付だけで、名前は共有されません。まだ先の日付だけが対象です。",
     "historyInvitesStopped": "{{by}}さんが以前の招待をすべて無効にしました",
     "historyInvitesStoppedNoBy": "以前の招待がすべて無効になりました",
     "historyLine": "{{text}} · {{date}}",

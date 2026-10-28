@@ -188,7 +188,9 @@ function guardTriggersFor(shape: TableShape, entry: SyncedTable): string {
   const own = (prefix: 'OLD.' | 'NEW.') =>
     table === 'planning_comments'
       ? `${prefix}${quote('author_person_id')} IS (SELECT id FROM people WHERE is_me = 1)`
-      : '0'
+      : table === 'shared_away'
+        ? `${prefix}${quote('person_id')} IS (SELECT id FROM people WHERE is_me = 1)`
+        : '0'
   const refuse = (
     suffix: string,
     when: string,

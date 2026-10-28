@@ -51,6 +51,7 @@ export const TRACKED_TABLES: Readonly<Record<string, TrackedTable>> = {
   costs: { kind: 'cost', nameColumn: 'description' },
   billings: { kind: 'billing' },
   project_budgets: { kind: 'budget', idColumn: 'project_id' },
+  // `shared_away` (a mirror of days_off, rewritten by reconcile) and `away_sharing` are not steps.
   days_off: { kind: 'dayOff', nameColumn: 'name' },
   pins: { kind: 'pin' },
   shopping_items: { kind: 'shoppingItem', nameColumn: 'name' },

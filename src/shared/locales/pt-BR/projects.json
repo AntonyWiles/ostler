@@ -1354,6 +1354,8 @@
     "stopInvitesBody": "Quem foi convidado e ainda não entrou precisará de um novo convite. Quem já está no projeto não é afetado.",
     "stopInvitesConfirm": "Cancelar convites antigos",
     "stopInvitesDone": "Convites antigos cancelados",
+    "awaySwitch": "Mostrar quando estou ausente para as pessoas deste projeto",
+    "awayHint": "Só as datas são compartilhadas, nunca os nomes, e apenas enquanto ainda estiverem no futuro.",
     "historyInvitesStopped": "{{by}} cancelou todos os convites anteriores",
     "historyInvitesStoppedNoBy": "Todos os convites anteriores foram cancelados",
     "historyLine": "{{text}} · {{date}}",

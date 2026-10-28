@@ -1354,6 +1354,8 @@
     "stopInvitesBody": "Chi hai invitato e non si è ancora unito avrà bisogno di un nuovo invito. Chi è già nel progetto non è interessato.",
     "stopInvitesConfirm": "Annulla i vecchi inviti",
     "stopInvitesDone": "Vecchi inviti annullati",
+    "awaySwitch": "Mostra quando sono assente alle persone di questo progetto",
+    "awayHint": "Vengono condivise solo le date, mai i nomi, e solo finché sono future.",
     "historyInvitesStopped": "{{by}} ha annullato tutti gli inviti precedenti",
     "historyInvitesStoppedNoBy": "Tutti gli inviti precedenti sono stati annullati",
     "historyLine": "{{text}} · {{date}}",

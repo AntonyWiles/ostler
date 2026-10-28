@@ -1087,6 +1087,7 @@
     "hours": "{{hours}} h",
     "hoursOf": "{{hours}} h von {{capacity}} h",
     "capacityAfterDaysOff": "Kapazität {{hours}} h von {{capacity}} h: {{daysOff}}",
+    "away": "Abwesend",
     "overBy": "{{hours}} h zu viel",
     "noCapacity": "keine Kapazität festgelegt",
     "tasks_one": "{{count}} Aufgabe",

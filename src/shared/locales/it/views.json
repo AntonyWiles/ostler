@@ -1170,6 +1170,7 @@
     "hours": "{{hours}} h",
     "hoursOf": "{{hours}} h su {{capacity}} h",
     "capacityAfterDaysOff": "capacità {{hours}} h su {{capacity}} h: {{daysOff}}",
+    "away": "Assente",
     "overBy": "in eccesso di {{hours}} h",
     "noCapacity": "nessuna capacità impostata",
     "tasks_one": "{{count}} attività",

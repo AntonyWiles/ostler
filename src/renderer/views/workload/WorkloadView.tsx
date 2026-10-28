@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import type {
   AssignedTask,
   Person,
+  SharedAwaySpan,
   TimeEntry,
   UpdatePlanningWorkItemInput
 } from '@shared/ostler-api'
@@ -81,7 +82,7 @@ function number(hours: number): string {
 export function WorkloadView() {
   const navigate = useNavigate()
   const people = usePeople()
-  const { daysOff } = useDaysOff()
+  const { daysOff: ownDaysOff } = useDaysOff()
   const { projects, areas } = useOstler()
   const { toast } = useToast()
   const [params, setParams] = useSearchParams()
@@ -94,6 +95,7 @@ export function WorkloadView() {
   const [chosenProjectId, setProjectId] = useState(() => params.get('project') ?? '')
   const [openCell, setOpenCell] = useState<OpenCell | null>(null)
   const [logged, setLogged] = useState<TimeEntry[]>([])
+  const [sharedAway, setSharedAway] = useState<SharedAwaySpan[]>([])
 
   const enabledProjects = useMemo(
     () =>
@@ -140,6 +142,31 @@ export function WorkloadView() {
       stop()
     }
   }, [pastKey])
+
+  // Other people's away dates, shared with the projects here (D6): only dates, so they are all "Away".
+  useEffect(() => {
+    let live = true
+    void Promise.resolve(window.ostlerAPI.getSharedAway?.({ from: weeks[0], through: last })).then(
+      (result) => {
+        if (live && result?.ok) setSharedAway(result.value)
+      }
+    )
+    return () => {
+      live = false
+    }
+  }, [weeks, last, ownDaysOff])
+  const daysOff = useMemo(
+    () => [
+      ...ownDaysOff,
+      ...sharedAway.map((span) => ({
+        personId: span.personId,
+        firstDate: span.firstDate,
+        lastDate: span.lastDate,
+        name: t('views:workload.away')
+      }))
+    ],
+    [ownDaysOff, sharedAway]
+  )
 
   const rows = useMemo(
     () =>

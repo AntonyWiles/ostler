@@ -237,15 +237,23 @@ export async function pullChanges(
             ? roleAtSequence(db, share.share_id, sender.personKey, deviceId, file.sequence)
             : 'viewer'
       const senderId = sender?.personId ?? null
-      const allowed =
+      // Shared away days are written only by the person they belong to, whatever the role.
+      const byRole =
         role === 'owner' || role === 'editor'
           ? batch.changes
           : role === 'contributor'
             ? batch.changes.filter(
                 (change) =>
-                  isOwnComment(db, change, senderId) || isContributorChange(db, change, senderId)
+                  isOwnComment(db, change, senderId) ||
+                  isContributorChange(db, change, senderId) ||
+                  change.table === 'shared_away'
               )
-            : batch.changes.filter((change) => isOwnComment(db, change, senderId))
+            : batch.changes.filter(
+                (change) => isOwnComment(db, change, senderId) || change.table === 'shared_away'
+              )
+      const allowed = byRole.filter(
+        (change) => change.table !== 'shared_away' || isOwnAway(db, change, senderId)
+      )
       if (allowed.length < batch.changes.length) {
         result.skipped += batch.changes.length - allowed.length
         result.problems.push({ deviceId, sequence: file.sequence, reason: 'not-allowed' })
@@ -312,6 +320,23 @@ function isOwnComment(db: Database.Database, change: SyncChange, personId: strin
   const author = change.columns.author_person_id
   if (author !== undefined && author !== personId) return false
   return stored !== undefined || author === personId
+}
+
+/**
+ * Whether a change to `shared_away` is to a row of the sender's own (D6): the stored row, if
+ * any, is theirs, and so is the incoming one. Applies to every role, Owners included.
+ */
+function isOwnAway(db: Database.Database, change: SyncChange, personId: string | null): boolean {
+  if (personId === null) return false
+  const id = commentId(change.rowKey)
+  if (id === null) return false
+  const stored = db.prepare('SELECT person_id FROM shared_away WHERE id = @id').get({ id }) as
+    { person_id: string } | undefined
+  if (stored && stored.person_id !== personId) return false
+  if (change.op === 'delete') return stored !== undefined
+  const owner = change.columns.person_id
+  if (owner !== undefined && owner !== personId) return false
+  return stored !== undefined || owner === personId
 }
 
 /** The id of the person a stored task is assigned to, or null (no such task, or nobody). */

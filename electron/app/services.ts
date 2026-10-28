@@ -45,6 +45,7 @@ import { RunGuidanceService } from '../services/run-guidance'
 import { PlanningService } from '../services/planning-service'
 import { PeopleService } from '../services/people-service'
 import { DaysOffService } from '../services/days-off-service'
+import { AwaySharingService } from '../services/away-sharing-service'
 import { registerDaysOffHandlers } from '../ipc/days-off-handlers'
 import { OutsideCalendarService } from '../services/outside-calendar-service'
 import { readCalendarFile, registerOutsideCalendarHandlers } from '../ipc/outside-calendar-handlers'
@@ -253,6 +254,10 @@ let planningService!: PlanningService
 let peopleService!: PeopleService
 let changeHistory!: ChangeHistoryService
 let daysOffService!: DaysOffService
+let awaySharingService!: AwaySharingService
+let awaySharingTimer: ReturnType<typeof setInterval> | null = null
+/** Away days are made to match again this often: a day off ends, and a pull may not say so. */
+const AWAY_SHARING_INTERVAL_MS = 10 * 60 * 1000
 let outsideCalendarService!: OutsideCalendarService
 let webhookService: WebhookService | null = null
 let blockMirror: TimeBlockMirror | null = null
@@ -704,8 +709,18 @@ function ownWorkingDays(): PersonWorkingDays {
   return myWorkingDays(peopleService.getMe(), daysOffService.list())
 }
 
+/** Shared away days follow Me's days off; never lets a failure reach the person's own work. */
+function reconcileAwaySharing(): void {
+  try {
+    awaySharingService?.reconcile()
+  } catch (error) {
+    console.error('Could not update shared away days:', error)
+  }
+}
+
 /** A day off was added, changed or removed: countdowns, the streak and the days-off lists. */
 function notifyDaysOffChanged(): void {
+  reconcileAwaySharing()
   // A day off changes a countdown's working days (N5.2b) and what the streak skips.
   desktopHooks?.countdownsChanged()
   sendToRenderer(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
@@ -943,6 +958,8 @@ async function stopServices(): Promise<void> {
   planningService.close()
   peopleService.close()
   changeHistory.close()
+  if (awaySharingTimer) clearInterval(awaySharingTimer)
+  awaySharingService?.close()
   daysOffService.close()
   calendarLinkSchedule?.stop()
   accountsService?.close()
@@ -1162,6 +1179,7 @@ function registerHandlers(): void {
   registerTimeBlockHandlers({ timeBlockService, blockMoveService, notifyHomeChanged })
   registerDaysOffHandlers({
     daysOffService,
+    awaySharingService,
     getMainWindow: dialogParent,
     notifyDaysOffChanged
   })
@@ -1998,6 +2016,12 @@ export async function createAppServices(dir: string): Promise<AppServices> {
     // Days off travel to your other PCs; a project's own people do not (migration 78).
     personExists: (id) => peopleService.inAddressBook(id)
   })
+  // Shared away days (D6): matched to my days off now, after any change, after a pull, and every 10 minutes.
+  awaySharingService = new AwaySharingService(databasePath, {
+    projectIds: () => configStore.getProjects().map((project) => project.id)
+  })
+  reconcileAwaySharing()
+  awaySharingTimer = setInterval(reconcileAwaySharing, AWAY_SHARING_INTERVAL_MS)
   // A countdown's words (N5.2b): the local date and my own working days, read when worded.
   planningService.pins.setCountdownContext(() => ({
     today: todayIsoDate(),
@@ -2158,6 +2182,7 @@ export async function createAppServices(dir: string): Promise<AppServices> {
       }
     },
     onProjectChanged: (projectId) => {
+      reconcileAwaySharing()
       for (const field of ['planning', 'library'] as const) {
         sendToRenderer(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, { projectId, field, data: null })
       }

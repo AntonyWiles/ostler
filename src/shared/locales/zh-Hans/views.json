@@ -1004,6 +1004,7 @@
     "hours": "{{hours}} 小时",
     "hoursOf": "{{hours}}/{{capacity}} 小时",
     "capacityAfterDaysOff": "容量 {{hours}}/{{capacity}} 小时：{{daysOff}}",
+    "away": "不在",
     "overBy": "超出 {{hours}} 小时",
     "noCapacity": "未设置容量",
     "tasks_other": "{{count}} 个任务",

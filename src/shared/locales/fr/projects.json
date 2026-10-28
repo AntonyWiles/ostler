@@ -1354,6 +1354,8 @@
     "stopInvitesBody": "Toute personne invitée qui n'a pas encore rejoint le projet aura besoin d'une nouvelle invitation. Les personnes déjà dans le projet ne sont pas touchées.",
     "stopInvitesConfirm": "Annuler les anciennes invitations",
     "stopInvitesDone": "Anciennes invitations annulées",
+    "awaySwitch": "Montrer mes absences aux personnes de ce projet",
+    "awayHint": "Seules les dates sont partagées, jamais les noms, et seulement tant qu'elles sont à venir.",
     "historyInvitesStopped": "{{by}} a annulé toutes les invitations précédentes",
     "historyInvitesStoppedNoBy": "Toutes les invitations précédentes ont été annulées",
     "historyLine": "{{text}} · {{date}}",

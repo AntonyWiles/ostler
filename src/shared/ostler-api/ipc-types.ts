@@ -247,6 +247,8 @@ import type {
   DaysOffImportPreview,
   DaysOffImportResult,
   DaysOffQuery,
+  SharedAwayQuery,
+  SharedAwaySpan,
   UpdateDayOffInput
 } from './days-off-types'
 import type {
@@ -771,6 +773,9 @@ export const IPC_CHANNELS = {
   DELETE_PERSON: 'ostler:delete-person',
   SET_ME: 'ostler:set-me',
   GET_DAYS_OFF: 'ostler:get-days-off',
+  GET_SHARED_AWAY: 'ostler:get-shared-away',
+  GET_AWAY_SHARING: 'ostler:get-away-sharing',
+  SET_AWAY_SHARING: 'ostler:set-away-sharing',
   CREATE_DAY_OFF: 'ostler:create-day-off',
   UPDATE_DAY_OFF: 'ostler:update-day-off',
   REMOVE_DAY_OFF: 'ostler:remove-day-off',
@@ -2108,6 +2113,11 @@ export interface OstlerAPI {
   setMe(personId: string): Promise<Result<Person>>
   /** Days off (N3.2, global): bank holidays for everyone and people's leave. */
   getDaysOff(query?: DaysOffQuery): Promise<Result<DayOff[]>>
+  /** Other people's away dates shared with the projects here (D6); never names. */
+  getSharedAway(query: SharedAwayQuery): Promise<Result<SharedAwaySpan[]>>
+  /** Whether Me shows their away dates to the people in this project. */
+  getAwaySharing(projectId: string): Promise<Result<boolean>>
+  setAwaySharing(projectId: string, shared: boolean): Promise<Result<boolean>>
   createDayOff(input: CreateDayOffInput): Promise<Result<DayOff>>
   updateDayOff(dayOffId: string, updates: UpdateDayOffInput): Promise<Result<DayOff>>
   /** Removes a day off and returns it; `restoreDaysOff` is the undo. */

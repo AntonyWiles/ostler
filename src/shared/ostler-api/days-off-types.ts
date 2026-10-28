@@ -43,6 +43,19 @@ export interface DaysOffQuery {
   personId?: string
 }
 
+/** The range of other people's shared away days to read: those touching `from` to `through`. */
+export interface SharedAwayQuery {
+  from: string
+  through: string
+}
+
+/** Dates a person has chosen to share as away with a project (never the day-off name). */
+export interface SharedAwaySpan {
+  personId: string
+  firstDate: string
+  lastDate: string
+}
+
 /** A holiday calendar file to read into days off. */
 export interface DaysOffImportInput {
   /** The file's name, which the days remember so loading it again replaces them. */

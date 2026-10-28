@@ -26,6 +26,7 @@ import {
   InlineAlert,
   Select,
   Skeleton,
+  Switch,
   TextField,
   useConfirm,
   useToast,
@@ -251,6 +252,7 @@ export function ProjectSharingPanel({ project }: { project: RendererProject }) {
   const [removing, setRemoving] = useState<ShareMember | null>(null)
   const [stoppingInvites, setStoppingInvites] = useState(false)
   const [history, setHistory] = useState<MembershipEvent[]>([])
+  const [awayShared, setAwayShared] = useState(false)
 
   useEffect(() => {
     void window.ostlerAPI.getSyncServer().then((result) => {
@@ -269,6 +271,8 @@ export function ProjectSharingPanel({ project }: { project: RendererProject }) {
     if (candidates.ok) setLinks(candidates.value)
     const events = await window.ostlerAPI.getMembershipHistory(project.id)
     if (events.ok) setHistory(events.value)
+    const away = await window.ostlerAPI.getAwaySharing?.(project.id)
+    if (away?.ok) setAwayShared(away.value)
   }, [project.id])
 
   useEffect(() => {
@@ -404,6 +408,11 @@ export function ProjectSharingPanel({ project }: { project: RendererProject }) {
     setState(done.value)
     toast({ title: t('projects:projectSharing.stopInvitesDone'), tone: 'success' })
     void load()
+  }
+
+  const shareAway = async (on: boolean) => {
+    const done = await run('away-sharing', () => window.ostlerAPI.setAwaySharing(project.id, on))
+    if (done) setAwayShared(done.value)
   }
 
   const answerLink = async (link: PersonLinkCandidate, answer: 'yes' | 'no') => {
@@ -654,6 +663,15 @@ export function ProjectSharingPanel({ project }: { project: RendererProject }) {
             }
           />
         )}
+        <div className="project-care-row">
+          <Switch
+            label={t('projects:projectSharing.awaySwitch')}
+            hint={t('projects:projectSharing.awayHint')}
+            checked={awayShared}
+            disabled={busy !== null}
+            onChange={(event) => void shareAway(event.target.checked)}
+          />
+        </div>
         {isOwner && (
           <CareRow
             title={t('projects:projectSharing.stopInvites')}

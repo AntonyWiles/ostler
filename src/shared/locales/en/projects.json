@@ -440,6 +440,8 @@
     "stopInvitesBody": "Anyone you invited who hasn't joined yet will need a new invite. People already in the project aren't affected.",
     "stopInvitesConfirm": "Stop old invites",
     "stopInvitesDone": "Old invites stopped",
+    "awaySwitch": "Show when I'm away to people in this project",
+    "awayHint": "Only the dates are shared, never the names, and only while they are still ahead.",
     "historyInvitesStopped": "{{by}} stopped all earlier invites",
     "historyInvitesStoppedNoBy": "All earlier invites were stopped",
     "historyLine": "{{text}} · {{date}}",

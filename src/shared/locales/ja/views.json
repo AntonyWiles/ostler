@@ -1004,6 +1004,7 @@
     "hours": "{{hours}}時間",
     "hoursOf": "{{hours}}時間 / {{capacity}}時間",
     "capacityAfterDaysOff": "容量 {{hours}}時間 / {{capacity}}時間: {{daysOff}}",
+    "away": "不在",
     "overBy": "{{hours}}時間超過",
     "noCapacity": "容量が設定されていません",
     "tasks_other": "{{count}}件のタスク",

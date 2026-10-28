@@ -1302,6 +1302,8 @@
     "stopInvitesBody": "Wer eingeladen wurde und noch nicht beigetreten ist, braucht eine neue Einladung. Wer schon im Projekt ist, ist nicht betroffen.",
     "stopInvitesConfirm": "Alte Einladungen stoppen",
     "stopInvitesDone": "Alte Einladungen gestoppt",
+    "awaySwitch": "Meine Abwesenheit für Personen in diesem Projekt anzeigen",
+    "awayHint": "Es werden nur die Daten geteilt, nie die Namen, und nur solange sie noch bevorstehen.",
     "historyInvitesStopped": "{{by}} hat alle früheren Einladungen gestoppt",
     "historyInvitesStoppedNoBy": "Alle früheren Einladungen wurden gestoppt",
     "historyLine": "{{text}} · {{date}}",
