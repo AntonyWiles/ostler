@@ -373,4 +373,18 @@ describe('Project settings › Sharing', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Open the folder' }))
     await waitFor(() => expect(openShareFolder).toHaveBeenCalledWith('p1'))
   })
+
+  it('shows every member what each role can do', async () => {
+    installOstlerApi({
+      getShareState: async () => ({ ok: true, value: { ...shared, myRole: 'viewer' } })
+    })
+    renderPanel()
+    fireEvent.click(await screen.findByText('What each role can do'))
+    const row = screen.getByRole('row', { name: /Invite people/ })
+    const [owner, editor, viewer] = within(row).getAllByRole('cell')
+    expect(within(owner).getByRole('img', { name: 'Yes' })).toBeInTheDocument()
+    expect(within(editor).queryByRole('img', { name: 'Yes' })).toBeNull()
+    expect(within(viewer).queryByRole('img', { name: 'Yes' })).toBeNull()
+    expect(within(editor).getByText('No')).toBeInTheDocument()
+  })
 })

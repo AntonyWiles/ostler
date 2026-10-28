@@ -11,6 +11,7 @@ import type {
 import { BRAND } from '@shared/brand'
 import { formatDateTime } from '@shared/format'
 import { t } from '@shared/i18n'
+import { ROLE_CAPABILITIES, SHARE_ROLES, type RoleCapabilities } from '@shared/share-roles'
 import { shareFolderName, sharePlaceKind } from '@shared/sync-place'
 import {
   Badge,
@@ -20,8 +21,10 @@ import {
   Skeleton,
   TextField,
   useConfirm,
-  useToast
+  useToast,
+  VisuallyHidden
 } from '../ui'
+import { Check, Icon, Minus } from '../ui/icons'
 import { CareGroup, CareRow } from './project-care/CareRow'
 import { placeOf } from '../devices/place'
 import { PlaceChooser } from '../devices/PlaceChooser'
@@ -39,6 +42,49 @@ function roleLabel(role: ShareRole): string {
   if (role === 'owner') return t('projects:projectSharing.roleOwner')
   if (role === 'editor') return t('projects:projectSharing.roleEditor')
   return t('projects:projectSharing.roleViewer')
+}
+
+/** The capabilities in the order the "What each role can do" table lists them. */
+const CAPABILITY_KEYS = Object.keys(ROLE_CAPABILITIES.owner) as (keyof RoleCapabilities)[]
+
+/** Project settings › Sharing: what each role may do, drawn from the one definition of the rights. */
+function RoleCapabilitiesTable() {
+  return (
+    <details className="project-sharing-roles">
+      <summary>{t('projects:projectSharing.capabilitiesTitle')}</summary>
+      <table className="project-sharing-roles__table">
+        <thead>
+          <tr>
+            <td />
+            {SHARE_ROLES.map((role) => (
+              <th key={role} scope="col">
+                {roleLabel(role)}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {CAPABILITY_KEYS.map((key) => (
+            <tr key={key}>
+              <th scope="row">{t(`projects:projectSharing.capabilities.${key}`)}</th>
+              {SHARE_ROLES.map((role) => (
+                <td key={role}>
+                  {ROLE_CAPABILITIES[role][key] ? (
+                    <Icon icon={Check} label={t('projects:projectSharing.capabilityYes')} />
+                  ) : (
+                    <>
+                      <Icon icon={Minus} />
+                      <VisuallyHidden>{t('projects:projectSharing.capabilityNo')}</VisuallyHidden>
+                    </>
+                  )}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </details>
+  )
 }
 
 /** What the sharer does with the folder for someone to join, in the sync app it is in ("share the folder … in Google Drive."). */
@@ -567,6 +613,7 @@ export function ProjectSharingPanel({ project }: { project: RendererProject }) {
             </li>
           ))}
         </ul>
+        <RoleCapabilitiesTable />
       </CareGroup>
 
       <CareGroup

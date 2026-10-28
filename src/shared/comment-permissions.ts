@@ -1,4 +1,5 @@
 import type { PlanningComment, ShareRole } from './ostler-api'
+import { capabilitiesOf } from './share-roles'
 
 /** What a person may do with one comment. */
 export interface CommentPermissions {
@@ -26,6 +27,11 @@ export function commentPermissions(
   const mine =
     comment.authorKind === 'human' &&
     (!sharing || (myPersonId !== null && comment.authorPersonId === myPersonId))
-  const owner = role === 'owner' || !sharing
-  return { quote: true, pin: role !== 'viewer', edit: mine, delete: mine || owner }
+  const rights = capabilitiesOf(role)
+  return {
+    quote: true,
+    pin: rights.pinComments,
+    edit: mine,
+    delete: mine || rights.deleteAnyComment
+  }
 }
