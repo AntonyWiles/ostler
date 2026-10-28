@@ -7,6 +7,14 @@ import {
   type DependencyLinkSource
 } from './planning/dependency-links'
 import type { Result } from './ostler-api/common-types'
+import type { SavedView, SavedViewConfig, SavedViewType } from './ostler-api/search-types'
+import {
+  DEFAULT_VIEW_NAME,
+  parseSavedViewConfig,
+  parseSavedViewName,
+  parseSavedViewType
+} from './saved-views'
+import { EMPTY_TASK_FILTER, type TaskFilter } from './task-filter'
 import {
   CONTACT_LIMITS,
   TASK_CONTACT_ROLES,
@@ -589,6 +597,11 @@ export interface ProjectPackage {
    */
   pins?: PackagePin[]
   /**
+   * Saved views of the Board, List, Calendar and Timeline, each type's in
+   * order, and the view each type opens with. Left out when none.
+   */
+  views?: PackageView[]
+  /**
    * Status updates (N5.5), oldest first: the project's diary travels with it.
    * Left out when there are none, and always from templates.
    */
@@ -703,12 +716,12 @@ export interface PackageStatusUpdate {
 /** At most this many status updates travel; years of weekly updates. */
 const MAX_PACKAGE_STATUS_UPDATES = 5000
 
-/** The pin kinds a project file carries: saved views do not travel, so neither do their pins. */
-export type PackagePinKind = 'task' | 'milestone' | 'decision' | 'library' | 'project-view'
+/** The pin kinds a project file carries: `view` is a saved view, by its place in `views`. */
+export type PackagePinKind = 'task' | 'milestone' | 'decision' | 'library' | 'view' | 'project-view'
 
 /**
  * An Overview shortcut in the file: an item by its place in the package's own
- * list (`tasks`, `milestones`, `decisions`, `library`), or a project view by id.
+ * list (`tasks`, `milestones`, `decisions`, `library`, `views`), or a project view by id.
  */
 export type PackagePin =
   | { kind: Exclude<PackagePinKind, 'project-view'>; index: number }
@@ -716,6 +729,134 @@ export type PackagePin =
 
 /** At most this many shortcuts travel; more than anyone keeps. */
 const MAX_PACKAGE_PINS = 200
+
+/**
+ * A saved view of the project's Board, List, Calendar or Timeline: its filter,
+ * search text and options (grouping, sort, columns shown…), as the app keeps
+ * them. Ids in them travel as ref tokens, `#<kind>.<ref>` (see `VIEW_REF_KINDS`),
+ * such as `#person.sam` or `field:#field.f1`; a custom field's option is
+ * `#option.<field ref>/<option ref>`.
+ */
+export interface PackageView {
+  /** Left out of a default view in a file, which needs none. */
+  name: string
+  viewType: SavedViewType
+  /** The view this type opens with in the project, rather than a named view. One per type. */
+  default?: true
+  query?: string
+  filter?: TaskFilter
+  options?: Record<string, unknown>
+}
+
+/** At most this many saved views travel. */
+const MAX_PACKAGE_VIEWS = 100
+
+/** The records a saved view's filter or options can point at, by their file refs. */
+export const VIEW_REF_KINDS = [
+  'person',
+  'goal',
+  'milestone',
+  'subproject',
+  'iteration',
+  'type',
+  'field',
+  'option',
+  'column',
+  'contact',
+  'task'
+] as const
+export type ViewRefKind = (typeof VIEW_REF_KINDS)[number]
+
+const VIEW_REF_TOKEN = new RegExp(
+  `#(${VIEW_REF_KINDS.join('|')})\\.([A-Za-z0-9_-]{1,40}(?:/[A-Za-z0-9_-]{1,40})?)`,
+  'g'
+)
+const VIEW_ID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi
+
+/**
+ * Every string in a view's state, rewritten by `swap`; a string `swap` returns
+ * null for is dropped from its list, or becomes null outside one. A filter
+ * condition left with an empty list is dropped, as it would match nothing.
+ */
+function swapViewStrings(value: unknown, swap: (text: string) => string | null): unknown {
+  if (typeof value === 'string') return swap(value)
+  if (Array.isArray(value))
+    return value
+      .map((entry) => swapViewStrings(entry, swap))
+      .filter((entry) => entry !== null && !(Array.isArray(entry) && entry.length === 0))
+  if (typeof value === 'object' && value !== null)
+    return Object.fromEntries(
+      Object.entries(value).map(([key, entry]) => [key, swapViewStrings(entry, swap)])
+    )
+  return value
+}
+
+/** A filter with its emptied conditions left out (`swapViewStrings`). */
+function keptConditions(filter: unknown): TaskFilter {
+  const swapped = filter as TaskFilter
+  return {
+    match: swapped.match,
+    conditions: swapped.conditions.filter(
+      (condition) =>
+        condition.value !== null &&
+        !(Array.isArray(condition.value) && condition.value.length === 0) &&
+        (condition.fieldId === undefined || condition.fieldId !== null)
+    )
+  }
+}
+
+/**
+ * A saved view for the file: each id in it becomes the ref token `tokenOf`
+ * gives, and one that names nothing in the file is left out.
+ */
+export function viewToPackage(
+  view: Pick<SavedView, 'name' | 'viewType' | 'isDefault' | 'config'>,
+  tokenOf: (id: string) => string | undefined
+): PackageView {
+  const swap = (text: string): string | null => {
+    let lost = false
+    const swapped = text.replace(VIEW_ID, (id) => {
+      const token = tokenOf(id.toLowerCase())
+      if (token === undefined) lost = true
+      return token ?? id
+    })
+    return lost ? null : swapped
+  }
+  const filter = keptConditions(swapViewStrings(view.config.filter, swap))
+  const options = swapViewStrings(view.config.options, swap) as Record<string, unknown>
+  return {
+    name: view.name,
+    viewType: view.viewType,
+    ...(view.isDefault ? { default: true as const } : {}),
+    ...(view.config.query ? { query: view.config.query } : {}),
+    ...(filter.conditions.length > 0 ? { filter } : {}),
+    ...(Object.keys(options).length > 0 ? { options } : {})
+  }
+}
+
+/**
+ * A view from the file, ready to save: each ref token becomes the id `idOf`
+ * gives, and one that names nothing in the new project is left out.
+ */
+export function viewFromPackage(
+  view: PackageView,
+  idOf: (kind: ViewRefKind, ref: string) => string | undefined
+): SavedViewConfig {
+  const swap = (text: string): string | null => {
+    let lost = false
+    const swapped = text.replace(VIEW_REF_TOKEN, (_token, kind: ViewRefKind, ref: string) => {
+      const id = idOf(kind, ref)
+      if (id === undefined) lost = true
+      return id ?? ''
+    })
+    return lost ? null : swapped
+  }
+  return {
+    filter: keptConditions(swapViewStrings(view.filter ?? EMPTY_TASK_FILTER, swap)),
+    query: view.query ?? '',
+    options: swapViewStrings(view.options ?? {}, swap) as Record<string, unknown>
+  }
+}
 
 /**
  * Links in texts travel as written, with the exporting project's ids. These
@@ -2051,6 +2192,7 @@ function parsePackage(json: unknown): ProjectPackage {
       'taskTemplates',
       'linkIds',
       'pins',
+      'views',
       'statusUpdates',
       'budget',
       'costs',
@@ -2334,11 +2476,13 @@ function parsePackage(json: unknown): ProjectPackage {
     resolves(link.taskRef, taskRefs, `taskContacts[${i}].taskRef`, 'task')
     resolves(link.contactRef, contactRefs, `taskContacts[${i}].contactRef`, 'contact')
   })
+  const views = parseViews(root.views)
   const pins = parsePins(root.pins, {
     task: tasks.length,
     milestone: milestones.length,
     decision: decisions.length,
-    library: library.length
+    library: library.length,
+    view: views.length
   })
   const templateNames = new Set<string>()
   taskTemplates.forEach((template, i) => {
@@ -2399,6 +2543,7 @@ function parsePackage(json: unknown): ProjectPackage {
     ...(taskTemplates.length > 0 ? { taskTemplates } : {}),
     ...(linkIds ? { linkIds } : {}),
     ...(pins.length > 0 ? { pins } : {}),
+    ...(views.length > 0 ? { views } : {}),
     ...(statusUpdates.length > 0 ? { statusUpdates } : {}),
     ...(budget ? { budget } : {}),
     ...(costs.length > 0 ? { costs } : {}),
@@ -2625,6 +2770,44 @@ function parsePins(
     pins.push({ kind, index })
   }
   return pins
+}
+
+/**
+ * Saved views. A view is setup, not work, so a malformed one, or a second
+ * default of one type, is dropped rather than refusing the file.
+ */
+function parseViews(value: unknown): PackageView[] {
+  if (!Array.isArray(value)) return []
+  const views: PackageView[] = []
+  const defaults = new Set<SavedViewType>()
+  for (const entry of value.slice(0, MAX_PACKAGE_VIEWS)) {
+    if (typeof entry !== 'object' || entry === null || Array.isArray(entry)) continue
+    const input = entry as Record<string, unknown>
+    try {
+      const viewType = parseSavedViewType(input.viewType)
+      const isDefault = input.default === true
+      if (isDefault && defaults.has(viewType)) continue
+      const name =
+        isDefault && input.name === undefined ? DEFAULT_VIEW_NAME : parseSavedViewName(input.name)
+      const config = parseSavedViewConfig({
+        filter: input.filter,
+        query: input.query,
+        options: input.options
+      })
+      if (isDefault) defaults.add(viewType)
+      views.push({
+        name,
+        viewType,
+        ...(isDefault ? { default: true as const } : {}),
+        ...(config.query ? { query: config.query } : {}),
+        ...(config.filter.conditions.length > 0 ? { filter: config.filter } : {}),
+        ...(Object.keys(config.options).length > 0 ? { options: config.options } : {})
+      })
+    } catch {
+      // dropped -- see above
+    }
+  }
+  return views
 }
 
 /**

@@ -68,7 +68,11 @@ import {
   type PackageTaskLink,
   type ProjectPackage,
   packageDependencyLink,
-  packageDependsOnLinks
+  packageDependsOnLinks,
+  viewFromPackage,
+  viewToPackage,
+  type PackageView,
+  type ViewRefKind
 } from '@shared/project-package'
 import { BUILT_IN_TEMPLATES } from '@shared/templates'
 import { rewriteItemLinkUrl, type ItemLinkIdMaps } from '@shared/item-links'
@@ -897,24 +901,6 @@ export class ProjectPackageService {
         }
       }
     }
-    // The Overview's shortcuts (N5.2a), pointed at the new items. Documents and
-    // images are added later by the file importer, so their shortcuts stay behind.
-    if (pkg.pins) {
-      const made: Record<string, (string | null | undefined)[]> = {
-        task: pkg.tasks.map((task) => taskIds.get(task.ref)),
-        milestone: pkg.milestones.map((milestone) => milestoneIds.get(milestone.ref)),
-        decision: decisionIds,
-        library: libraryIds
-      }
-      planning.pins.importOverviewPins(
-        projectId,
-        pkg.pins.flatMap((pin): { kind: PinKind; targetId: string }[] => {
-          if (pin.kind === 'project-view') return [{ kind: pin.kind, targetId: pin.viewId }]
-          const targetId = made[pin.kind][pin.index]
-          return targetId ? [{ kind: pin.kind, targetId }] : []
-        })
-      )
-    }
     // Status updates (N5.5) keep their health, note, author and times.
     if (withTimeEntries && pkg.statusUpdates && pkg.statusUpdates.length > 0) {
       planning.statusUpdates.importUpdates(
@@ -1011,6 +997,47 @@ export class ProjectPackageService {
             due: entry.due ?? null
           }))
         }))
+      )
+    }
+    // Saved views, their ref tokens pointed at the new records; a token for
+    // something that did not come along is left out of the view.
+    const viewRefIds: Record<ViewRefKind, (ref: string) => string | undefined> = {
+      person: (ref) => personIds.get(ref),
+      goal: (ref) => goalIds.get(ref),
+      milestone: (ref) => milestoneIds.get(ref),
+      subproject: (ref) => subprojectIds.get(ref),
+      iteration: (ref) => iterationIds.get(ref),
+      type: (ref) => typeIds.get(ref),
+      field: (ref) => fieldIds.get(ref)?.id,
+      option: (ref) => optionIds.get(ref),
+      column: (ref) => columnIds.get(ref)?.id,
+      contact: (ref) => contactsByRef.get(ref),
+      task: (ref) => taskIds.get(ref)
+    }
+    const viewIds = (pkg.views ?? []).map((view) => {
+      const config = viewFromPackage(view, (kind, ref) => viewRefIds[kind](ref))
+      return view.default
+        ? planning.views.setDefault(projectId, view.viewType, config).id
+        : planning.views.create(projectId, { name: view.name, viewType: view.viewType, config }).id
+    })
+    // The Overview's shortcuts (N5.2a), pointed at the new items. Documents and
+    // images are added later by the file importer, so their shortcuts stay behind.
+    if (pkg.pins) {
+      const made: Record<string, (string | null | undefined)[]> = {
+        task: pkg.tasks.map((task) => taskIds.get(task.ref)),
+        milestone: pkg.milestones.map((milestone) => milestoneIds.get(milestone.ref)),
+        decision: decisionIds,
+        library: libraryIds,
+        view: viewIds.map((id, index) => (pkg.views![index].default ? null : id))
+      }
+      planning.pins.importOverviewPins(
+        projectId,
+        pkg.pins.flatMap((pin): { kind: PinKind; targetId: string }[] => {
+          if (pin.kind === 'project-view') return [{ kind: pin.kind, targetId: pin.viewId }]
+          const targetId = made[pin.kind][pin.index]
+          if (!targetId) return []
+          return [{ kind: pin.kind === 'view' ? 'saved-view' : pin.kind, targetId }]
+        })
       )
     }
     if (importBatch) batches.finish(importBatch.id, pkg.tasks.length, Date.now())
@@ -1687,6 +1714,32 @@ export class ProjectPackageService {
         })
       : []
 
+    // Saved views, before the people: a person a view names travels with it.
+    const viewTokens = new Map<string, string>()
+    const addTokens = (kind: ViewRefKind, refs: Map<string, string>) =>
+      refs.forEach((ref, id) => viewTokens.set(id, `#${kind}.${ref}`))
+    addTokens('goal', goalRefs)
+    addTokens('milestone', milestoneRefs)
+    addTokens('subproject', subprojectRefs)
+    addTokens('iteration', iterationRefs)
+    addTokens('type', typeRefs)
+    addTokens('field', fieldRefs)
+    addTokens('column', columnRefs)
+    addTokens('contact', contactRefs)
+    addTokens('task', taskRefs)
+    for (const field of planning.listFields(projectId))
+      for (const option of field.options)
+        viewTokens.set(option.id, `#option.${fieldRefs.get(field.id)}/${optionRefs.get(option.id)}`)
+    const savedViews = planning.views.list(projectId)
+    const views: PackageView[] = savedViews.map((view) =>
+      viewToPackage(view, (id) => {
+        const token = viewTokens.get(id)
+        if (token !== undefined) return token
+        const ref = peopleRepository.get(id) ? personRef(id) : null
+        return ref ? `#person.${ref}` : undefined
+      })
+    )
+
     const people = [...personRefs.entries()].flatMap(([id, ref]) => {
       const person = peopleRepository.get(id)
       return person
@@ -1845,21 +1898,23 @@ export class ProjectPackageService {
       : null
 
     // The Overview's shortcuts (N5.2a), by their items' places in this file.
-    // Sidebar pins are the person's, and saved views do not travel.
+    // Sidebar pins are the person's.
     const placeOf: Record<string, string[]> = {
       task: items.map((item) => item.id),
       milestone: milestoneIdList,
       decision: decisionRecords.map((decision) => decision.id),
-      library: libraryItemIds
+      library: libraryItemIds,
+      'saved-view': savedViews.map((view) => view.id)
     }
     const pins: PackagePin[] = planning.pins
       .overviewPins(projectId)
       .flatMap((pin): PackagePin[] => {
         if (pin.kind === 'project-view') return [{ kind: 'project-view', viewId: pin.targetId }]
         // Goals of one's own (N5.6b) never travel; they pin to the sidebar only anyway.
-        if (pin.kind === 'saved-view' || pin.kind === 'personal-goal') return []
+        if (pin.kind === 'personal-goal') return []
         const index = placeOf[pin.kind].indexOf(pin.targetId)
-        return index === -1 ? [] : [{ kind: pin.kind, index }]
+        if (index === -1) return []
+        return [{ kind: pin.kind === 'saved-view' ? 'view' : pin.kind, index }]
       })
 
     const pkg: ProjectPackage = {
@@ -1903,6 +1958,7 @@ export class ProjectPackageService {
       ...(taskTemplates.length > 0 ? { taskTemplates } : {}),
       ...(linkIds ? { linkIds } : {}),
       ...(pins.length > 0 ? { pins } : {}),
+      ...(views.length > 0 ? { views } : {}),
       ...(statusUpdates.length > 0 ? { statusUpdates } : {}),
       ...(budget ? { budget } : {}),
       ...(costs.length > 0 ? { costs } : {}),

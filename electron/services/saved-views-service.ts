@@ -7,7 +7,12 @@ import type {
   SavedViewType,
   UpdateSavedViewInput
 } from '@shared/ostler-api'
-import { parseSavedViewConfig, parseSavedViewName, parseSavedViewType } from '@shared/saved-views'
+import {
+  DEFAULT_VIEW_NAME,
+  parseSavedViewConfig,
+  parseSavedViewName,
+  parseSavedViewType
+} from '@shared/saved-views'
 import { t } from '@shared/i18n'
 
 interface SavedViewRow {
@@ -22,8 +27,7 @@ interface SavedViewRow {
   updated_at: number
 }
 
-/** The name the default view is stored under; the interface calls it "Default view". */
-export const DEFAULT_VIEW_NAME = 'Default view'
+export { DEFAULT_VIEW_NAME }
 
 /**
  * Saved views (P5.7): a Board, List, Calendar or Timeline with its filter,

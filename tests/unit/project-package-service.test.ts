@@ -22,6 +22,7 @@ import {
 } from '../../src/shared/project-package'
 import { createMigratedDatabase } from '../helpers/database'
 import { isoDaysBetween, shiftIsoDate } from '../../src/shared/dates'
+import { customColumns } from '../../src/shared/board-columns'
 
 const TODAY = '2026-10-09'
 
@@ -340,6 +341,54 @@ describe('createProjectFromPackage', () => {
       planning.listWorkItems(copy.project.id).filter((item) => item.subprojectId === copied.id)
         .length
     ).toBe(items.filter((item) => item.subprojectId === building.id).length)
+  })
+
+  it('gives the advanced demo its saved views, which travel in its file with new ids', async () => {
+    const { project } = await service.createProjectFromTemplate('demo-advanced', {}, TODAY)
+    const [, front] = planning.subprojects.list(project.id)
+    const onOrder = customColumns(planning.columns.get(project.id))[0]
+    const views = planning.views.list(project.id)
+    expect(views.filter((view) => view.isDefault).map((view) => view.viewType)).toEqual([
+      'board',
+      'calendar',
+      'list',
+      'timeline'
+    ])
+    const frontBoard = views.find((view) => view.name === 'Front of house')!
+    expect(frontBoard.config.filter.conditions[0].value).toEqual([front.id])
+    expect(frontBoard.config.options.hiddenColumns).toEqual(['blocked', `custom:${onOrder.id}`])
+    const room = planning.listFields(project.id).find((field) => field.name === 'Room')!
+    expect(views.find((view) => view.name === 'Snags by room')!.config.options.groupBy).toBe(
+      `field:${room.id}`
+    )
+    const assignee = views.find((view) => view.name === "Tom's open work")!.config.filter
+      .conditions[0].value as string[]
+    expect(people.list().find((person) => person.id === assignee[0])?.name).toBe('Tom (demo)')
+    expect(
+      planning.pins.overviewPins(project.id).some((pin) => pin.targetId === frontBoard.id)
+    ).toBe(true)
+
+    const file = service.exportProjectAsPackage(project.id, {
+      kind: 'export',
+      relativeDates: false
+    })
+    expect(file.views?.find((view) => view.name === 'Front of house')).toMatchObject({
+      filter: { conditions: [{ value: ['#subproject.s2'] }] },
+      options: { hiddenColumns: ['blocked', 'custom:#column.column-1'] }
+    })
+    expect(JSON.stringify(file.views)).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}-/)
+    expect(file.pins).toContainEqual({ kind: 'view', index: 1 })
+
+    const copy = await service.createProjectFromPackage(file, {}, TODAY)
+    const [, copiedFront] = planning.subprojects.list(copy.project.id)
+    const copied = planning.views.list(copy.project.id)
+    expect(copied.map((view) => [view.name, view.viewType, view.isDefault])).toEqual(
+      views.map((view) => [view.name, view.viewType, view.isDefault])
+    )
+    expect(copied.find((view) => view.name === 'Front of house')!.config.filter).toEqual({
+      match: 'all',
+      conditions: [{ field: 'subproject', op: 'is', value: [copiedFront.id] }]
+    })
   })
 
   it('makes a template that is not a demo with people in the address book', async () => {

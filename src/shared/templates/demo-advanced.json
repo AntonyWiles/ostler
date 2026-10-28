@@ -1428,6 +1428,233 @@
     {
       "kind": "milestone",
       "index": 2
+    },
+    {
+      "kind": "view",
+      "index": 1
+    }
+  ],
+  "views": [
+    {
+      "viewType": "board",
+      "default": true,
+      "options": {
+        "groupBy": "subproject",
+        "cardFields": ["#field.room"]
+      }
+    },
+    {
+      "name": "Front of house",
+      "viewType": "board",
+      "filter": {
+        "match": "all",
+        "conditions": [
+          {
+            "field": "subproject",
+            "op": "is",
+            "value": ["#subproject.s2"]
+          }
+        ]
+      },
+      "options": {
+        "hiddenColumns": ["blocked", "custom:#column.onorder"]
+      }
+    },
+    {
+      "name": "Snags by room",
+      "viewType": "board",
+      "filter": {
+        "match": "all",
+        "conditions": [
+          {
+            "field": "type",
+            "op": "is",
+            "value": ["#type.snag"]
+          }
+        ]
+      },
+      "options": {
+        "groupBy": "field:#field.room",
+        "cardFields": ["#field.signedOff"]
+      }
+    },
+    {
+      "viewType": "list",
+      "default": true,
+      "options": {
+        "columns": [
+          {
+            "id": "key",
+            "visible": true,
+            "width": null
+          },
+          {
+            "id": "title",
+            "visible": true,
+            "width": null
+          },
+          {
+            "id": "status",
+            "visible": true,
+            "width": null
+          },
+          {
+            "id": "priority",
+            "visible": true,
+            "width": null
+          },
+          {
+            "id": "assignee",
+            "visible": true,
+            "width": null
+          },
+          {
+            "id": "due",
+            "visible": true,
+            "width": null
+          },
+          {
+            "id": "subproject",
+            "visible": true,
+            "width": null
+          },
+          {
+            "id": "field:#field.room",
+            "visible": true,
+            "width": null
+          }
+        ],
+        "sort": [
+          {
+            "columnId": "due",
+            "direction": "asc"
+          }
+        ],
+        "groupBy": "none"
+      }
+    },
+    {
+      "name": "Tom's open work",
+      "viewType": "list",
+      "filter": {
+        "match": "all",
+        "conditions": [
+          {
+            "field": "assignee",
+            "op": "is",
+            "value": ["#person.tom"]
+          },
+          {
+            "field": "status",
+            "op": "isNot",
+            "value": ["done"]
+          }
+        ]
+      },
+      "options": {
+        "sort": [
+          {
+            "columnId": "due",
+            "direction": "asc"
+          }
+        ],
+        "groupBy": "milestone"
+      }
+    },
+    {
+      "name": "Orders to chase",
+      "viewType": "list",
+      "filter": {
+        "match": "all",
+        "conditions": [
+          {
+            "field": "type",
+            "op": "is",
+            "value": ["#type.order"]
+          },
+          {
+            "field": "status",
+            "op": "isNot",
+            "value": ["done"]
+          }
+        ]
+      },
+      "options": {
+        "columns": [
+          {
+            "id": "title",
+            "visible": true,
+            "width": null
+          },
+          {
+            "id": "status",
+            "visible": true,
+            "width": null
+          },
+          {
+            "id": "assignee",
+            "visible": true,
+            "width": null
+          },
+          {
+            "id": "field:#field.orderNo",
+            "visible": true,
+            "width": null
+          },
+          {
+            "id": "field:#field.delivery",
+            "visible": true,
+            "width": null
+          },
+          {
+            "id": "due",
+            "visible": false,
+            "width": null
+          }
+        ],
+        "sort": [
+          {
+            "columnId": "field:#field.delivery",
+            "direction": "asc"
+          }
+        ],
+        "groupBy": "none"
+      }
+    },
+    {
+      "viewType": "calendar",
+      "default": true,
+      "options": {
+        "mode": "month",
+        "unscheduledOpen": true
+      }
+    },
+    {
+      "viewType": "timeline",
+      "default": true,
+      "options": {
+        "zoom": "week",
+        "groupBy": "milestone",
+        "criticalPath": true
+      }
+    },
+    {
+      "name": "Who's on what",
+      "viewType": "timeline",
+      "filter": {
+        "match": "all",
+        "conditions": [
+          {
+            "field": "status",
+            "op": "isNot",
+            "value": ["done"]
+          }
+        ]
+      },
+      "options": {
+        "zoom": "week",
+        "groupBy": "assignee"
+      }
     }
   ]
 }

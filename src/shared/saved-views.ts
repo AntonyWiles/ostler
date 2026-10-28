@@ -9,6 +9,8 @@ import { t } from './i18n'
  */
 
 export const SAVED_VIEW_NAME_MAX = 80
+/** The name the default view is stored under; the interface calls it "Default view". */
+export const DEFAULT_VIEW_NAME = 'Default view'
 const QUERY_MAX = 200
 const OPTIONS_MAX_BYTES = 20_000
 
