@@ -52,6 +52,13 @@ export interface MentionedMe {
   byPersonId: string | null
 }
 
+/** A task another person changed or commented on in a pull (prompt 15): once per task. */
+export interface ChangedTaskByOther {
+  projectId: string
+  taskId: string
+  byPersonId: string | null
+}
+
 export interface PullResult {
   files: number
   applied: number
@@ -61,6 +68,8 @@ export interface PullResult {
   assignedToMe: AssignedToMe[]
   /** Comments another PC wrote in this pull that mention this PC's Me. */
   mentionedMe: MentionedMe[]
+  /** Tasks other people changed or commented on in this pull, once each. */
+  changedTasks: ChangedTaskByOther[]
   /** Files that could not be read yet; that device is retried from this file next time. */
   problems: PullProblem[]
 }
@@ -165,6 +174,7 @@ export async function pullChanges(
     pending: 0,
     assignedToMe: [],
     mentionedMe: [],
+    changedTasks: [],
     problems: []
   }
   // This PC's Me, read once per pull: the assignments that concern it are the ones it reports.
@@ -293,6 +303,16 @@ export async function pullChanges(
             byPersonId: comment.byPersonId
           })
         }
+      }
+      for (const change of counts.changed) {
+        // Not Me's own change from another of this person's devices; one entry per task.
+        if (me && change.byPersonId === me.id) continue
+        if (result.changedTasks.some((seen) => seen.taskId === change.taskId)) continue
+        result.changedTasks.push({
+          projectId: change.projectId,
+          taskId: change.taskId,
+          byPersonId: change.byPersonId
+        })
       }
       // Applying twice after a crash is harmless (the merge is by stamp), so no shared transaction.
       recordApplied.run({ shareId: share.share_id, deviceId, sequence: file.sequence })

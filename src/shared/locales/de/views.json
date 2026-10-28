@@ -1741,7 +1741,8 @@
       "baselineDates": "Basislinien-Daten",
       "other": "Weitere Angaben",
       "objects": "Zeichnung",
-      "members": "Mitglieder"
+      "members": "Mitglieder",
+      "following": "Folgen"
     },
     "empty": {
       "title": "Noch keine Änderungen",

@@ -867,6 +867,8 @@
     "status": "Status",
     "queuedAgentStatusFollows": "Queued for an agent: its status follows the agent run",
     "taskActions": "Task actions",
+    "follow": "Follow",
+    "following": "Following",
     "created": "Created {{date}}",
     "priority": "Priority",
     "milestone": "Milestone",

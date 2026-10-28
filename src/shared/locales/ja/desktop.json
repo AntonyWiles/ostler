@@ -120,7 +120,9 @@
     "agentFinishedState": "{{title}} · {{state}} — {{projectName}}",
     "filesChanged_other": "「{{message}}」で{{count}}個のファイルが変更されました — {{projectName}}",
     "mentionedByPerson": "{{name}} さんがあなたをメンションしました",
-    "mentionedYou": "コメントでメンションされました"
+    "mentionedYou": "コメントでメンションされました",
+    "taskChangedByPerson": "{{name}} さんが「{{title}}」を変更しました",
+    "taskChanged": "だれかが「{{title}}」を変更しました"
   },
   "inboxSources": {
     "roundStarted": "{{name}}を開始しました",

@@ -154,6 +154,8 @@ export interface OstlerConfig {
     onAssignedToMe: boolean
     /** Someone else on a shared project mentions you in a comment (prompt 14). */
     onMentioned: boolean
+    /** Someone else changes or comments on a task you follow (prompt 15). */
+    onFollowedTaskChanged: boolean
     /**
      * Weekly review reminder (N1.5, N13): the weekday (0 Sunday to 6 Saturday)
      * and local time `HH:MM` it says it is time, or null for off.
@@ -357,6 +359,8 @@ export type NotificationType =
   | 'assigned_by_someone'
   /** Another person mentioned you in a comment on a shared project. */
   | 'mentioned'
+  /** Another person changed or commented on a task you follow. */
+  | 'task_changed'
   /** A new device asked to join this person's personal space; its code is in the body (D16). */
   | 'device_pairing_request'
 
@@ -462,6 +466,8 @@ export const DEFAULT_CONFIG: OstlerConfig = {
     onAssignedToMe: true,
     // Config migration 50 writes this into every config: on.
     onMentioned: true,
+    // Config migration 51 writes this into every config: on.
+    onFollowedTaskChanged: true,
     // Config migration 24 writes these into every config (N1.5): off.
     weeklyReviewDay: null,
     weeklyReviewTime: '16:00',

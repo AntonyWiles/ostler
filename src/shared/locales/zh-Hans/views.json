@@ -1620,7 +1620,8 @@
       "baselineDates": "基线日期",
       "other": "其他详情",
       "objects": "绘图",
-      "members": "成员"
+      "members": "成员",
+      "following": "关注"
     },
     "empty": {
       "title": "还没有更改",

@@ -1862,7 +1862,8 @@
       "baselineDates": "datas da linha de base",
       "other": "outros detalhes",
       "objects": "desenho",
-      "members": "membros"
+      "members": "membros",
+      "following": "seguimento"
     },
     "empty": {
       "title": "Nenhuma mudança ainda",

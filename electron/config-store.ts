@@ -868,6 +868,19 @@ export const CONFIG_MIGRATIONS: readonly ConfigMigration[] = [
       if (typeof notifications.onMentioned !== 'boolean') notifications.onMentioned = true
       config.notifications = notifications
     }
+  },
+  {
+    // A followed task that someone else changes raises a notice: on (prompt 15).
+    version: 51,
+    name: 'followed-task-notice',
+    up: (config) => {
+      const notifications: Record<string, unknown> = isRecord(config.notifications)
+        ? config.notifications
+        : {}
+      if (typeof notifications.onFollowedTaskChanged !== 'boolean')
+        notifications.onFollowedTaskChanged = true
+      config.notifications = notifications
+    }
   }
 ]
 

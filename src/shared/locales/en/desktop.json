@@ -125,7 +125,9 @@
     "filesChanged_one": "{{count}} file changed in \"{{message}}\" — {{projectName}}",
     "filesChanged_other": "{{count}} files changed in \"{{message}}\" — {{projectName}}",
     "mentionedByPerson": "{{name}} mentioned you",
-    "mentionedYou": "You were mentioned in a comment"
+    "mentionedYou": "You were mentioned in a comment",
+    "taskChangedByPerson": "{{name}} changed “{{title}}”",
+    "taskChanged": "Someone changed “{{title}}”"
   },
   "inboxSources": {
     "roundStarted": "{{name}} was started",

@@ -572,6 +572,9 @@ const api: OstlerAPI = {
   deletePerson: (personId, options) =>
     ipcRenderer.invoke(IPC_CHANNELS.DELETE_PERSON, personId, options),
   getDaysOff: (query) => ipcRenderer.invoke(IPC_CHANNELS.GET_DAYS_OFF, query),
+  getTaskFollow: (taskId) => ipcRenderer.invoke(IPC_CHANNELS.GET_TASK_FOLLOW, taskId),
+  setTaskFollow: (projectId, taskId, following) =>
+    ipcRenderer.invoke(IPC_CHANNELS.SET_TASK_FOLLOW, projectId, taskId, following),
   listTeams: (options) => ipcRenderer.invoke(IPC_CHANNELS.LIST_TEAMS, options),
   createTeam: (input) => ipcRenderer.invoke(IPC_CHANNELS.CREATE_TEAM, input),
   updateTeam: (teamId, updates) => ipcRenderer.invoke(IPC_CHANNELS.UPDATE_TEAM, teamId, updates),

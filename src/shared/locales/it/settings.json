@@ -337,7 +337,8 @@
     "inAppUntilClosed": "Finché non le chiudo",
     "inAppUndo": "Mostra gli avvisi Annulla",
     "inAppUndoHint": "Disattivato: una modifica che puoi annullare, come «Spostato nel cestino», non compare più. Resta sotto la campanella, con il suo Annulla.",
-    "whenMentioned": "Quando qualcuno mi menziona in un commento"
+    "whenMentioned": "Quando qualcuno mi menziona in un commento",
+    "whenFollowedTaskChanged": "Quando qualcuno modifica un’attività che seguo"
   },
   "calendars": {
     "title": "Calendari",

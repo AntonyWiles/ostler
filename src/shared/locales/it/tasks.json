@@ -912,6 +912,8 @@
     "status": "Stato",
     "queuedAgentStatusFollows": "In coda per un agente: il suo stato segue l’esecuzione dell’agente",
     "taskActions": "Azioni dell’attività",
+    "follow": "Segui",
+    "following": "Seguita",
     "created": "Creata il {{date}}",
     "priority": "Priorità",
     "milestone": "Traguardo",

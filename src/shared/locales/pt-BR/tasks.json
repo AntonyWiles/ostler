@@ -912,6 +912,8 @@
     "status": "Status",
     "queuedAgentStatusFollows": "Enfileirada para um agente: o status acompanha a execução do agente",
     "taskActions": "Ações da tarefa",
+    "follow": "Seguir",
+    "following": "Seguindo",
     "created": "Criada em {{date}}",
     "priority": "Prioridade",
     "milestone": "Marco",

@@ -1862,7 +1862,8 @@
       "baselineDates": "dates de référence",
       "other": "autres détails",
       "objects": "dessin",
-      "members": "membres"
+      "members": "membres",
+      "following": "suivi"
     },
     "empty": {
       "title": "Aucune modification pour le moment",

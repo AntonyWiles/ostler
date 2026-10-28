@@ -812,6 +812,8 @@
     "status": "状态",
     "queuedAgentStatusFollows": "已加入智能体队列：其状态跟随智能体运行",
     "taskActions": "任务操作",
+    "follow": "关注",
+    "following": "已关注",
     "created": "创建于 {{date}}",
     "priority": "优先级",
     "milestone": "里程碑",

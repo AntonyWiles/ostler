@@ -1620,7 +1620,8 @@
       "baselineDates": "ベースラインの日付",
       "other": "その他の詳細",
       "objects": "描画",
-      "members": "メンバー"
+      "members": "メンバー",
+      "following": "フォロー"
     },
     "empty": {
       "title": "まだ変更はありません",

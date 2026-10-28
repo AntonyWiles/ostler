@@ -117,6 +117,8 @@ import { registerWhiteboardHandlers } from '../ipc/whiteboard-handlers'
 import { registerWhiteboardFileHandlers } from '../ipc/whiteboard-file-handlers'
 import { registerPeopleHandlers } from '../ipc/people-handlers'
 import { registerTeamHandlers } from '../ipc/team-handlers'
+import { registerFollowHandlers } from '../ipc/follow-handlers'
+import { FollowService } from '../services/follow-service'
 import { TeamService } from '../services/team-service'
 import { registerTasksFromTextHandlers } from '../ipc/tasks-from-text-handlers'
 import { registerFilterFromWordsHandlers } from '../ipc/filter-from-words-handlers'
@@ -256,6 +258,7 @@ let tryIt!: TryItService
 let planningService!: PlanningService
 let peopleService!: PeopleService
 let teamService!: TeamService
+let followService!: FollowService
 let changeHistory!: ChangeHistoryService
 let daysOffService!: DaysOffService
 let awaySharingService!: AwaySharingService
@@ -973,6 +976,7 @@ async function stopServices(): Promise<void> {
   planningService.close()
   peopleService.close()
   teamService?.close()
+  followService?.close()
   changeHistory.close()
   if (awaySharingTimer) clearInterval(awaySharingTimer)
   awaySharingService?.close()
@@ -1193,6 +1197,7 @@ function registerHandlers(): void {
       })
   })
   registerTeamHandlers({ teamService, notifyTeamsChanged })
+  registerFollowHandlers({ followService })
   registerTimeBlockHandlers({ timeBlockService, blockMoveService, notifyHomeChanged })
   registerDaysOffHandlers({
     daysOffService,
@@ -2035,6 +2040,10 @@ export async function createAppServices(dir: string): Promise<AppServices> {
     changed: notifyChangeHistory
   })
   teamService = new TeamService(databasePath)
+  followService = new FollowService(databasePath)
+  planningService.setAutoFollowListener((projectId, taskId) =>
+    followService.autoFollow(projectId, taskId)
+  )
   daysOffService = new DaysOffService(databasePath, {
     // Days off travel to your other PCs; a project's own people do not (migration 78).
     personExists: (id) => peopleService.inAddressBook(id)
@@ -2241,6 +2250,8 @@ export async function createAppServices(dir: string): Promise<AppServices> {
     syncedRoots: () => syncedRoots(process.env, nodeFs),
     // Another PC assigned a task to this PC's Me (D11): a notice that opens the task.
     onAssigned: ({ projectId, taskId, byPersonId }) => {
+      // Assigned to Me from another PC: Me follows it, unless they chose not to (prompt 15).
+      followService.autoFollow(projectId, taskId)
       let title: string
       try {
         title = planningService.getWorkItem(taskId).title
@@ -2277,6 +2288,28 @@ export async function createAppServices(dir: string): Promise<AppServices> {
           ? t('desktop:services.mentionedByPerson', { name: sender.name })
           : t('desktop:services.mentionedYou'),
         title,
+        projectId,
+        { kind: 'task', projectId, taskId }
+      )
+    },
+    // Another person changed or commented on a task, in a pull (prompt 15): a notice if Me follows it.
+    onTaskChanged: ({ projectId, taskId, byPersonId }) => {
+      if (!followService.isFollowing(taskId)) return
+      let title: string
+      try {
+        title = planningService.getWorkItem(taskId).title
+      } catch {
+        return // Deleted again before the notice: nothing to say.
+      }
+      const sender = byPersonId
+        ? peopleService.list({ includeArchived: true }).find((person) => person.id === byPersonId)
+        : undefined
+      notificationService?.notify(
+        'task_changed',
+        sender
+          ? t('desktop:services.taskChangedByPerson', { name: sender.name, title })
+          : t('desktop:services.taskChanged', { title }),
+        '',
         projectId,
         { kind: 'task', projectId, taskId }
       )

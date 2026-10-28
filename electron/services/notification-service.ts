@@ -159,6 +159,8 @@ export class NotificationService {
         return settings.onAssignedToMe
       case 'mentioned':
         return settings.onMentioned
+      case 'task_changed':
+        return settings.onFollowedTaskChanged
       case 'info':
       case 'rule':
       case 'focus':

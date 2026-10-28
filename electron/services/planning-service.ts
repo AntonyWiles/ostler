@@ -622,6 +622,23 @@ export class PlanningService {
     this.changedListener = listener
   }
 
+  private autoFollowListener: ((projectId: string, taskId: string) => void) | null = null
+
+  /** Called when a person creates, is assigned or comments on a task here, so they follow it (prompt 15). */
+  setAutoFollowListener(listener: ((projectId: string, taskId: string) => void) | null): void {
+    this.autoFollowListener = listener
+  }
+
+  /** Only a person's own action follows: agents and rules do not make Me follow anything. */
+  private autoFollow(projectId: string, taskId: string, actor: PlanningActor): void {
+    if (actor.kind !== 'human' || !this.autoFollowListener) return
+    try {
+      this.autoFollowListener(projectId, taskId)
+    } catch (error) {
+      console.error('Auto follow failed:', error)
+    }
+  }
+
   private readonly teamListeners = new Set<(event: TeamEvent) => void>()
 
   /**
@@ -766,9 +783,11 @@ export class PlanningService {
 
   addComment(workItemId: string, body: string, actor: PlanningActor): PlanningComment {
     const item = this.getWorkItem(workItemId)
-    return this.withIndex('comment', () =>
+    const comment = this.withIndex('comment', () =>
       this.activity.addComment(item, body, this.activity.requireActor(actor))
     )
+    this.autoFollow(item.projectId, item.id, actor)
+    return comment
   }
 
   updateComment(commentId: string, body: string, actor: PlanningActor): PlanningComment {
@@ -1612,6 +1631,7 @@ export class PlanningService {
       return null
     })
     const ruleRun = insert()
+    this.autoFollow(projectId, id, actor)
     this.changed(projectId)
     return ruleRun ? { ...this.requireWorkItem(id), ruleRun } : item
   }
@@ -2036,6 +2056,10 @@ export class PlanningService {
           ruleRun
         }
       : item
+    // Assigned to Me by Me on this PC: Me follows it (prompt 15). Not when an agent or a rule did it.
+    if (item.assigneeId && item.assigneeId !== current.assigneeId) {
+      if (item.assigneeId === this.people.getMe()?.id) this.autoFollow(item.projectId, item.id, who)
+    }
     this.changed(item.projectId)
     if (this.workItemChangedListener) {
       try {

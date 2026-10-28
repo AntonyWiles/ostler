@@ -65,7 +65,8 @@ export const CHANGE_ASPECTS = [
   'goalLinks',
   'baselineDates',
   'objects',
-  'members'
+  'members',
+  'following'
 ] as const
 
 export type ChangeAspect = (typeof CHANGE_ASPECTS)[number]

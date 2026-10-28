@@ -20,6 +20,7 @@ import { useItemLinkPicker } from '../../hooks/useItemLinkPicker'
 import type { PlanningPriority, PlanningWorkItem } from '@shared/ostler-api'
 import { TASK_PRIORITIES, taskPriorityLabel } from '@shared/task-labels'
 import { taskIdLabel } from '@shared/task-key'
+import { FollowButton } from './FollowButton'
 import { type PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
 import type { DrawerField, DrawerFailure } from '../../hooks/planning/drawer-saves'
 import {
@@ -276,6 +277,7 @@ export function WorkItemDrawer({
           item ? (
             <>
               <DrawerSaveStatus status={ws.saveStatus} onRetry={ws.retrySaves} />
+              <FollowButton projectId={item.projectId} taskId={item.id} />
               {onBackToMain ? (
                 <IconButton
                   size="sm"

@@ -55,6 +55,7 @@ export const TRACKED_TABLES: Readonly<Record<string, TrackedTable>> = {
   days_off: { kind: 'dayOff', nameColumn: 'name' },
   teams: { kind: 'team', nameColumn: 'name' },
   pins: { kind: 'pin' },
+  task_follows: { kind: 'task', parent: task('work_item_id', 'following') },
   shopping_items: { kind: 'shoppingItem', nameColumn: 'name' },
   status_updates: { kind: 'statusUpdate', nameColumn: 'note' },
   personal_goals: { kind: 'personalGoal', nameColumn: 'title' },

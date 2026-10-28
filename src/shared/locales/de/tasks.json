@@ -862,6 +862,8 @@
     "status": "Status",
     "queuedAgentStatusFollows": "In der Warteschlange für einen Agenten: Der Status folgt dem Agentenlauf",
     "taskActions": "Aufgabenaktionen",
+    "follow": "Folgen",
+    "following": "Folge ich",
     "created": "Erstellt {{date}}",
     "priority": "Priorität",
     "milestone": "Meilenstein",

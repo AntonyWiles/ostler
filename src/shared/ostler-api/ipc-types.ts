@@ -778,6 +778,8 @@ export const IPC_CHANNELS = {
   SET_ME: 'ostler:set-me',
   GET_DAYS_OFF: 'ostler:get-days-off',
   GET_SHARED_AWAY: 'ostler:get-shared-away',
+  GET_TASK_FOLLOW: 'ostler:get-task-follow',
+  SET_TASK_FOLLOW: 'ostler:set-task-follow',
   LIST_TEAMS: 'ostler:list-teams',
   CREATE_TEAM: 'ostler:create-team',
   UPDATE_TEAM: 'ostler:update-team',
@@ -2121,6 +2123,10 @@ export interface OstlerAPI {
   getPersonUsage(personId: string): Promise<Result<PersonUsage>>
   /** Irreversible: deletes a person, handing their tasks on or leaving them unassigned. */
   deletePerson(personId: string, options: DeletePersonOptions): Promise<Result<void>>
+  /** Whether Me follows the task (prompt 15). */
+  getTaskFollow(taskId: string): Promise<Result<boolean>>
+  /** Follows or unfollows the task; returns the new state. */
+  setTaskFollow(projectId: string, taskId: string, following: boolean): Promise<Result<boolean>>
   /** Teams (D1): the person's own groups of people. Archived ones only with `includeArchived`. */
   listTeams(options?: { includeArchived?: boolean }): Promise<Result<Team[]>>
   createTeam(input: CreateTeamInput): Promise<Result<Team>>

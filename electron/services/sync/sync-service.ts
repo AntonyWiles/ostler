@@ -74,7 +74,13 @@ import {
   projectKeyFor,
   projectKeyring
 } from './sync-keys'
-import { pullChanges, pushChanges, type AssignedToMe, type MentionedMe } from './sync-runner'
+import {
+  pullChanges,
+  pushChanges,
+  type AssignedToMe,
+  type ChangedTaskByOther,
+  type MentionedMe
+} from './sync-runner'
 import { pullSettings, pushSettings, type SettingsStore } from './settings-sync'
 import { PERSONAL_PROJECT_ID } from './synced-tables'
 import {
@@ -131,6 +137,8 @@ export interface SyncServiceOptions {
   onAssigned?(event: AssignedToMe): void
   /** Another PC wrote a comment that mentions this PC's Me: the person is told once per comment. */
   onMentioned?(event: MentionedMe): void
+  /** Another person changed or commented on a task in a pull, and no assigned or mention notice covers it (prompt 15). */
+  onTaskChanged?(event: ChangedTaskByOther): void
   /** A device asked to join this PC's personal share: the notice says its name and code. */
   onPairingRequest?(request: PendingRequest): void
   /** Every project this PC has, by id: each one that has no share yet is shared into the personal space (D17). */
@@ -1026,6 +1034,10 @@ export class SyncService {
     const pulled = await pullChanges(this.db, running.transport, running.projectId, keys)
     for (const event of pulled.assignedToMe) this.options.onAssigned?.(event)
     for (const event of pulled.mentionedMe) this.options.onMentioned?.(event)
+    const announced = new Set([...pulled.assignedToMe, ...pulled.mentionedMe].map((e) => e.taskId))
+    for (const event of pulled.changedTasks) {
+      if (!announced.has(event.taskId)) this.options.onTaskChanged?.(event)
+    }
     const files = await pullLibraryFiles(
       this.db,
       running.transport,

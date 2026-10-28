@@ -912,6 +912,8 @@
     "status": "Statut",
     "queuedAgentStatusFollows": "Mise en file pour un agent : son statut suit l’exécution de l’agent",
     "taskActions": "Actions de la tâche",
+    "follow": "Suivre",
+    "following": "Suivie",
     "created": "Créée le {{date}}",
     "priority": "Priorité",
     "milestone": "Jalon",

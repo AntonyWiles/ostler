@@ -1862,7 +1862,8 @@
       "baselineDates": "date di baseline",
       "other": "altri dettagli",
       "objects": "disegno",
-      "members": "membri"
+      "members": "membri",
+      "following": "seguito"
     },
     "empty": {
       "title": "Nessuna modifica ancora",

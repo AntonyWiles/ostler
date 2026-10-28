@@ -337,7 +337,8 @@
     "inAppUntilClosed": "Até eu fechar",
     "inAppUndo": "Mostrar avisos de Desfazer",
     "inAppUndoHint": "Desligado: uma alteração que você pode desfazer, como \"Movido para a lixeira\", não aparece mais. Ela continua guardada sob o sino, com o Desfazer.",
-    "whenMentioned": "Quando alguém me menciona em um comentário"
+    "whenMentioned": "Quando alguém me menciona em um comentário",
+    "whenFollowedTaskChanged": "Quando alguém altera uma tarefa que sigo"
   },
   "calendars": {
     "title": "Calendários",

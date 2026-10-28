@@ -362,7 +362,8 @@
     "inAppUntilClosed": "Until I close them",
     "inAppUndo": "Show Undo notices",
     "inAppUndoHint": "Off: a change you can take back, such as \"Moved to the recycle bin\", no longer pops up. It is still kept under the bell, with its Undo.",
-    "whenMentioned": "When someone mentions me in a comment"
+    "whenMentioned": "When someone mentions me in a comment",
+    "whenFollowedTaskChanged": "When someone else changes a task I follow"
   },
   "calendars": {
     "title": "Calendars",

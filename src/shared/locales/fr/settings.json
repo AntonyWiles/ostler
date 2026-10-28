@@ -337,7 +337,8 @@
     "inAppUntilClosed": "Jusqu’à ce que je les ferme",
     "inAppUndo": "Afficher les avis Annuler",
     "inAppUndoHint": "Désactivé : une modification que vous pouvez annuler, comme « Déplacé dans la corbeille », ne s’affiche plus. Elle reste sous la cloche, avec son Annuler.",
-    "whenMentioned": "Quand quelqu’un me mentionne dans un commentaire"
+    "whenMentioned": "Quand quelqu’un me mentionne dans un commentaire",
+    "whenFollowedTaskChanged": "Quand quelqu’un modifie une tâche que je suis"
   },
   "calendars": {
     "title": "Calendriers",

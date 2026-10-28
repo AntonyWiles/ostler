@@ -1862,7 +1862,8 @@
       "baselineDates": "fechas de línea base",
       "other": "otros detalles",
       "objects": "dibujo",
-      "members": "miembros"
+      "members": "miembros",
+      "following": "seguimiento"
     },
     "empty": {
       "title": "Todavía no hay cambios",

@@ -93,6 +93,7 @@ import { contributorRole } from './0086-contributor-role'
 import { invitesReset } from './0087-invites-reset'
 import { sharedAway } from './0088-shared-away'
 import { teams } from './0089-teams'
+import { taskFollows } from './0090-task-follows'
 
 export type { Migration } from './types'
 export { backupTimestamp } from '../backup-timestamp'
@@ -187,7 +188,8 @@ export const MIGRATIONS: readonly Migration[] = [
   contributorRole,
   invitesReset,
   sharedAway,
-  teams
+  teams,
+  taskFollows
 ]
 
 /** The schema version this build writes. */

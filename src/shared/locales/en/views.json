@@ -1746,7 +1746,8 @@
       "baselineDates": "baseline dates",
       "other": "other details",
       "objects": "drawing",
-      "members": "members"
+      "members": "members",
+      "following": "following"
     },
     "empty": {
       "title": "No changes yet",

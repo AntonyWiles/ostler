@@ -107,6 +107,8 @@ export const PERSONAL_TABLES: Readonly<Record<string, PersonalTable>> = {
   // Teams are the person's own organiser (D1): they follow their own devices, never a project share.
   teams: {},
   team_members: {},
+  // Who follows which task is personal (D8): it follows the person's own devices only.
+  task_follows: {},
   // A file calendar's path is on one PC; account and link calendars travel. The read
   // counters and fetch bookkeeping belong to the PC that fetches.
   outside_calendars: {

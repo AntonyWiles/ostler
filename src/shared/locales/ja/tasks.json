@@ -812,6 +812,8 @@
     "status": "ステータス",
     "queuedAgentStatusFollows": "エージェント用にキュー待ち: ステータスはエージェントの実行に従います",
     "taskActions": "タスクの操作",
+    "follow": "フォロー",
+    "following": "フォロー中",
     "created": "{{date}}作成",
     "priority": "優先度",
     "milestone": "マイルストーン",
