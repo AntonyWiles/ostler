@@ -138,8 +138,7 @@ describe('a network share: one folder everyone uses', () => {
     expectInStep([ann, ben, cat])
   })
 
-  it('refuses an Editor inviting or changing roles, and lets the Owner promote them', async () => {
-    expect(() => ben.service.invite(PROJECT, 'editor')).toThrow('not-an-owner')
+  it('refuses an Editor changing roles, and lets the Owner promote them', async () => {
     await expect(ben.service.setRole(PROJECT, personKeyOf(ben, 'Cat'), 'editor')).rejects.toThrow()
     await ann.service.setRole(PROJECT, personKeyOf(ann, 'Cat'), 'editor')
     await syncEveryone([ann, ben, cat])

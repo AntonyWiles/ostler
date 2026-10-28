@@ -141,6 +141,9 @@ export function registerSharingHandlers({
     if (isRefusal(error) && error.message === 'not-everyone-supports') {
       throw new Error(t('errors:sharing.notEveryoneSupports'))
     }
+    if (isRefusal(error) && error.message === 'editors-not-everyone-supports') {
+      throw new Error(t('errors:sharing.editorsNeedLatest'))
+    }
     throw error
   }
 

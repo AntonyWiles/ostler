@@ -27,6 +27,7 @@ import type {
   ShareStatus
 } from '@shared/ostler-api/sharing-types'
 import { Refusal } from '@shared/refusal'
+import { ROLE_CAPABILITIES } from '@shared/share-roles'
 import { canWriteIn, FolderTransport, type SyncTransport } from './folder-transport'
 import { retryWaiting } from './apply'
 import { pullLibraryFiles, pushLibraryFiles, type LibraryFileStore } from './library-files'
@@ -57,6 +58,7 @@ import {
   assertOwner,
   ensureRoleFiles,
   myRoleOf,
+  recordedRole,
   refreshRoles,
   roleOf,
   writeRoleChange
@@ -65,7 +67,13 @@ import { membershipHistory } from './membership-history'
 import { latestSnapshot, writeSnapshot } from './snapshots'
 import { refreshCapabilities, sharedCapabilities, writeMyCapabilities } from './capabilities'
 import { refreshLeft, writeLeftNote } from './leaving'
-import { identityKeys, keyGenerationOf, projectKeyFor, projectKeyring } from './sync-keys'
+import {
+  identityKeys,
+  keyGenerationOf,
+  personKeys,
+  projectKeyFor,
+  projectKeyring
+} from './sync-keys'
 import { pullChanges, pushChanges, type AssignedToMe } from './sync-runner'
 import { pullSettings, pushSettings, type SettingsStore } from './settings-sync'
 import { PERSONAL_PROJECT_ID } from './synced-tables'
@@ -308,11 +316,22 @@ export class SyncService {
 
   /**
    * The invite for a shared project, giving the joiner `role` (an Editor by
-   * default). Only an Owner may invite (D1). A secret: main puts it on the
+   * default). An Owner or an Editor may invite (D1, D13). A secret: main puts it on the
    * clipboard; never log it.
    */
   invite(projectId: string, role: 'editor' | 'contributor' | 'viewer' = 'editor'): string | null {
-    assertOwner(this.db, projectId)
+    const share = this.shareRow(projectId)
+    const myRole = share
+      ? recordedRole(this.db, share.share_id, personKeys(this.db).publicKey)
+      : null
+    if (!ROLE_CAPABILITIES[myRole ?? 'viewer'].invite) throw new Refusal('not-an-owner')
+    // An older Ostler would leave an Editor's grant unread for ever and make the joiner a Viewer.
+    if (
+      myRole === 'editor' &&
+      !this.stateOf(projectId)?.sharedCapabilities.includes('editor-invites')
+    ) {
+      throw new Refusal('editors-not-everyone-supports')
+    }
     this.assertEveryoneSupports(projectId, role)
     return inviteFor(this.db, projectId, role)
   }

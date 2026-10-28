@@ -383,9 +383,33 @@ describe('Project settings › Sharing', () => {
     renderPanel()
     const members = await screen.findByRole('list', { name: 'Members' })
     expect(within(members).getByText('Viewer')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Copy invite' })).toBeNull()
     expect(screen.queryByRole('combobox', { name: 'Role for Ben' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Remove Ben' })).toBeNull()
+  })
+
+  it('shows an Editor the invite controls, disabled with a hint until everyone supports Editor invites (D13)', async () => {
+    const editor = (sharedCapabilities: ShareState['sharedCapabilities']): ShareState => ({
+      ...shared,
+      myRole: 'editor',
+      sharedCapabilities,
+      members: shared.members.map((member) => ({
+        ...member,
+        role: member.isMe ? ('editor' as const) : ('viewer' as const)
+      }))
+    })
+    installOstlerApi({ getShareState: async () => ({ ok: true, value: editor([]) }) })
+    const { unmount } = renderPanel()
+    const copy = await screen.findByRole('button', { name: 'Copy invite' })
+    expect((copy as HTMLButtonElement).disabled).toBe(true)
+    expect(screen.getByText(/before Editors can invite people/)).toBeTruthy()
+    unmount()
+    installOstlerApi({
+      getShareState: async () => ({ ok: true, value: editor(['editor-invites']) })
+    })
+    renderPanel()
+    const enabled = await screen.findByRole('button', { name: 'Copy invite' })
+    expect((enabled as HTMLButtonElement).disabled).toBe(false)
+    expect(screen.queryByRole('combobox', { name: 'Role for Ben' })).toBeNull()
   })
 
   it('lets an Owner change a member’s role', async () => {
@@ -465,9 +489,9 @@ describe('Project settings › Sharing', () => {
     const row = screen.getByRole('row', { name: /Invite people/ })
     const [owner, editor, viewer] = within(row).getAllByRole('cell')
     expect(within(owner).getByRole('img', { name: 'Yes' })).toBeInTheDocument()
-    expect(within(editor).queryByRole('img', { name: 'Yes' })).toBeNull()
+    expect(within(editor).getByRole('img', { name: 'Yes' })).toBeInTheDocument()
     expect(within(viewer).queryByRole('img', { name: 'Yes' })).toBeNull()
-    expect(within(editor).getByText('No')).toBeInTheDocument()
+    expect(within(viewer).getByText('No')).toBeInTheDocument()
   })
 
   it('lists who joined, left and changed role in a History section', async () => {

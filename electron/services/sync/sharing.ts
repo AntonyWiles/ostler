@@ -56,7 +56,7 @@ import {
   assignGrantedRole,
   grantOf,
   inviteKeyFor,
-  isOwner,
+  recordedRole,
   recordFounder,
   recordMyRole,
   refreshRoles,
@@ -220,8 +220,8 @@ export async function shareProject(
 
 /**
  * The invite for a project this PC shares, giving the joiner `role` (an Editor
- * by default). Null when it isn't shared, or when this PC's person is not an
- * Owner (D1). A secret: never log it.
+ * by default). Null when it isn't shared, or when this PC's person is neither an
+ * Owner nor an Editor (D1, D13). A secret: never log it.
  */
 export function inviteFor(
   db: Database.Database,
@@ -233,7 +233,8 @@ export function inviteFor(
     .get({ projectId }) as { share_id: string; folder: string } | undefined
   const projectKey = projectKeyFor(db, projectId)
   if (!share || !projectKey) return null
-  if (!isOwner(db, share.share_id, personKeys(db).publicKey)) return null
+  const myRole = recordedRole(db, share.share_id, personKeys(db).publicKey)
+  if (myRole !== 'owner' && myRole !== 'editor') return null
   const generation = keyGenerationOf(db, projectId)
   const keyring = projectKeyring(db, projectId)
   const previousKeys: Buffer[] = []

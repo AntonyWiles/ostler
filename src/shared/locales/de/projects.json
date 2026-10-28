@@ -1260,6 +1260,7 @@
     "viewerNotice": "Sie können dieses Projekt ansehen. Bitten Sie einen Eigentümer, es zu bearbeiten.",
     "inviteAsContributor": "Mitwirkender",
     "contributorNeedsLatest": "Alle brauchen die neueste Version von {{brand}}",
+    "editorsNeedLatest": "Alle brauchen die neueste Version von {{brand}}, bevor Bearbeiter Personen einladen können",
     "inviteRoleHint": {
       "editor": "Kann alles im Projekt bearbeiten.",
       "contributor": "Kann an ihm zugewiesenen Aufgaben arbeiten, Zeit erfassen und kommentieren.",

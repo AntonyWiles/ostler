@@ -46,7 +46,6 @@ export const ROLE_CAPABILITIES: Readonly<Record<ShareRole, RoleCapabilities>> = 
   owner: EVERYTHING,
   editor: {
     ...EVERYTHING,
-    invite: false,
     changeRoles: false,
     removePeople: false,
     deleteAnyComment: false

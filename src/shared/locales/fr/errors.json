@@ -1012,6 +1012,7 @@
     "contributorOnly": "Vous êtes contributeur ici : vous pouvez modifier les tâches qui vous sont attribuées, votre propre temps et vos propres commentaires.",
     "invalidRole": "Choisissez Propriétaire, Éditeur, Contributeur ou Lecteur.",
     "notEveryoneSupports": "Tous les membres de ce projet doivent avoir la dernière version de {{brand}} avant que vous puissiez faire de quelqu'un un contributeur.",
+    "editorsNeedLatest": "Tous les membres de ce projet doivent avoir la dernière version de {{brand}} avant que les éditeurs puissent inviter des personnes.",
     "sharedProjectName": "Projet partagé",
     "joinLinkExpired": "Ce lien d’invitation a expiré. Ouvrez à nouveau le lien, ou collez l’invitation dans Nouveau projet › Rejoindre un projet partagé.",
     "already-shared": "Ce projet est déjà partagé.",

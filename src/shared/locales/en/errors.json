@@ -851,6 +851,7 @@
     "contributorOnly": "You're a Contributor here: you can change tasks assigned to you, your own time and your own comments.",
     "invalidRole": "Choose Owner, Editor, Contributor or Viewer.",
     "notEveryoneSupports": "Everyone in this project needs the latest version of {{brand}} before you can make someone a Contributor.",
+    "editorsNeedLatest": "Everyone in this project needs the latest version of {{brand}} before Editors can invite people.",
     "sharedProjectName": "Shared project",
     "joinLinkExpired": "That join link has expired. Open the link again, or paste the invite in New project › Join a shared project.",
     "already-shared": "This project is already shared.",

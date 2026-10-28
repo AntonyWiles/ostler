@@ -24,9 +24,9 @@ describe('share roles', () => {
     })
   })
 
-  it('gives an Editor the content but not inviting, roles, removal or deleting others comments', () => {
+  it('gives an Editor the content and inviting but not roles, removal or deleting others comments', () => {
     expect(ROLE_CAPABILITIES.editor).toEqual({
-      invite: false,
+      invite: true,
       changeRoles: false,
       removePeople: false,
       editProjectSettings: true,

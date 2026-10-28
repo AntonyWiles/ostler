@@ -6,8 +6,8 @@
  *
  * Bump `CAPABILITIES_VERSION` whenever the list grows: the list is written once per version.
  */
-export const MY_SHARE_CAPABILITIES = ['contributor-role'] as const
+export const MY_SHARE_CAPABILITIES = ['contributor-role', 'editor-invites'] as const
 
 export type ShareCapability = (typeof MY_SHARE_CAPABILITIES)[number]
 
-export const CAPABILITIES_VERSION = 1
+export const CAPABILITIES_VERSION = 2

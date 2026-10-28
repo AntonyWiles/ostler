@@ -1309,6 +1309,7 @@
     "viewerNotice": "Puoi visualizzare questo progetto. Chiedi a un proprietario di modificarlo.",
     "inviteAsContributor": "Collaboratore",
     "contributorNeedsLatest": "Tutti hanno bisogno dell'ultima versione di {{brand}}",
+    "editorsNeedLatest": "Tutti hanno bisogno dell'ultima versione di {{brand}} prima che i redattori possano invitare persone",
     "inviteRoleHint": {
       "editor": "Può modificare tutto nel progetto.",
       "contributor": "Può lavorare sulle attività assegnate a lui, registrare il proprio tempo e commentare.",

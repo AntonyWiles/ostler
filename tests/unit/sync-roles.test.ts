@@ -248,8 +248,9 @@ describe('roles in a shared project (people and devices, D1, D6 to D8)', () => {
     expect(roleAtSequence(dbC, shareId, personOf(dbB), deviceOf(dbB), 2)).toBe('viewer')
   })
 
-  it('refuses an Editor inviting, changing a role, or removing anyone (d)', async () => {
-    expect(inviteFor(dbB, PROJECT, 'editor')).toBeNull()
+  it('refuses an Editor changing a role, or removing anyone, and a Viewer inviting (d)', async () => {
+    expect(inviteFor(dbB, PROJECT, 'editor')).not.toBeNull()
+    expect(inviteFor(dbC, PROJECT, 'editor')).toBeNull()
     expect(() => assertOwner(dbB, PROJECT)).toThrow('not-an-owner')
     await expect(
       writeRoleChange(dbB, transport(), PROJECT, personOf(dbC), 'editor')

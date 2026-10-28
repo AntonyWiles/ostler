@@ -12,7 +12,12 @@ import type {
 import { BRAND } from '@shared/brand'
 import { formatDate, formatDateTime } from '@shared/format'
 import { t } from '@shared/i18n'
-import { ROLE_CAPABILITIES, SHARE_ROLES, type RoleCapabilities } from '@shared/share-roles'
+import {
+  capabilitiesOf,
+  ROLE_CAPABILITIES,
+  SHARE_ROLES,
+  type RoleCapabilities
+} from '@shared/share-roles'
 import { shareFolderName, sharePlaceKind } from '@shared/sync-place'
 import {
   Badge,
@@ -461,6 +466,10 @@ export function ProjectSharingPanel({ project }: { project: RendererProject }) {
 
   // Only an Owner sees the controls that change the project's people (D1); Editors and Viewers see the roles.
   const isOwner = state.myRole === 'owner'
+  // Owners and Editors invite (D13); an Editor only once every PC understands Editor invites.
+  const canInvite = capabilitiesOf(state.myRole).invite
+  const editorInviteBlocked =
+    state.myRole === 'editor' && !state.sharedCapabilities.includes('editor-invites')
   // A Contributor may be offered only once every PC understands the role (D4).
   const canOfferContributor = state.sharedCapabilities.includes('contributor-role')
   // The other people still in it. With none, leaving is only stopping sharing.
@@ -535,7 +544,7 @@ export function ProjectSharingPanel({ project }: { project: RendererProject }) {
             action={null}
           />
         )}
-        {isOwner && (
+        {canInvite && (
           <CareRow
             title={
               state.inPersonalSpace
@@ -561,6 +570,7 @@ export function ProjectSharingPanel({ project }: { project: RendererProject }) {
                   label={t('projects:projectSharing.inviteAs')}
                   hideLabel
                   size="sm"
+                  disabled={editorInviteBlocked}
                   value={inviteRole}
                   onChange={(event) =>
                     setInviteRole(event.target.value as 'editor' | 'contributor' | 'viewer')
@@ -578,18 +588,20 @@ export function ProjectSharingPanel({ project }: { project: RendererProject }) {
                   ]}
                 />
                 <span className="project-care-backup__size">
-                  {t(`projects:projectSharing.inviteRoleHint.${inviteRole}`)}
+                  {editorInviteBlocked
+                    ? t('projects:projectSharing.editorsNeedLatest', { brand: BRAND.name })
+                    : t(`projects:projectSharing.inviteRoleHint.${inviteRole}`)}
                 </span>
                 <Button
                   loading={busy === 'invite'}
-                  disabled={busy !== null}
+                  disabled={busy !== null || editorInviteBlocked}
                   onClick={() => void copyInvite()}
                 >
                   {t('projects:projectSharing.copyInvite')}
                 </Button>
                 <Button
                   variant="ghost"
-                  disabled={busy !== null}
+                  disabled={busy !== null || editorInviteBlocked}
                   aria-expanded={emailTo !== null}
                   onClick={() => void (emailTo === null ? openEmailInvite() : setEmailTo(null))}
                 >
@@ -599,7 +611,7 @@ export function ProjectSharingPanel({ project }: { project: RendererProject }) {
             }
           />
         )}
-        {isOwner &&
+        {canInvite &&
           emailTo !== null &&
           (emailReady ? (
             <form

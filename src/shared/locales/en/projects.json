@@ -398,6 +398,7 @@
     "viewerNotice": "You can view this project. Ask an owner to edit.",
     "inviteAsContributor": "Contributor",
     "contributorNeedsLatest": "Everyone needs the latest version of {{brand}}",
+    "editorsNeedLatest": "Everyone needs the latest version of {{brand}} before Editors can invite people",
     "inviteRoleHint": {
       "editor": "Can edit everything in the project.",
       "contributor": "Can work on tasks assigned to them, log their time and comment.",
