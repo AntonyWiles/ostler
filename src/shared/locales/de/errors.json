@@ -1005,6 +1005,7 @@
     "invalidRole": "Wählen Sie Eigentümer, Bearbeiter, Mitwirkender oder Betrachter.",
     "notEveryoneSupports": "Alle in diesem Projekt brauchen die neueste Version von {{brand}}, bevor Sie jemanden zum Mitwirkenden machen können.",
     "editorsNeedLatest": "Alle in diesem Projekt brauchen die neueste Version von {{brand}}, bevor Bearbeiter Personen einladen können.",
+    "notEveryoneSupportsInviteReset": "Alle in diesem Projekt brauchen die neueste Version von {{brand}}, bevor Sie alte Einladungen stoppen können.",
     "sharedProjectName": "Geteiltes Projekt",
     "joinLinkExpired": "Dieser Beitrittslink ist abgelaufen. Öffnen Sie den Link erneut, oder fügen Sie die Einladung unter Neues Projekt › Geteiltem Projekt beitreten ein.",
     "already-shared": "Dieses Projekt ist bereits geteilt.",

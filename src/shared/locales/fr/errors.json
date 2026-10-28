@@ -1013,6 +1013,7 @@
     "invalidRole": "Choisissez Propriétaire, Éditeur, Contributeur ou Lecteur.",
     "notEveryoneSupports": "Tous les membres de ce projet doivent avoir la dernière version de {{brand}} avant que vous puissiez faire de quelqu'un un contributeur.",
     "editorsNeedLatest": "Tous les membres de ce projet doivent avoir la dernière version de {{brand}} avant que les éditeurs puissent inviter des personnes.",
+    "notEveryoneSupportsInviteReset": "Tous les membres de ce projet doivent avoir la dernière version d'{{brand}} avant que vous puissiez annuler les anciennes invitations.",
     "sharedProjectName": "Projet partagé",
     "joinLinkExpired": "Ce lien d’invitation a expiré. Ouvrez à nouveau le lien, ou collez l’invitation dans Nouveau projet › Rejoindre un projet partagé.",
     "already-shared": "Ce projet est déjà partagé.",

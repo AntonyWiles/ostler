@@ -17,6 +17,11 @@
  * (`refreshKeys`): it learns the new key, marks the member removed, and adds
  * the remaining members, so a PC that joins later knows the members from
  * before the change.
+ *
+ * "Stop old invites" is the same file with `removed: null`: a new key for every member, no one
+ * removed. An invite made before it only holds the older key, so a member file made from it is
+ * refused (`old-invite`, sharing.ts). An older Ostler cannot read `removed: null`, so it is
+ * written only when every member's PC says it understands 'invite-reset' (share-capabilities.ts).
  */
 import {
   createCipheriv,
@@ -104,7 +109,8 @@ interface WrappedKey {
 }
 
 interface RotationPayload {
-  removed: RosterMember
+  /** The member removed; null when the key changed only to stop old invites. */
+  removed: RosterMember | null
   cutoffs: Record<string, number>
   members: RosterMember[]
   keys: Record<string, WrappedKey>
@@ -148,16 +154,33 @@ export async function removeMember(
   projectId: string,
   memberId: string
 ): Promise<number> {
+  return rotateKey(db, transport, projectId, memberId)
+}
+
+/**
+ * Makes the next key generation and gives it to every member still in the project. With a member
+ * id, that member is removed; with `null`, no one is (stopping old invites). Returns the new
+ * generation. The caller writes a fresh snapshot with the new key.
+ */
+export async function rotateKey(
+  db: Database.Database,
+  transport: SyncTransport,
+  projectId: string,
+  memberId: string | null
+): Promise<number> {
   for (let tries = 1; ; tries++) {
     await refreshKeys(db, transport, projectId)
     const share = shareOf(db, projectId)
     if (!share) throw new RemoveMemberError('not-shared')
-    if (memberId === share.member_id) throw new RemoveMemberError('this-pc')
+    if (memberId !== null && memberId === share.member_id) {
+      throw new RemoveMemberError('this-pc')
+    }
     const members = membersOf(db, share.share_id)
-    const removed = members.find((member) => member.member_id === memberId)
-    if (!removed) throw new RemoveMemberError('not-a-member')
+    const removed =
+      memberId === null ? null : (members.find((member) => member.member_id === memberId) ?? null)
+    if (memberId !== null && !removed) throw new RemoveMemberError('not-a-member')
     // Another PC removed them first.
-    if (removed.removed_at !== null) return keyGenerationOf(db, projectId)
+    if (removed && removed.removed_at !== null) return keyGenerationOf(db, projectId)
 
     const current = keyGenerationOf(db, projectId)
     const currentKey = projectKeyFor(db, projectId)
@@ -181,7 +204,7 @@ export async function removeMember(
       cutoffs[row.device_id] = row.last_sequence
     }
     const payload: RotationPayload = {
-      removed: toRoster(removed),
+      removed: removed ? toRoster(removed) : null,
       cutoffs,
       members: remaining.map(toRoster),
       keys
@@ -211,6 +234,7 @@ export async function removeMember(
     db.transaction(() => {
       storeProjectKey(db, projectId, newKey, generation)
       applyRotation(db, share.share_id, payload)
+      if (!removed) recordInvitesReset(db, share.share_id, personKeys(db).publicKey)
       db.prepare(
         'UPDATE sync_shares SET rotations_read = @generation WHERE project_id = @projectId'
       ).run({ generation, projectId })
@@ -266,7 +290,8 @@ export async function refreshKeys(
       !rotation.members.some(
         (member) => member.memberId === header.memberId && member.publicKey === header.publicKey
       ) ||
-      rotation.members.some((member) => member.memberId === rotation.removed.memberId)
+      (rotation.removed !== null &&
+        rotation.members.some((member) => member.memberId === rotation.removed?.memberId))
     ) {
       result.problems.push({ generation, reason: 'mismatch' })
       break
@@ -297,7 +322,7 @@ export async function refreshKeys(
       break
     }
 
-    const removedHere = rotation.removed.memberId === share.member_id
+    const removedHere = rotation.removed?.memberId === share.member_id
     let newKey: Buffer | null = null
     if (!removedHere) {
       const wrapped = rotation.keys[share.member_id]
@@ -311,6 +336,7 @@ export async function refreshKeys(
     db.transaction(() => {
       if (newKey) storeProjectKey(db, projectId, newKey, generation)
       applyRotation(db, share.share_id, rotation)
+      if (!rotation.removed) recordInvitesReset(db, share.share_id, signer)
       db.prepare(
         'UPDATE sync_shares SET rotations_read = @generation WHERE project_id = @projectId'
       ).run({ generation, projectId })
@@ -366,6 +392,13 @@ export async function unreadRoster(
   return roster
 }
 
+/** Notes that old invites were stopped, and by which person (their public key). */
+function recordInvitesReset(db: Database.Database, shareId: string, byPersonKey: string): void {
+  db.prepare(
+    'UPDATE sync_shares SET invites_reset_at = @now, invites_reset_by = @by WHERE share_id = @shareId'
+  ).run({ now: Date.now(), by: byPersonKey, shareId })
+}
+
 function applyRotation(db: Database.Database, shareId: string, rotation: RotationPayload): void {
   const add = db.prepare(
     `INSERT INTO sync_members (share_id, member_id, person_id, name, public_key, box_public_key, joined_at)
@@ -374,9 +407,12 @@ function applyRotation(db: Database.Database, shareId: string, rotation: Rotatio
        box_public_key = COALESCE(sync_members.box_public_key, excluded.box_public_key)
      WHERE sync_members.public_key = excluded.public_key`
   )
-  for (const member of [...rotation.members, rotation.removed]) {
+  for (const member of rotation.removed
+    ? [...rotation.members, rotation.removed]
+    : rotation.members) {
     add.run({ shareId, ...member })
   }
+  if (!rotation.removed) return
   db.prepare(
     `UPDATE sync_members SET removed_at = COALESCE(removed_at, @now), removed_cutoffs = @cutoffs
      WHERE share_id = @shareId AND member_id = @memberId`
@@ -599,7 +635,11 @@ function parseHeader(header: Record<string, unknown>): RotationHeader {
 function parsePayload(value: unknown): RotationPayload | null {
   if (typeof value !== 'object' || value === null) return null
   const { removed, cutoffs, members, keys } = value as Record<string, unknown>
-  if (!isRosterMember(removed) || !Array.isArray(members) || !members.every(isRosterMember)) {
+  if (
+    (removed !== null && !isRosterMember(removed)) ||
+    !Array.isArray(members) ||
+    !members.every(isRosterMember)
+  ) {
     return null
   }
   if (typeof cutoffs !== 'object' || cutoffs === null || Array.isArray(cutoffs)) return null
@@ -609,7 +649,7 @@ function parsePayload(value: unknown): RotationPayload | null {
   if (typeof keys !== 'object' || keys === null || Array.isArray(keys)) return null
   if (!Object.values(keys).every(isWrappedKey)) return null
   return {
-    removed,
+    removed: removed as RosterMember | null,
     cutoffs: cutoffs as Record<string, number>,
     members,
     keys: keys as Record<string, WrappedKey>

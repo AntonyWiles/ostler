@@ -1013,6 +1013,7 @@
     "invalidRole": "Escolha Proprietário, Editor, Colaborador ou Leitor.",
     "notEveryoneSupports": "Todos neste projeto precisam da versão mais recente do {{brand}} antes que você possa tornar alguém um colaborador.",
     "editorsNeedLatest": "Todos neste projeto precisam da versão mais recente do {{brand}} antes que os editores possam convidar pessoas.",
+    "notEveryoneSupportsInviteReset": "Todos neste projeto precisam da versão mais recente do {{brand}} antes que você possa cancelar os convites antigos.",
     "sharedProjectName": "Projeto compartilhado",
     "joinLinkExpired": "Esse link para entrar expirou. Abra o link de novo ou cole o convite em Novo projeto › Entrar em um projeto compartilhado.",
     "already-shared": "Este projeto já está compartilhado.",

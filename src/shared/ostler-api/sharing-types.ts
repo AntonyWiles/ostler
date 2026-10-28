@@ -31,14 +31,14 @@ export interface ShareMember {
 
 /** One line of a shared project's membership history (who joined, left, was removed or changed role). */
 export interface MembershipEvent {
-  kind: 'joined' | 'left' | 'removed' | 'role-changed'
+  kind: 'joined' | 'left' | 'removed' | 'role-changed' | 'invites-stopped'
   personKey: string
   name: string
   /** When it happened; null when this PC cannot tell. */
   at: number | null
   role?: ShareRole
   previousRole?: ShareRole
-  /** Who made a role change. */
+  /** Who made a role change or stopped old invites. */
   byName?: string
 }
 
@@ -72,6 +72,8 @@ export interface ShareState {
   inPersonalSpace: boolean
   /** Newer sharing features every member's PC understands; an older PC in the share empties it. */
   sharedCapabilities: string[]
+  /** When an Owner last stopped every earlier invite; absent if never. */
+  invitesResetAt?: number
 }
 
 export interface ShareProblem {

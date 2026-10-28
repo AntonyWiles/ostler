@@ -1086,6 +1086,7 @@ const api: OstlerAPI = {
   syncShareNow: (projectId) => ipcRenderer.invoke(IPC_CHANNELS.SYNC_SHARE_NOW, projectId),
   removeShareMember: (projectId, memberId) =>
     ipcRenderer.invoke(IPC_CHANNELS.REMOVE_SHARE_MEMBER, projectId, memberId),
+  stopOldInvites: (projectId) => ipcRenderer.invoke(IPC_CHANNELS.STOP_OLD_INVITES, projectId),
   removeSharePerson: (projectId, personKey, giveOpenTasksTo) =>
     ipcRenderer.invoke(IPC_CHANNELS.REMOVE_SHARE_PERSON, projectId, personKey, giveOpenTasksTo),
   setShareRole: (projectId, personKey, role) =>

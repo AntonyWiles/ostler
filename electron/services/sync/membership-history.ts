@@ -117,6 +117,22 @@ export function membershipHistory(db: Database.Database, shareId: string): Membe
       ...(by ? { byName: by } : {})
     })
   }
+  // An Owner stopped every earlier invite (the key changed, no one was removed).
+  const reset = db
+    .prepare(
+      'SELECT invites_reset_at AS at, invites_reset_by AS by FROM sync_shares WHERE share_id = @shareId'
+    )
+    .get({ shareId }) as { at: number | null; by: string | null } | undefined
+  if (reset?.at != null) {
+    const by = reset.by ? nameOf(reset.by) : ''
+    events.push({
+      kind: 'invites-stopped',
+      personKey: reset.by ?? '',
+      name: by,
+      at: reset.at,
+      ...(by ? { byName: by } : {})
+    })
+  }
   // Newest first; events with no known time go last.
   return events
     .map((event, index) => ({ event, index }))

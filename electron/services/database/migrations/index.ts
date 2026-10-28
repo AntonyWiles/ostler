@@ -90,6 +90,7 @@ import { subprojects } from './0083-subprojects'
 import { roleFileSigner } from './0084-role-file-signer'
 import { memberCapabilities } from './0085-member-capabilities'
 import { contributorRole } from './0086-contributor-role'
+import { invitesReset } from './0087-invites-reset'
 
 export type { Migration } from './types'
 export { backupTimestamp } from '../backup-timestamp'
@@ -181,7 +182,8 @@ export const MIGRATIONS: readonly Migration[] = [
   subprojects,
   roleFileSigner,
   memberCapabilities,
-  contributorRole
+  contributorRole,
+  invitesReset
 ]
 
 /** The schema version this build writes. */

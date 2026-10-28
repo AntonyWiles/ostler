@@ -110,6 +110,10 @@ function historyLine(event: MembershipEvent): string {
     text = t('projects:projectSharing.historyLeft', { name: event.name })
   } else if (event.kind === 'removed') {
     text = t('projects:projectSharing.historyRemoved', { name: event.name })
+  } else if (event.kind === 'invites-stopped') {
+    text = event.byName
+      ? t('projects:projectSharing.historyInvitesStopped', { by: event.byName })
+      : t('projects:projectSharing.historyInvitesStoppedNoBy')
   } else {
     const role = roleLabel(event.role ?? 'viewer')
     text = event.byName
@@ -245,6 +249,7 @@ export function ProjectSharingPanel({ project }: { project: RendererProject }) {
   // The sync apps' folders on this PC, offered as places to share through.
   const [places, setPlaces] = useState<SyncPlaceView[]>([])
   const [removing, setRemoving] = useState<ShareMember | null>(null)
+  const [stoppingInvites, setStoppingInvites] = useState(false)
   const [history, setHistory] = useState<MembershipEvent[]>([])
 
   useEffect(() => {
@@ -392,6 +397,15 @@ export function ProjectSharingPanel({ project }: { project: RendererProject }) {
     toast({ title: t('projects:projectSharing.removed', { name: member.name }), tone: 'success' })
   }
 
+  const stopOldInvites = async () => {
+    const done = await run('stop-invites', () => window.ostlerAPI.stopOldInvites(project.id))
+    setStoppingInvites(false)
+    if (!done) return
+    setState(done.value)
+    toast({ title: t('projects:projectSharing.stopInvitesDone'), tone: 'success' })
+    void load()
+  }
+
   const answerLink = async (link: PersonLinkCandidate, answer: 'yes' | 'no') => {
     const done = await run(`link-${link.personKey}-${link.candidatePersonId}`, () =>
       window.ostlerAPI.answerPersonLink(project.id, link.personKey, link.candidatePersonId, answer)
@@ -471,6 +485,8 @@ export function ProjectSharingPanel({ project }: { project: RendererProject }) {
   const editorInviteBlocked =
     state.myRole === 'editor' && !state.sharedCapabilities.includes('editor-invites')
   // A Contributor may be offered only once every PC understands the role (D4).
+  // Stopping old invites changes the key for everyone, so every PC must understand it.
+  const canStopInvites = state.sharedCapabilities.includes('invite-reset')
   const canOfferContributor = state.sharedCapabilities.includes('contributor-role')
   // The other people still in it. With none, leaving is only stopping sharing.
   const others = state.members.filter((member) => !member.isMe && member.leftAt === undefined)
@@ -497,6 +513,33 @@ export function ProjectSharingPanel({ project }: { project: RendererProject }) {
   return (
     <>
       {alert}
+      {stoppingInvites && (
+        <Dialog
+          open
+          role="alertdialog"
+          size="sm"
+          onClose={() => setStoppingInvites(false)}
+          canDismiss={busy === null}
+          title={t('projects:projectSharing.stopInvitesTitle')}
+          footer={
+            <>
+              <Button onClick={() => setStoppingInvites(false)} disabled={busy !== null}>
+                {t('common:confirm.cancel')}
+              </Button>
+              <Button
+                variant="danger"
+                loading={busy === 'stop-invites'}
+                disabled={busy !== null}
+                onClick={() => void stopOldInvites()}
+              >
+                {t('projects:projectSharing.stopInvitesConfirm')}
+              </Button>
+            </>
+          }
+        >
+          <p>{t('projects:projectSharing.stopInvitesBody')}</p>
+        </Dialog>
+      )}
       {removing && (
         <RemoveMemberDialog
           member={removing}
@@ -606,6 +649,34 @@ export function ProjectSharingPanel({ project }: { project: RendererProject }) {
                   onClick={() => void (emailTo === null ? openEmailInvite() : setEmailTo(null))}
                 >
                   {t('projects:projectSharing.emailInvite')}
+                </Button>
+              </>
+            }
+          />
+        )}
+        {isOwner && (
+          <CareRow
+            title={t('projects:projectSharing.stopInvites')}
+            description={
+              state.invitesResetAt
+                ? t('projects:projectSharing.stopInvitesLast', {
+                    date: formatDate(state.invitesResetAt)
+                  })
+                : t('projects:projectSharing.stopInvitesDescription')
+            }
+            action={
+              <>
+                {!canStopInvites && (
+                  <span className="project-care-backup__size">
+                    {t('projects:projectSharing.stopInvitesNeedLatest', { brand: BRAND.name })}
+                  </span>
+                )}
+                <Button
+                  variant="danger"
+                  disabled={busy !== null || !canStopInvites}
+                  onClick={() => setStoppingInvites(true)}
+                >
+                  {t('projects:projectSharing.stopInvitesButton')}
                 </Button>
               </>
             }

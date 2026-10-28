@@ -53,7 +53,7 @@ import {
   type MePerson
 } from './sharing'
 import { type SnapshotProject } from './snapshot-file'
-import { refreshKeys, removeMember, RemoveMemberError } from './rotation'
+import { refreshKeys, removeMember, rotateKey, RemoveMemberError } from './rotation'
 import {
   assertOwner,
   ensureRoleFiles,
@@ -283,8 +283,16 @@ export class SyncService {
       removed: running?.removed ?? false,
       myRole: myRoleOf(this.db, projectId) ?? 'owner',
       inPersonalSpace: this.personalSpaceFolder() !== null,
-      sharedCapabilities: sharedCapabilities(this.db, share.share_id)
+      sharedCapabilities: sharedCapabilities(this.db, share.share_id),
+      ...this.invitesResetOf(share.share_id)
     }
+  }
+
+  private invitesResetOf(shareId: string): { invitesResetAt?: number } {
+    const row = this.db
+      .prepare('SELECT invites_reset_at AS at FROM sync_shares WHERE share_id = @shareId')
+      .get({ shareId }) as { at: number | null } | undefined
+    return row?.at != null ? { invitesResetAt: row.at } : {}
   }
 
   /** The project's membership history, newest first; empty when it is not shared. */
@@ -400,6 +408,41 @@ export class SyncService {
     await this.enqueue(running, async () => {
       try {
         await removeMember(this.db, running.transport, projectId, memberId)
+        const keys = this.keysFor(projectId)
+        if (keys) {
+          await writeSnapshot(
+            this.db,
+            running.transport,
+            projectId,
+            keys,
+            this.options.projectSettings(projectId) ?? undefined
+          )
+          running.pushedSinceSnapshot = 0
+          running.lastSnapshotAt = Date.now()
+        }
+      } catch (error) {
+        failure = error
+      }
+    })
+    if (failure) throw failure
+    this.options.onStateChanged(projectId)
+  }
+
+  /**
+   * Stops every invite sent so far (D12): a new project key for everyone in the project, no one
+   * removed. Only an Owner, and only once every PC understands a key change that removes no one.
+   */
+  async stopOldInvites(projectId: string): Promise<void> {
+    assertOwner(this.db, projectId)
+    if (!this.stateOf(projectId)?.sharedCapabilities.includes('invite-reset')) {
+      throw new Refusal('invite-reset-not-everyone-supports')
+    }
+    const running = this.running.get(projectId)
+    if (!running) throw new Error('Project is not shared')
+    let failure: unknown = null
+    await this.enqueue(running, async () => {
+      try {
+        await rotateKey(this.db, running.transport, projectId, null)
         const keys = this.keysFor(projectId)
         if (keys) {
           await writeSnapshot(

@@ -141,6 +141,9 @@ export function registerSharingHandlers({
     if (isRefusal(error) && error.message === 'not-everyone-supports') {
       throw new Error(t('errors:sharing.notEveryoneSupports'))
     }
+    if (isRefusal(error) && error.message === 'invite-reset-not-everyone-supports') {
+      throw new Error(t('errors:sharing.notEveryoneSupportsInviteReset', { brand: BRAND.name }))
+    }
     if (isRefusal(error) && error.message === 'editors-not-everyone-supports') {
       throw new Error(t('errors:sharing.editorsNeedLatest'))
     }
@@ -301,6 +304,11 @@ export function registerSharingHandlers({
       return syncService.stateOf(projectId)
     }
   )
+
+  handleIpc(IPC_CHANNELS.STOP_OLD_INVITES, async (_event, projectId: string) => {
+    await syncService.stopOldInvites(projectId).catch(refuse)
+    return syncService.stateOf(projectId)
+  })
 
   handleIpc(
     IPC_CHANNELS.REMOVE_SHARE_PERSON,

@@ -1070,6 +1070,7 @@ export const IPC_CHANNELS = {
   LEAVE_SHARE: 'ostler:leave-share',
   SYNC_SHARE_NOW: 'ostler:sync-share-now',
   REMOVE_SHARE_MEMBER: 'ostler:remove-share-member',
+  STOP_OLD_INVITES: 'ostler:stop-old-invites',
   REMOVE_SHARE_PERSON: 'ostler:remove-share-person',
   SET_SHARE_ROLE: 'ostler:set-share-role',
   GET_PERSON_LINKS: 'ostler:get-person-links',
@@ -3006,6 +3007,11 @@ export interface OstlerAPI {
    * They keep what they already had.
    */
   removeShareMember(projectId: string, memberId: string): Promise<Result<ShareState | null>>
+  /**
+   * Owner only: every invite sent so far stops working; later invites do. No one is removed.
+   * Refused until every member's PC understands it.
+   */
+  stopOldInvites(projectId: string): Promise<Result<ShareState | null>>
   /** Removes every device of one person (their `personKey`) from a shared project. */
   removeSharePerson(
     projectId: string,

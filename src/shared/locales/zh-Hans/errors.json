@@ -997,6 +997,7 @@
     "invalidRole": "请选择所有者、编辑者、贡献者或查看者。",
     "notEveryoneSupports": "此项目中的所有人都需要使用最新版本的 {{brand}}，您才能将某人设为贡献者。",
     "editorsNeedLatest": "编辑者要邀请他人，此项目中的所有人都需要使用最新版本的 {{brand}}。",
+    "notEveryoneSupportsInviteReset": "要停用旧邀请，此项目中的所有人都需要使用最新版本的 {{brand}}。",
     "sharedProjectName": "共享项目",
     "joinLinkExpired": "该加入链接已过期。请重新打开链接，或在“新建项目 › 加入共享项目”中粘贴邀请。",
     "already-shared": "此项目已共享。",
