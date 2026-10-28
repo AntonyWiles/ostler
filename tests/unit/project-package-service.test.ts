@@ -314,6 +314,34 @@ describe('createProjectFromPackage', () => {
     expect(own(advanced.project.id).length).toBeGreaterThan(0)
   })
 
+  it('gives the advanced demo its workstreams, which travel in its file', async () => {
+    const { project } = await service.createProjectFromTemplate('demo-advanced', {}, TODAY)
+    const [building, front] = planning.subprojects.list(project.id)
+    expect([building.name, front.name]).toEqual(['Building work', 'Front of house'])
+    expect(building.leadId).not.toBeNull()
+    const items = planning.listWorkItems(project.id)
+    const inFront = items.filter((item) => item.subprojectId === front.id)
+    expect(inFront.map((item) => item.title)).toContain('New shopfront sign')
+    expect(items.some((item) => !item.subprojectId)).toBe(true)
+    const strip = planning.listMilestones(project.id).find((m) => m.name === 'Strip-out finished')!
+    expect(strip.subprojectId).toBe(building.id)
+
+    const file = service.exportProjectAsPackage(project.id, {
+      kind: 'export',
+      relativeDates: false
+    })
+    expect(file.subprojects?.map((subproject) => subproject.name)).toEqual([
+      'Building work',
+      'Front of house'
+    ])
+    const copy = await service.createProjectFromPackage(file, {}, TODAY)
+    const [copied] = planning.subprojects.list(copy.project.id)
+    expect(
+      planning.listWorkItems(copy.project.id).filter((item) => item.subprojectId === copied.id)
+        .length
+    ).toBe(items.filter((item) => item.subprojectId === building.id).length)
+  })
+
   it('makes a template that is not a demo with people in the address book', async () => {
     const { project } = await service.createProjectFromPackage(PARTY)
     const sam = people.list().find((person) => person.name === 'Sam Rivera')

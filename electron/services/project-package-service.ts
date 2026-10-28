@@ -58,6 +58,7 @@ import {
   type PackageField,
   type PackageFieldValue,
   type PackageIteration,
+  type PackageSubproject,
   type PackageTaskType,
   type PackageRule,
   type PackageTask,
@@ -375,10 +376,28 @@ export class ProjectPackageService {
       }
     }
 
+    // Workstreams, in the file's order, before the milestones and tasks in them.
+    const subprojectIds = new Map<string, string>()
+    for (const subproject of pkg.subprojects ?? []) {
+      const created = planning.subprojects.create(projectId, {
+        name: subproject.name,
+        description: subproject.description,
+        color: subproject.color,
+        icon: subproject.icon ?? null,
+        leadId: subproject.leadRef ? (personIds.get(subproject.leadRef) ?? null) : null,
+        memberIds: subproject.memberRefs.flatMap((ref) => personIds.get(ref) ?? []),
+        status: subproject.status
+      })
+      subprojectIds.set(subproject.ref, created.id)
+    }
+    const subprojectOf = (ref: string | undefined): string | null =>
+      ref ? (subprojectIds.get(ref) ?? null) : null
+
     const milestoneIds = new Map<string, string>()
     for (const milestone of pkg.milestones) {
       const created = planning.createMilestone(projectId, {
         goalId: milestone.goalRef ? goalIds.get(milestone.goalRef)! : null,
+        subprojectId: subprojectOf(milestone.subprojectRef),
         name: milestone.name,
         outcome: milestone.outcome,
         targetDate: day(milestone.targetDate),
@@ -536,6 +555,7 @@ export class ProjectPackageService {
           parentWorkItemId: task.parentRef ? taskIds.get(task.parentRef)! : null,
           iterationId: task.iterationRef ? (iterationIds.get(task.iterationRef) ?? null) : null,
           typeId: task.typeRef ? (typeIds.get(task.typeRef) ?? null) : null,
+          subprojectId: subprojectOf(task.subprojectRef),
           fieldValues: fieldValuesOf(task)
         },
         actor,
@@ -1161,6 +1181,15 @@ export class ProjectPackageService {
     const earlierRounds = new Set(
       template ? allMilestones.flatMap((milestone) => milestone.previousRoundId ?? []) : []
     )
+    // Workstreams, in the project's order; archived ones stay behind.
+    const keptSubprojects = planning.subprojects
+      .list(projectId)
+      .filter((subproject) => subproject.archivedAt === null)
+    const subprojectRefs = new Map(
+      keptSubprojects.map((subproject, index) => [subproject.id, `s${index + 1}`])
+    )
+    const subprojectRefOf = (id: string | null | undefined) =>
+      id ? subprojectRefs.get(id) : undefined
     const milestoneRefs = new Map<string, string>()
     const keptMilestones = allMilestones
       .filter((milestone) => !earlierRounds.has(milestone.id))
@@ -1172,6 +1201,7 @@ export class ProjectPackageService {
           ? milestoneRefs.get(milestone.previousRoundId)
           : undefined
       const roundStart = milestone.roundStart ? day(milestone.roundStart) : null
+      const subprojectRef = subprojectRefOf(milestone.subprojectId)
       return {
         ref: milestoneRefs.get(milestone.id)!,
         goalRef: milestone.goalId ? (goalRefs.get(milestone.goalId) ?? null) : null,
@@ -1184,7 +1214,8 @@ export class ProjectPackageService {
           ? { repeat: { ...milestone.repeat, nextStart: day(milestone.repeat.nextStart)! } }
           : {}),
         ...(roundStart ? { roundStart } : {}),
-        ...(previousRoundRef ? { previousRoundRef } : {})
+        ...(previousRoundRef ? { previousRoundRef } : {}),
+        ...(subprojectRef ? { subprojectRef } : {})
       }
     })
 
@@ -1317,6 +1348,16 @@ export class ProjectPackageService {
       if (!personRefs.has(personId)) personRefs.set(personId, `p${personRefs.size + 1}`)
       return personRefs.get(personId)!
     }
+    const subprojects = keptSubprojects.map((subproject): PackageSubproject => ({
+      ref: subprojectRefs.get(subproject.id)!,
+      name: subproject.name,
+      description: subproject.description,
+      color: subproject.color,
+      ...(subproject.icon ? { icon: subproject.icon } : {}),
+      leadRef: personRef(subproject.leadId),
+      memberRefs: subproject.memberIds.flatMap((id) => personRef(id) ?? []),
+      status: subproject.status
+    }))
     // The project's own columns (MOP-26) by ref, for the tasks in them.
     const columns = planning.columns.get(projectId)
     const columnRefs = new Map(
@@ -1334,7 +1375,9 @@ export class ProjectPackageService {
       const iterationRef = item.iterationId ? iterationRefs.get(item.iterationId) : undefined
       const withIteration = iterationRef ? { ...task, iterationRef } : task
       const typeRef = item.typeId ? typeRefs.get(item.typeId) : undefined
-      const withType = typeRef ? { ...withIteration, typeRef } : withIteration
+      const typed = typeRef ? { ...withIteration, typeRef } : withIteration
+      const subprojectRef = subprojectRefOf(item.subprojectId)
+      const withType = subprojectRef ? { ...typed, subprojectRef } : typed
       // The task of the earlier round it came from (N5.7a), when that is in the file too.
       const roundSourceRef =
         !template && item.roundSourceId ? taskRefs.get(item.roundSourceId) : undefined
@@ -1837,6 +1880,7 @@ export class ProjectPackageService {
       ...(packageFields.length > 0 ? { fields: packageFields } : {}),
       goals,
       milestones,
+      ...(subprojects.length > 0 ? { subprojects } : {}),
       ...(iterations.length > 0 ? { iterations } : {}),
       ...(taskTypes.length > 0 ? { taskTypes: withTypeSettings(taskTypes) } : {}),
       ...(rules.length > 0 ? { rules } : {}),

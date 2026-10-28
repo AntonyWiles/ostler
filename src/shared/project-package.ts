@@ -41,6 +41,7 @@ import {
   type PlanningLinkKind,
   type PlanningIterationStatus,
   type PlanningMilestoneStatus,
+  type PlanningSubprojectStatus,
   type PlanningPriority,
   type PlanningResolution,
   type PlanningWorkItemStatus
@@ -215,6 +216,20 @@ export interface PackageMilestone {
   roundStart?: PackageDate
   /** The round it was made from, by ref (N5.7a); never in a template. */
   previousRoundRef?: string
+  /** The workstream it belongs to, by ref; left out when none. */
+  subprojectRef?: string
+}
+
+/** A workstream (a sub-project). Its lead and members are people, by ref. */
+export interface PackageSubproject {
+  ref: string
+  name: string
+  description: string
+  color: string
+  icon?: ProjectIcon
+  leadRef: string | null
+  memberRefs: string[]
+  status: PlanningSubprojectStatus
 }
 
 export interface PackageMilestoneRepeat {
@@ -334,6 +349,8 @@ export interface PackageTask {
   iterationRef?: string
   /** Its task type (N2.7a), by ref; left out when none. */
   typeRef?: string
+  /** The workstream it belongs to, by ref; left out when none. */
+  subprojectRef?: string
   /**
    * Closed as won't do (N1.2): the task is in the file, archived, with its
    * reason. Left out for an open task.
@@ -536,6 +553,8 @@ export interface ProjectPackage {
   fields?: PackageField[]
   goals: PackageGoal[]
   milestones: PackageMilestone[]
+  /** Workstreams, in the project's order; left out when the project has none. */
+  subprojects?: PackageSubproject[]
   /** Iterations (R6.1); left out when the project has none. */
   iterations?: PackageIteration[]
   /** Task types (N2.7a), in the project's order; left out when the project has none. */
@@ -1019,11 +1038,13 @@ function parseMilestone(value: unknown, path: string): PackageMilestone {
       'status',
       'repeat',
       'roundStart',
-      'previousRoundRef'
+      'previousRoundRef',
+      'subprojectRef'
     ]
   )
   const roundStart = date(input.roundStart, `${path}.roundStart`)
   const previousRoundRef = optionalRef(input.previousRoundRef, `${path}.previousRoundRef`)
+  const subprojectRef = optionalRef(input.subprojectRef, `${path}.subprojectRef`)
   const repeat = parseMilestoneRepeat(input.repeat, `${path}.repeat`)
   return {
     ref: ref(input.ref, `${path}.ref`),
@@ -1035,7 +1056,33 @@ function parseMilestone(value: unknown, path: string): PackageMilestone {
     status: oneOf(input.status, MILESTONE_STATUSES, `${path}.status`, 'planned'),
     ...(repeat ? { repeat } : {}),
     ...(roundStart !== null ? { roundStart } : {}),
-    ...(previousRoundRef !== null ? { previousRoundRef } : {})
+    ...(previousRoundRef !== null ? { previousRoundRef } : {}),
+    ...(subprojectRef !== null ? { subprojectRef } : {})
+  }
+}
+
+const SUBPROJECT_STATUSES: PlanningSubprojectStatus[] = ['active', 'on_hold', 'done']
+
+function parseSubproject(value: unknown, path: string): PackageSubproject {
+  const input = record(value, path)
+  fields(
+    input,
+    path,
+    ['ref', 'name'],
+    ['description', 'color', 'icon', 'leadRef', 'memberRefs', 'status']
+  )
+  const name = text(input.name, `${path}.name`, 80, true)
+  return {
+    ref: ref(input.ref, `${path}.ref`),
+    name,
+    description: text(input.description, `${path}.description`, 4000),
+    color: isHexColor(input.color) ? input.color.toLowerCase() : paletteColorFor(name),
+    ...(isProjectIcon(input.icon) ? { icon: input.icon } : {}),
+    leadRef: optionalRef(input.leadRef, `${path}.leadRef`),
+    memberRefs: list(input.memberRefs, `${path}.memberRefs`, 200).map((item, i) =>
+      ref(item, `${path}.memberRefs[${i}]`)
+    ),
+    status: oneOf(input.status, SUBPROJECT_STATUSES, `${path}.status`, 'active')
   }
 }
 
@@ -1126,6 +1173,7 @@ function parseTask(value: unknown, path: string): PackageTask {
       'aiFills',
       'iterationRef',
       'typeRef',
+      'subprojectRef',
       'resolution',
       'resolutionReason',
       'showFrom',
@@ -1195,6 +1243,9 @@ function parseTask(value: unknown, path: string): PackageTask {
     ...(input.iterationRef === undefined || input.iterationRef === null
       ? {}
       : { iterationRef: ref(input.iterationRef, `${path}.iterationRef`) }),
+    ...(input.subprojectRef === undefined || input.subprojectRef === null
+      ? {}
+      : { subprojectRef: ref(input.subprojectRef, `${path}.subprojectRef`) }),
     ...(input.typeRef === undefined || input.typeRef === null
       ? {}
       : { typeRef: ref(input.typeRef, `${path}.typeRef`) }),
@@ -1985,6 +2036,7 @@ function parsePackage(json: unknown): ProjectPackage {
       'fields',
       'goals',
       'milestones',
+      'subprojects',
       'iterations',
       'taskTypes',
       'rules',
@@ -2068,6 +2120,9 @@ function parsePackage(json: unknown): ProjectPackage {
   const milestones = list(root.milestones, 'milestones', 500).map((item, i) =>
     parseMilestone(item, `milestones[${i}]`)
   )
+  const subprojects = list(root.subprojects, 'subprojects', 200).map((item, i) =>
+    parseSubproject(item, `subprojects[${i}]`)
+  )
   const iterations = list(root.iterations, 'iterations', 500).map((item, i) =>
     parseIteration(item, `iterations[${i}]`)
   )
@@ -2134,6 +2189,13 @@ function parsePackage(json: unknown): ProjectPackage {
   const milestoneRefs = uniqueRefs(milestones, 'milestones')
   const taskRefs = uniqueRefs(tasks, 'tasks')
   const iterationRefs = uniqueRefs(iterations, 'iterations')
+  const subprojectRefs = uniqueRefs(subprojects, 'subprojects')
+  subprojects.forEach((subproject, i) => {
+    resolves(subproject.leadRef, personRefs, `subprojects[${i}].leadRef`, 'person')
+    subproject.memberRefs.forEach((member, m) =>
+      resolves(member, personRefs, `subprojects[${i}].memberRefs[${m}]`, 'person')
+    )
+  })
   const typeRefs = uniqueRefs(taskTypes, 'taskTypes')
   const typeNames = new Set<string>()
   taskTypes.forEach((type, index) => {
@@ -2157,6 +2219,12 @@ function parsePackage(json: unknown): ProjectPackage {
       `milestones[${i}].previousRoundRef`,
       'milestone'
     )
+    resolves(
+      milestone.subprojectRef ?? null,
+      subprojectRefs,
+      `milestones[${i}].subprojectRef`,
+      'workstream'
+    )
   })
   const packageNames: RefNames = {
     pathOf: (index) => `tasks[${index}]`,
@@ -2177,6 +2245,7 @@ function parsePackage(json: unknown): ProjectPackage {
     )
     resolves(task.iterationRef ?? null, iterationRefs, `${path}.iterationRef`, 'iteration')
     resolves(task.typeRef ?? null, typeRefs, `${path}.typeRef`, 'task type')
+    resolves(task.subprojectRef ?? null, subprojectRefs, `${path}.subprojectRef`, 'workstream')
     if (task.recurrence && task.dueDate === null)
       fail(t('data:projectPackage.recurrenceNeedsTaskHave', { path }))
     task.recurrence?.rotationRefs?.forEach((personRef, r) =>
@@ -2315,6 +2384,7 @@ function parsePackage(json: unknown): ProjectPackage {
     ...(packageFields.length > 0 ? { fields: packageFields } : {}),
     goals,
     milestones,
+    ...(subprojects.length > 0 ? { subprojects } : {}),
     ...(iterations.length > 0 ? { iterations } : {}),
     ...(taskTypes.length > 0 ? { taskTypes } : {}),
     ...(rules.length > 0 ? { rules } : {}),

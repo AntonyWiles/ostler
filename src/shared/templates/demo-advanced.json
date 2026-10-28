@@ -169,7 +169,8 @@
       "goalRef": "g1",
       "outcome": "The old counter and floor are gone and the room is ready for first fix.",
       "successCriteria": ["Old counter out", "Old floor up", "Skip collected"],
-      "status": "complete"
+      "status": "complete",
+      "subprojectRef": "s1"
     },
     {
       "ref": "m2",
@@ -178,7 +179,8 @@
       "goalRef": "g1",
       "outcome": "Cables and pipes are in before the walls close.",
       "successCriteria": ["Electrics tested", "Sink plumbed in", "Back wall plastered"],
-      "status": "active"
+      "status": "active",
+      "subprojectRef": "s1"
     },
     {
       "ref": "m3",
@@ -187,6 +189,26 @@
       "goalRef": "g2",
       "outcome": "Harbour Café opens its doors again.",
       "successCriteria": ["Signed off by Marta", "Deep cleaned", "Regulars told"]
+    }
+  ],
+  "subprojects": [
+    {
+      "ref": "s1",
+      "name": "Building work",
+      "description": "Strip-out, first fix and the fit-out: everything the trades do.",
+      "color": "#d97706",
+      "leadRef": "tom",
+      "memberRefs": ["tom", "ade"],
+      "status": "active"
+    },
+    {
+      "ref": "s2",
+      "name": "Front of house",
+      "description": "The sign, the menu boards, the licence and telling the regulars.",
+      "color": "#7c3aed",
+      "leadRef": "leah",
+      "memberRefs": ["leah"],
+      "status": "active"
     }
   ],
   "iterations": [
@@ -352,7 +374,8 @@
       "fieldValues": {
         "room": "counter",
         "trades": ["joinery"]
-      }
+      },
+      "subprojectRef": "s1"
     },
     {
       "ref": "t2",
@@ -371,7 +394,8 @@
       "fieldValues": {
         "room": "seating",
         "trades": ["joinery"]
-      }
+      },
+      "subprojectRef": "s1"
     },
     {
       "ref": "t3",
@@ -389,7 +413,8 @@
       "fieldValues": {
         "orderNo": "SK-20418",
         "delivery": "-11d"
-      }
+      },
+      "subprojectRef": "s1"
     },
     {
       "ref": "t4",
@@ -428,7 +453,8 @@
       "fieldValues": {
         "room": "counter",
         "trades": ["electrics"]
-      }
+      },
+      "subprojectRef": "s1"
     },
     {
       "ref": "t5",
@@ -448,7 +474,8 @@
       "fieldValues": {
         "room": "counter",
         "trades": ["plumbing"]
-      }
+      },
+      "subprojectRef": "s1"
     },
     {
       "ref": "t6",
@@ -465,7 +492,8 @@
       "estimate": 1,
       "fieldValues": {
         "delivery": "+9d"
-      }
+      },
+      "subprojectRef": "s1"
     },
     {
       "ref": "t7",
@@ -479,7 +507,8 @@
       "assigneeRef": "leah",
       "dueDate": "+1d",
       "estimate": 2,
-      "fieldValues": {}
+      "fieldValues": {},
+      "subprojectRef": "s2"
     },
     {
       "ref": "t8",
@@ -499,7 +528,8 @@
       "fieldValues": {
         "room": "seating",
         "trades": ["decorating"]
-      }
+      },
+      "subprojectRef": "s1"
     },
     {
       "ref": "t9",
@@ -526,7 +556,8 @@
       "fieldValues": {
         "room": "seating",
         "trades": ["decorating"]
-      }
+      },
+      "subprojectRef": "s1"
     },
     {
       "ref": "t10",
@@ -553,7 +584,8 @@
       "fieldValues": {
         "room": "seating",
         "trades": ["joinery"]
-      }
+      },
+      "subprojectRef": "s1"
     },
     {
       "ref": "t11",
@@ -573,7 +605,8 @@
       "fieldValues": {
         "room": "counter",
         "trades": ["joinery"]
-      }
+      },
+      "subprojectRef": "s1"
     },
     {
       "ref": "t11a",
@@ -585,7 +618,8 @@
       "milestoneRef": "m3",
       "iterationRef": "w4",
       "assigneeRef": "tom",
-      "estimate": 3
+      "estimate": 3,
+      "subprojectRef": "s1"
     },
     {
       "ref": "t11b",
@@ -597,7 +631,8 @@
       "milestoneRef": "m3",
       "iterationRef": "w4",
       "assigneeRef": "tom",
-      "estimate": 2
+      "estimate": 2,
+      "subprojectRef": "s1"
     },
     {
       "ref": "t12",
@@ -617,7 +652,8 @@
       "fieldValues": {
         "room": "counter",
         "trades": ["electrics"]
-      }
+      },
+      "subprojectRef": "s1"
     },
     {
       "ref": "t22",
@@ -651,7 +687,8 @@
           "dueDate": "+4d",
           "assigneeRef": "tom"
         }
-      ]
+      ],
+      "subprojectRef": "s1"
     },
     {
       "ref": "t13",
@@ -668,7 +705,8 @@
       "effort": 3,
       "fieldValues": {
         "room": "shopfront"
-      }
+      },
+      "subprojectRef": "s2"
     },
     {
       "ref": "t14",
@@ -680,7 +718,8 @@
       "milestoneRef": "m3",
       "showFrom": "+14d",
       "dueDate": "+20d",
-      "estimate": 6
+      "estimate": 6,
+      "subprojectRef": "s2"
     },
     {
       "ref": "t15",
@@ -692,7 +731,8 @@
       "milestoneRef": "m3",
       "assigneeRef": "leah",
       "dueDate": "+18d",
-      "estimate": 1
+      "estimate": 1,
+      "subprojectRef": "s2"
     },
     {
       "ref": "t16",
@@ -726,7 +766,8 @@
       ],
       "fieldValues": {
         "room": "seating"
-      }
+      },
+      "subprojectRef": "s1"
     },
     {
       "ref": "t17",
@@ -740,7 +781,8 @@
       "resolutionReason": "Duplicate of the wobbly bench snag.",
       "fieldValues": {
         "room": "seating"
-      }
+      },
+      "subprojectRef": "s1"
     },
     {
       "ref": "t18",
@@ -754,7 +796,8 @@
       "fieldValues": {
         "room": "counter",
         "trades": ["electrics"]
-      }
+      },
+      "subprojectRef": "s1"
     },
     {
       "ref": "t19",
@@ -767,7 +810,8 @@
       "effort": 4,
       "fieldValues": {
         "room": "shopfront"
-      }
+      },
+      "subprojectRef": "s2"
     },
     {
       "ref": "t20",
@@ -776,7 +820,8 @@
       "status": "backlog",
       "priority": "low",
       "labels": ["Nice to have"],
-      "someday": true
+      "someday": true,
+      "subprojectRef": "s2"
     },
     {
       "ref": "t21",
