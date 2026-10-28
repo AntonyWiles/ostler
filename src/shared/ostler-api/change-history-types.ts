@@ -125,7 +125,9 @@ export interface ChangeDetail {
   subjectId: string
   /** A column (`title`) or, for a part of a task, its aspect (`comments`). */
   field: string
-  /** The values as text, shortened; null for none. */
+  /** Whether the row was added, deleted or changed by the step. */
+  action: 'added' | 'removed' | 'changed'
+  /** The values as text, shortened; null for none. An id names what it points to. */
   before: string | null
   after: string | null
 }

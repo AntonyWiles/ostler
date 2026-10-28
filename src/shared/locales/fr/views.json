@@ -1699,7 +1699,18 @@
       "andMore_one": "et {{count}} de plus",
       "andMore_many": "et {{count}} de plus",
       "andMore_other": "et {{count}} de plus",
-      "openTask": "Ouvrir"
+      "openTask": "Ouvrir",
+      "yes": "Oui",
+      "no": "Non",
+      "partsAdded_one": "{{count}} ajouté",
+      "partsAdded_many": "{{count}} ajoutés",
+      "partsAdded_other": "{{count}} ajoutés",
+      "partsChanged_one": "{{count}} modifié",
+      "partsChanged_many": "{{count}} modifiés",
+      "partsChanged_other": "{{count}} modifiés",
+      "partsRemoved_one": "{{count}} supprimé",
+      "partsRemoved_many": "{{count}} supprimés",
+      "partsRemoved_other": "{{count}} supprimés"
     },
     "describe": {
       "added": "Ajouté : {{kind}} « {{name}} »",

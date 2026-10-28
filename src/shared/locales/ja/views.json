@@ -1469,7 +1469,12 @@
       "after": "変更後",
       "empty": "（空）",
       "andMore_other": "ほか{{count}}件",
-      "openTask": "開く"
+      "openTask": "開く",
+      "yes": "はい",
+      "no": "いいえ",
+      "partsAdded_other": "{{count}}件追加",
+      "partsChanged_other": "{{count}}件変更",
+      "partsRemoved_other": "{{count}}件削除"
     },
     "describe": {
       "added": "{{kind}}「{{name}}」を追加しました",

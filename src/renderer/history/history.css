@@ -144,6 +144,10 @@
   font-weight: var(--weight-regular);
 }
 
+.undo-history__none {
+  color: var(--color-text-muted);
+}
+
 .undo-history__more {
   display: flex;
   justify-content: center;

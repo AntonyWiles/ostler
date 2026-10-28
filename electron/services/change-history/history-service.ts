@@ -16,7 +16,13 @@ import { Refusal } from '@shared/refusal'
 import { t } from '@shared/i18n'
 import { openChangeContext, setChangeFinisher, type ChangeContext } from './context'
 import { attachChangeRecorder, quote, rowImage, tableShape, type TableShape } from './recorder'
-import { BOOKKEEPING_COLUMNS, PARENT_NAMES, STATE_COLUMNS, TRACKED_TABLES } from './tables'
+import {
+  BOOKKEEPING_COLUMNS,
+  PARENT_NAMES,
+  REFERENCE_NAMES,
+  STATE_COLUMNS,
+  TRACKED_TABLES
+} from './tables'
 
 const DAY_MS = 24 * 60 * 60 * 1000
 /** Edits to the same one thing through the same action, this close together, are one step. */
@@ -374,7 +380,10 @@ export class ChangeHistoryService {
   details(entryId: string): ChangeDetail[] {
     if (!this.entryRow(entryId)) throw new Refusal(t('errors:changeHistory.entryNotFound'))
     const details: ChangeDetail[] = []
+    const value = (column: string, image: Image | null) =>
+      image ? shorten(this.referenceName(column, image[column]), MAX_DETAIL_LENGTH) : null
     for (const row of this.rowsOf(entryId)) {
+      const action = row.op === 'insert' ? 'added' : row.op === 'delete' ? 'removed' : 'changed'
       const meta = TRACKED_TABLES[row.table_name]
       if (!meta) continue
       const before = parse(row.before_row)
@@ -383,27 +392,28 @@ export class ChangeHistoryService {
       if (!image) continue
       const parentId = meta.parent ? image[meta.parent.column] : null
       if (meta.parent && typeof parentId === 'string') {
-        const describe = (value: Image | null) =>
-          value
-            ? shorten(
-                value.body ??
-                  value.criterion_text ??
-                  value.text_value ??
-                  value.name ??
-                  value.note ??
-                  value.description ??
-                  value.rule ??
-                  value.day ??
-                  value.remind_at ??
-                  value.depends_on_id ??
-                  null,
-                MAX_DETAIL_LENGTH
-              )
-            : null
+        const describe = (image: Image | null) => {
+          if (!image) return null
+          const column = [
+            'body',
+            'criterion_text',
+            'text_value',
+            'text',
+            'name',
+            'note',
+            'description',
+            'rule',
+            'day',
+            'remind_at',
+            'depends_on_id'
+          ].find((name) => image[name] !== undefined && image[name] !== null && image[name] !== '')
+          return column ? value(column, image) : null
+        }
         details.push({
           kind: meta.parent.kind,
           subjectId: parentId,
           field: meta.parent.aspect,
+          action,
           before: row.op === 'insert' ? null : describe(before),
           after: row.op === 'delete' ? null : describe(after)
         })
@@ -416,6 +426,7 @@ export class ChangeHistoryService {
           kind: meta.kind,
           subjectId: id,
           field: name ?? 'id',
+          action,
           before: row.op === 'insert' ? null : shorten(name ? image[name] : id, MAX_DETAIL_LENGTH),
           after: row.op === 'delete' ? null : shorten(name ? image[name] : id, MAX_DETAIL_LENGTH)
         })
@@ -426,12 +437,27 @@ export class ChangeHistoryService {
           kind: meta.kind,
           subjectId: id,
           field: column,
-          before: shorten(before[column], MAX_DETAIL_LENGTH),
-          after: shorten(after[column], MAX_DETAIL_LENGTH)
+          action,
+          before: value(column, before),
+          after: value(column, after)
         })
       }
     }
     return details
+  }
+
+  /** What an id column points to, by name (a milestone's id reads as its name); else the value. */
+  private referenceName(column: string, id: unknown): unknown {
+    const source = REFERENCE_NAMES[column]
+    if (!source || typeof id !== 'string' || id === '') return id
+    try {
+      const found = this.db
+        .prepare(`SELECT ${quote(source.column)} AS name FROM ${quote(source.table)} WHERE id = ?`)
+        .get(id) as { name: unknown } | undefined
+      return found && typeof found.name === 'string' && found.name !== '' ? found.name : id
+    } catch {
+      return id
+    }
   }
 
   /** What the toolbar's Undo and Redo would act on now. */

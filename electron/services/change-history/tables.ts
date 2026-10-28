@@ -106,6 +106,17 @@ export const PARENT_NAMES: Partial<Record<ChangeSubjectKind, { table: string; co
   whiteboard: { table: 'library_items', column: 'title' }
 }
 
+/** Columns that hold another thing's id, and where that thing's name is read from. */
+export const REFERENCE_NAMES: Readonly<Record<string, { table: string; column: string }>> = {
+  assignee_id: { table: 'people', column: 'name' },
+  milestone_id: { table: 'planning_milestones', column: 'name' },
+  goal_id: { table: 'planning_goals', column: 'title' },
+  iteration_id: { table: 'planning_iterations', column: 'name' },
+  parent_work_item_id: { table: 'planning_work_items', column: 'title' },
+  depends_on_id: { table: 'planning_work_items', column: 'title' },
+  type_id: { table: 'planning_task_types', column: 'name' }
+}
+
 /**
  * Columns that keep time rather than hold anything the person changed. A
  * write that touches only these is not a step, and undo neither compares nor

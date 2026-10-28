@@ -1469,7 +1469,12 @@
       "after": "之后",
       "empty": "（空）",
       "andMore_other": "还有 {{count}} 项",
-      "openTask": "打开"
+      "openTask": "打开",
+      "yes": "是",
+      "no": "否",
+      "partsAdded_other": "已添加 {{count}} 个",
+      "partsChanged_other": "已更改 {{count}} 个",
+      "partsRemoved_other": "已删除 {{count}} 个"
     },
     "describe": {
       "added": "已添加 {{kind}}“{{name}}”",

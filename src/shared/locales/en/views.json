@@ -1589,7 +1589,15 @@
       "empty": "(empty)",
       "andMore_one": "and one more",
       "andMore_other": "and {{count}} more",
-      "openTask": "Open"
+      "openTask": "Open",
+      "yes": "Yes",
+      "no": "No",
+      "partsAdded_one": "{{count}} added",
+      "partsAdded_other": "{{count}} added",
+      "partsChanged_one": "{{count}} changed",
+      "partsChanged_other": "{{count}} changed",
+      "partsRemoved_one": "{{count}} deleted",
+      "partsRemoved_other": "{{count}} deleted"
     },
     "describe": {
       "added": "Added {{kind}} “{{name}}”",

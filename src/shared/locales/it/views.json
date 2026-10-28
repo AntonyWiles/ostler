@@ -1699,7 +1699,18 @@
       "andMore_one": "e un’altra",
       "andMore_many": "e altre {{count}}",
       "andMore_other": "e altre {{count}}",
-      "openTask": "Apri"
+      "openTask": "Apri",
+      "yes": "Sì",
+      "no": "No",
+      "partsAdded_one": "{{count}} aggiunto",
+      "partsAdded_many": "{{count}} aggiunti",
+      "partsAdded_other": "{{count}} aggiunti",
+      "partsChanged_one": "{{count}} modificato",
+      "partsChanged_many": "{{count}} modificati",
+      "partsChanged_other": "{{count}} modificati",
+      "partsRemoved_one": "{{count}} eliminato",
+      "partsRemoved_many": "{{count}} eliminati",
+      "partsRemoved_other": "{{count}} eliminati"
     },
     "describe": {
       "added": "Aggiunto: {{kind}} “{{name}}”",

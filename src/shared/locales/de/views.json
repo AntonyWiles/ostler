@@ -1584,7 +1584,15 @@
       "empty": "(leer)",
       "andMore_one": "und eine weitere",
       "andMore_other": "und {{count}} weitere",
-      "openTask": "Öffnen"
+      "openTask": "Öffnen",
+      "yes": "Ja",
+      "no": "Nein",
+      "partsAdded_one": "{{count}} hinzugefügt",
+      "partsAdded_other": "{{count}} hinzugefügt",
+      "partsChanged_one": "{{count}} geändert",
+      "partsChanged_other": "{{count}} geändert",
+      "partsRemoved_one": "{{count}} gelöscht",
+      "partsRemoved_other": "{{count}} gelöscht"
     },
     "describe": {
       "added": "{{kind}} „{{name}}“ hinzugefügt",

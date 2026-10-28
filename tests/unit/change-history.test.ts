@@ -190,7 +190,20 @@ describe('undo history', () => {
     await step('rename', () => planning.updateWorkItem(task.id, { title: 'New' }, human))
     const details = history.details(history.head().undo!.id)
     expect(details).toContainEqual(
-      expect.objectContaining({ field: 'title', before: 'Old', after: 'New' })
+      expect.objectContaining({ field: 'title', action: 'changed', before: 'Old', after: 'New' })
+    )
+  })
+
+  it('names what an id points to in the details', async () => {
+    const milestone = planning.createMilestone(P1, { name: 'Launch' })
+    const task = await step('create', () => planning.createWorkItem(P1, { title: 'Ship' }, human))
+    clock += 10 * 60_000
+    await step('milestone', () =>
+      planning.updateWorkItem(task.id, { milestoneId: milestone.id }, human)
+    )
+    const details = history.details(history.head().undo!.id)
+    expect(details).toContainEqual(
+      expect.objectContaining({ field: 'milestone_id', before: null, after: 'Launch' })
     )
   })
 })

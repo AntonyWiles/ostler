@@ -5,7 +5,8 @@ import type {
   ChangeDetail,
   ChangeHistoryEntry,
   ChangeHistoryQuery,
-  ChangeHistoryStats
+  ChangeHistoryStats,
+  PlanningWorkItemStatus
 } from '@shared/ostler-api'
 import { t } from '@shared/i18n'
 import { formatDate, formatFileSize, formatTime } from '@shared/format'
@@ -28,7 +29,14 @@ import {
 import { ChevronDown, ChevronRight, History, Redo2, Trash2, Undo2 } from '../../ui/icons'
 import { CommittedNumberField } from '../settings/settings-form'
 import { useChangeHistory } from '../../history/ChangeHistoryProvider'
-import { changeFieldLabel, describeEntry, describeEntryDetail } from '../../history/describe-change'
+import { useStatusLabelFor } from '../../context/ColumnsContext'
+import {
+  changeFieldLabel,
+  changeRows,
+  describeEntry,
+  describeEntryDetail,
+  formatChangeValue
+} from '../../history/describe-change'
 import '../../history/history.css'
 
 type Since = 'fiveMinutes' | 'hour' | 'today' | 'week' | 'all'
@@ -346,6 +354,23 @@ export function UndoHistoryView() {
   )
 }
 
+function sentenceCase(text: string): string {
+  return text.charAt(0).toLocaleUpperCase() + text.slice(1)
+}
+
+/** A value in a step's details; nothing shows as a quiet dash. */
+function ChangeValue({ value }: { value: string | null }) {
+  if (value !== null) return <>{value}</>
+  return (
+    <>
+      <span className="undo-history__none" aria-hidden="true">
+        —
+      </span>
+      <VisuallyHidden>{t('views:undoHistory.entry.empty')}</VisuallyHidden>
+    </>
+  )
+}
+
 function HistoryRow({
   entry,
   project,
@@ -363,6 +388,8 @@ function HistoryRow({
 }) {
   const [open, setOpen] = useState(false)
   const [details, setDetails] = useState<ChangeDetail[] | null>(null)
+  const statusLabel = useStatusLabelFor()
+  const status = (value: PlanningWorkItemStatus) => statusLabel(value, entry.projectId)
   const undone = entry.undoneById !== null
   const title = describeEntry(entry)
   const detail = describeEntryDetail(entry)
@@ -428,11 +455,25 @@ function HistoryRow({
                   </tr>
                 </thead>
                 <tbody>
-                  {details.map((change, index) => (
+                  {changeRows(details).map((change, index) => (
                     <tr key={index}>
-                      <th scope="row">{changeFieldLabel(change.field)}</th>
-                      <td>{change.before ?? t('views:undoHistory.entry.empty')}</td>
-                      <td>{change.after ?? t('views:undoHistory.entry.empty')}</td>
+                      <th scope="row">{sentenceCase(changeFieldLabel(change.field))}</th>
+                      {change.summary !== null ? (
+                        <td colSpan={2}>{change.summary}</td>
+                      ) : (
+                        <>
+                          <td>
+                            <ChangeValue
+                              value={formatChangeValue(change.field, change.before, status)}
+                            />
+                          </td>
+                          <td>
+                            <ChangeValue
+                              value={formatChangeValue(change.field, change.after, status)}
+                            />
+                          </td>
+                        </>
+                      )}
                     </tr>
                   ))}
                 </tbody>
