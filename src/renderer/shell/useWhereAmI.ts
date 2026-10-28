@@ -15,10 +15,13 @@ import {
   projectViews
 } from '../navigation/registry'
 import { projectViewKeys } from '../navigation/shortcuts'
+import { useTitleWorkstream } from './title-workstream'
 
 export interface WhereAmI {
   /** The open project, if any. */
   project: RendererProject | null
+  /** The workstream the open project view is scoped to, by name, if any. */
+  workstream?: string | null
   /** The open project's view, or the global page, as the glossary names it. */
   label: string | null
 }
@@ -36,6 +39,7 @@ export function useWhereAmI(): WhereAmI {
   const here = parseAppPath(location.pathname)
   const projectId = here && 'projectId' in here ? here.projectId : null
   const project = projectId ? (projects.find((entry) => entry.id === projectId) ?? null) : null
+  const workstream = useTitleWorkstream()
 
   const { label, context } = useMemo(() => {
     const viewIds = PROJECT_VIEWS.map((view) => view.id)
@@ -73,5 +77,5 @@ export function useWhereAmI(): WhereAmI {
     void window.ostlerAPI.setMenuContext?.(context)
   }, [contextKey])
 
-  return { project, label }
+  return { project, workstream: project ? workstream : null, label }
 }

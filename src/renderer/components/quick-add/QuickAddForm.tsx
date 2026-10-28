@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { todayIsoDate } from '@shared/dates'
 import { captureAssigneeId, parseQuickAdd, type QuickAddToken } from '@shared/quick-add'
 import { useOstler } from '../../context/OstlerContext'
 import { usePeople } from '../../context/PeopleContext'
 import { useFeatures } from '../../navigation/features'
 import { TasksFromTextButton } from '../tasks-from-text/TasksFromTextDialog'
-import { projectPath, taskPath } from '../../navigation/paths'
+import { parseAppPath, projectPath, SUBPROJECT_PARAM, taskPath } from '../../navigation/paths'
 import { Button, Checkbox, Chip, Select, TextField, useToast } from '../../ui'
 import { useAddToMyDay } from '../../hooks/useMyDay'
 import { Highlighter, Plus } from '../../ui/icons'
@@ -154,6 +154,13 @@ export function QuickAddForm({
     ]
   )
   const projectId = parsed.projectId ?? chosenProjectId
+  // Added to the project open behind it while one of its workstreams is open: into that workstream.
+  const location = useLocation()
+  const here = parseAppPath(location.pathname)
+  const openSubprojectId =
+    here?.kind === 'project' && here.projectId === projectId
+      ? new URLSearchParams(location.search).get(SUBPROJECT_PARAM)
+      : null
   // A task template (N2.1) the line is made from, if any; the project's own or every project's.
   const { templates } = useTaskTemplates(projectId || null)
   const [templateId, setTemplateId] = useState('')
@@ -224,7 +231,8 @@ export function QuickAddForm({
           ...(parsed.priority ? { priority: parsed.priority } : {}),
           ...(assigneeId ? { assigneeId } : {}),
           ...(parsed.dueDate ? { targetDate: parsed.dueDate } : {}),
-          ...(typeId ? { typeId } : {})
+          ...(typeId ? { typeId } : {}),
+          ...(openSubprojectId ? { subprojectId: openSubprojectId } : {})
         })
       : await window.ostlerAPI.createPlanningWorkItem(projectId, {
           title: parsed.title,
@@ -233,6 +241,7 @@ export function QuickAddForm({
           ...(assigneeId ? { assigneeId } : {}),
           ...(parsed.dueDate ? { targetDate: parsed.dueDate } : {}),
           ...(typeId ? { typeId } : {}),
+          ...(openSubprojectId ? { subprojectId: openSubprojectId } : {}),
           // A quick capture: To triage when the project asks (N4.3a).
           capture: snip ? 'snip' : 'quick-add'
         })

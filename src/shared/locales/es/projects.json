@@ -1416,6 +1416,9 @@
     "couldntRestore": "No se pudo restaurar el flujo de trabajo",
     "edit": "Editar",
     "editNamed": "Editar el flujo de trabajo {{name}}",
-    "pathLabel": "{{project}} › {{subproject}}"
+    "pathLabel": "{{project}} › {{subproject}}",
+    "allWorkstreams": "Todos los flujos de trabajo",
+    "chooseWorkstream": "Elegir un flujo de trabajo",
+    "viewShowsWholeProject": "Esta vista muestra todo el proyecto"
   }
 }

@@ -62,7 +62,7 @@ export function TitleBar({ where, menu = true }: { where: WhereAmI; menu?: boole
     if (!box) return
     void window.ostlerAPI.popupAppMenu({ x: box.left, y: box.bottom })
   }
-  const place = [where.project?.name, where.label].filter(Boolean).join(' › ')
+  const place = [where.project?.name, where.workstream, where.label].filter(Boolean).join(' › ')
   return (
     <header className="ostler-titlebar">
       <img className="ostler-titlebar-icon" src={markUrl} alt="" draggable={false} />

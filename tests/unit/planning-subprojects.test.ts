@@ -120,6 +120,21 @@ describe('PlanningService sub-projects', () => {
     expect(service.listMilestones(P1)[0].subprojectId).toBe(web.id)
   })
 
+  it("puts a subtask in its parent's workstream unless it is given one", () => {
+    const web = service.subprojects.create(P1, { name: 'Web' })
+    const api = service.subprojects.create(P1, { name: 'API' })
+    const parent = service.createWorkItem(P1, { title: 'Site', subprojectId: web.id }, human)
+    const child = (input: { subprojectId?: string | null }) =>
+      service.createWorkItem(
+        P1,
+        { title: 'Part', parentWorkItemId: parent.id, subtaskPhaseNumber: 1, ...input },
+        human
+      ).subprojectId
+    expect(child({})).toBe(web.id)
+    expect(child({ subprojectId: api.id })).toBe(api.id)
+    expect(child({ subprojectId: null })).toBeNull()
+  })
+
   it('deleting a workstream moves its tasks and milestones to the top level', () => {
     const web = service.subprojects.create(P1, { name: 'Web' })
     const keep = service.subprojects.create(P1, { name: 'Keep' })

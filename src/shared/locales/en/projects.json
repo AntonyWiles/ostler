@@ -1363,6 +1363,9 @@
     "couldntRestore": "Couldn't restore the workstream",
     "edit": "Edit",
     "editNamed": "Edit workstream {{name}}",
-    "pathLabel": "{{project}} › {{subproject}}"
+    "pathLabel": "{{project}} › {{subproject}}",
+    "allWorkstreams": "All workstreams",
+    "chooseWorkstream": "Choose a workstream",
+    "viewShowsWholeProject": "This view shows the whole project"
   }
 }

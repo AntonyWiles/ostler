@@ -10,6 +10,7 @@ import { BoardLayoutEditor } from './board-layout/BoardLayoutEditor'
 import { CUSTOMISE_BOARD_PARAM } from '../../navigation/paths'
 import './TaskToolbar.css'
 import { t } from '@shared/i18n'
+import { countInScope } from './subproject-ui'
 
 /**
  * The Board's one toolbar row: its views, search and filters, and one "View
@@ -172,7 +173,7 @@ export function BoardTaskCount({ ws, live = true }: { ws: PlanningWorkspace; liv
     <span className="task-toolbar__count" aria-live={live ? 'polite' : undefined}>
       {t('tasks:boardToolbar.tasks', {
         filteredWorkItemCount: ws.filteredWorkItems.length,
-        workItemCount: ws.workItems.length
+        workItemCount: countInScope(ws.workItems, ws.subprojectScope)
       })}
     </span>
   )

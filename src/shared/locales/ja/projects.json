@@ -1310,6 +1310,9 @@
     "couldntRestore": "ワークストリームを復元できませんでした",
     "edit": "編集",
     "editNamed": "ワークストリーム「{{name}}」を編集",
-    "pathLabel": "{{project}} › {{subproject}}"
+    "pathLabel": "{{project}} › {{subproject}}",
+    "allWorkstreams": "すべてのワークストリーム",
+    "chooseWorkstream": "ワークストリームを選ぶ",
+    "viewShowsWholeProject": "このビューにはプロジェクト全体が表示されます"
   }
 }

@@ -1416,6 +1416,9 @@
     "couldntRestore": "Impossible de restaurer le volet",
     "edit": "Modifier",
     "editNamed": "Modifier le volet {{name}}",
-    "pathLabel": "{{project}} › {{subproject}}"
+    "pathLabel": "{{project}} › {{subproject}}",
+    "allWorkstreams": "Tous les volets",
+    "chooseWorkstream": "Choisir un volet",
+    "viewShowsWholeProject": "Cette vue montre tout le projet"
   }
 }

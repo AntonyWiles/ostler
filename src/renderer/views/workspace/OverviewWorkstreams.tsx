@@ -1,9 +1,10 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import type { PlanningMilestone, PlanningSubproject, RendererProject } from '@shared/ostler-api'
 import { t } from '@shared/i18n'
+import { NO_RECORD, type TaskFilter } from '@shared/task-filter'
 import type { PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
-import { subprojectPath } from '../../navigation/paths'
+import { projectPath, subprojectPath } from '../../navigation/paths'
 import { usePeople } from '../../context/PeopleContext'
 import { ProjectMark } from '../../components/ProjectMark'
 import { SubprojectDialog } from '../../components/SubprojectDialog'
@@ -29,6 +30,18 @@ function countTasks(ws: PlanningWorkspace, subprojectId: string | null): Counts 
     else open++
   }
   return { open, done }
+}
+
+/**
+ * The project's work that belongs to no workstream: the List, done tasks included, filtered by
+ * Workstream is "No workstream" through the same address filter a live list's "and more" uses.
+ */
+export function looseWorkPath(projectId: string): string {
+  const filter: TaskFilter = {
+    match: 'all',
+    conditions: [{ field: 'subproject', op: 'is', value: [NO_RECORD] }]
+  }
+  return projectPath(projectId, 'list', { filter: JSON.stringify(filter) })
 }
 
 /** The earliest open milestone of a workstream: by due date, dated ones first. */
@@ -67,6 +80,7 @@ export function OverviewWorkstreams({
   const people = usePeople()
   const confirm = useConfirm()
   const { toast } = useToast()
+  const navigate = useNavigate()
   const [archivedOpen, setArchivedOpen] = useState(false)
   const [creating, setCreating] = useState(false)
   const all = ws.subprojects
@@ -143,9 +157,13 @@ export function OverviewWorkstreams({
           <li>
             <Card className="overview-workstream">
               <div className="overview-workstream__head">
-                <span className="overview-workstream__name">
+                <Link
+                  className="overview-workstream__name"
+                  to={looseWorkPath(project.id)}
+                  title={t('projects:subprojects.notInWorkstream')}
+                >
                   {t('projects:subprojects.notInWorkstream')}
-                </span>
+                </Link>
               </div>
               <div className="overview-workstream__meta">
                 <span>{t('projects:subprojects.openCount', { count: loose.open })}</span>
@@ -209,7 +227,10 @@ export function OverviewWorkstreams({
           subproject={null}
           mode="new"
           onClose={() => setCreating(false)}
-          onSaved={() => void ws.reloadSubprojects()}
+          onSaved={(saved) => {
+            void ws.reloadSubprojects()
+            navigate(subprojectPath(project.id, saved.id))
+          }}
         />
       )}
     </Section>
@@ -224,6 +245,7 @@ export function NewWorkstreamButton({
   project: RendererProject
   ws: PlanningWorkspace
 }) {
+  const navigate = useNavigate()
   const [creating, setCreating] = useState(false)
   if (ws.subprojects.length > 0) return null
   return (
@@ -237,7 +259,10 @@ export function NewWorkstreamButton({
           subproject={null}
           mode="new"
           onClose={() => setCreating(false)}
-          onSaved={() => void ws.reloadSubprojects()}
+          onSaved={(saved) => {
+            void ws.reloadSubprojects()
+            navigate(subprojectPath(project.id, saved.id))
+          }}
         />
       )}
     </>

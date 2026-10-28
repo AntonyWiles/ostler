@@ -1,15 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
-import type { GitProjectState, RendererProject } from '@shared/ostler-api'
+import type { GitProjectState, PlanningSubproject, RendererProject } from '@shared/ostler-api'
 import { projectFolder } from '@shared/project-folder'
 import type { MenuEntry } from '../../ui'
-import { Button, Chip, Menu, Tooltip } from '../../ui'
-import { Folder, GitBranch, Icon, Plus } from '../../ui/icons'
+import { Button, Chip, IconButton, Menu, Tooltip } from '../../ui'
+import { ChevronDown, Folder, GitBranch, Icon, Pencil, Plus, X } from '../../ui/icons'
 import { renameProject } from '../../components/ProjectActions'
 import { projectNameHint } from '../../components/project-name-hint'
 import { useOstler } from '../../context/OstlerContext'
 import { shortcut } from '../../navigation/shortcuts'
 import { t } from '@shared/i18n'
 import { ProjectMark } from '../../components/ProjectMark'
+import { SubprojectDialog, type SubprojectDialogMode } from '../../components/SubprojectDialog'
+import { liveSubprojects } from '../planning/subproject-ui'
 
 interface ProjectHeaderProps {
   project: RendererProject
@@ -17,11 +19,19 @@ interface ProjectHeaderProps {
   /** The More menu: registry entries with placement 'more', then project actions. */
   moreItems: readonly MenuEntry[]
   onRenamed: () => void
-  /**
-   * Set when the view shows one workstream (sub-project): its name follows the project's, with a
-   * way back to the whole project.
-   */
-  scope?: { name: string; onBack: () => void } | null
+  /** The project's workstreams and the one open now, for the switcher after the name. */
+  workstreams?: WorkstreamsProps
+}
+
+interface WorkstreamsProps {
+  /** All of the project's workstreams, archived ones included. */
+  list: readonly PlanningSubproject[]
+  /** The workstream open now (the address's `sub`), or null for the whole project. */
+  currentId: string | null
+  /** False on a view that always shows the whole project, such as the Library. */
+  viewScoped: boolean
+  /** Opens a workstream, or the whole project for null, on the same view. */
+  onChoose: (subprojectId: string | null) => void
 }
 
 /**
@@ -33,7 +43,7 @@ export function ProjectHeader({
   onNewTask,
   moreItems,
   onRenamed,
-  scope
+  workstreams
 }: ProjectHeaderProps) {
   const folder = projectFolder(project)
   const gitState = useGitState(project.id, folder !== null)
@@ -45,15 +55,7 @@ export function ProjectHeader({
         className="ostler-workspace-dot"
       />
       <InlineName project={project} onRenamed={onRenamed} />
-      {scope && (
-        <span className="ostler-workspace-scope">
-          <span aria-hidden="true">›</span>
-          <span className="ostler-workspace-scope-name">{scope.name}</span>
-          <button type="button" className="ostler-workspace-scope-back" onClick={scope.onBack}>
-            {t('projects:subprojects.scopeBack', { projectName: project.name })}
-          </button>
-        </span>
-      )}
+      {workstreams && <WorkstreamSwitcher project={project} {...workstreams} />}
       {folder !== null && (
         <Tooltip content={folder}>
           <span className="ostler-workspace-folder" tabIndex={0}>
@@ -85,6 +87,105 @@ export function ProjectHeader({
         placement="bottom-end"
       />
     </header>
+  )
+}
+
+/**
+ * "Project › Workstream ▾" after the name: which workstream is open, a menu to open another or the
+ * whole project, and × to go back to the whole project. Absent while the project has no live
+ * workstream and none is open, so a project without them looks as it always did.
+ */
+function WorkstreamSwitcher({
+  project,
+  list,
+  currentId,
+  viewScoped,
+  onChoose
+}: { project: RendererProject } & WorkstreamsProps) {
+  const [dialog, setDialog] = useState<{
+    mode: SubprojectDialogMode
+    subproject: PlanningSubproject | null
+  } | null>(null)
+  const live = liveSubprojects(list)
+  const current = currentId ? (list.find((sub) => sub.id === currentId) ?? null) : null
+  if (live.length === 0 && !current) return null
+
+  const items: MenuEntry[] = [
+    {
+      label: t('projects:subprojects.scopeBack', { projectName: project.name }),
+      checked: current === null,
+      checkKind: 'radio',
+      onSelect: () => onChoose(null)
+    },
+    ...live.map((sub) => ({
+      label: sub.name,
+      checked: sub.id === current?.id,
+      checkKind: 'radio' as const,
+      onSelect: () => onChoose(sub.id)
+    })),
+    { type: 'separator' as const },
+    ...(current
+      ? [
+          {
+            label: t('projects:subprojects.editNamed', { name: current.name }),
+            icon: Pencil,
+            onSelect: () => setDialog({ mode: 'details', subproject: current })
+          }
+        ]
+      : []),
+    {
+      label: t('projects:subprojects.newWorkstream'),
+      icon: Plus,
+      onSelect: () => setDialog({ mode: 'new', subproject: null })
+    }
+  ]
+
+  return (
+    <span className="ostler-workspace-scope">
+      <span aria-hidden="true">›</span>
+      <Menu
+        label={t('projects:subprojects.chooseWorkstream')}
+        items={items}
+        renderTrigger={(props) => (
+          <button
+            {...props}
+            type="button"
+            className={`ostler-workspace-scope-trigger${current ? ' is-scoped' : ''}`}
+          >
+            {current && <ProjectMark project={current} className="project-color" />}
+            <span className="ostler-workspace-scope-name">
+              {current ? current.name : t('projects:subprojects.allWorkstreams')}
+            </span>
+            <Icon icon={ChevronDown} />
+          </button>
+        )}
+      />
+      {current && (
+        <IconButton
+          icon={X}
+          size="sm"
+          label={t('projects:subprojects.scopeBack', { projectName: project.name })}
+          onClick={() => onChoose(null)}
+        />
+      )}
+      {current && !viewScoped && (
+        <span className="ostler-workspace-scope-note">
+          {t('projects:subprojects.viewShowsWholeProject')}
+        </span>
+      )}
+      {dialog && (
+        <SubprojectDialog
+          project={project}
+          subproject={dialog.subproject}
+          mode={dialog.mode}
+          onClose={() => setDialog(null)}
+          onSaved={(saved, created) => {
+            setDialog(null)
+            if (created) onChoose(saved.id)
+          }}
+        />
+      )}
+    </span>
   )
 }
 

@@ -25,7 +25,7 @@ vi.mock('@renderer/views/project-detail/ProjectBriefCard', () => ({ ProjectBrief
 vi.mock('@renderer/costs/BudgetCard', () => ({ BudgetCard: () => null }))
 vi.mock('@renderer/pins/OverviewShortcuts', () => ({ OverviewShortcuts: () => null }))
 vi.mock('@renderer/components/status-updates/StatusUpdateSection', () => ({
-  StatusUpdateSection: () => null
+  StatusUpdateSection: () => <p>Project status updates</p>
 }))
 vi.mock('@renderer/views/planning/RecentActivity', () => ({ RecentActivity: () => null }))
 
@@ -166,6 +166,16 @@ describe('Overview workstreams', () => {
     expect(rows[1]).toHaveTextContent('Open 1')
     expect(rows[2]).toHaveTextContent('Not in a workstream')
     expect(rows[2]).toHaveTextContent('Open 1')
+    const loose = new URL(
+      within(rows[2]).getByRole('link', { name: 'Not in a workstream' }).getAttribute('href') ?? '',
+      'http://x'
+    )
+    expect(loose.pathname).toBe('/projects/p1/list')
+    expect(JSON.parse(loose.searchParams.get('filter') ?? '')).toEqual({
+      match: 'all',
+      conditions: [{ field: 'subproject', op: 'is', value: ['none'] }]
+    })
+    expect(screen.getByText('Project status updates')).toBeInTheDocument()
   })
 
   it('folds archived workstreams and restores one', async () => {
@@ -198,5 +208,7 @@ describe('Overview workstreams', () => {
     expect(screen.getByText('Look and feel')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Edit workstream Design' })).toBeInTheDocument()
     expect(screen.queryByRole('list', { name: 'Workstreams' })).not.toBeInTheDocument()
+    // The project's status updates are not the workstream's: they stay on the project's Overview.
+    expect(screen.queryByText('Project status updates')).not.toBeInTheDocument()
   })
 })

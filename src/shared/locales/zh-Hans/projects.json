@@ -1310,6 +1310,9 @@
     "couldntRestore": "无法恢复该工作流",
     "edit": "编辑",
     "editNamed": "编辑工作流 {{name}}",
-    "pathLabel": "{{project}} › {{subproject}}"
+    "pathLabel": "{{project}} › {{subproject}}",
+    "allWorkstreams": "所有工作流",
+    "chooseWorkstream": "选择工作流",
+    "viewShowsWholeProject": "此视图显示整个项目"
   }
 }

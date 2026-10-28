@@ -132,8 +132,11 @@ export function OverviewTab({ project, ws, features }: ProjectViewProps) {
             <WorkstreamHeader project={project} ws={ws} subproject={ws.subprojectScope} />
           )}
           <OverviewShortcuts project={project} />
-          <StatusUpdateSection project={project} />
+          {/* Status updates are the whole project's: a workstream's Overview shows its own
+              status in its header, and the updates stay on the project's Overview. */}
+          {!ws.subprojectScope && <StatusUpdateSection project={project} />}
           <OverviewStats ws={ws} />
+          {!ws.subprojectScope && <OverviewWorkstreams project={project} ws={ws} />}
           {!features.hasFolder && !folderTip.dismissed && (
             <InlineAlert
               tone="info"
@@ -169,7 +172,6 @@ export function OverviewTab({ project, ws, features }: ProjectViewProps) {
               <RecentActivity ws={ws} />
             </div>
             <div className="overview__column">
-              {!ws.subprojectScope && <OverviewWorkstreams project={project} ws={ws} />}
               <MilestonesGlance
                 ws={ws}
                 onOpenMilestones={() => navigate(projectPath(project.id, 'milestones'))}

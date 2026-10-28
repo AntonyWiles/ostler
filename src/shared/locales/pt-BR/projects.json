@@ -1416,6 +1416,9 @@
     "couldntRestore": "Não foi possível restaurar a frente de trabalho",
     "edit": "Editar",
     "editNamed": "Editar a frente de trabalho {{name}}",
-    "pathLabel": "{{project}} › {{subproject}}"
+    "pathLabel": "{{project}} › {{subproject}}",
+    "allWorkstreams": "Todas as frentes de trabalho",
+    "chooseWorkstream": "Escolher uma frente de trabalho",
+    "viewShowsWholeProject": "Esta visualização mostra o projeto inteiro"
   }
 }

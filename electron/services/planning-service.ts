@@ -1442,7 +1442,13 @@ export class PlanningService {
     if (iterationId) this.iterations.requireInProject(iterationId, projectId)
     const typeId = input.typeId ?? null
     if (typeId) this.taskTypes.requireInProject(typeId, projectId)
-    const subprojectId = input.subprojectId ?? null
+    const parentWorkItemId = input.parentWorkItemId ?? null
+    if (parentWorkItemId) this.requireWorkItemForProject(parentWorkItemId, projectId)
+    // A subtask joins its parent's workstream unless it is given one (or null) of its own.
+    const subprojectId =
+      input.subprojectId === undefined && parentWorkItemId
+        ? (this.requireWorkItem(parentWorkItemId).subprojectId ?? null)
+        : (input.subprojectId ?? null)
     if (subprojectId) this.subprojects.requireInProject(subprojectId, projectId)
     // A quick capture waits in To triage when the project asks (N4.3a).
     const capture =
@@ -1452,8 +1458,6 @@ export class PlanningService {
     const inTriage = options.triage !== undefined || (capture !== null && this.triageOn(projectId))
     const now = Date.now()
     const id = uuidv4()
-    const parentWorkItemId = input.parentWorkItemId ?? null
-    if (parentWorkItemId) this.requireWorkItemForProject(parentWorkItemId, projectId)
     const { subtaskPhaseNumber, subtaskPhaseName } = onField('parentWorkItemId', () =>
       this.validateSubtaskPlacement(
         id,

@@ -101,6 +101,8 @@ describe('a view scoped to one sub-project', () => {
     await screen.findByText('Wire the lights')
     expect(screen.queryByText('Order the sofa')).toBeNull()
     expect(screen.queryByText('Paint the hall')).toBeNull()
+    // The count is the workstream's, not the project's.
+    expect(screen.getByText('1 of 1 tasks')).toBeTruthy()
   })
 
   it('shows only that sub-project on the Board', async () => {

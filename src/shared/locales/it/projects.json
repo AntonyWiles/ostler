@@ -1416,6 +1416,9 @@
     "couldntRestore": "Impossibile ripristinare il filone",
     "edit": "Modifica",
     "editNamed": "Modifica il filone {{name}}",
-    "pathLabel": "{{project}} › {{subproject}}"
+    "pathLabel": "{{project}} › {{subproject}}",
+    "allWorkstreams": "Tutti i filoni",
+    "chooseWorkstream": "Scegli un filone",
+    "viewShowsWholeProject": "Questa vista mostra tutto il progetto"
   }
 }

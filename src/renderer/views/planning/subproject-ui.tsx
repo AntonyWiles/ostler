@@ -16,6 +16,17 @@ export function liveSubprojects(
 }
 
 /**
+ * How many of `items` a view can show: those in the workstream open now, or all of them for the
+ * whole project. The total in "12 of 30 tasks", so a workstream never counts the project's.
+ */
+export function countInScope(
+  items: readonly { subprojectId?: string | null }[],
+  scope: Pick<PlanningSubproject, 'id'> | null | undefined
+): number {
+  return scope ? items.filter((item) => item.subprojectId === scope.id).length : items.length
+}
+
+/**
  * The workstreams to group tasks by, in the project's order: the live ones, and an archived one
  * only while some of `items` is still in it, so no task lands under "No workstream" wrongly.
  */

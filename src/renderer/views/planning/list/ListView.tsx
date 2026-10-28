@@ -73,7 +73,7 @@ import {
   type ListViewSettings
 } from './list-settings'
 import type { PlanningFieldDefinition } from '@shared/ostler-api'
-import { groupableSubprojects, liveSubprojects } from '../subproject-ui'
+import { countInScope, groupableSubprojects, liveSubprojects } from '../subproject-ui'
 import '../TaskToolbar.css'
 import './ListView.css'
 import { t } from '@shared/i18n'
@@ -781,7 +781,7 @@ export function ListView({
           <span className="task-toolbar__count" aria-live="polite">
             {t('views:listView.tasks', {
               filteredCount: filtered.length,
-              workItemCount: ws.workItems.length
+              workItemCount: countInScope(ws.workItems, ws.subprojectScope)
             })}
           </span>
           <HiddenTasksNote hidden={hidden} />

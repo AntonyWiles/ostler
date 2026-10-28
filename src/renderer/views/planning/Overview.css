@@ -460,9 +460,9 @@
 /* Workstreams */
 
 .overview-workstreams {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-100);
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr));
+  gap: var(--space-200);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -471,7 +471,14 @@
 .overview-workstream {
   display: flex;
   flex-direction: column;
+  height: 100%;
   gap: var(--space-150, var(--space-100));
+}
+
+.overview-workstreams__archived .overview-workstreams {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-100);
 }
 
 .overview-workstream--archived {

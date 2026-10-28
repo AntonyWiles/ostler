@@ -1363,6 +1363,9 @@
     "couldntRestore": "Der Arbeitsstrang konnte nicht wiederhergestellt werden",
     "edit": "Bearbeiten",
     "editNamed": "Arbeitsstrang {{name}} bearbeiten",
-    "pathLabel": "{{project}} › {{subproject}}"
+    "pathLabel": "{{project}} › {{subproject}}",
+    "allWorkstreams": "Alle Arbeitsstränge",
+    "chooseWorkstream": "Arbeitsstrang wählen",
+    "viewShowsWholeProject": "Diese Ansicht zeigt das ganze Projekt"
   }
 }

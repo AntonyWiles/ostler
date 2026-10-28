@@ -87,6 +87,7 @@ import { useEditInExcel } from '../../components/excel/useEditInExcel'
 import { takePendingEventTask } from '../../hooks/event-task'
 import { usePins } from '../../pins/PinsProvider'
 import { useOpenInNewWindow, usePopOutRoute } from '../../shell/pop-out'
+import { useReportTitleWorkstream } from '../../shell/title-workstream'
 import { t } from '@shared/i18n'
 
 /**
@@ -251,14 +252,14 @@ function Workspace({
       recordGettingStarted('triedView')
   }, [view])
 
-  // A workstream's scope stays on the views that can show it and drops off the rest.
+  // The workstream open now stays open from view to view. A view that always shows the whole
+  // project (the Library, decisions) keeps it in the address and says so in the header, so going
+  // back to the Board finds the workstream still open.
   const scopeParam = searchParams.get(SUBPROJECT_PARAM)
   const setView = useCallback(
     (next: ProjectViewId) =>
       navigate(
-        scopeParam && isSubprojectScoped(next)
-          ? subprojectPath(projectId, scopeParam, next)
-          : projectPath(projectId, next)
+        scopeParam ? subprojectPath(projectId, scopeParam, next) : projectPath(projectId, next)
       ),
     [navigate, projectId, scopeParam]
   )
@@ -267,6 +268,8 @@ function Workspace({
     setView,
     safetyPoll: features.agents
   })
+  // The title bar names the open workstream: Project › Workstream › View.
+  useReportTitleWorkstream(ws.subprojectScope?.name ?? null)
   const nextTasks = useAiNextTasks(projectId, () => ws.loadPlanning())
   // A New task window handed its task back: it opens here as it was left (main window only).
   const inPopOutWindow = usePopOutRoute() !== null
@@ -500,9 +503,7 @@ function Workspace({
     if (!item) return
     ws.openWorkItem(item)
     navigate(
-      scopeParam && isSubprojectScoped(view)
-        ? subprojectPath(projectId, scopeParam, view)
-        : projectPath(projectId, view),
+      scopeParam ? subprojectPath(projectId, scopeParam, view) : projectPath(projectId, view),
       { replace: true }
     )
   }, [taskId, ws.workItems])
@@ -800,14 +801,17 @@ function Workspace({
         onNewTask={() => ws.openWorkItemCreate()}
         moreItems={moreItems}
         onRenamed={onRenamed}
-        scope={
-          ws.subprojectScope
-            ? {
-                name: ws.subprojectScope.name,
-                onBack: () => navigate(projectPath(projectId, view))
-              }
-            : null
-        }
+        workstreams={{
+          list: ws.subprojects,
+          currentId: scopeParam,
+          viewScoped: isSubprojectScoped(view),
+          onChoose: (subprojectId) =>
+            navigate(
+              subprojectId
+                ? subprojectPath(projectId, subprojectId, view)
+                : projectPath(projectId, view)
+            )
+        }}
       />
       {!popOut && (
         <Tabs
