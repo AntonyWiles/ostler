@@ -7,10 +7,7 @@ export function GitSection() {
   const { config, saveConfig } = useSettings()
 
   return (
-    <SettingsGroup
-      title={t('settings:advancedSection.git')}
-      description={t('settings:advancedSection.projectsWhoseFolderGit')}
-    >
+    <SettingsGroup id="git" description={t('settings:advancedSection.projectsWhoseFolderGit')}>
       <Switch
         label={t('settings:advancedSection.readGitHistory')}
         checked={config.git.enabled}

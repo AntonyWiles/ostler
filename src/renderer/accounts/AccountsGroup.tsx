@@ -138,10 +138,7 @@ export function AccountsGroup() {
     providers.find((candidate) => candidate.provider === provider)
 
   return (
-    <SettingsGroup
-      title={t('settings:accounts.title')}
-      description={t('settings:accounts.description')}
-    >
+    <SettingsGroup id="accounts" description={t('settings:accounts.description')}>
       {error && (
         <InlineAlert tone="danger" onDismiss={() => setError(null)}>
           {error}

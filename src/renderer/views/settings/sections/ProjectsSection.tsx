@@ -53,7 +53,7 @@ export function ProjectsSection() {
   return (
     <>
       <SettingsGroup
-        title={t('settings:projectsSection.projects')}
+        id="projects"
         description={t('settings:projectsSection.archivedProjectsHiddenSidebar')}
         actions={
           <Button variant="primary" onClick={() => setCreating(true)}>

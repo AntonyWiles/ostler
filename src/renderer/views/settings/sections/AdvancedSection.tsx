@@ -25,7 +25,7 @@ export function AdvancedSection() {
 
       {features.ai && (
         <SettingsGroup
-          title={t('settings:advancedSection.ostlerAi')}
+          id="advanced-ai"
           description={t('settings:advancedSection.contextSizeDescription')}
         >
           <CommittedNumberField
@@ -43,7 +43,7 @@ export function AdvancedSection() {
 
       {features.agents && (
         <SettingsGroup
-          title={t('settings:advancedSection.versionHistory')}
+          id="version-history"
           description={t('settings:advancedSection.versionHistoryDescription')}
         >
           <Switch
@@ -57,7 +57,7 @@ export function AdvancedSection() {
         </SettingsGroup>
       )}
 
-      <SettingsGroup title={t('settings:advancedSection.developer')}>
+      <SettingsGroup id="developer">
         <p className="ostler-settings-text">
           <Trans
             i18nKey="settings:advancedSection.developerLogs"
@@ -88,7 +88,7 @@ function FileActivityStatus() {
 
   return (
     <SettingsGroup
-      title={t('settings:advancedSection.fileActivity')}
+      id="file-activity"
       description={t('settings:advancedSection.noticesWhenFilesChange')}
     >
       {watched.length === 0 ? (
@@ -158,7 +158,7 @@ function FileActivitySettings() {
   const [patterns, setPatterns] = useState(watcher.ignorePatterns.join('\n'))
 
   return (
-    <SettingsGroup title={t('settings:advancedSection.fileActivitySettings')}>
+    <SettingsGroup id="file-activity-settings">
       <TextArea
         label={t('settings:advancedSection.filesFoldersIgnore')}
         hint={t('settings:advancedSection.onePatternPerLine')}

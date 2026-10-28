@@ -107,10 +107,9 @@ export function CalendarsGroup() {
 
   return (
     <SettingsGroup
-      title={t('settings:calendars.title')}
+      id="calendars"
       description={t('settings:calendars.description')}
       fold={{
-        id: 'calendars',
         summary:
           calendars.length === 0
             ? t('settings:calendars.summaryNone')

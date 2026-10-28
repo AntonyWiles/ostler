@@ -58,7 +58,7 @@ export function AgentsSection() {
 
   if (policy?.disableAgents) {
     return (
-      <SettingsGroup title={t('agents:agentsSection.aiAgents')}>
+      <SettingsGroup id="ai-agents">
         <p className="ostler-settings-text">{t('settings:policy.agentsOff')}</p>
       </SettingsGroup>
     )
@@ -66,7 +66,7 @@ export function AgentsSection() {
 
   return (
     <>
-      <SettingsGroup title={t('agents:agentsSection.aiAgents')}>
+      <SettingsGroup id="ai-agents">
         <Switch
           label={t('agents:agentsSection.useAiAgentsSoftware')}
           checked={on}
@@ -140,10 +140,7 @@ function BuiltInAgentGroup() {
     ? `${presetForSettings(config.ai).label}, ${config.ai.model}`
     : t('agents:agentsSection.isntSetUpYet')
   return (
-    <SettingsGroup
-      title={t('agents:agentsSection.builtAgent')}
-      description={t('agents:agentsSection.agentComesProjectCan')}
-    >
+    <SettingsGroup id="built-in-agent" description={t('agents:agentsSection.agentComesProjectCan')}>
       <Select
         label={t('agents:agentsSection.model')}
         value={ownModel ? 'own' : 'same'}
@@ -250,7 +247,7 @@ function AgentDetails() {
     <>
       <BuiltInAgentGroup />
       <UsagePricesGroup />
-      <SettingsGroup title={t('agents:agentsSection.monitoring')}>
+      <SettingsGroup id="agent-monitoring">
         <CommittedNumberField
           label={t('agents:agentsSection.checkAgentStateEvery')}
           unit={t('common:unit.seconds')}
@@ -290,10 +287,7 @@ function AgentDetails() {
 
       {/* The agent API's port, beside agents' own switch, as the automation
           API's port is beside its switch in Connections. */}
-      <SettingsGroup
-        title={t('agents:agentsSection.agentApi')}
-        description={t('agents:agentsSection.agentApiDescription')}
-      >
+      <SettingsGroup id="agent-api" description={t('agents:agentsSection.agentApiDescription')}>
         <CommittedNumberField
           label={t('agents:agentsSection.agentApiPort')}
           min={1024}
@@ -319,7 +313,7 @@ function ProjectAgentSettings() {
 
   return (
     <SettingsGroup
-      title={t('agents:agentsSection.projects')}
+      id="agent-projects"
       description={t('agents:agentsSection.connectionDetailsHealthRecovery')}
     >
       <Select

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import type { SavedView } from '@shared/ostler-api'
 import { formatList } from '@shared/format'
-import { BOARD_SETTINGS_GROUP, boardLayoutPath } from '../../../navigation/paths'
+import { boardLayoutPath } from '../../../navigation/paths'
 import { readLastProject } from '../../../navigation/last-view'
 import { unwrapResult } from '../../../utils/unwrap-result'
 import { Button, IconButton, useConfirm, useToast } from '../../../ui'
@@ -83,10 +83,9 @@ export function BoardDefaultsGroup() {
 
   return (
     <SettingsGroup
-      title={t('settings:boardDefaults.title')}
+      id="board-all-projects"
       description={t('settings:boardDefaults.description')}
       fold={{
-        id: BOARD_SETTINGS_GROUP,
         summary: formatList(
           [
             hasDefault ? t('tasks:boardLayout.customised') : t('tasks:boardLayout.standard'),

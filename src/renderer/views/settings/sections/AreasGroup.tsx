@@ -14,7 +14,7 @@ export function AreasGroup({ projects }: { projects: readonly { areaId?: string 
   const actions = useAreaActions(areas)
   return (
     <SettingsGroup
-      title={t('projects:areas.areas')}
+      id="areas"
       description={t('projects:areas.hint')}
       actions={<Button onClick={actions.newArea}>{t('projects:areas.newArea')}</Button>}
     >

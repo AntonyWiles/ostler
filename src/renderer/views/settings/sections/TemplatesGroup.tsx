@@ -82,7 +82,7 @@ export function TemplatesGroup() {
 
   return (
     <SettingsGroup
-      title={t('settings:templatesGroup.templates')}
+      id="project-templates"
       description={t('settings:templatesGroup.templatesSavedProjectSave')}
       actions={
         <Button onClick={() => void importFile()}>

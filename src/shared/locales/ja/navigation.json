@@ -207,6 +207,89 @@
     "about": {
       "label": "バージョン情報",
       "keywords": "バージョン、更新、診断"
+    },
+    "groups": {
+      "appearance": {
+        "keywords": "テーマ, ダークモード, ライトモード, 色, アクセント, 密度, フォントサイズ, 文字サイズ"
+      },
+      "startUp": {
+        "keywords": "起動, 開始ページ, スタートページ, ホーム, 最初"
+      },
+      "language": {
+        "keywords": "言語, 翻訳, 表示言語"
+      },
+      "workingHours": {
+        "keywords": "勤務時間, 時間, 就業日, 週, 曜日, スケジュール, 開始, 終了"
+      },
+      "windows": {
+        "keywords": "ウィンドウ, トレイ, 最小化, タスクバー, 常に手前, 閉じる"
+      },
+      "calendars": {
+        "keywords": "ics, 購読, フィード, リンク, Outlook, Google カレンダー"
+      },
+      "progress": {
+        "keywords": "年間まとめ, 連続記録, 統計, 進捗を表示"
+      },
+      "boardAllProjects": {
+        "keywords": "ボード, 列, かんばん, 既定, すべてのプロジェクト, レイアウト"
+      },
+      "reminders": {
+        "keywords": "リマインダー, 期限, 毎日, スヌーズ, 静かな時間, 期限切れ"
+      },
+      "desktopNotifications": {
+        "keywords": "トースト, バナー, Windows 通知, 音, ポップアップ"
+      },
+      "aiPrivacy": {
+        "keywords": "データ, 伏せ字, 送信, 共有, 機密, プライベート"
+      },
+      "builtInAgent": {
+        "keywords": "opencode, モデル, プロバイダー, 組み込みエージェント, API キー"
+      },
+      "usagePrices": {
+        "keywords": "コスト, 価格, トークン, 支出, 予算, 請求"
+      },
+      "accounts": {
+        "keywords": "google, microsoft, outlook, サインイン, カレンダー, 接続, アカウント"
+      },
+      "syncServer": {
+        "keywords": "共有, 共同作業, サーバー, 同期, 招待, チーム"
+      },
+      "emailServer": {
+        "keywords": "メール, SMTP, 招待, 送信, サーバー"
+      },
+      "automationApi": {
+        "keywords": "API, ポート, 自動化, Webhook, 連携, ローカルサーバー"
+      },
+      "githubToken": {
+        "keywords": "GitHub, トークン, 個人用アクセストークン, イシュー, プルリクエスト"
+      },
+      "storage": {
+        "keywords": "ディスク, 容量, サイズ, データベース, 場所, データフォルダー, 古いものを削除"
+      },
+      "agentCopies": {
+        "keywords": "ワークツリー, コピー, 保持, エージェント履歴, 整理"
+      },
+      "import": {
+        "keywords": "CSV, Trello, Jira, Asana, 取り込み, アップロード, スプレッドシート"
+      },
+      "backups": {
+        "keywords": "バックアップ, 復元, 別の保存先, スケジュール, コピー, 安全"
+      },
+      "versionHistory": {
+        "keywords": "git, スナップショット, 復元ポイント, 自分の編集, 履歴"
+      },
+      "developer": {
+        "keywords": "開発者ツール, devtools, デバッグ, コンソール, 検査"
+      },
+      "updates": {
+        "keywords": "更新, アップグレード, 新バージョン, 更新を確認, リリースノート"
+      },
+      "licences": {
+        "keywords": "ライセンス, オープンソース, サードパーティ, 通知, クレジット"
+      },
+      "diagnostics": {
+        "keywords": "診断をコピー, レポート, ログ, サポート, バグ, 問題"
+      }
     }
   },
   "shortcutGroups": {
@@ -387,6 +470,7 @@
     "newNote": "{{projectName}}に新しいメモ",
     "settings": "設定",
     "settings2": "設定: {{sectionLabel}}",
+    "settingsGroup": "{{sectionLabel}} › {{groupLabel}}",
     "developer": "開発者",
     "developerUiGallery": "開発者: UIギャラリー",
     "savedViews": "保存したビュー",

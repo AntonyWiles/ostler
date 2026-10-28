@@ -47,7 +47,7 @@ export function DevicesSection() {
 
   if (!state) {
     return (
-      <SettingsGroup title={t('settings:devicesSection.yourPcs')}>
+      <SettingsGroup id="your-pcs">
         {error ? <InlineAlert tone="danger">{error}</InlineAlert> : <Skeleton lines={2} />}
       </SettingsGroup>
     )
@@ -63,10 +63,7 @@ export function DevicesSection() {
     return (
       <>
         {alert}
-        <SettingsGroup
-          title={t('settings:devicesSection.yourPcs')}
-          description={t('settings:devicesSection.keepInStep')}
-        >
+        <SettingsGroup id="your-pcs" description={t('settings:devicesSection.keepInStep')}>
           {state.folder === null && (
             <KeepInStep
               places={state.places}
@@ -99,7 +96,7 @@ export function DevicesSection() {
     <>
       {alert}
       <SettingsGroup
-        title={t('settings:devicesSection.yourPcs')}
+        id="your-pcs"
         description={t('settings:devicesSection.addAnother', { brand: BRAND.name })}
       >
         {state.folder && (

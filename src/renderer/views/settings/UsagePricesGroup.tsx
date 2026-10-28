@@ -38,10 +38,7 @@ export function UsagePricesGroup() {
   }
 
   return (
-    <SettingsGroup
-      title={t('agents:usagePrices.usage')}
-      description={t('agents:usagePrices.description')}
-    >
+    <SettingsGroup id="usage-prices" description={t('agents:usagePrices.description')}>
       {rows.length === 0 && (
         <p className="ostler-settings-hint">{t('agents:usagePrices.noPrices')}</p>
       )}

@@ -31,7 +31,7 @@ export function ConnectionsSection() {
       <SyncServerGroup />
       <EmailSettingsGroup />
       <SettingsGroup
-        title={t('settings:connectionsSection.automationApi')}
+        id="automation-api"
         description={t('settings:connectionsSection.letsAssistantPlan')}
       >
         <Switch
@@ -71,7 +71,7 @@ function ProjectConnections({ port }: { port: number }) {
   if (!project) return null
   return (
     <SettingsGroup
-      title={t('settings:connectionsSection.projects')}
+      id="automation-projects"
       description={t('settings:connectionsSection.eachProjectToken')}
     >
       <Select

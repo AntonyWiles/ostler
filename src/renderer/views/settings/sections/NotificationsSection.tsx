@@ -112,7 +112,7 @@ function InAppGroup() {
   const value = config.notifications.inAppDuration
   return (
     <SettingsGroup
-      title={t('settings:notificationsSection.inApp')}
+      id="in-app-notifications"
       description={t('settings:notificationsSection.inAppDescription')}
     >
       <Select
@@ -154,7 +154,7 @@ function FocusGroup() {
   }
   return (
     <SettingsGroup
-      title={t('settings:notificationsSection.focus')}
+      id="focus-notifications"
       description={t('settings:notificationsSection.focusDescription')}
     >
       {[0, 1].map((index) => (
@@ -198,7 +198,7 @@ function RemindersGroup() {
   const notifications = config.notifications
   return (
     <SettingsGroup
-      title={t('settings:notificationsSection.reminders')}
+      id="reminders"
       description={t('settings:notificationsSection.remindersArriveWindowsNotification')}
     >
       <Select
@@ -286,7 +286,7 @@ function DesktopGroup() {
 
   return (
     <SettingsGroup
-      title={t('settings:notificationsSection.desktopNotifications')}
+      id="desktop-notifications"
       description={t('settings:notificationsSection.notificationsAppearCornerScreen')}
     >
       <Switch

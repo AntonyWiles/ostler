@@ -207,6 +207,89 @@
     "about": {
       "label": "关于",
       "keywords": "版本，更新，诊断"
+    },
+    "groups": {
+      "appearance": {
+        "keywords": "主题, 深色模式, 浅色模式, 颜色, 强调色, 密度, 字号, 文字大小"
+      },
+      "startUp": {
+        "keywords": "启动, 打开页面, 起始页, 主页, 开始"
+      },
+      "language": {
+        "keywords": "语言, 翻译, 显示语言"
+      },
+      "workingHours": {
+        "keywords": "工作时间, 小时, 工作日, 周, 天, 日程, 开始, 结束"
+      },
+      "windows": {
+        "keywords": "窗口, 托盘, 最小化, 任务栏, 置顶, 关闭"
+      },
+      "calendars": {
+        "keywords": "ics, 订阅, 源, 链接, Outlook, Google 日历"
+      },
+      "progress": {
+        "keywords": "年度回顾, 连续记录, 统计, 显示我的进度"
+      },
+      "boardAllProjects": {
+        "keywords": "看板, 列, 默认设置, 所有项目, 布局"
+      },
+      "reminders": {
+        "keywords": "提醒, 到期, 每天, 稍后提醒, 免打扰时间, 逾期"
+      },
+      "desktopNotifications": {
+        "keywords": "通知弹窗, 横幅, Windows 通知, 声音, 弹出窗口"
+      },
+      "aiPrivacy": {
+        "keywords": "数据, 隐去, 发送, 共享, 敏感, 隐私"
+      },
+      "builtInAgent": {
+        "keywords": "opencode, 模型, 提供商, 内置智能体, API 密钥"
+      },
+      "usagePrices": {
+        "keywords": "费用, 价格, 令牌, 支出, 预算, 账单"
+      },
+      "accounts": {
+        "keywords": "google, microsoft, outlook, 登录, 日历, 连接, 账户"
+      },
+      "syncServer": {
+        "keywords": "共享, 协作, 服务器, 同步, 邀请, 团队"
+      },
+      "emailServer": {
+        "keywords": "电子邮件, SMTP, 邮件, 邀请, 发件, 服务器"
+      },
+      "automationApi": {
+        "keywords": "API, 端口, 自动化, Webhook, 集成, 本地服务器"
+      },
+      "githubToken": {
+        "keywords": "GitHub, 令牌, 个人访问令牌, 议题, 拉取请求"
+      },
+      "storage": {
+        "keywords": "磁盘, 空间, 大小, 数据库, 位置, 数据文件夹, 删除旧数据"
+      },
+      "agentCopies": {
+        "keywords": "工作树, 副本, 保留, 智能体历史, 清理"
+      },
+      "import": {
+        "keywords": "CSV, Trello, Jira, Asana, 导入, 上传, 电子表格"
+      },
+      "backups": {
+        "keywords": "备份, 还原, 第二位置, 计划, 副本, 安全"
+      },
+      "versionHistory": {
+        "keywords": "git, 快照, 还原点, 我的编辑, 历史"
+      },
+      "developer": {
+        "keywords": "开发者工具, devtools, 调试, 控制台, 检查"
+      },
+      "updates": {
+        "keywords": "更新, 升级, 新版本, 检查更新, 发行说明"
+      },
+      "licences": {
+        "keywords": "许可证, 开源, 第三方, 声明, 致谢"
+      },
+      "diagnostics": {
+        "keywords": "复制诊断信息, 报告, 日志, 支持, 错误, 问题"
+      }
     }
   },
   "shortcutGroups": {
@@ -387,6 +470,7 @@
     "newNote": "在 {{projectName}} 中新建笔记",
     "settings": "设置",
     "settings2": "设置：{{sectionLabel}}",
+    "settingsGroup": "{{sectionLabel}} › {{groupLabel}}",
     "developer": "开发者",
     "developerUiGallery": "开发者：界面样例",
     "savedViews": "已保存的视图",

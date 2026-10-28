@@ -54,7 +54,7 @@ export function DataSection() {
   return (
     <>
       <SettingsGroup
-        title={t('settings:dataSection.storage')}
+        id="storage"
         description={t('settings:dataSection.everythingStoresStaysComputer')}
         actions={
           <Button variant="danger" onClick={() => void prune()}>
@@ -178,7 +178,7 @@ function AgentStorageGroup() {
 
   return (
     <SettingsGroup
-      title={t('settings:dataSection.agentCopiesAndHistory')}
+      id="agent-copies"
       description={t('settings:dataSection.agentCopiesAndHistoryDescription')}
     >
       <dl className="ostler-settings-stats">

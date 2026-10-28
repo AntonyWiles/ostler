@@ -174,7 +174,7 @@ export function DaysOffGroup() {
 
   return (
     <SettingsGroup
-      title={t('settings:daysOff.title')}
+      id="days-off"
       description={t('settings:daysOff.description')}
       actions={
         <Button size="sm" onClick={() => void chooseFile()}>

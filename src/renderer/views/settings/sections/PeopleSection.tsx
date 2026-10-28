@@ -21,7 +21,7 @@ export function PeopleSection() {
   return (
     <>
       <SettingsGroup
-        title={t('settings:peopleSection.peopleAssignWork')}
+        id="people"
         description={
           <>
             {t('settings:peopleSection.peopleAssignTasksThey')}{' '}

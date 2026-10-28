@@ -226,9 +226,8 @@ function WindowsGroup() {
   ].filter((part): part is string => !!part)
   return (
     <SettingsGroup
-      title={t('settings:general.windows')}
+      id="windows"
       fold={{
-        id: 'windows',
         summary: on.length > 0 ? formatList(on, 'unit') : t('settings:general.summary.allOff')
       }}
     >
@@ -307,9 +306,8 @@ function LanguageGroup() {
   ]
   return (
     <SettingsGroup
-      title={t('settings:general.language.title')}
+      id="language"
       fold={{
-        id: 'language',
         summary: options.find((option) => option.value === config.ui.language)?.label ?? ''
       }}
     >
@@ -352,10 +350,9 @@ function WorkingHoursGroup() {
   }
   return (
     <SettingsGroup
-      title={t('settings:general.workingHours.title')}
+      id="working-hours"
       description={t('settings:general.workingHours.description')}
       fold={{
-        id: 'working-hours',
         summary: t('settings:general.summary.workingHours', {
           start: clockTime(saved.start),
           end: clockTime(saved.end)
@@ -396,10 +393,7 @@ function TipsGroup() {
   const { toast } = useToast()
   if (!tips) return null
   return (
-    <SettingsGroup
-      title={t('settings:general.tips.title')}
-      fold={{ id: 'tips', summary: onOff(tips.enabled) }}
-    >
+    <SettingsGroup id="tips" fold={{ summary: onOff(tips.enabled) }}>
       <Switch
         label={t('settings:general.tips.show')}
         hint={t('settings:general.tips.hint')}
@@ -442,9 +436,8 @@ export function GeneralSection() {
   return (
     <div className="ostler-settings-folds">
       <SettingsGroup
-        title={t('settings:general.appearance')}
+        id="appearance"
         fold={{
-          id: 'appearance',
           summary: formatList(
             [
               choiceLabel(THEME_CHOICES, theme),
@@ -488,8 +481,8 @@ export function GeneralSection() {
       <LanguageGroup />
 
       <SettingsGroup
-        title={t('settings:general.startUp')}
-        fold={{ id: 'start-up', summary: choiceLabel(START_CHOICES, config.ui.startPage) }}
+        id="start-up"
+        fold={{ summary: choiceLabel(START_CHOICES, config.ui.startPage) }}
       >
         <ChoiceGroup
           name="start-page"
@@ -503,10 +496,7 @@ export function GeneralSection() {
 
       <WorkingHoursGroup />
 
-      <SettingsGroup
-        title={t('settings:general.progress.title')}
-        fold={{ id: 'progress', summary: onOff(config.ui.showProgress === true) }}
-      >
+      <SettingsGroup id="progress" fold={{ summary: onOff(config.ui.showProgress === true) }}>
         <Switch
           label={t('settings:general.progress.show')}
           hint={t('settings:general.progress.hint')}

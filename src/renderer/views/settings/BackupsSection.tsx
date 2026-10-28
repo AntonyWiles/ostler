@@ -97,7 +97,7 @@ export function BackupsSection({ config, saveConfig }: BackupsSectionProps) {
 
   return (
     <SettingsGroup
-      title={t('settings:backupsSection.backups')}
+      id="backups"
       description={<>{t('settings:backupsSection.backupsHoldProjectsPlans')}</>}
       actions={
         <>

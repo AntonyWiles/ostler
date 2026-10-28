@@ -47,7 +47,7 @@ export function ImportGroup() {
 
   return (
     <SettingsGroup
-      title={t('settings:importGroup.import')}
+      id="import"
       description={t('settings:importGroup.bringTasksSpreadsheetCsv')}
       actions={
         <Button icon={FileInput} onClick={() => importer.open({ kind: 'choose' })}>

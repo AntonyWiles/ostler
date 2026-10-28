@@ -52,10 +52,7 @@ export function SyncServerGroup() {
 
   const set = state.url !== null && (state.ready || !state.managed)
   return (
-    <SettingsGroup
-      title={t('settings:syncServer.title')}
-      description={t('settings:syncServer.description')}
-    >
+    <SettingsGroup id="sync-server" description={t('settings:syncServer.description')}>
       {error && (
         <InlineAlert tone="danger" onDismiss={() => setError(null)}>
           {error}

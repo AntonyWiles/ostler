@@ -11,6 +11,7 @@ import type { RendererConfig, RendererConfigUpdate } from '@shared/ostler-api'
 import { Collapse, NumberField, Section, type NumberFieldProps } from '../../ui'
 import { chevronClass, ChevronRight, Icon } from '../../ui/icons'
 import { useSavedDraft } from '../../hooks/useSavedDraft'
+import { settingsGroupLabel, type SettingsGroupId } from '../../navigation/registry'
 
 /**
  * What every settings section shares: the config, one queued save through
@@ -39,28 +40,36 @@ export function useSettings(): SettingsApi {
 }
 
 /**
- * A titled group of settings rows inside a section. With a `fold` (what the
- * group is set to now, in a few words, and an id to remember it by) the group
- * is one line that opens in place, so a page of settings reads at a glance
- * and nothing is more than a click away.
+ * A titled group of settings rows inside a section. Its `id` is in
+ * `SETTINGS_GROUPS` (registry.ts), which holds its heading and the words the
+ * command palette finds it by. With a `fold` (what the group is set to now,
+ * in a few words) the group is one line that opens in place, so a page of
+ * settings reads at a glance and nothing is more than a click away.
  */
 export function SettingsGroup({
-  title,
+  id,
   description,
   actions,
   fold,
   children
 }: {
-  title: ReactNode
+  id: SettingsGroupId
   description?: ReactNode
   actions?: ReactNode
-  fold?: { id: string; summary: ReactNode }
+  fold?: { summary: ReactNode }
   children?: ReactNode
 }) {
+  const title = settingsGroupLabel(id)
+  const sectionRef = useRef<HTMLElement | null>(null)
+  useEffect(() => {
+    if (fold || bringIntoView !== id) return
+    bringIntoView = null
+    sectionRef.current?.scrollIntoView({ block: 'start' })
+  }, [fold, id])
   if (fold) {
     return (
       <FoldingGroup
-        id={fold.id}
+        id={id}
         title={title}
         description={description}
         actions={actions}
@@ -72,6 +81,7 @@ export function SettingsGroup({
   }
   return (
     <Section
+      ref={sectionRef}
       title={title}
       description={description}
       actions={actions}
@@ -104,8 +114,11 @@ function rememberOpen(id: string, open: boolean): void {
   }
 }
 
-/** Opens a folding group the next time its section shows: for a link from elsewhere. */
-export function openSettingsGroup(id: string): void {
+/**
+ * Brings a group into view the next time its section shows, opening it if it
+ * folds: for a link from elsewhere (the command palette, Customise board).
+ */
+export function openSettingsGroup(id: SettingsGroupId): void {
   rememberOpen(id, true)
   bringIntoView = id
 }

@@ -207,6 +207,89 @@
     "about": {
       "label": "About",
       "keywords": "version, updates, diagnostics"
+    },
+    "groups": {
+      "appearance": {
+        "keywords": "theme, dark mode, light mode, colour, accent, density, font size, text size"
+      },
+      "startUp": {
+        "keywords": "launch, opening page, start page, home, begin"
+      },
+      "language": {
+        "keywords": "locale, translation, display language"
+      },
+      "workingHours": {
+        "keywords": "hours, workday, week, days, schedule, start, finish"
+      },
+      "windows": {
+        "keywords": "window, tray, minimise, taskbar, always on top, close button"
+      },
+      "calendars": {
+        "keywords": "ics, subscribe, feed, link, outlook, google calendar"
+      },
+      "progress": {
+        "keywords": "year in review, streak, stats, show my progress"
+      },
+      "boardAllProjects": {
+        "keywords": "board, columns, kanban, defaults, all projects, layout"
+      },
+      "reminders": {
+        "keywords": "alerts, due, daily, snooze, quiet hours, overdue"
+      },
+      "desktopNotifications": {
+        "keywords": "toast, banner, windows notifications, sound, popups"
+      },
+      "aiPrivacy": {
+        "keywords": "data, redact, send, share, sensitive, private"
+      },
+      "builtInAgent": {
+        "keywords": "opencode, model, provider, embedded agent, API key"
+      },
+      "usagePrices": {
+        "keywords": "cost, price, tokens, spend, budget, billing"
+      },
+      "accounts": {
+        "keywords": "google, microsoft, outlook, sign in, calendar, connect, account"
+      },
+      "syncServer": {
+        "keywords": "share, sharing, collaborate, server, sync, invite, team"
+      },
+      "emailServer": {
+        "keywords": "email, SMTP, mail, invite, outgoing, server"
+      },
+      "automationApi": {
+        "keywords": "API, port, automation, webhook, integration, local server"
+      },
+      "githubToken": {
+        "keywords": "GitHub, token, personal access token, issues, pull requests"
+      },
+      "storage": {
+        "keywords": "disk, space, size, database, location, data folder, delete old"
+      },
+      "agentCopies": {
+        "keywords": "worktree, copies, retention, agent history, clean up"
+      },
+      "import": {
+        "keywords": "CSV, Trello, Jira, Asana, bring in, upload, spreadsheet"
+      },
+      "backups": {
+        "keywords": "backup, restore, second place, schedule, copy, safety"
+      },
+      "versionHistory": {
+        "keywords": "git, snapshots, restore points, my edits, history"
+      },
+      "developer": {
+        "keywords": "developer tools, devtools, debug, console, inspect"
+      },
+      "updates": {
+        "keywords": "update, upgrade, new version, check for updates, release notes"
+      },
+      "licences": {
+        "keywords": "licence, license, open source, third party, notices, credits"
+      },
+      "diagnostics": {
+        "keywords": "copy diagnostics, report, log, support, bug, problem"
+      }
     }
   },
   "shortcutGroups": {
@@ -387,6 +470,7 @@
     "newNote": "New note in {{projectName}}",
     "settings": "Settings",
     "settings2": "Settings: {{sectionLabel}}",
+    "settingsGroup": "{{sectionLabel}} › {{groupLabel}}",
     "developer": "Developer",
     "developerUiGallery": "Developer: UI gallery",
     "savedViews": "Saved views",

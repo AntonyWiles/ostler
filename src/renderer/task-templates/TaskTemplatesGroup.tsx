@@ -99,10 +99,7 @@ export function TaskTemplatesGroup() {
   )
 
   return (
-    <SettingsGroup
-      title={t('settings:taskTemplatesGroup.title')}
-      description={t('settings:taskTemplatesGroup.description')}
-    >
+    <SettingsGroup id="task-templates" description={t('settings:taskTemplatesGroup.description')}>
       {templates.length === 0 ? (
         <EmptyState
           icon={LayoutTemplate}

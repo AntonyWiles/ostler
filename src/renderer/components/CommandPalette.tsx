@@ -9,6 +9,7 @@ import {
   allProjectViews,
   globalViews,
   projectViews,
+  paletteSettingsGroups,
   settingsSections
 } from '../navigation/registry'
 import { projectViewKeys, shortcut } from '../navigation/shortcuts'
@@ -30,7 +31,8 @@ import {
   timelineOverviewPath,
   contactsPath,
   goalsPath,
-  settingsPath
+  settingsPath,
+  undoHistoryPath
 } from '../navigation/paths'
 import { SEARCH_TYPES, Snippet, searchResultPath } from '../views/search/search-results'
 import { useQuickAdd } from './quick-add/QuickAddProvider'
@@ -45,6 +47,7 @@ import { usePrintYearInReview } from '../hooks/usePrintYearInReview'
 import { useShowProgress } from '../hooks/useShowProgress'
 import { PERF_MARKS } from '@shared/perf-marks'
 import { markPerf, useRenderedMark } from '../lib/perf-marks'
+import { openSettingsGroup } from '../views/settings/settings-form'
 import { Dialog, Kbd, SearchField, useToast } from '../ui'
 import {
   Bot,
@@ -603,13 +606,15 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
                             ? contactsPath()
                             : view.id === 'goals'
                               ? goalsPath()
-                              : view.id === 'help'
-                                ? helpPath()
-                                : agentsDestination(
-                                    projects,
-                                    currentProject?.id ?? null,
-                                    activity.byProject
-                                  )
+                              : view.id === 'undo-history'
+                                ? undoHistoryPath()
+                                : view.id === 'help'
+                                  ? helpPath()
+                                  : agentsDestination(
+                                      projects,
+                                      currentProject?.id ?? null,
+                                      activity.byProject
+                                    )
       const keys = 'shortcut' in view && view.shortcut ? shortcut(view.shortcut) : undefined
       list.push({
         id: `global:${view.id}`,
@@ -735,7 +740,8 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
       )
     }
 
-    for (const section of settingsSections(globalCtx)) {
+    const sections = settingsSections(globalCtx)
+    for (const section of sections) {
       list.push({
         id: `settings:${section.id}`,
         group: t('navigation:commandPalette.settings'),
@@ -743,6 +749,27 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
         icon: Settings,
         keywords: section.keywords,
         run: go(settingsPath(section.id))
+      })
+    }
+
+    // A group inside a section ("Connections › Email server"), from the same
+    // list the group's own heading comes from.
+    for (const entry of paletteSettingsGroups(globalCtx)) {
+      const sectionLabel = sections.find((candidate) => candidate.id === entry.section)?.label ?? ''
+      list.push({
+        id: `settings-group:${entry.id}`,
+        group: t('navigation:commandPalette.settings'),
+        label: t('navigation:commandPalette.settingsGroup', {
+          sectionLabel,
+          groupLabel: entry.label
+        }),
+        icon: Settings,
+        keywords: entry.keywords,
+        run: () => {
+          openSettingsGroup(entry.id)
+          navigate(settingsPath(entry.section))
+          setOpen(false)
+        }
       })
     }
 

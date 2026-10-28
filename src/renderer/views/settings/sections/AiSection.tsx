@@ -32,7 +32,7 @@ export function AiSection() {
 
   if (policy?.disableAi) {
     return (
-      <SettingsGroup title={t('ai:aiSection.isntSetUp')}>
+      <SettingsGroup id="ai-not-set-up">
         <p className="ostler-settings-text">{t('settings:policy.aiOff')}</p>
       </SettingsGroup>
     )
@@ -41,7 +41,7 @@ export function AiSection() {
   if (!features.ai) {
     return (
       <>
-        <SettingsGroup title={t('ai:aiSection.isntSetUp')}>
+        <SettingsGroup id="ai-not-set-up">
           <p className="ostler-settings-text">{t('ai:aiSection.canSuggestTasksBreak')}</p>
           <div>
             <Button variant="primary" icon={Sparkles} onClick={() => setSettingUp(true)}>
@@ -106,7 +106,7 @@ function ConnectionGroup({
 
   return (
     <SettingsGroup
-      title={t('ai:aiSection.setUp')}
+      id="ai-set-up"
       actions={
         <Button ref={changeRef} size="sm" onClick={onChange}>
           {t('ai:aiSection.change')}
@@ -164,7 +164,7 @@ function OptionsGroup({ config }: { config: RendererConfig }) {
   const ai = config.ai
   return (
     <>
-      <SettingsGroup title={t('ai:aiSection.chat')}>
+      <SettingsGroup id="ai-chat">
         <Select
           label={t('ai:aiSection.sendMessage')}
           value={config.ui.sendMessageOn}
@@ -189,7 +189,7 @@ function OptionsGroup({ config }: { config: RendererConfig }) {
         />
       </SettingsGroup>
 
-      <SettingsGroup title={t('ai:aiSection.privacy')}>
+      <SettingsGroup id="ai-privacy">
         <Select
           label={t('ai:aiSection.modelCanReadImages')}
           value={ai.vision}
@@ -227,7 +227,7 @@ function OptionsGroup({ config }: { config: RendererConfig }) {
         )}
       </SettingsGroup>
 
-      <SettingsGroup title={t('ai:aiSection.response')}>
+      <SettingsGroup id="ai-response">
         <EffortField
           model={ai.model}
           cacheKey={`${ai.provider} ${ai.baseUrl}`}

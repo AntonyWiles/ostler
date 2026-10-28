@@ -89,7 +89,7 @@ export function EmailSettingsGroup() {
   }
 
   return (
-    <SettingsGroup title={t('settings:email.title')} description={t('settings:email.description')}>
+    <SettingsGroup id="email-server" description={t('settings:email.description')}>
       {editing ? (
         <form className="ostler-settings-subsection" onSubmit={(event) => void save(event)}>
           <TextField

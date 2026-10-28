@@ -207,6 +207,89 @@
     "about": {
       "label": "Acerca de",
       "keywords": "versión, actualizaciones, diagnóstico"
+    },
+    "groups": {
+      "appearance": {
+        "keywords": "tema, modo oscuro, modo claro, color, acento, densidad, tamaño de fuente, tamaño del texto"
+      },
+      "startUp": {
+        "keywords": "inicio, página de apertura, página de inicio, arranque, comenzar"
+      },
+      "language": {
+        "keywords": "idioma, traducción, idioma de la interfaz"
+      },
+      "workingHours": {
+        "keywords": "horario, horas, jornada, semana, días, calendario, inicio, fin"
+      },
+      "windows": {
+        "keywords": "ventana, bandeja, minimizar, barra de tareas, siempre visible, cerrar"
+      },
+      "calendars": {
+        "keywords": "ics, suscribirse, canal, enlace, Outlook, Google Calendar"
+      },
+      "progress": {
+        "keywords": "resumen del año, racha, estadísticas, mostrar mi progreso"
+      },
+      "boardAllProjects": {
+        "keywords": "tablero, columnas, kanban, valores predeterminados, todos los proyectos, diseño"
+      },
+      "reminders": {
+        "keywords": "recordatorios, vencimiento, diario, posponer, horas de silencio, vencido"
+      },
+      "desktopNotifications": {
+        "keywords": "toast, banner, notificaciones de Windows, sonido, ventanas emergentes"
+      },
+      "aiPrivacy": {
+        "keywords": "datos, ocultar, enviar, compartir, sensible, privado"
+      },
+      "builtInAgent": {
+        "keywords": "opencode, modelo, proveedor, agente integrado, clave de API"
+      },
+      "usagePrices": {
+        "keywords": "coste, precio, tokens, gasto, presupuesto, facturación"
+      },
+      "accounts": {
+        "keywords": "google, microsoft, outlook, iniciar sesión, calendario, conectar, cuenta"
+      },
+      "syncServer": {
+        "keywords": "compartir, colaborar, servidor, sincronización, invitar, equipo"
+      },
+      "emailServer": {
+        "keywords": "correo electrónico, SMTP, correo, invitación, saliente, servidor"
+      },
+      "automationApi": {
+        "keywords": "API, puerto, automatización, webhook, integración, servidor local"
+      },
+      "githubToken": {
+        "keywords": "GitHub, token, token de acceso personal, incidencias, pull requests"
+      },
+      "storage": {
+        "keywords": "disco, espacio, tamaño, base de datos, ubicación, carpeta de datos, borrar antiguo"
+      },
+      "agentCopies": {
+        "keywords": "worktree, copias, conservación, historial de agentes, limpiar"
+      },
+      "import": {
+        "keywords": "CSV, Trello, Jira, Asana, importar, subir, hoja de cálculo"
+      },
+      "backups": {
+        "keywords": "copia de seguridad, restaurar, segundo lugar, programación, copia, seguridad"
+      },
+      "versionHistory": {
+        "keywords": "git, instantáneas, puntos de restauración, mis ediciones, historial"
+      },
+      "developer": {
+        "keywords": "herramientas de desarrollo, devtools, depurar, consola, inspeccionar"
+      },
+      "updates": {
+        "keywords": "actualización, actualizar, nueva versión, buscar actualizaciones, notas de la versión"
+      },
+      "licences": {
+        "keywords": "licencia, código abierto, terceros, avisos, créditos"
+      },
+      "diagnostics": {
+        "keywords": "copiar diagnóstico, informe, registro, soporte, error, problema"
+      }
     }
   },
   "shortcutGroups": {
@@ -387,6 +470,7 @@
     "newNote": "Nueva nota en {{projectName}}",
     "settings": "Configuración",
     "settings2": "Configuración: {{sectionLabel}}",
+    "settingsGroup": "{{sectionLabel}} › {{groupLabel}}",
     "developer": "Desarrollador",
     "developerUiGallery": "Desarrollador: galería de la interfaz",
     "savedViews": "Vistas guardadas",

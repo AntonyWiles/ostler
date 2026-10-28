@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react'
-import { BRAND } from '@shared/brand'
 import type { UpdateState } from '@shared/ostler-api'
 import { CopyDiagnosticsButton } from '../../../components/CopyDiagnosticsButton'
 import { useUpdateState } from '../../../hooks/useUpdateState'
@@ -68,7 +67,7 @@ function UpdatesGroup() {
   }
 
   return (
-    <SettingsGroup title={t('settings:aboutSection.updates')}>
+    <SettingsGroup id="updates">
       <p className="ostler-settings-text" role="status">
         {updateStatusText(state)}
       </p>
@@ -164,10 +163,7 @@ function LicencesGroup() {
   }
 
   return (
-    <SettingsGroup
-      title={t('settings:aboutSection.openSourceLicences')}
-      description={t('settings:aboutSection.builtOpenSourcePackages')}
-    >
+    <SettingsGroup id="licences" description={t('settings:aboutSection.builtOpenSourcePackages')}>
       <div>
         <Button variant="secondary" onClick={() => void show()}>
           {t('settings:aboutSection.openSourceLicences')}
@@ -206,7 +202,7 @@ export function AboutSection() {
 
   return (
     <>
-      <SettingsGroup title={BRAND.fullName}>
+      <SettingsGroup id="about-ostler">
         <dl className="ostler-settings-stats">
           <div className="ostler-settings-stat">
             <dt>{t('settings:aboutSection.version')}</dt>
@@ -221,7 +217,7 @@ export function AboutSection() {
       <LicencesGroup />
 
       <SettingsGroup
-        title={t('settings:aboutSection.diagnostics')}
+        id="diagnostics"
         description={t('settings:aboutSection.copiesVersionsCountsEnd')}
       >
         <div>

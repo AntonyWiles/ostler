@@ -44,10 +44,7 @@ export function GithubTokenGroup() {
   }
 
   return (
-    <SettingsGroup
-      title={t('settings:githubToken.title')}
-      description={t('settings:githubToken.description')}
-    >
+    <SettingsGroup id="github-token" description={t('settings:githubToken.description')}>
       <p className="ostler-settings-hint">{t('settings:githubToken.whatIsSent')}</p>
       {hasToken ? (
         <div className="ostler-settings-inline-actions">
