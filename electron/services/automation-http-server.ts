@@ -34,8 +34,10 @@ import type {
   UpdatePersonInput,
   CreatePlanningMilestoneInput,
   CreatePlanningIterationInput,
+  CreatePlanningSubprojectInput,
   CreatePlanningTaskTypeInput,
   PlanningTaskTypeDeletion,
+  UpdatePlanningSubprojectInput,
   UpdatePlanningTaskTypeInput,
   CreatePlanningRuleInput,
   PlanningRuleDeletion,
@@ -824,7 +826,7 @@ export const HELP_ROUTES: AutomationRoute[] = [
     path: '/milestones',
     description: 'Create a milestone, optionally linked to a goal.',
     request:
-      'JSON body: { name: string, outcome?: string, goalId?: string | null, targetDate?: "YYYY-MM-DD" | null, successCriteria?: string[] }.',
+      'JSON body: { name: string, outcome?: string, goalId?: string | null, subprojectId?: string | null (one of this project’s workstreams, see GET /subprojects; one of another project is refused), targetDate?: "YYYY-MM-DD" | null, successCriteria?: string[] }.',
     response: '{ ok: true, value: PlanningMilestone }',
     exampleBody: {
       name: 'Sea trials',
@@ -838,7 +840,7 @@ export const HELP_ROUTES: AutomationRoute[] = [
     path: '/milestones/:milestoneId',
     description: 'Update milestone fields or lifecycle status.',
     request:
-      'JSON body with any of { name, outcome, goalId, targetDate, successCriteria, status: "planned" | "active" | "complete" | "archived" }.',
+      'JSON body with any of { name, outcome, goalId, subprojectId, targetDate, successCriteria, status: "planned" | "active" | "complete" | "archived" }.',
     response: '{ ok: true, value: PlanningMilestone }',
     exampleBody: { status: 'complete' }
   },
@@ -946,6 +948,50 @@ export const HELP_ROUTES: AutomationRoute[] = [
     description:
       'A draft of release notes for the iteration, built from its finished tasks exactly as GET /milestones/:milestoneId/release-notes builds them (the same ?groupBy=type|label|none, ?descriptions= and ?subtasks=). The day is when the iteration was finished, or today.',
     response: '{ ok: true, value: { title, markdown, taskTitles: string[] } }'
+  },
+  {
+    method: 'GET',
+    path: '/subprojects',
+    description:
+      "List the project's workstreams (sub-projects: named parts of one project), archived ones included, in the project's order. Each has a name, description, color, icon, leadId (a person id or null), memberIds, status, archivedAt (null unless archived) and position. Tasks and milestones say which one they are in with subprojectId (null for the top level of the project).",
+    response: '{ ok: true, value: PlanningSubproject[] }'
+  },
+  {
+    method: 'POST',
+    path: '/subprojects',
+    description:
+      'Create a workstream at the end of the project’s order. The name is required (up to 80 characters).',
+    request:
+      'JSON body: { name: string, description?: string, color?: "#rrggbb" (default the project\'s colour), icon?: string, leadId?: string | null (a person id from GET /people), memberIds?: string[] (person ids), status?: "planned" | "active" | "paused" | "done" }',
+    response: '{ ok: true, value: PlanningSubproject }',
+    exampleBody: { name: 'Hull', description: 'Everything about the hull', status: 'active' }
+  },
+  {
+    method: 'PATCH',
+    path: '/subprojects/:subprojectId',
+    description:
+      'Change a workstream: any of its fields, and archived to archive it (true) or bring it back (false). An archived workstream keeps its tasks and milestones.',
+    request:
+      'JSON body with any of { name, description, color, icon, leadId, memberIds, status, archived: boolean }.',
+    response: '{ ok: true, value: PlanningSubproject }',
+    exampleBody: { archived: true }
+  },
+  {
+    method: 'POST',
+    path: '/subprojects/:subprojectId/move',
+    description:
+      "Move a workstream one place earlier (-1) or later (1) in the project's order. At either end it stays put.",
+    request: 'JSON body: { direction: -1 | 1 }',
+    response:
+      '{ ok: true, value: PlanningSubproject[] } (the project’s workstreams, in the new order)',
+    exampleBody: { direction: 1 }
+  },
+  {
+    method: 'DELETE',
+    path: '/subprojects/:subprojectId',
+    description:
+      'Delete a workstream. Its tasks and milestones are kept and move to the top level of the project (subprojectId null).',
+    response: '{ ok: true, value: PlanningSubproject } (the one that was deleted)'
   },
   {
     method: 'GET',
@@ -1126,7 +1172,7 @@ export const HELP_ROUTES: AutomationRoute[] = [
     method: 'GET',
     path: '/work-items',
     description:
-      'List work items on the Board, in manual order (the order the Board shows under Manual order; move one with POST /work-items/:workItemId/move). ?scope=archived lists the project archive; ?scope=deleted lists the recycle bin (each item has deletedAt; it is purged 30 days after). ?filter=<JSON TaskFilter> keeps only the tasks that match, by the same rule as every view in the app: { match: "all" | "any", conditions: [{ field, op, value }] }. Fields and operators: text contains|notContains "words"; status, priority is|isNot [values]; assignee is|isNot [person ids, "me", "nobody"]; labels hasAny|hasAll|hasNone [labels]; milestone, goal is|isNot [ids, "none"]; iteration is|isNot [iteration ids, "none", "current"] ("current" is the active iteration, or with none active the unfinished one whose dates include today, its end day too); due, start is "today"|"overdue"|"thisWeek"|"next7Days"|"none"|"any", or before|after "YYYY-MM-DD"; created, updated is "today"|"thisWeek"|"last7Days", or before|after a date; estimate, impact, effort is "set"|"empty", or equals|lessThan|greaterThan a number; checklist is "complete"|"incomplete"; hasComments, recurring, someday, inTriage is true|false (inTriage: waiting in To triage; ?scope=triage lists only those, oldest first); showFrom is "hidden"|"shown"|"today"|"none"|"any", or before|after "YYYY-MM-DD" ("hidden" is a task in Someday or shown from a later day, by the same rule that keeps it off Home, My work, the Board and the List; "shown" is every other task). Custom fields: { field: "custom", fieldId, op, value }: text contains|notContains "words"; number equals|lessThan|greaterThan a number, or between [low, high]; date before|after "YYYY-MM-DD"; choice is|isNot [option ids]; choices hasAny|hasAll|hasNone [option ids]; checkbox is true|false; any field isEmpty "empty"|"set". An invalid filter is refused with HTTP 400 and a message saying what is wrong. URL-encode the JSON. ?include=linkedFrom adds linkedFrom to each: the texts of this project that link to it, as in GET /links.',
+      'List work items on the Board, in manual order (the order the Board shows under Manual order; move one with POST /work-items/:workItemId/move). ?scope=archived lists the project archive; ?scope=deleted lists the recycle bin (each item has deletedAt; it is purged 30 days after). ?filter=<JSON TaskFilter> keeps only the tasks that match, by the same rule as every view in the app: { match: "all" | "any", conditions: [{ field, op, value }] }. Fields and operators: text contains|notContains "words"; status, priority is|isNot [values]; assignee is|isNot [person ids, "me", "nobody"]; labels hasAny|hasAll|hasNone [labels]; milestone, goal is|isNot [ids, "none"]; subproject is|isNot [workstream ids, "none"] (a workstream is a sub-project; see GET /subprojects); iteration is|isNot [iteration ids, "none", "current"] ("current" is the active iteration, or with none active the unfinished one whose dates include today, its end day too); due, start is "today"|"overdue"|"thisWeek"|"next7Days"|"none"|"any", or before|after "YYYY-MM-DD"; created, updated is "today"|"thisWeek"|"last7Days", or before|after a date; estimate, impact, effort is "set"|"empty", or equals|lessThan|greaterThan a number; checklist is "complete"|"incomplete"; hasComments, recurring, someday, inTriage is true|false (inTriage: waiting in To triage; ?scope=triage lists only those, oldest first); showFrom is "hidden"|"shown"|"today"|"none"|"any", or before|after "YYYY-MM-DD" ("hidden" is a task in Someday or shown from a later day, by the same rule that keeps it off Home, My work, the Board and the List; "shown" is every other task). Custom fields: { field: "custom", fieldId, op, value }: text contains|notContains "words"; number equals|lessThan|greaterThan a number, or between [low, high]; date before|after "YYYY-MM-DD"; choice is|isNot [option ids]; choices hasAny|hasAll|hasNone [option ids]; checkbox is true|false; any field isEmpty "empty"|"set". An invalid filter is refused with HTTP 400 and a message saying what is wrong. URL-encode the JSON. ?include=linkedFrom adds linkedFrom to each: the texts of this project that link to it, as in GET /links.',
     request:
       '?filter=%7B%22conditions%22%3A%5B%7B%22field%22%3A%22due%22%2C%22op%22%3A%22is%22%2C%22value%22%3A%22overdue%22%7D%5D%7D (the URL-encoded form of {"conditions":[{"field":"due","op":"is","value":"overdue"}]})',
     response:
@@ -1513,7 +1559,7 @@ export const HELP_ROUTES: AutomationRoute[] = [
     path: '/work-items',
     description: 'Create a work item without queueing or touching the harness.',
     request:
-      'JSON body: { title: string, description?, status?, columnId?, priority?, milestoneId?, iterationId?, typeId?, labels?, acceptanceCriteria?, dependencyIds?, dependencyLinks?, targetDate?, startDate?, showFrom?, someday?, impact?, effort?, assigneeId?, estimate?, autoQueue?, planFirst?, parentWorkItemId?, subtaskPhaseNumber?, subtaskPhaseName?, fieldValues?, triage? }. triage: true makes it a quick capture: when the project has Triage new captures on (GET /triage) it waits in To triage (inTriage: true, capturedBy: "api") and counts nowhere until it is accepted (POST /work-items/:workItemId/accept); with the setting off it is an ordinary task. planFirst is "default" (follow the project\'s agentsPlanFirst, GET /auto-dispatch), "yes" or "no": whether an agent on this task sends a plan and waits for approval before it changes anything; it is read when the task is queued. showFrom (YYYY-MM-DD, or null) hides the task until that day, and someday: true parks it in Someday: either way it stays off Today, Upcoming, My work, the Board and the List, is never auto-queued, and queueing it for an agent is refused until it is brought back (PATCH someday: false, or showFrom: null). Reminders still fire. impact and effort score an idea: each a whole number from 1 to 5, or null for none; anything else (0, 6, 2.5, text) is refused. The app’s Someday view sorts and grids ideas by them (impact high to low, then effort low to high), and impact 4 or 5 with effort 1 or 2 is a quick win. fieldValues sets custom fields by field id (see GET /fields); a value the field does not take is refused. targetDate is the due date and startDate the start date, both YYYY-MM-DD; a start date after the due date is refused. assigneeId is a person id from GET /people, or null. estimate is a number from 0 to 1000 in the project\'s unit (points or hours). dependencyIds are tasks in this project that must be done first. iterationId puts the task in one of this project\'s iterations (see GET /iterations), or null for none; a task is in at most one. typeId gives it one of this project\'s task types (see GET /task-types), or null for none. parentWorkItemId makes the task a subtask of that task (up to three levels); subtaskPhaseNumber (default 1) and subtaskPhaseName place it in a phase of its parent. The returned item\'s checkedCriteria lists the ticked acceptance criteria; tick them with POST /work-items/:workItemId/checklist. columnId puts the task in one of the project\'s own columns (the id from GET /columns custom): its status becomes the one that column counts as. On PATCH, columnId null puts it back in its status\'s own column, and a new status without columnId moves it there too. dependencyLinks is Array<{ id, type?, lagDays? }>: each waits-on link with its type, "finish-to-start" (the default: starts on or after the other is due), "start-to-start" (starts on or after the other starts) or "finish-to-finish" (is due on or after the other is due), and lagDays, a whole number of calendar days from -365 to 365 (0 by default; negative is a lead). Given, it replaces every link; dependencyIds alone still works and means finish-to-start, 0 days for a new link (a link kept keeps its type and lag). Only finish-to-start links hold a task back from Ready and the agent queue; the others are about dates only. The returned PlanningWorkItem has dependencyIds and dependencyLinks, in the same order.',
+      'JSON body: { title: string, description?, status?, columnId?, priority?, milestoneId?, subprojectId?, iterationId?, typeId?, labels?, acceptanceCriteria?, dependencyIds?, dependencyLinks?, targetDate?, startDate?, showFrom?, someday?, impact?, effort?, assigneeId?, estimate?, autoQueue?, planFirst?, parentWorkItemId?, subtaskPhaseNumber?, subtaskPhaseName?, fieldValues?, triage? }. triage: true makes it a quick capture: when the project has Triage new captures on (GET /triage) it waits in To triage (inTriage: true, capturedBy: "api") and counts nowhere until it is accepted (POST /work-items/:workItemId/accept); with the setting off it is an ordinary task. planFirst is "default" (follow the project\'s agentsPlanFirst, GET /auto-dispatch), "yes" or "no": whether an agent on this task sends a plan and waits for approval before it changes anything; it is read when the task is queued. showFrom (YYYY-MM-DD, or null) hides the task until that day, and someday: true parks it in Someday: either way it stays off Today, Upcoming, My work, the Board and the List, is never auto-queued, and queueing it for an agent is refused until it is brought back (PATCH someday: false, or showFrom: null). Reminders still fire. impact and effort score an idea: each a whole number from 1 to 5, or null for none; anything else (0, 6, 2.5, text) is refused. The app’s Someday view sorts and grids ideas by them (impact high to low, then effort low to high), and impact 4 or 5 with effort 1 or 2 is a quick win. fieldValues sets custom fields by field id (see GET /fields); a value the field does not take is refused. targetDate is the due date and startDate the start date, both YYYY-MM-DD; a start date after the due date is refused. assigneeId is a person id from GET /people, or null. estimate is a number from 0 to 1000 in the project\'s unit (points or hours). dependencyIds are tasks in this project that must be done first. subprojectId puts the task in one of this project\'s workstreams (see GET /subprojects), or null for none (the top level of the project); a workstream of another project is refused. iterationId puts the task in one of this project\'s iterations (see GET /iterations), or null for none; a task is in at most one. typeId gives it one of this project\'s task types (see GET /task-types), or null for none. parentWorkItemId makes the task a subtask of that task (up to three levels); subtaskPhaseNumber (default 1) and subtaskPhaseName place it in a phase of its parent. The returned item\'s checkedCriteria lists the ticked acceptance criteria; tick them with POST /work-items/:workItemId/checklist. columnId puts the task in one of the project\'s own columns (the id from GET /columns custom): its status becomes the one that column counts as. On PATCH, columnId null puts it back in its status\'s own column, and a new status without columnId moves it there too. dependencyLinks is Array<{ id, type?, lagDays? }>: each waits-on link with its type, "finish-to-start" (the default: starts on or after the other is due), "start-to-start" (starts on or after the other starts) or "finish-to-finish" (is due on or after the other is due), and lagDays, a whole number of calendar days from -365 to 365 (0 by default; negative is a lead). Given, it replaces every link; dependencyIds alone still works and means finish-to-start, 0 days for a new link (a link kept keeps its type and lag). Only finish-to-start links hold a task back from Ready and the agent queue; the others are about dates only. The returned PlanningWorkItem has dependencyIds and dependencyLinks, in the same order.',
     response: '{ ok: true, value: PlanningWorkItem }',
     exampleBody: {
       title: 'Document the sea-trial checklist',
@@ -3909,6 +3955,11 @@ export class AutomationHttpServer {
           ok: true,
           value: this.planning.taskTypes.list(project.id)
         })
+      if (req.method === 'GET' && resource === 'subprojects' && !id)
+        return respondJson(res, 200, {
+          ok: true,
+          value: this.planning.subprojects.list(project.id)
+        })
       if (req.method === 'GET' && resource === 'iterations' && !id)
         return respondJson(res, 200, {
           ok: true,
@@ -4374,6 +4425,30 @@ export class AutomationHttpServer {
         } else if (req.method === 'DELETE' && id && !action) {
           types.requireInProject(id, project.id)
           value = types.delete(id)
+        } else return respondJson(res, 404, { ok: false, error: 'Unknown route' })
+      } else if (resource === 'subprojects' && parts.length <= 5) {
+        // Workstreams (sub-projects): the same rules as the app, through planning.subprojects.
+        const subprojects = this.planning.subprojects
+        if (req.method === 'POST' && !id)
+          value = subprojects.create(project.id, {
+            ...(body as unknown as CreatePlanningSubprojectInput),
+            color: (body.color as string | undefined) ?? project.color
+          })
+        else if (req.method === 'POST' && id && action === 'move') {
+          subprojects.requireInProject(id, project.id)
+          value = subprojects.move(id, body.direction as -1 | 1)
+        } else if (req.method === 'PATCH' && id && !action) {
+          subprojects.requireInProject(id, project.id)
+          const { archived, ...fields } = body
+          if (archived !== undefined && typeof archived !== 'boolean')
+            throw new Refusal('archived must be true or false')
+          value = Object.keys(fields).length
+            ? subprojects.update(id, fields as UpdatePlanningSubprojectInput)
+            : subprojects.get(id)
+          if (archived !== undefined) value = subprojects.archive(id, archived)
+        } else if (req.method === 'DELETE' && id && !action) {
+          subprojects.requireInProject(id, project.id)
+          value = subprojects.delete(id)
         } else return respondJson(res, 404, { ok: false, error: 'Unknown route' })
       } else if (resource === 'iterations' && parts.length <= 5) {
         // Iterations (R6.1): the same rules as the app, through planning.iterations.

@@ -562,3 +562,176 @@ describe('the router refuses a path it does not know', () => {
     expect((await call('DELETE', '/task-templates/no-such-template')).status).toBe(400)
   })
 })
+
+describe('workstreams (sub-projects) in the automation API', () => {
+  let root: string
+  let planning: PlanningService
+  let server: AutomationHttpServer
+  const make = (id: string): WatchedProject => ({
+    id,
+    name: id,
+    path: null,
+    color: '#3b82f6',
+    enabled: true,
+    customIgnorePatterns: [],
+    notes: '',
+    tags: [],
+    addedAt: Date.now(),
+    lastActivity: null,
+    automationToken: `${id}-token`
+  })
+  const project = make('workstreams-a')
+  const other = make('workstreams-b')
+
+  beforeAll(async () => {
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-workstreams-'))
+    planning = new PlanningService(await createMigratedDatabase(root), () => [project.id, other.id])
+    server = new AutomationHttpServer(
+      () => [project, other],
+      path.join(root, 'runtime'),
+      () => {},
+      planning
+    )
+  })
+
+  afterAll(() => {
+    planning?.close()
+    if (root) fs.rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
+  })
+
+  async function call(
+    who: WatchedProject,
+    method: Method,
+    route: string,
+    body?: Record<string, unknown>,
+    query: Record<string, string> = {}
+  ) {
+    const response = await server.invokeRoute(who.id, who.automationToken!, {
+      method,
+      path: route,
+      query,
+      body
+    })
+    return {
+      status: response.status,
+      json: JSON.parse(response.body.toString('utf8')) as {
+        ok: boolean
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        value?: any
+        error?: string
+      }
+    }
+  }
+  const mine = (method: Method, route: string, body?: Record<string, unknown>) =>
+    call(project, method, route, body)
+
+  it('creates, lists, patches, archives, moves and deletes a workstream', async () => {
+    const hull = await mine('POST', '/subprojects', { name: 'Hull', status: 'active' })
+    expect(hull.status).toBe(200)
+    expect(hull.json.value).toMatchObject({
+      name: 'Hull',
+      status: 'active',
+      color: '#3b82f6',
+      projectId: project.id,
+      archivedAt: null
+    })
+    const sails = await mine('POST', '/subprojects', { name: 'Sails', color: '#ef4444' })
+    expect(sails.json.value.color).toBe('#ef4444')
+    expect((await mine('POST', '/subprojects', {})).json.ok).toBe(false)
+
+    const listed = await mine('GET', '/subprojects')
+    expect(listed.json.value.map((one: { name: string }) => one.name)).toEqual(['Hull', 'Sails'])
+
+    const renamed = await mine('PATCH', `/subprojects/${hull.json.value.id}`, {
+      name: 'Hull and deck',
+      description: 'Everything below the mast'
+    })
+    expect(renamed.json.value).toMatchObject({
+      name: 'Hull and deck',
+      description: 'Everything below the mast'
+    })
+
+    const archived = await mine('PATCH', `/subprojects/${hull.json.value.id}`, { archived: true })
+    expect(archived.json.value.archivedAt).toEqual(expect.any(Number))
+    expect((await mine('GET', '/subprojects')).json.value).toHaveLength(2)
+    const restored = await mine('PATCH', `/subprojects/${hull.json.value.id}`, { archived: false })
+    expect(restored.json.value.archivedAt).toBeNull()
+    expect(
+      (await mine('PATCH', `/subprojects/${hull.json.value.id}`, { archived: 'yes' })).status
+    ).toBe(400)
+
+    const moved = await mine('POST', `/subprojects/${hull.json.value.id}/move`, { direction: 1 })
+    expect(moved.json.value.map((one: { name: string }) => one.name)).toEqual([
+      'Sails',
+      'Hull and deck'
+    ])
+    expect(
+      (await mine('POST', `/subprojects/${hull.json.value.id}/move`, { direction: 2 })).json.ok
+    ).toBe(false)
+
+    const task = await mine('POST', '/work-items', {
+      title: 'Caulk',
+      subprojectId: hull.json.value.id
+    })
+    expect(task.json.value.subprojectId).toBe(hull.json.value.id)
+    const milestone = await mine('POST', '/milestones', {
+      name: 'Watertight',
+      subprojectId: hull.json.value.id
+    })
+    expect(milestone.json.value.subprojectId).toBe(hull.json.value.id)
+    const filter = JSON.stringify({
+      conditions: [{ field: 'subproject', op: 'is', value: [hull.json.value.id] }]
+    })
+    const filtered = await call(project, 'GET', '/work-items', undefined, { filter })
+    expect(filtered.json.value.map((item: { id: string }) => item.id)).toEqual([task.json.value.id])
+
+    const gone = await mine('DELETE', `/subprojects/${hull.json.value.id}`)
+    expect(gone.json.value.id).toBe(hull.json.value.id)
+    expect(planning.getWorkItem(task.json.value.id).subprojectId).toBeNull()
+    expect(
+      planning.listMilestones(project.id).find((one) => one.id === milestone.json.value.id)
+        ?.subprojectId
+    ).toBeNull()
+    expect((await mine('GET', '/subprojects')).json.value).toHaveLength(1)
+    expect((await mine('DELETE', `/subprojects/${hull.json.value.id}`)).json.ok).toBe(false)
+  })
+
+  it('reads and writes subprojectId on tasks and milestones, and refuses another project’s', async () => {
+    const own = (await mine('POST', '/subprojects', { name: 'Rigging' })).json.value.id
+    const foreign = (await call(other, 'POST', '/subprojects', { name: 'Elsewhere' })).json.value.id
+    const task = (await mine('POST', '/work-items', { title: 'Splice' })).json.value
+    expect(task.subprojectId).toBeNull()
+
+    const set = await mine('PATCH', `/work-items/${task.id}`, { subprojectId: own })
+    expect(set.json.value.subprojectId).toBe(own)
+    const cleared = await mine('PATCH', `/work-items/${task.id}`, { subprojectId: null })
+    expect(cleared.json.value.subprojectId).toBeNull()
+
+    for (const result of [
+      await mine('POST', '/work-items', { title: 'Nope', subprojectId: foreign }),
+      await mine('PATCH', `/work-items/${task.id}`, { subprojectId: foreign }),
+      await mine('POST', '/milestones', { name: 'Nope', subprojectId: foreign })
+    ]) {
+      expect(result.status).toBe(400)
+      expect(result.json.ok).toBe(false)
+    }
+    const milestone = (await mine('POST', '/milestones', { name: 'Rig up' })).json.value
+    expect(
+      (await mine('PATCH', `/milestones/${milestone.id}`, { subprojectId: own })).json.value
+        .subprojectId
+    ).toBe(own)
+    expect(
+      (await mine('PATCH', `/milestones/${milestone.id}`, { subprojectId: foreign })).json.ok
+    ).toBe(false)
+
+    // Another project's workstream is not this token's to read, change, move or delete.
+    expect((await mine('PATCH', `/subprojects/${foreign}`, { name: 'Mine now' })).json.ok).toBe(
+      false
+    )
+    expect((await mine('POST', `/subprojects/${foreign}/move`, { direction: 1 })).json.ok).toBe(
+      false
+    )
+    expect((await mine('DELETE', `/subprojects/${foreign}`)).json.ok).toBe(false)
+    expect((await call(other, 'GET', '/subprojects')).json.value).toHaveLength(1)
+  })
+})
