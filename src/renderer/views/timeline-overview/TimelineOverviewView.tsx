@@ -315,7 +315,7 @@ export function TimelineOverviewView() {
         start: week.start,
         end: week.end,
         label: meetingWeekLabel(week),
-        text: String(week.milestones.length)
+        text: t('views:timelineOverview.milestoneCount', { count: week.milestones.length })
       })),
     [weeks]
   )

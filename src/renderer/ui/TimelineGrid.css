@@ -341,6 +341,10 @@
   overflow: hidden;
 }
 
+.ui-timeline__mark {
+  cursor: pointer;
+}
+
 .ui-timeline__mark:hover {
   background: var(--color-surface-sunken);
 }

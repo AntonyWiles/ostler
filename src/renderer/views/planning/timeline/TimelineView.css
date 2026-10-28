@@ -53,10 +53,6 @@
   color: var(--color-text-secondary);
 }
 
-.ui-timeline__mark {
-  pointer-events: none;
-}
-
 .timeline-baseline {
   fill: none;
   stroke: var(--color-text-secondary);
