@@ -53,11 +53,6 @@ export interface WatchedProject {
    * null for "No area". Config migration 23 writes null.
    */
   areaId?: string | null
-  /**
-   * The project this one sits inside (MOP-32), one level deep, or null for
-   * none. Config migration 48 writes null; checked by `checkParentProject`.
-   */
-  parentProjectId?: string | null
   /** An icon from the curated set beside the colour (N5.1), or null. Config migration 23 writes null. */
   icon?: ProjectIcon | null
   /**

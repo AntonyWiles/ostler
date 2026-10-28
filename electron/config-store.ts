@@ -58,7 +58,6 @@ import { normalizeGithubRepositorySetting } from '@shared/github/github-referenc
 import { AI_PROFILE_SETTINGS, type AiProfileSetting } from '@shared/ai-profile'
 import { PROJECT_COLORS } from '@shared/project-colors'
 import { normalizeAreaName, normalizeAreas, type ProjectArea } from '@shared/project-areas'
-import { checkParentProject, parentOf } from '@shared/project-nesting'
 import { normalizeProjectIcon } from '@shared/project-icons'
 import { SHARED_PROJECT_FIELDS } from '@shared/sync/shared-project-fields'
 import {
@@ -845,6 +844,18 @@ export const CONFIG_MIGRATIONS: readonly ConfigMigration[] = [
         if (typeof project.parentProjectId !== 'string') project.parentProjectId = null
       }
     }
+  },
+  {
+    // Nested projects are gone (replaced by sub-projects): every project is top level.
+    version: 49,
+    name: 'remove-nested-projects',
+    up: (config) => {
+      if (!Array.isArray(config.projects)) return
+      for (const project of config.projects) {
+        if (!isRecord(project)) continue
+        delete project.parentProjectId
+      }
+    }
   }
 ]
 
@@ -984,13 +995,6 @@ export class ConfigStore {
       merged.popOuts = normalizePopOutSettings(merged.popOuts)
       merged.stickyTasks = normalizeStickyTaskSettings(merged.stickyTasks)
       const areaIds = new Set(merged.areas.map((area) => area.id))
-      // A parent that went away, or nesting deeper than one level, reads as none.
-      for (const project of merged.projects) {
-        if (project.parentProjectId && !parentOf(project, merged.projects)) {
-          project.parentProjectId = null
-        }
-      }
-
       for (const project of merged.projects) {
         // An area that went away, or an icon this version does not know,
         // reads as none rather than breaking the sidebar.
@@ -1276,7 +1280,6 @@ export class ConfigStore {
       agentLimits: { tokensPerDay: null, tokensPerMonth: null },
       githubRepository: '',
       areaId: null,
-      parentProjectId: null,
       icon: details.icon ?? null,
       stage,
       updateReminder: { ...DEFAULT_UPDATE_REMINDER },
@@ -1398,10 +1401,6 @@ export class ConfigStore {
     const index = this.config.projects.findIndex((p) => p.id === id)
     if (index !== -1) {
       this.config.projects.splice(index, 1)
-      // Its sub-projects (MOP-32) stay, at the top level.
-      for (const project of this.config.projects) {
-        if (project.parentProjectId === id) project.parentProjectId = null
-      }
       this.save()
       this.projectsChanged(id)
     }
@@ -1537,12 +1536,6 @@ export class ConfigStore {
     }
     if (updates.areaId !== undefined) {
       updates = { ...updates, areaId: this.checkAreaId(updates.areaId) }
-    }
-    if (updates.parentProjectId !== undefined) {
-      updates = {
-        ...updates,
-        parentProjectId: checkParentProject(this.config.projects, id, updates.parentProjectId)
-      }
     }
     if (updates.stage !== undefined) {
       updates = { ...updates, stage: parseProjectStage(updates.stage) }

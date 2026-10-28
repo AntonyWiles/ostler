@@ -1,5 +1,3 @@
-import { nestProjects } from './project-nesting'
-
 /**
  * Areas (N5.1, N36): named groups of projects, such as Home, Work and Side
  * projects. They live in `config.areas`, in their order; a project names its
@@ -61,24 +59,15 @@ export function normalizeAreas(raw: unknown): ProjectArea[] {
  * area no longer exists is in "No area". With no areas at all there is one
  * group, `area: null`, and callers show no heading.
  */
-export function groupProjectsByArea<
-  T extends { areaId?: string | null; id?: string; parentProjectId?: string | null }
->(projects: readonly T[], areas: readonly ProjectArea[]): ProjectAreaGroup<T>[] {
-  // A sub-project (MOP-32) goes right after its parent, in its parent's area.
-  const ordered = projects.every((project) => typeof project.id === 'string')
-    ? nestProjects(projects as readonly (T & { id: string })[]).map(({ project }) => project)
-    : [...projects]
-  const byId = new Map(ordered.map((project) => [project.id, project]))
-  const areaOf = (project: T) => {
-    const parent = project.parentProjectId ? byId.get(project.parentProjectId) : undefined
-    return parent && !parent.parentProjectId ? parent.areaId : project.areaId
-  }
-  if (areas.length === 0) return [{ area: null, projects: ordered }]
+export function groupProjectsByArea<T extends { areaId?: string | null }>(
+  projects: readonly T[],
+  areas: readonly ProjectArea[]
+): ProjectAreaGroup<T>[] {
+  if (areas.length === 0) return [{ area: null, projects: [...projects] }]
   const groups = new Map<string, T[]>(areas.map((area) => [area.id, []]))
   const none: T[] = []
-  for (const project of ordered) {
-    const areaId = areaOf(project)
-    const group = areaId ? groups.get(areaId) : undefined
+  for (const project of projects) {
+    const group = project.areaId ? groups.get(project.areaId) : undefined
     if (group) group.push(project)
     else none.push(project)
   }

@@ -36,7 +36,6 @@ import { PeopleList } from '../views/settings/sections/PeopleList'
 import { ProjectIconPicker } from './ProjectIconPicker'
 import { ProjectLessonsGroup } from './ProjectLessonsGroup'
 import type { ProjectIcon } from '@shared/project-icons'
-import { possibleParents } from '@shared/project-nesting'
 import { normalizeProjectStage, PROJECT_STAGES, type ProjectStage } from '@shared/project-stages'
 import { projectStageName } from './project-stage-name'
 import { useProjectStageNames } from '../hooks/useProjectStageNames'
@@ -211,10 +210,8 @@ export function ProjectSettingsDialog({
     else setError(result.error)
   }
 
-  const parentChoices = possibleParents(projects, current.id)
   const saveAppearance = async (updates: {
     areaId?: string | null
-    parentProjectId?: string | null
     icon?: ProjectIcon | null
     stage?: ProjectStage
     updateReminder?: UpdateReminder
@@ -339,25 +336,7 @@ export function ProjectSettingsDialog({
                   color={current.color}
                 />
               </fieldset>
-              {(current.parentProjectId || parentChoices.length > 0) && (
-                <Select
-                  label={t('projects:nesting.insideProject')}
-                  hint={t('projects:nesting.insideProjectHint')}
-                  value={current.parentProjectId ?? ''}
-                  onChange={(event) =>
-                    void saveAppearance({ parentProjectId: event.target.value || null })
-                  }
-                  options={[
-                    { value: '', label: t('projects:nesting.topLevel') },
-                    ...parentChoices.map((candidate) => ({
-                      value: candidate.id,
-                      label: candidate.name
-                    }))
-                  ]}
-                />
-              )}
-              {/* A sub-project shows in its parent's area (MOP-32). */}
-              {(areas ?? []).length > 0 && !current.parentProjectId && (
+              {(areas ?? []).length > 0 && (
                 <Select
                   label={t('projects:areas.area')}
                   value={current.areaId ?? ''}

@@ -20,10 +20,6 @@
   padding: 0 var(--space-200);
 }
 
-.timeline-overview__project.is-nested {
-  padding-inline-start: var(--space-600);
-}
-
 .timeline-overview__project .timeline-group__toggle {
   font-weight: var(--weight-medium);
 }

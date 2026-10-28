@@ -1317,4 +1317,22 @@ describe('config migrations', () => {
       expect(new ConfigStore(configPath).get().email.password).toBe('app-password')
     })
   })
+
+  describe('49 remove-nested-projects', () => {
+    it('drops parentProjectId from every project', () => {
+      const raw: Record<string, unknown> = {
+        projects: [
+          { id: 'p1', areaId: 'a' },
+          { id: 'p2', parentProjectId: 'p1', areaId: 'b' },
+          { id: 'p3', parentProjectId: null },
+          'not a project'
+        ]
+      }
+      CONFIG_MIGRATIONS.find((entry) => entry.version === 49)!.up(raw, { newInstall: false })
+      const projects = raw.projects as Record<string, unknown>[]
+      expect(projects[1]).toEqual({ id: 'p2', areaId: 'b' })
+      expect('parentProjectId' in projects[2]).toBe(false)
+      expect(projects[3]).toBe('not a project')
+    })
+  })
 })
