@@ -114,6 +114,7 @@ import type {
   SetSyncServerInput,
   ShareRole,
   ShareState,
+  MembershipEvent,
   SyncServerState
 } from './sharing-types'
 import type { PolicySummary } from './policy-types'
@@ -1058,6 +1059,7 @@ export const IPC_CHANNELS = {
 
   // Sharing a project through a synced folder
   GET_SHARE_STATE: 'ostler:get-share-state',
+  GET_MEMBERSHIP_HISTORY: 'ostler:get-membership-history',
   OPEN_SHARE_FOLDER: 'ostler:open-share-folder',
   SHARE_PROJECT: 'ostler:share-project',
   LIST_SYNC_PLACES: 'ostler:list-sync-places',
@@ -2961,6 +2963,8 @@ export interface OstlerAPI {
   // --- Sharing a project through a synced folder ---
   /** How the project's sharing stands on this PC; null when it isn't shared. */
   getShareState(projectId: string): Promise<Result<ShareState | null>>
+  /** Who joined, left, was removed or changed role in the shared project, newest first; empty when it isn't shared. */
+  getMembershipHistory(projectId: string): Promise<Result<MembershipEvent[]>>
   /** Shows the project's shared folder in Explorer (the folder it is synced through). */
   openShareFolder(projectId: string): Promise<Result<void>>
   /** The sync apps' folders on this PC that a project can be shared through. */

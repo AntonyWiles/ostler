@@ -1067,6 +1067,8 @@ const api: OstlerAPI = {
 
   // --- Sharing a project through a synced folder ---
   getShareState: (projectId) => ipcRenderer.invoke(IPC_CHANNELS.GET_SHARE_STATE, projectId),
+  getMembershipHistory: (projectId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.GET_MEMBERSHIP_HISTORY, projectId),
   openShareFolder: (projectId) => ipcRenderer.invoke(IPC_CHANNELS.OPEN_SHARE_FOLDER, projectId),
   listSyncPlaces: () => ipcRenderer.invoke(IPC_CHANNELS.LIST_SYNC_PLACES),
   shareProject: (projectId, place) =>

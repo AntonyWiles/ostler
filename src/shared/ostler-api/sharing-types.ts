@@ -25,6 +25,19 @@ export interface ShareMember {
   leftAt?: number
 }
 
+/** One line of a shared project's membership history (who joined, left, was removed or changed role). */
+export interface MembershipEvent {
+  kind: 'joined' | 'left' | 'removed' | 'role-changed'
+  personKey: string
+  name: string
+  /** When it happened; null when this PC cannot tell. */
+  at: number | null
+  role?: ShareRole
+  previousRole?: ShareRole
+  /** Who made a role change. */
+  byName?: string
+}
+
 export interface ShareDevice {
   memberId: string
   name: string

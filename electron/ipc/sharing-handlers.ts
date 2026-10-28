@@ -144,6 +144,10 @@ export function registerSharingHandlers({
     syncService.stateOf(projectId)
   )
 
+  handleIpc(IPC_CHANNELS.GET_MEMBERSHIP_HISTORY, (_event, projectId: string) =>
+    syncService.membershipHistory(projectId)
+  )
+
   // The folder a project is synced through, shown in Explorer; a server share has no folder to show.
   handleIpc(IPC_CHANNELS.OPEN_SHARE_FOLDER, (_event, projectId: string) => {
     requireProject(projectId)

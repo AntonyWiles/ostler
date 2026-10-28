@@ -23,6 +23,7 @@ import type {
   ShareProblem,
   ShareRole,
   ShareState,
+  MembershipEvent,
   ShareStatus
 } from '@shared/ostler-api/sharing-types'
 import { canWriteIn, FolderTransport, type SyncTransport } from './folder-transport'
@@ -58,6 +59,7 @@ import {
   roleOf,
   writeRoleChange
 } from './roles'
+import { membershipHistory } from './membership-history'
 import { latestSnapshot, writeSnapshot } from './snapshots'
 import { refreshLeft, writeLeftNote } from './leaving'
 import { identityKeys, keyGenerationOf, projectKeyFor, projectKeyring } from './sync-keys'
@@ -269,6 +271,12 @@ export class SyncService {
       myRole: myRoleOf(this.db, projectId) ?? 'owner',
       inPersonalSpace: this.personalSpaceFolder() !== null
     }
+  }
+
+  /** The project's membership history, newest first; empty when it is not shared. */
+  membershipHistory(projectId: string): MembershipEvent[] {
+    const share = this.shareRow(projectId)
+    return share ? membershipHistory(this.db, share.share_id) : []
   }
 
   /** Starts sharing a project through `folder`. The invite is read with `invite`. */

@@ -341,3 +341,10 @@
 .project-sharing-roles__table td {
   color: var(--color-text-secondary);
 }
+
+.project-sharing-history {
+  margin: var(--space-200) 0 0;
+  padding-inline-start: var(--space-300);
+  font-size: var(--text-body-sm);
+  color: var(--color-text-secondary);
+}

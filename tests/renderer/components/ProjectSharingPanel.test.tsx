@@ -387,4 +387,29 @@ describe('Project settings › Sharing', () => {
     expect(within(viewer).queryByRole('img', { name: 'Yes' })).toBeNull()
     expect(within(editor).getByText('No')).toBeInTheDocument()
   })
+
+  it('lists who joined, left and changed role in a History section', async () => {
+    installOstlerApi({
+      getShareState: async () => ({ ok: true, value: { ...shared, myRole: 'viewer' } }),
+      getMembershipHistory: async () => ({
+        ok: true,
+        value: [
+          {
+            kind: 'role-changed',
+            personKey: 'key-ben',
+            name: 'Ben',
+            at: Date.UTC(2026, 9, 3, 12),
+            role: 'editor',
+            previousRole: 'viewer',
+            byName: 'Ann'
+          },
+          { kind: 'left', personKey: 'key-dan', name: 'Dan', at: null }
+        ]
+      })
+    })
+    renderPanel()
+    fireEvent.click(await screen.findByText('History'))
+    expect(await screen.findByText(/Ann changed Ben to Editor · .*2026/)).toBeInTheDocument()
+    expect(screen.getByText('Dan left')).toBeInTheDocument()
+  })
 })

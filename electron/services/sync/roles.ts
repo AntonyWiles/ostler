@@ -141,6 +141,8 @@ interface RoleRecord extends Partial<RolePayload> {
   reason: string | null
   /** Refused only for now: read the file again on the next pull. */
   retry?: boolean
+  /** The person who signed the file, when it was applied. */
+  signedBy?: string
 }
 
 /**
@@ -540,8 +542,8 @@ export async function refreshRoles(
       // Not known yet, or not an Owner yet: read it again once the members or roles have arrived.
       if (outcome.retry) return outcome
       db.prepare(
-        `INSERT INTO sync_role_files (share_id, path, stamp, person_public_key, role, previous_role, cutoffs, applied)
-         VALUES (@shareId, @path, @stamp, @person, @role, @previousRole, @cutoffs, @applied)`
+        `INSERT INTO sync_role_files (share_id, path, stamp, person_public_key, role, previous_role, cutoffs, applied, signed_by, applied_at)
+         VALUES (@shareId, @path, @stamp, @person, @role, @previousRole, @cutoffs, @applied, @signedBy, @appliedAt)`
       ).run({
         shareId,
         path,
@@ -550,7 +552,10 @@ export async function refreshRoles(
         role: outcome.role ?? null,
         previousRole: outcome.previousRole ?? null,
         cutoffs: outcome.cutoffs ? JSON.stringify(outcome.cutoffs) : null,
-        applied: outcome.reason === null ? 1 : 0
+        applied: outcome.reason === null ? 1 : 0,
+        // Who signed it and when this PC applied it, for the membership history.
+        signedBy: outcome.reason === null ? (outcome.signedBy ?? null) : null,
+        appliedAt: outcome.reason === null ? Date.now() : null
       })
       return outcome
     })()
@@ -633,7 +638,7 @@ function acceptRoleFile(
     return { ...change, reason: 'no-owner' }
   }
   storeRole(db, shareId, stamp, signer.person, change)
-  return { ...change, reason: null }
+  return { ...change, reason: null, signedBy: signer.person }
 }
 
 /** Writes this PC's own role change: the file, then the record it makes. */
@@ -672,9 +677,11 @@ async function writeRoleFile(
   db.transaction(() => {
     storeRole(db, share.share_id, stamp, personKeys(db).publicKey, change)
     db.prepare(
-      `INSERT INTO sync_role_files (share_id, path, stamp, person_public_key, role, previous_role, cutoffs, applied)
-       VALUES (@shareId, @path, @stamp, @person, @role, @previousRole, @cutoffs, 1)`
+      `INSERT INTO sync_role_files (share_id, path, stamp, person_public_key, role, previous_role, cutoffs, applied, signed_by, applied_at)
+       VALUES (@shareId, @path, @stamp, @person, @role, @previousRole, @cutoffs, 1, @signedBy, @appliedAt)`
     ).run({
+      signedBy: personKeys(db).publicKey,
+      appliedAt: Date.now(),
       shareId: share.share_id,
       path: `roles/${stamp}.ostlerrole`,
       stamp,

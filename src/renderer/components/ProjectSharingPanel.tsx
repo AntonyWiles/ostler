@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import type {
+  MembershipEvent,
   PersonLinkCandidate,
   RendererProject,
   ShareMember,
@@ -9,7 +10,7 @@ import type {
   SyncServerState
 } from '@shared/ostler-api'
 import { BRAND } from '@shared/brand'
-import { formatDateTime } from '@shared/format'
+import { formatDate, formatDateTime } from '@shared/format'
 import { t } from '@shared/i18n'
 import { ROLE_CAPABILITIES, SHARE_ROLES, type RoleCapabilities } from '@shared/share-roles'
 import { shareFolderName, sharePlaceKind } from '@shared/sync-place'
@@ -87,6 +88,53 @@ function RoleCapabilitiesTable() {
   )
 }
 
+/** One history line: who did what, then the date when it is known. */
+function historyLine(event: MembershipEvent): string {
+  let text: string
+  if (event.kind === 'joined') {
+    text = t(
+      event.role === 'owner'
+        ? 'projects:projectSharing.historyFounded'
+        : 'projects:projectSharing.historyJoined',
+      { name: event.name }
+    )
+  } else if (event.kind === 'left') {
+    text = t('projects:projectSharing.historyLeft', { name: event.name })
+  } else if (event.kind === 'removed') {
+    text = t('projects:projectSharing.historyRemoved', { name: event.name })
+  } else {
+    const role = roleLabel(event.role ?? 'viewer')
+    text = event.byName
+      ? t('projects:projectSharing.historyRoleChanged', {
+          by: event.byName,
+          name: event.name,
+          role
+        })
+      : t('projects:projectSharing.historyRoleChangedNoBy', { name: event.name, role })
+  }
+  return event.at === null
+    ? text
+    : t('projects:projectSharing.historyLine', { text, date: formatDate(event.at) })
+}
+
+/** Project settings › Sharing: who joined, left, was removed and changed role. Every member sees it. */
+function MembershipHistory({ events }: { events: MembershipEvent[] }) {
+  return (
+    <details className="project-sharing-roles">
+      <summary>{t('projects:projectSharing.historyTitle')}</summary>
+      {events.length === 0 ? (
+        <p>{t('projects:projectSharing.historyEmpty')}</p>
+      ) : (
+        <ul className="project-sharing-history">
+          {events.map((event, index) => (
+            <li key={`${event.kind}-${event.personKey}-${index}`}>{historyLine(event)}</li>
+          ))}
+        </ul>
+      )}
+    </details>
+  )
+}
+
 /** What the sharer does with the folder for someone to join, in the sync app it is in ("share the folder … in Google Drive."). */
 function shareFolderStep(folder: string): string {
   const kind = sharePlaceKind(folder)
@@ -119,6 +167,7 @@ export function ProjectSharingPanel({ project }: { project: RendererProject }) {
   const [links, setLinks] = useState<PersonLinkCandidate[]>([])
   // The sync apps' folders on this PC, offered as places to share through.
   const [places, setPlaces] = useState<SyncPlaceView[]>([])
+  const [history, setHistory] = useState<MembershipEvent[]>([])
 
   useEffect(() => {
     void window.ostlerAPI.getSyncServer().then((result) => {
@@ -135,6 +184,8 @@ export function ProjectSharingPanel({ project }: { project: RendererProject }) {
     else setError(result.error)
     const candidates = await window.ostlerAPI.getPersonLinks(project.id)
     if (candidates.ok) setLinks(candidates.value)
+    const events = await window.ostlerAPI.getMembershipHistory(project.id)
+    if (events.ok) setHistory(events.value)
   }, [project.id])
 
   useEffect(() => {
@@ -613,6 +664,7 @@ export function ProjectSharingPanel({ project }: { project: RendererProject }) {
             </li>
           ))}
         </ul>
+        <MembershipHistory events={history} />
         <RoleCapabilitiesTable />
       </CareGroup>
 

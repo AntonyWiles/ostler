@@ -87,6 +87,7 @@ import { whiteboards } from './0080-whiteboards'
 import { commentPins } from './0081-comment-pins'
 import { customColumns } from './0082-custom-columns'
 import { subprojects } from './0083-subprojects'
+import { roleFileSigner } from './0084-role-file-signer'
 
 export type { Migration } from './types'
 export { backupTimestamp } from '../backup-timestamp'
@@ -175,7 +176,8 @@ export const MIGRATIONS: readonly Migration[] = [
   whiteboards,
   commentPins,
   customColumns,
-  subprojects
+  subprojects,
+  roleFileSigner
 ]
 
 /** The schema version this build writes. */
