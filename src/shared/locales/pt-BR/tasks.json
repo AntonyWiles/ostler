@@ -758,6 +758,7 @@
       "goal": "Não foi encontrada uma meta chamada '{{name}}'",
       "iteration": "Não foi encontrada uma iteração chamada '{{name}}'",
       "type": "Não foi encontrado um tipo de tarefa chamado '{{name}}'",
+      "subproject": "Não foi encontrado um fluxo de trabalho chamado '{{name}}'",
       "contact": "Não foi encontrado um contato chamado '{{name}}'"
     },
     "cut": {
@@ -1583,6 +1584,9 @@
     "type": "Tipo",
     "noType": "nenhum tipo",
     "deletedType": "um tipo excluído",
+    "subproject": "Fluxo de trabalho",
+    "noSubproject": "sem fluxo de trabalho",
+    "deletedSubproject": "um fluxo de trabalho excluído",
     "contact": "Contato",
     "contactIncludes": "inclui",
     "contactExcludes": "não inclui",

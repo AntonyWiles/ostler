@@ -51,6 +51,34 @@
   background: var(--color-surface-hover);
 }
 
+.ostler-workspace-scope {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-200);
+  min-width: 0;
+  color: var(--color-text-secondary);
+}
+
+.ostler-workspace-scope-name {
+  overflow: hidden;
+  color: var(--color-text);
+  font-weight: var(--weight-semibold);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ostler-workspace-scope-back {
+  padding: 0 var(--space-100);
+  border-radius: var(--radius-control);
+  color: var(--color-accent);
+  font: inherit;
+  white-space: nowrap;
+}
+
+.ostler-workspace-scope-back:hover {
+  background: var(--color-surface-hover);
+}
+
 .ostler-workspace-name-edit {
   display: inline-flex;
   align-items: center;

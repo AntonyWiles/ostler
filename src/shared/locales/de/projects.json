@@ -1312,5 +1312,8 @@
     "removed": "{{name}} wurde entfernt",
     "removedHereTitle": "Sie wurden aus diesem Projekt entfernt",
     "removedHereBody": "Ein anderes Mitglied hat diesen PC entfernt. Alles, was schon hier ist, bleibt, aber Änderungen werden nicht mehr gesendet oder empfangen. Verlassen Sie das Projekt, um allein daran weiterzuarbeiten."
+  },
+  "subprojects": {
+    "scopeBack": "Alles in {{projectName}}"
   }
 }

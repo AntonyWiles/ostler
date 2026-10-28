@@ -37,6 +37,8 @@ export type TaskFilterField =
   | 'iteration'
   /** The task's type (N2.7a): type ids or "none". */
   | 'type'
+  /** The workstream a task is in: sub-project ids or "none". */
+  | 'subproject'
   | 'due'
   | 'start'
   | 'estimate'
@@ -133,6 +135,8 @@ export type FilterValueKind =
   | 'iterations'
   /** Task type ids or "none" (N2.7a). */
   | 'types'
+  /** Sub-project ids or "none". */
+  | 'subprojects'
   | 'relativeDate'
   | 'date'
   | 'number'
@@ -336,6 +340,22 @@ export const FIELD_SPECS: readonly FilterFieldSpec[] = [
           return t('tasks:taskFilter.not')
         },
         kind: 'types'
+      }
+    ]
+  },
+  {
+    field: 'subproject',
+    get label() {
+      return t('tasks:taskFilter.subproject')
+    },
+    ops: [
+      { op: 'is', label: 'is', kind: 'subprojects' },
+      {
+        op: 'isNot',
+        get label() {
+          return t('tasks:taskFilter.not')
+        },
+        kind: 'subprojects'
       }
     ]
   },
@@ -662,6 +682,7 @@ export type FilterableTask = Pick<
   | 'updatedAt'
   | 'iterationId'
   | 'typeId'
+  | 'subprojectId'
   | 'resolution'
   | 'showFrom'
   | 'someday'
@@ -789,6 +810,8 @@ function matchesCondition(
     }
     case 'milestone':
       return inList(task.milestoneId, list, NO_RECORD, op)
+    case 'subproject':
+      return inList(task.subprojectId ?? null, list, NO_RECORD, op)
     case 'goal':
       return inList(ctx.goalIdForTask ? ctx.goalIdForTask(task) : null, list, NO_RECORD, op)
     case 'iteration': {
@@ -963,6 +986,10 @@ function checkValue(spec: FilterOpSpec, value: unknown): string | null {
       return isStringList(value) && value.length > 0
         ? null
         : `a list of task type ids or "${NO_RECORD}"`
+    case 'subprojects':
+      return isStringList(value) && value.length > 0
+        ? null
+        : `a list of sub-project ids or "${NO_RECORD}"`
     case 'contacts':
       return isStringList(value) &&
         value.length > 0 &&
@@ -1106,6 +1133,8 @@ export interface FilterNames {
   iteration?: (id: string) => string | undefined
   /** A task type's name by id (N2.7a). */
   taskType?: (id: string) => string | undefined
+  /** A sub-project's (workstream's) name by id. */
+  subproject?: (id: string) => string | undefined
   /** A contact's name by id (N6.5). */
   contact?: (id: string) => string | undefined
   /** A custom field by id (R2.2), for its name and option names. */
@@ -1152,6 +1181,10 @@ export function describeValue(
       return value === NO_RECORD
         ? t('tasks:taskFilter.noType')
         : (names.taskType?.(value) ?? t('tasks:taskFilter.deletedType'))
+    case 'subproject':
+      return value === NO_RECORD
+        ? t('tasks:taskFilter.noSubproject')
+        : (names.subproject?.(value) ?? t('tasks:taskFilter.deletedSubproject'))
     case 'contact': {
       const [contactId, role] = value.split(':')
       const name = names.contact?.(contactId) ?? t('tasks:taskFilter.deletedContact')
@@ -1285,6 +1318,7 @@ export function defaultCondition(field: TaskFilterField): TaskFilterCondition {
       case 'milestones':
       case 'goals':
       case 'types':
+      case 'subprojects':
         return [NO_RECORD]
       case 'iterations':
         return [ITERATION_CURRENT]

@@ -14,6 +14,7 @@ import { useAutoDispatchSettings } from './planning/useAutoDispatchSettings'
 import { useGoalsMilestones } from './planning/useGoalsMilestones'
 import { useDecisions } from './planning/useDecisions'
 import { useIterations } from './planning/useIterations'
+import { useSubprojects } from './planning/useSubprojects'
 import { useTaskLinkActions } from './planning/useTaskLinkActions'
 
 export { COLUMNS } from './planning/columns'
@@ -77,6 +78,8 @@ export function usePlanningWorkspace(
     drawer,
     setWorkspaceView
   )
+  const subprojects = useSubprojects(projectId, workspaceView)
+  const subprojectId = subprojects.subprojectScope?.id ?? null
   const actions = useWorkItemActions(
     projectId,
     runner,
@@ -84,7 +87,8 @@ export function usePlanningWorkspace(
     selectors,
     drawer,
     createForm,
-    aiDrafts
+    aiDrafts,
+    subprojectId
   )
   const taskLinks = useTaskLinkActions({
     setError: runner.setError,
@@ -94,7 +98,7 @@ export function usePlanningWorkspace(
       if (drawer.selectedWorkItemId === workItemId) drawer.closeWorkItem()
     }
   })
-  const board = useBoardInteraction(projectId, runner, records, selectors, actions)
+  const board = useBoardInteraction(projectId, runner, records, selectors, actions, subprojectId)
   const agentQueue = useAgentQueue(projectId, navigate, runner, records, selectors, drawer)
   const autoDispatch = useAutoDispatchSettings(projectId, runner, records)
   const goalsMilestones = useGoalsMilestones(runner, records)
@@ -118,7 +122,8 @@ export function usePlanningWorkspace(
     ...autoDispatch,
     ...goalsMilestones,
     ...decisions,
-    ...iterations
+    ...iterations,
+    ...subprojects
   }
 }
 

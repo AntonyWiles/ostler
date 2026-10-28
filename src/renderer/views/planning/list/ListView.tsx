@@ -545,7 +545,8 @@ export function ListView({
     commentCounts: ws.commentCounts,
     taskContacts: ws.taskContacts,
     meId: people.me?.id ?? null,
-    currentIterationId: ws.currentIterationId
+    currentIterationId: ws.currentIterationId,
+    subprojectId: ws.subprojectScope?.id ?? null
   }
   const matching = applyTaskFilters(
     ws.workItems,

@@ -715,6 +715,7 @@
       "goal": "Could not find a goal called '{{name}}'",
       "iteration": "Could not find an iteration called '{{name}}'",
       "type": "Could not find a task type called '{{name}}'",
+      "subproject": "Could not find a workstream called '{{name}}'",
       "contact": "Could not find a contact called '{{name}}'"
     },
     "cut": {
@@ -1524,6 +1525,9 @@
     "type": "Type",
     "noType": "no type",
     "deletedType": "a deleted type",
+    "subproject": "Workstream",
+    "noSubproject": "no workstream",
+    "deletedSubproject": "a deleted workstream",
     "contact": "Contact",
     "contactIncludes": "includes",
     "contactExcludes": "does not include",

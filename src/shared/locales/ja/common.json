@@ -161,7 +161,8 @@
     "isSet": "入力あり",
     "currentIteration": "現在のイテレーション",
     "noIteration": "イテレーションなし",
-    "noType": "種類なし"
+    "noType": "種類なし",
+    "noSubproject": "ワークストリームなし"
   },
   "inlineAlert": {
     "dismiss": "閉じる"

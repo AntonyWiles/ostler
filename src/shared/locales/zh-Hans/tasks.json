@@ -662,6 +662,7 @@
       "goal": "找不到名为“{{name}}”的目标",
       "iteration": "找不到名为“{{name}}”的迭代",
       "type": "找不到名为“{{name}}”的任务类型",
+      "subproject": "找不到名为“{{name}}”的工作流",
       "contact": "找不到名为“{{name}}”的联系人"
     },
     "cut": {
@@ -1439,6 +1440,9 @@
     "type": "类型",
     "noType": "无类型",
     "deletedType": "已删除的类型",
+    "subproject": "工作流",
+    "noSubproject": "无工作流",
+    "deletedSubproject": "已删除的工作流",
     "contact": "联系人",
     "contactIncludes": "包含",
     "contactExcludes": "不包含",

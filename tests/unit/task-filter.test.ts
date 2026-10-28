@@ -150,6 +150,27 @@ const ROWS: Row[] = [
     { milestoneId: 'm1' },
     true
   ],
+  ['subproject is', { field: 'subproject', op: 'is', value: ['s1'] }, { subprojectId: 's1' }, true],
+  [
+    'subproject is, another one',
+    { field: 'subproject', op: 'is', value: ['s1'] },
+    { subprojectId: 's2' },
+    false
+  ],
+  ['subproject is, none set', { field: 'subproject', op: 'is', value: ['s1'] }, {}, false],
+  ['subproject is none', { field: 'subproject', op: 'is', value: ['none'] }, {}, true],
+  [
+    'subproject is none, one set',
+    { field: 'subproject', op: 'is', value: ['none'] },
+    { subprojectId: 's1' },
+    false
+  ],
+  [
+    'subproject is not',
+    { field: 'subproject', op: 'isNot', value: ['s1'] },
+    { subprojectId: 's1' },
+    false
+  ],
   ['goal is none', { field: 'goal', op: 'is', value: ['none'] }, { milestoneId: 'm2' }, true],
   ['goal is not', { field: 'goal', op: 'isNot', value: ['g1'] }, {}, true],
   ['due today', { field: 'due', op: 'is', value: 'today' }, { targetDate: TODAY }, true],
@@ -288,6 +309,7 @@ describe('matchesFilter', () => {
         'start',
         'estimate',
         'checklist',
+        'subproject',
         'hasComments',
         'recurring',
         'created',

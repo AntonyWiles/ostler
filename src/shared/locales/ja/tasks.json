@@ -662,6 +662,7 @@
       "goal": "「{{name}}」という名前の目標が見つかりません",
       "iteration": "「{{name}}」という名前のイテレーションが見つかりません",
       "type": "「{{name}}」という名前のタスクの種類が見つかりません",
+      "subproject": "「{{name}}」という名前のワークストリームが見つかりません",
       "contact": "「{{name}}」という名前の連絡先が見つかりません"
     },
     "cut": {
@@ -1439,6 +1440,9 @@
     "type": "種類",
     "noType": "種類なし",
     "deletedType": "削除された種類",
+    "subproject": "ワークストリーム",
+    "noSubproject": "ワークストリームなし",
+    "deletedSubproject": "削除されたワークストリーム",
     "contact": "連絡先",
     "contactIncludes": "を含む",
     "contactExcludes": "を含まない",

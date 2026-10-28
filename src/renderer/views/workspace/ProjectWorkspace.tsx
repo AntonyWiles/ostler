@@ -6,6 +6,7 @@ import { useLocation, useNavigate, useParams, useSearchParams } from 'react-rout
 import { useOstler } from '../../context/OstlerContext'
 import { ProjectColumnsScope } from '../../context/ColumnsContext'
 import { sessionOwnsTask, usePlanningWorkspace } from '../../hooks/usePlanningWorkspace'
+import { scopedWorkspace } from '../../hooks/scoped-workspace'
 import { useTabsThatFit } from '../../hooks/useTabsThatFit'
 import { cx } from '../../ui/cx'
 import { useAiNextTasks } from '../../hooks/planning/useAiNextTasks'
@@ -17,6 +18,7 @@ import {
 } from '../../navigation/features'
 import {
   allProjectViews,
+  isSubprojectScoped,
   openableProjectViews,
   projectTabs,
   projectViewDescription,
@@ -30,7 +32,13 @@ import {
   readProjectTabPrefs,
   writeTabPrefs
 } from '../../navigation/tab-prefs'
-import { homePath, parseAppPath, projectPath } from '../../navigation/paths'
+import {
+  SUBPROJECT_PARAM,
+  homePath,
+  parseAppPath,
+  projectPath,
+  subprojectPath
+} from '../../navigation/paths'
 import { readLastView, writeLastView, writeLastProject } from '../../navigation/last-view'
 import { useAppCommands } from '../../shell/app-commands'
 import { projectViewKeys, shortcut, useShortcuts } from '../../navigation/shortcuts'
@@ -243,9 +251,16 @@ function Workspace({
       recordGettingStarted('triedView')
   }, [view])
 
+  // A workstream's scope stays on the views that can show it and drops off the rest.
+  const scopeParam = searchParams.get(SUBPROJECT_PARAM)
   const setView = useCallback(
-    (next: ProjectViewId) => navigate(projectPath(projectId, next)),
-    [navigate, projectId]
+    (next: ProjectViewId) =>
+      navigate(
+        scopeParam && isSubprojectScoped(next)
+          ? subprojectPath(projectId, scopeParam, next)
+          : projectPath(projectId, next)
+      ),
+    [navigate, projectId, scopeParam]
   )
   const ws = usePlanningWorkspace(projectId, navigate, {
     view,
@@ -484,7 +499,12 @@ function Workspace({
     const item = ws.workItems.find((candidate) => candidate.id === taskId)
     if (!item) return
     ws.openWorkItem(item)
-    navigate(projectPath(projectId, view), { replace: true })
+    navigate(
+      scopeParam && isSubprojectScoped(view)
+        ? subprojectPath(projectId, scopeParam, view)
+        : projectPath(projectId, view),
+      { replace: true }
+    )
   }, [taskId, ws.workItems])
 
   // ?agentPlan=<goalId>&sources=<ids> is how the Library's "Plan work from
@@ -780,6 +800,14 @@ function Workspace({
         onNewTask={() => ws.openWorkItemCreate()}
         moreItems={moreItems}
         onRenamed={onRenamed}
+        scope={
+          ws.subprojectScope
+            ? {
+                name: ws.subprojectScope.name,
+                onBack: () => navigate(projectPath(projectId, view))
+              }
+            : null
+        }
       />
       {!popOut && (
         <Tabs
@@ -867,7 +895,7 @@ function Workspace({
             >
               <ViewElement
                 project={project}
-                ws={ws}
+                ws={scopedWorkspace(ws, current.id)}
                 features={ctx}
                 suggestTasks={{
                   busy: nextTasks.nextTasksBusy,

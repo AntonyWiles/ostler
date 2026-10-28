@@ -180,7 +180,8 @@
     "isSet": "ist gesetzt",
     "currentIteration": "Die aktuelle Iteration",
     "noIteration": "Keine Iteration",
-    "noType": "Kein Typ"
+    "noType": "Kein Typ",
+    "noSubproject": "Kein Workstream"
   },
   "inlineAlert": {
     "dismiss": "Ausblenden"

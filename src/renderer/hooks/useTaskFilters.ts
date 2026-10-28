@@ -11,6 +11,7 @@ import type {
 import {
   EMPTY_TASK_FILTER,
   effectiveFilter,
+  matchesFilter,
   normalizeTaskFilter,
   parseTaskFilter,
   type TaskFilter,
@@ -478,6 +479,11 @@ export interface TaskFilterSources {
   meId: string | null
   /** The project's current iteration (R6.1), or null. */
   currentIterationId?: string | null
+  /**
+   * The sub-project a scoped view shows (a workstream's view). The scope is
+   * applied before the view's own filter, and not a chip the person can remove.
+   */
+  subprojectId?: string | null
 }
 
 export function taskFilterContext(sources: TaskFilterSources): TaskFilterContext {
@@ -493,6 +499,22 @@ export function taskFilterContext(sources: TaskFilterSources): TaskFilterContext
 }
 
 /**
+ * The tasks in a sub-project: the scope of a workstream's view, applied before the view's
+ * own filter (so an "any" filter cannot let other work in), by the one `matchesFilter`.
+ */
+export function inSubproject<T extends PlanningWorkItem>(
+  items: readonly T[],
+  subprojectId: string,
+  context: TaskFilterContext
+): T[] {
+  const scope: TaskFilter = {
+    match: 'all',
+    conditions: [{ field: 'subproject', op: 'is', value: [subprojectId] }]
+  }
+  return items.filter((item) => matchesFilter(item, scope, context))
+}
+
+/**
  * The tasks a view shows: its filter, its search text and Hide done, all
  * through the one `matchesFilter`, so every view and the automation API agree
  * on what a filter means.
@@ -502,11 +524,12 @@ export function applyTaskFilters(
   view: Pick<TaskView<object>, 'filter' | 'query' | 'hideDone'>,
   sources: TaskFilterSources
 ): PlanningWorkItem[] {
+  const context = taskFilterContext(sources)
   return matchingTasks(
-    items,
+    sources.subprojectId ? inSubproject(items, sources.subprojectId, context) : items,
     effectiveFilter(view.filter),
     view.query,
-    taskFilterContext(sources),
+    context,
     view.hideDone
   )
 }

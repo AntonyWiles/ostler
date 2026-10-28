@@ -35,7 +35,9 @@ export function useBoardInteraction(
   runner: PlanningRunner,
   records: PlanningRecords,
   selectors: PlanningSelectors,
-  actions: WorkItemActions
+  actions: WorkItemActions,
+  /** The sub-project the Board is scoped to, or null for the whole project. */
+  subprojectId: string | null = null
 ) {
   const { setError } = runner
   const { workItems, commentCounts, taskContacts } = records
@@ -117,7 +119,15 @@ export function useBoardInteraction(
       applyTaskFilters(
         workItems,
         { filter: boardFilter, query: boardQuery, hideDone: boardHideDone },
-        { projectedStatus, goalIdForItem, commentCounts, taskContacts, meId, currentIterationId }
+        {
+          projectedStatus,
+          goalIdForItem,
+          commentCounts,
+          taskContacts,
+          meId,
+          currentIterationId,
+          subprojectId
+        }
       ),
     [
       workItems,
@@ -129,7 +139,8 @@ export function useBoardInteraction(
       commentCounts,
       taskContacts,
       meId,
-      currentIterationId
+      currentIterationId,
+      subprojectId
     ]
   )
   // Someday and shown-later tasks stay off the Board unless asked for (N1.1a).

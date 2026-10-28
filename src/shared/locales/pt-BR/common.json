@@ -199,7 +199,8 @@
     "isSet": "está preenchido",
     "currentIteration": "A iteração atual",
     "noIteration": "Nenhuma iteração",
-    "noType": "Nenhum tipo"
+    "noType": "Nenhum tipo",
+    "noSubproject": "Sem fluxo de trabalho"
   },
   "inlineAlert": {
     "dismiss": "Dispensar"

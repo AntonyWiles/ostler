@@ -1312,5 +1312,8 @@
     "removed_other": "Removed the demo projects",
     "bringBack": "Bring them back any time from Ctrl+K: Open the sample project.",
     "couldntRemove": "Couldn't remove the demo projects"
+  },
+  "subprojects": {
+    "scopeBack": "All of {{projectName}}"
   }
 }

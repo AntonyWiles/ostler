@@ -758,6 +758,7 @@
       "goal": "Impossible de trouver un objectif nommé « {{name}} »",
       "iteration": "Impossible de trouver une itération nommée « {{name}} »",
       "type": "Impossible de trouver un type de tâche nommé « {{name}} »",
+      "subproject": "Impossible de trouver un flux de travail nommé « {{name}} »",
       "contact": "Impossible de trouver un contact nommé « {{name}} »"
     },
     "cut": {
@@ -1584,6 +1585,9 @@
     "type": "Type",
     "noType": "aucun type",
     "deletedType": "un type supprimé",
+    "subproject": "Flux de travail",
+    "noSubproject": "aucun flux de travail",
+    "deletedSubproject": "un flux de travail supprimé",
     "contact": "Contact",
     "contactIncludes": "inclut",
     "contactExcludes": "n’inclut pas",

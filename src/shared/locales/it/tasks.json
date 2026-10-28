@@ -758,6 +758,7 @@
       "goal": "Impossibile trovare un obiettivo chiamato ‘{{name}}’",
       "iteration": "Impossibile trovare un’iterazione chiamata ‘{{name}}’",
       "type": "Impossibile trovare un tipo di attività chiamato ‘{{name}}’",
+      "subproject": "Impossibile trovare un flusso di lavoro chiamato ‘{{name}}’",
       "contact": "Impossibile trovare un contatto chiamato ‘{{name}}’"
     },
     "cut": {
@@ -1584,6 +1585,9 @@
     "type": "Tipo",
     "noType": "nessun tipo",
     "deletedType": "un tipo eliminato",
+    "subproject": "Flusso di lavoro",
+    "noSubproject": "nessun flusso di lavoro",
+    "deletedSubproject": "un flusso di lavoro eliminato",
     "contact": "Contatto",
     "contactIncludes": "include",
     "contactExcludes": "non include",

@@ -2,6 +2,7 @@ import { useCallback, useMemo, type ReactNode } from 'react'
 import type {
   PlanningFieldDefinition,
   PlanningIteration,
+  PlanningSubproject,
   PlanningTaskType,
   PlanningWorkItem
 } from '@shared/ostler-api'
@@ -91,6 +92,8 @@ export function TaskFilterFields({
     iterations?: readonly PlanningIteration[]
     /** The project's task types (N2.7a): with any, the Type filter. */
     taskTypes?: readonly PlanningTaskType[]
+    /** The project's workstreams: with any, the Workstream filter. */
+    subprojects?: readonly PlanningSubproject[]
     /** The contacts each task names (N6.5): with any, the Contact filter. */
     taskContacts?: TaskContactMarks
   }
@@ -122,6 +125,7 @@ export function TaskFilterFields({
         label: iteration.name
       })),
       types: (ws.taskTypes ?? []).map((type) => ({ value: type.id, label: type.name })),
+      subprojects: (ws.subprojects ?? []).map((sub) => ({ value: sub.id, label: sub.name })),
       contacts: contactChoices(ws.taskContacts, contactName)
     }),
     [
@@ -131,6 +135,7 @@ export function TaskFilterFields({
       ws.goals,
       ws.iterations,
       ws.taskTypes,
+      ws.subprojects,
       ws.taskContacts,
       contactName
     ]
@@ -145,6 +150,7 @@ export function TaskFilterFields({
     goal: (id) => ws.goals.find((goal) => goal.id === id)?.title,
     iteration: (id) => ws.iterations?.find((iteration) => iteration.id === id)?.name,
     taskType: (id) => ws.taskTypes?.find((type) => type.id === id)?.name,
+    subproject: (id) => ws.subprojects?.find((sub) => sub.id === id)?.name,
     contact: contactName,
     customField: (id) => ws.fields?.find((field) => field.id === id),
     columns

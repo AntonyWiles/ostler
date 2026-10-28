@@ -76,7 +76,9 @@ export function useWorkItemActions(
   selectors: PlanningSelectors,
   drawer: WorkItemDrawer,
   createForm: PlanningCreateForm,
-  aiDrafts: PlanningAiDrafts
+  aiDrafts: PlanningAiDrafts,
+  /** The sub-project the view is scoped to: what a new task or milestone is put in (D7). */
+  subprojectId: string | null = null
 ) {
   const { setError } = runner
   const { toast, toastUndo } = useToast()
@@ -151,7 +153,8 @@ export function useWorkItemActions(
           outcome: createForm.milestoneOutcome,
           goalId: createForm.milestoneGoalId || null,
           targetDate: createForm.milestoneTargetDate || null,
-          successCriteria: trimmedList(createForm.milestoneCriteria)
+          successCriteria: trimmedList(createForm.milestoneCriteria),
+          ...(subprojectId ? { subprojectId } : {})
         })
         assertResult(result)
         await recordBriefCreation('milestone', result.value.id)
@@ -184,7 +187,8 @@ export function useWorkItemActions(
           targetDate: createForm.itemTargetDate || null,
           estimate: createForm.itemEstimate,
           dependencyIds: createForm.itemDependencyIds,
-          fieldValues: createForm.itemFieldValues
+          fieldValues: createForm.itemFieldValues,
+          ...(subprojectId ? { subprojectId } : {})
         }
         if (createForm.itemTemplateId) {
           // From a task template (N2.1): the form wins, and its subtasks come too.
@@ -618,7 +622,10 @@ export function useWorkItemActions(
     input: CreatePlanningWorkItemInput
   ): Promise<PlanningWorkItem | null> => {
     if (!projectId) return null
-    const result = await window.ostlerAPI.createPlanningWorkItem(projectId, input)
+    const result = await window.ostlerAPI.createPlanningWorkItem(
+      projectId,
+      subprojectId && input.subprojectId === undefined ? { ...input, subprojectId } : input
+    )
     if (!result.ok) {
       toast({
         title: t('tasks:useWorkItemActions.couldntAddTask'),

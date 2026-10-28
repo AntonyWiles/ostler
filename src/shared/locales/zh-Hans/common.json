@@ -161,7 +161,8 @@
     "isSet": "已设置",
     "currentIteration": "当前迭代",
     "noIteration": "无迭代",
-    "noType": "无类型"
+    "noType": "无类型",
+    "noSubproject": "无工作流"
   },
   "inlineAlert": {
     "dismiss": "关闭"

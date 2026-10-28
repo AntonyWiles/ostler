@@ -100,6 +100,11 @@ export interface ViewDefinition<Props = object> {
   shortcut?: string
   /** Extra words the command palette matches. */
   keywords?: string[]
+  /**
+   * A project view that can show one sub-project (a workstream) alone, from `?sub=`. Views
+   * without it show the whole project, and drop `?sub` when opened.
+   */
+  subprojectScoped?: boolean
   isAvailable(ctx: ViewContext): boolean
   /**
    * Whether an available view is offered (tabs, the More menu, the command
@@ -390,6 +395,7 @@ export const PROJECT_VIEWS = [
   {
     id: 'overview',
     scope: 'project',
+    subprojectScoped: true,
     get label() {
       return t('navigation:views.overview.label')
     },
@@ -405,6 +411,7 @@ export const PROJECT_VIEWS = [
   {
     id: 'plan',
     scope: 'project',
+    subprojectScoped: true,
     get label() {
       return t('navigation:views.plan.label')
     },
@@ -421,6 +428,7 @@ export const PROJECT_VIEWS = [
   {
     id: 'board',
     scope: 'project',
+    subprojectScoped: true,
     get label() {
       return t('navigation:views.board.label')
     },
@@ -436,6 +444,7 @@ export const PROJECT_VIEWS = [
   {
     id: 'list',
     scope: 'project',
+    subprojectScoped: true,
     get label() {
       return t('navigation:views.list.label')
     },
@@ -451,6 +460,7 @@ export const PROJECT_VIEWS = [
   {
     id: 'calendar',
     scope: 'project',
+    subprojectScoped: true,
     get label() {
       return t('navigation:views.calendar.label')
     },
@@ -466,6 +476,7 @@ export const PROJECT_VIEWS = [
   {
     id: 'timeline',
     scope: 'project',
+    subprojectScoped: true,
     get label() {
       return t('navigation:views.timeline.label')
     },
@@ -482,6 +493,7 @@ export const PROJECT_VIEWS = [
   {
     id: 'milestones',
     scope: 'project',
+    subprojectScoped: true,
     get label() {
       return t('navigation:views.milestones.label')
     },
@@ -574,6 +586,7 @@ export const PROJECT_VIEWS = [
   {
     id: 'matrix',
     scope: 'project',
+    subprojectScoped: true,
     get label() {
       return t('navigation:views.matrix.label')
     },
@@ -590,6 +603,7 @@ export const PROJECT_VIEWS = [
   {
     id: 'triage',
     scope: 'project',
+    subprojectScoped: true,
     get label() {
       return t('navigation:views.triage.label')
     },
@@ -608,6 +622,7 @@ export const PROJECT_VIEWS = [
   {
     id: 'someday',
     scope: 'project',
+    subprojectScoped: true,
     get label() {
       return t('navigation:views.someday.label')
     },
@@ -675,6 +690,7 @@ export const PROJECT_VIEWS = [
   {
     id: 'archive',
     scope: 'project',
+    subprojectScoped: true,
     get label() {
       return t('navigation:views.archive.label')
     },
@@ -1109,6 +1125,11 @@ export function settingsSubsections(
   parent: SettingsSectionId
 ): SettingsSectionDefinition[] {
   return sections.filter((entry) => entry.parent === parent)
+}
+
+/** Whether project view `view` can be scoped to one sub-project (`?sub=`). */
+export function isSubprojectScoped(view: ProjectViewId): boolean {
+  return (findProjectView(view) as ViewDefinition | undefined)?.subprojectScoped === true
 }
 
 export function findProjectView(id: string | null | undefined): ProjectViewDefinition | undefined {

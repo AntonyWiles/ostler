@@ -52,6 +52,8 @@ export interface FilterVocabulary {
   iterations: Array<{ id: string; name: string }>
   /** The project's task types (N2.7a); absent reads as none. */
   types?: Array<{ id: string; name: string }>
+  /** The project's workstreams (sub-projects); absent reads as none. */
+  subprojects?: Array<{ id: string; name: string }>
   people: Array<{ id: string; name: string; initials?: string; isMe?: boolean }>
   /** Contacts (N6.5), by name, as people are; absent reads as none. */
   contacts?: Array<{ id: string; name: string }>
@@ -126,6 +128,7 @@ const KIND_GRAMMAR: Record<FilterValueKind, string> = {
   goals: `a list of names from GOALS, or "${NO_RECORD}"`,
   iterations: `a list of names from ITERATIONS, "${ITERATION_CURRENT}" or "${NO_RECORD}"`,
   types: `a list of names from TYPES, or "${NO_RECORD}"`,
+  subprojects: `a list of workstream names, or "${NO_RECORD}"`,
   relativeDate: 'one of the relative dates listed',
   date: 'a date written YYYY-MM-DD',
   number: 'a number',
@@ -199,6 +202,9 @@ function mapName(kind: FilterValueKind, name: string, vocabulary: FilterVocabula
     case 'types':
       if (special === NO_RECORD) return NO_RECORD
       return byName(vocabulary.types ?? [], name, (entry) => entry.name)?.id ?? null
+    case 'subprojects':
+      if (special === NO_RECORD) return NO_RECORD
+      return byName(vocabulary.subprojects ?? [], name, (entry) => entry.name)?.id ?? null
     case 'contacts': {
       const contacts = vocabulary.contacts ?? []
       const whole = byName(contacts, name, (entry) => entry.name)
@@ -225,6 +231,7 @@ export const LIST_KINDS: readonly FilterValueKind[] = [
   'goals',
   'iterations',
   'types',
+  'subprojects',
   'contacts'
 ]
 

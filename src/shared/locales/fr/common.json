@@ -199,7 +199,8 @@
     "isSet": "est renseigné",
     "currentIteration": "L’itération en cours",
     "noIteration": "Aucune itération",
-    "noType": "Aucun type"
+    "noType": "Aucun type",
+    "noSubproject": "Aucun flux de travail"
   },
   "inlineAlert": {
     "dismiss": "Fermer"

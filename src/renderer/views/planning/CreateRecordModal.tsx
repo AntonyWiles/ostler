@@ -154,7 +154,8 @@ function NewTaskMilestoneField({ ws }: { ws: PlanningWorkspace }) {
       name: text,
       outcome: outcome.trim() || undefined,
       goalId: goalId || null,
-      targetDate: targetDate || null
+      targetDate: targetDate || null,
+      ...(ws.subprojectScope ? { subprojectId: ws.subprojectScope.id } : {})
     })
     setSaving(false)
     if (!result.ok) {

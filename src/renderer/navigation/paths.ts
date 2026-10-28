@@ -108,6 +108,18 @@ export function whiteboardPath(projectId: string, whiteboardId: string): string 
   return projectPath(projectId, 'plan', { [WHITEBOARD_PARAM]: whiteboardId })
 }
 
+/** The query parameter that scopes a project's views to one sub-project (a workstream). */
+export const SUBPROJECT_PARAM = 'sub'
+
+/** A project's view, showing only one sub-project's work. */
+export function subprojectPath(
+  projectId: string,
+  subprojectId: string,
+  view?: ProjectViewId
+): string {
+  return projectPath(projectId, view, { [SUBPROJECT_PARAM]: subprojectId })
+}
+
 /** The Plan's hand-off that makes a new whiteboard with its one New whiteboard action, then opens it. */
 export const NEW_WHITEBOARD_PARAM = 'newWhiteboard'
 

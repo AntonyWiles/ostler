@@ -199,7 +199,8 @@
     "isSet": "è impostato",
     "currentIteration": "L’iterazione corrente",
     "noIteration": "Nessuna iterazione",
-    "noType": "Nessun tipo"
+    "noType": "Nessun tipo",
+    "noSubproject": "Nessun flusso di lavoro"
   },
   "inlineAlert": {
     "dismiss": "Ignora"

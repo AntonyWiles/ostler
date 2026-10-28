@@ -710,6 +710,7 @@
       "goal": "Es gibt kein Ziel namens ‚{{name}}‘.",
       "iteration": "Es gibt keine Iteration namens ‚{{name}}‘.",
       "type": "Es gibt keinen Aufgabentyp namens ‚{{name}}‘.",
+      "subproject": "Es gibt keinen Workstream namens ‚{{name}}‘.",
       "contact": "Es gibt keinen Kontakt namens ‚{{name}}‘."
     },
     "cut": {
@@ -1511,6 +1512,9 @@
     "type": "Typ",
     "noType": "kein Typ",
     "deletedType": "ein gelöschter Typ",
+    "subproject": "Workstream",
+    "noSubproject": "kein Workstream",
+    "deletedSubproject": "ein gelöschter Workstream",
     "contact": "Kontakt",
     "contactIncludes": "enthält",
     "contactExcludes": "enthält nicht",

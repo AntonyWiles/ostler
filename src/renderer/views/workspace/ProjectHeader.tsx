@@ -17,13 +17,24 @@ interface ProjectHeaderProps {
   /** The More menu: registry entries with placement 'more', then project actions. */
   moreItems: readonly MenuEntry[]
   onRenamed: () => void
+  /**
+   * Set when the view shows one workstream (sub-project): its name follows the project's, with a
+   * way back to the whole project.
+   */
+  scope?: { name: string; onBack: () => void } | null
 }
 
 /**
  * The workspace header: the project's colour and name (rename inline), its
  * folder chip when one is linked, "New task" and the More menu.
  */
-export function ProjectHeader({ project, onNewTask, moreItems, onRenamed }: ProjectHeaderProps) {
+export function ProjectHeader({
+  project,
+  onNewTask,
+  moreItems,
+  onRenamed,
+  scope
+}: ProjectHeaderProps) {
   const folder = projectFolder(project)
   const gitState = useGitState(project.id, folder !== null)
 
@@ -34,6 +45,15 @@ export function ProjectHeader({ project, onNewTask, moreItems, onRenamed }: Proj
         className="ostler-workspace-dot"
       />
       <InlineName project={project} onRenamed={onRenamed} />
+      {scope && (
+        <span className="ostler-workspace-scope">
+          <span aria-hidden="true">›</span>
+          <span className="ostler-workspace-scope-name">{scope.name}</span>
+          <button type="button" className="ostler-workspace-scope-back" onClick={scope.onBack}>
+            {t('projects:subprojects.scopeBack', { projectName: project.name })}
+          </button>
+        </span>
+      )}
       {folder !== null && (
         <Tooltip content={folder}>
           <span className="ostler-workspace-folder" tabIndex={0}>

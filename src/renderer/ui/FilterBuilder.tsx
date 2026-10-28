@@ -50,6 +50,8 @@ export interface FilterChoices {
   iterations?: FilterChoice[]
   /** The project's task types (N2.7a); without any, Type is not offered. */
   types?: FilterChoice[]
+  /** The project's workstreams (sub-projects); without any, Workstream is not offered. */
+  subprojects?: FilterChoice[]
   /**
    * The contacts the project's tasks name (N6.5), each alone (any role) and
    * with each role it is named in; without any, Contact is not offered.
@@ -123,6 +125,8 @@ export function FilterBuilder({
       (spec.field !== 'iteration' || (choices.iterations?.length ?? 0) > 0) &&
       // Nor one without task types (N2.7a).
       (spec.field !== 'type' || (choices.types?.length ?? 0) > 0) &&
+      // Nor a project without workstreams.
+      (spec.field !== 'subproject' || (choices.subprojects?.length ?? 0) > 0) &&
       // Nor one whose tasks name no contacts (N6.5).
       (spec.field !== 'contact' || (choices.contacts?.length ?? 0) > 0)
   )
@@ -388,6 +392,11 @@ function ConditionEditor({
         return [
           { value: 'none', label: t('common:filterBuilder.noType') },
           ...(choices.types ?? [])
+        ]
+      case 'subprojects':
+        return [
+          { value: 'none', label: t('common:filterBuilder.noSubproject') },
+          ...(choices.subprojects ?? [])
         ]
       case 'options':
         return (custom?.options ?? []).map((option) => ({ value: option.id, label: option.name }))

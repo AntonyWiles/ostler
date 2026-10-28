@@ -184,7 +184,8 @@
     "isSet": "is set",
     "currentIteration": "The current iteration",
     "noIteration": "No iteration",
-    "noType": "No type"
+    "noType": "No type",
+    "noSubproject": "No workstream"
   },
   "inlineAlert": {
     "dismiss": "Dismiss"

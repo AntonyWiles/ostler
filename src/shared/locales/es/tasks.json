@@ -758,6 +758,7 @@
       "goal": "No se encontró ningún objetivo llamado «{{name}}»",
       "iteration": "No se encontró ninguna iteración llamada «{{name}}»",
       "type": "No se encontró ningún tipo de tarea llamado «{{name}}»",
+      "subproject": "No se encontró ningún flujo de trabajo llamado «{{name}}»",
       "contact": "No se encontró ningún contacto llamado «{{name}}»"
     },
     "cut": {
@@ -1583,6 +1584,9 @@
     "type": "Tipo",
     "noType": "sin tipo",
     "deletedType": "un tipo eliminado",
+    "subproject": "Flujo de trabajo",
+    "noSubproject": "sin flujo de trabajo",
+    "deletedSubproject": "un flujo de trabajo eliminado",
     "contact": "Contacto",
     "contactIncludes": "incluye",
     "contactExcludes": "no incluye",
