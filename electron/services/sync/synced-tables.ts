@@ -104,6 +104,9 @@ export const PERSONAL_TABLES: Readonly<Record<string, PersonalTable>> = {
   days_off: { omitColumns: ['source_file'] },
   // The projects this person shares their away days with, so the choice follows them.
   away_sharing: {},
+  // Teams are the person's own organiser (D1): they follow their own devices, never a project share.
+  teams: {},
+  team_members: {},
   // A file calendar's path is on one PC; account and link calendars travel. The read
   // counters and fetch bookkeeping belong to the PC that fetches.
   outside_calendars: {

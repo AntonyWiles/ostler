@@ -232,12 +232,15 @@ import type {
 } from './history-types'
 import type {
   CreatePersonInput,
+  CreateTeamInput,
   DeletePersonOptions,
   Person,
   PersonUsage,
   PlanningLabel,
   PlanningLabelDeletion,
-  UpdatePersonInput
+  Team,
+  UpdatePersonInput,
+  UpdateTeamInput
 } from './people-types'
 import type {
   CreateDayOffInput,
@@ -774,6 +777,13 @@ export const IPC_CHANNELS = {
   SET_ME: 'ostler:set-me',
   GET_DAYS_OFF: 'ostler:get-days-off',
   GET_SHARED_AWAY: 'ostler:get-shared-away',
+  LIST_TEAMS: 'ostler:list-teams',
+  CREATE_TEAM: 'ostler:create-team',
+  UPDATE_TEAM: 'ostler:update-team',
+  SET_TEAM_MEMBERS: 'ostler:set-team-members',
+  ARCHIVE_TEAM: 'ostler:archive-team',
+  RESTORE_TEAM: 'ostler:restore-team',
+  DELETE_TEAM: 'ostler:delete-team',
   GET_AWAY_SHARING: 'ostler:get-away-sharing',
   SET_AWAY_SHARING: 'ostler:set-away-sharing',
   CREATE_DAY_OFF: 'ostler:create-day-off',
@@ -2109,6 +2119,16 @@ export interface OstlerAPI {
   getPersonUsage(personId: string): Promise<Result<PersonUsage>>
   /** Irreversible: deletes a person, handing their tasks on or leaving them unassigned. */
   deletePerson(personId: string, options: DeletePersonOptions): Promise<Result<void>>
+  /** Teams (D1): the person's own groups of people. Archived ones only with `includeArchived`. */
+  listTeams(options?: { includeArchived?: boolean }): Promise<Result<Team[]>>
+  createTeam(input: CreateTeamInput): Promise<Result<Team>>
+  updateTeam(teamId: string, updates: UpdateTeamInput): Promise<Result<Team>>
+  /** Makes exactly these people the team's members. */
+  setTeamMembers(teamId: string, personIds: string[]): Promise<Result<Team>>
+  archiveTeam(teamId: string): Promise<Result<Team>>
+  restoreTeam(teamId: string): Promise<Result<Team>>
+  /** Irreversible; the people in the team are not touched. */
+  deleteTeam(teamId: string): Promise<Result<void>>
   /** Makes this person Me; whoever was Me before no longer is. */
   setMe(personId: string): Promise<Result<Person>>
   /** Days off (N3.2, global): bank holidays for everyone and people's leave. */

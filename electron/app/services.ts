@@ -116,6 +116,8 @@ import { registerLibraryHandlers } from '../ipc/library-handlers'
 import { registerWhiteboardHandlers } from '../ipc/whiteboard-handlers'
 import { registerWhiteboardFileHandlers } from '../ipc/whiteboard-file-handlers'
 import { registerPeopleHandlers } from '../ipc/people-handlers'
+import { registerTeamHandlers } from '../ipc/team-handlers'
+import { TeamService } from '../services/team-service'
 import { registerTasksFromTextHandlers } from '../ipc/tasks-from-text-handlers'
 import { registerFilterFromWordsHandlers } from '../ipc/filter-from-words-handlers'
 import { registerNoteActionsHandlers } from '../ipc/note-actions-handlers'
@@ -252,6 +254,7 @@ let taskPlans!: TaskPlansService
 let tryIt!: TryItService
 let planningService!: PlanningService
 let peopleService!: PeopleService
+let teamService!: TeamService
 let changeHistory!: ChangeHistoryService
 let daysOffService!: DaysOffService
 let awaySharingService!: AwaySharingService
@@ -788,6 +791,7 @@ function afterChangeUndone(rows: UndoneRow[]): void {
       if (row.projectId) columns.add(row.projectId)
     if (row.table === 'whiteboard_objects' && row.projectId) libraries.add(row.projectId)
     if (row.table === 'people') global.add('people')
+    if (row.table === 'teams' || row.table === 'team_members') global.add('teams')
     if (row.table === 'contacts' || row.table === 'task_contacts') global.add('contacts')
     if (row.table === 'days_off') global.add('daysOff')
   }
@@ -811,9 +815,19 @@ function afterChangeUndone(rows: UndoneRow[]): void {
       data: null
     })
   if (global.has('people')) notifyPeopleChanged()
+  if (global.has('teams')) notifyTeamsChanged()
   if (global.has('contacts')) notifyContactsChanged()
   if (global.has('daysOff')) notifyDaysOffChanged()
   notifyHomeChanged()
+}
+
+/** A team was made, changed or removed (D1): Settings and Workload read the teams again. */
+function notifyTeamsChanged(): void {
+  sendToRenderer(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
+    projectId: '',
+    field: 'teams',
+    data: null
+  })
 }
 
 /** Someone was added, renamed, recoloured, archived or made Me: pickers re-read people. */
@@ -957,6 +971,7 @@ async function stopServices(): Promise<void> {
   automationHttpServer.stop()
   planningService.close()
   peopleService.close()
+  teamService?.close()
   changeHistory.close()
   if (awaySharingTimer) clearInterval(awaySharingTimer)
   awaySharingService?.close()
@@ -1176,6 +1191,7 @@ function registerHandlers(): void {
         data: null
       })
   })
+  registerTeamHandlers({ teamService, notifyTeamsChanged })
   registerTimeBlockHandlers({ timeBlockService, blockMoveService, notifyHomeChanged })
   registerDaysOffHandlers({
     daysOffService,
@@ -2012,6 +2028,7 @@ export async function createAppServices(dir: string): Promise<AppServices> {
     afterUndo: afterChangeUndone,
     changed: notifyChangeHistory
   })
+  teamService = new TeamService(databasePath)
   daysOffService = new DaysOffService(databasePath, {
     // Days off travel to your other PCs; a project's own people do not (migration 78).
     personExists: (id) => peopleService.inAddressBook(id)
@@ -2183,6 +2200,7 @@ export async function createAppServices(dir: string): Promise<AppServices> {
     },
     onProjectChanged: (projectId) => {
       reconcileAwaySharing()
+      notifyTeamsChanged()
       for (const field of ['planning', 'library'] as const) {
         sendToRenderer(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, { projectId, field, data: null })
       }

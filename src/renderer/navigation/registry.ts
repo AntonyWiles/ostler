@@ -836,6 +836,7 @@ export const SETTINGS_GROUPS = [
     palette: false
   }),
   group('days-off', 'people', { label: () => t('settings:daysOff.title') }),
+  group('teams', 'people', { label: () => t('settings:teams.title') }),
   // Notifications
   group('in-app-notifications', 'notifications', {
     label: () => t('settings:notificationsSection.inApp')

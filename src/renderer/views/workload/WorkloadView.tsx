@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { useTeams } from '../../hooks/useTeams'
 import type {
   AssignedTask,
   Person,
@@ -93,6 +94,8 @@ export function WorkloadView() {
   const weeks = useMemo(() => workloadWeeks(first, WEEK_COUNT), [first])
   const last = shiftIsoDate(weeks[weeks.length - 1], 6)
   const [chosenProjectId, setProjectId] = useState(() => params.get('project') ?? '')
+  const teams = useTeams()
+  const chosenTeamId = params.get('team') ?? ''
   const [openCell, setOpenCell] = useState<OpenCell | null>(null)
   const [logged, setLogged] = useState<TimeEntry[]>([])
   const [sharedAway, setSharedAway] = useState<SharedAwaySpan[]>([])
@@ -185,10 +188,15 @@ export function WorkloadView() {
   const tasksById = useMemo(() => new Map((tasks ?? []).map((task) => [task.id, task])), [tasks])
 
   // Active people, then anyone archived who still has work here, then Unassigned.
+  // With a team chosen, only its members are listed.
+  const team = teams.active.find((entry) => entry.id === chosenTeamId) ?? null
+  const inTeam = (person: Person) => !team || team.memberIds.includes(person.id)
   const listed: (Person | null)[] = [
-    ...people.active,
-    ...people.all.filter((person) => person.archivedAt !== null && rows.has(person.id)),
-    null
+    ...people.active.filter(inTeam),
+    ...people.all.filter(
+      (person) => person.archivedAt !== null && rows.has(person.id) && inTeam(person)
+    ),
+    ...(team ? [] : [null])
   ]
   const overByCell = new Map(
     weeksOverCapacity({
@@ -217,7 +225,18 @@ export function WorkloadView() {
         })
 
   const shift = (count: number) =>
-    setParams({ week: shiftIsoDate(first, count * 7) }, { replace: true })
+    setParams(
+      { week: shiftIsoDate(first, count * 7), ...(team ? { team: team.id } : {}) },
+      { replace: true }
+    )
+  const chooseTeam = (teamId: string) =>
+    setParams(
+      {
+        ...(weekParam ? { week: weekParam } : {}),
+        ...(teamId ? { team: teamId } : {})
+      },
+      { replace: true }
+    )
 
   /** A person's capacity in a week, less their days off (N3.2); null without one. */
   const capacityIn = (person: Person | null, week: string) =>
@@ -434,7 +453,12 @@ export function WorkloadView() {
             >
               {t('views:workload.previous')}
             </Button>
-            <Button variant="secondary" onClick={() => navigate(workloadPath(), { replace: true })}>
+            <Button
+              variant="secondary"
+              onClick={() =>
+                navigate(workloadPath(undefined, { team: team?.id }), { replace: true })
+              }
+            >
               {t('views:workload.thisWeek')}
             </Button>
             <Button
@@ -460,6 +484,18 @@ export function WorkloadView() {
               ...projectSelectOptions(enabledProjects, areas)
             ]}
           />
+          {teams.active.length > 0 && (
+            <Select
+              label={t('views:workload.team')}
+              size="sm"
+              value={team?.id ?? ''}
+              onChange={(event) => chooseTeam(event.target.value)}
+              options={[
+                { value: '', label: t('views:workload.allPeople') },
+                ...teams.active.map((entry) => ({ value: entry.id, label: entry.name }))
+              ]}
+            />
+          )}
         </div>
         {work.error && (
           <InlineAlert tone="danger">

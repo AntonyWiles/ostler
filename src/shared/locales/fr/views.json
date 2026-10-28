@@ -1160,6 +1160,8 @@
     "thisWeek": "Cette semaine",
     "project": "Projet",
     "allProjects": "Tous les projets",
+    "team": "Équipe",
+    "allPeople": "Toutes les personnes",
     "gridLabel": "Charge de travail par personne et par semaine",
     "person": "Personne",
     "unassigned": "Non attribué",
@@ -1767,7 +1769,8 @@
       "personalGoal": "objectif personnel",
       "weeklyReview": "revue hebdomadaire",
       "baseline": "référence",
-      "whiteboard": "tableau blanc"
+      "whiteboard": "tableau blanc",
+      "team": "équipe"
     },
     "fields": {
       "title": "titre",
@@ -1834,6 +1837,7 @@
       "address": "adresse",
       "first_date": "premier jour",
       "last_date": "dernier jour",
+      "lead_person_id": "responsable",
       "health": "santé",
       "auto_queue": "file d’attente de l’agent",
       "plan_first": "planifier d’abord",
@@ -1855,7 +1859,8 @@
       "goalLinks": "liens d’objectifs",
       "baselineDates": "dates de référence",
       "other": "autres détails",
-      "objects": "dessin"
+      "objects": "dessin",
+      "members": "membres"
     },
     "empty": {
       "title": "Aucune modification pour le moment",

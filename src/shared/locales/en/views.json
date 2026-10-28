@@ -1082,6 +1082,8 @@
     "thisWeek": "This week",
     "project": "Project",
     "allProjects": "All projects",
+    "team": "Team",
+    "allPeople": "All people",
     "gridLabel": "Workload by person and week",
     "person": "Person",
     "unassigned": "Unassigned",
@@ -1651,7 +1653,8 @@
       "personalGoal": "personal goal",
       "weeklyReview": "weekly review",
       "baseline": "baseline",
-      "whiteboard": "whiteboard"
+      "whiteboard": "whiteboard",
+      "team": "team"
     },
     "fields": {
       "title": "title",
@@ -1718,6 +1721,7 @@
       "address": "address",
       "first_date": "first day",
       "last_date": "last day",
+      "lead_person_id": "lead",
       "health": "health",
       "auto_queue": "agent queue",
       "plan_first": "plan first",
@@ -1739,7 +1743,8 @@
       "goalLinks": "goal links",
       "baselineDates": "baseline dates",
       "other": "other details",
-      "objects": "drawing"
+      "objects": "drawing",
+      "members": "members"
     },
     "empty": {
       "title": "No changes yet",

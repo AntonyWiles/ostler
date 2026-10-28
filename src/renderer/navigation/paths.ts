@@ -51,9 +51,12 @@ export function timesheetPath(week?: string): string {
 
 /**
  * Workload (R3.2, D35), from the week starting on `week` (`YYYY-MM-DD`), or this week;
- * `project` opens it filtered to that project.
+ * `project` opens it filtered to that project, `team` to that team's people.
  */
-export function workloadPath(week?: string, params?: { project?: string | null }): string {
+export function workloadPath(
+  week?: string,
+  params?: { project?: string | null; team?: string | null }
+): string {
   return withQuery('/workload', { week, ...params })
 }
 

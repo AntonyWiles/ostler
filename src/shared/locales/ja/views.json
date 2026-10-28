@@ -994,6 +994,8 @@
     "thisWeek": "今週",
     "project": "プロジェクト",
     "allProjects": "すべてのプロジェクト",
+    "team": "チーム",
+    "allPeople": "全員",
     "gridLabel": "担当者と週ごとの作業量",
     "person": "担当者",
     "unassigned": "未割り当て",
@@ -1525,7 +1527,8 @@
       "personalGoal": "個人の目標",
       "weeklyReview": "週次レビュー",
       "baseline": "ベースライン",
-      "whiteboard": "ホワイトボード"
+      "whiteboard": "ホワイトボード",
+      "team": "チーム"
     },
     "fields": {
       "title": "タイトル",
@@ -1592,6 +1595,7 @@
       "address": "住所",
       "first_date": "初日",
       "last_date": "最終日",
+      "lead_person_id": "リーダー",
       "health": "状態",
       "auto_queue": "エージェントのキュー",
       "plan_first": "先に計画",
@@ -1613,7 +1617,8 @@
       "goalLinks": "目標のリンク",
       "baselineDates": "ベースラインの日付",
       "other": "その他の詳細",
-      "objects": "描画"
+      "objects": "描画",
+      "members": "メンバー"
     },
     "empty": {
       "title": "まだ変更はありません",

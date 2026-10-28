@@ -47,6 +47,8 @@ export interface ProjectStateUpdate {
     | 'taskReview'
     | 'library'
     | 'people'
+    /** Teams changed (D1): the Teams list and Workload's team filter read them again. */
+    | 'teams'
     /** The contact list changed (N6.5): the Contacts view and pickers read it again. */
     | 'contacts'
     | 'daysOff'

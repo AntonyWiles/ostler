@@ -994,6 +994,8 @@
     "thisWeek": "本周",
     "project": "项目",
     "allProjects": "所有项目",
+    "team": "团队",
+    "allPeople": "所有人",
     "gridLabel": "按成员和周显示的工作量",
     "person": "成员",
     "unassigned": "未分配",
@@ -1525,7 +1527,8 @@
       "personalGoal": "个人目标",
       "weeklyReview": "每周回顾",
       "baseline": "基线",
-      "whiteboard": "白板"
+      "whiteboard": "白板",
+      "team": "团队"
     },
     "fields": {
       "title": "标题",
@@ -1592,6 +1595,7 @@
       "address": "地址",
       "first_date": "首日",
       "last_date": "末日",
+      "lead_person_id": "负责人",
       "health": "健康度",
       "auto_queue": "智能体队列",
       "plan_first": "先规划",
@@ -1613,7 +1617,8 @@
       "goalLinks": "目标关联",
       "baselineDates": "基线日期",
       "other": "其他详情",
-      "objects": "绘图"
+      "objects": "绘图",
+      "members": "成员"
     },
     "empty": {
       "title": "还没有更改",
