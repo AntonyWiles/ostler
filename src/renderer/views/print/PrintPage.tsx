@@ -286,7 +286,9 @@ function PrintList({
     ])
   )
   const order = (rows: PlanningWorkItem[]) => sortRows(rows, settings.sort, comparers)
-  const groups = groupTasks(items, settings.groupBy, {
+  // The printout is not given the project's workstreams, so it does not group by them.
+  const groupBy = settings.groupBy === 'subproject' ? 'none' : settings.groupBy
+  const groups = groupTasks(items, groupBy, {
     projectedStatus: (item) => item.status,
     milestones: data.milestones,
     people: data.people,
@@ -301,7 +303,7 @@ function PrintList({
     fields: data.fields,
     columns: data.columns
   }
-  const grouped = settings.groupBy !== 'none'
+  const grouped = groupBy !== 'none'
   return (
     <table className="print-table">
       <thead>

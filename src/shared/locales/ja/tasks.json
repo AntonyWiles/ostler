@@ -2499,5 +2499,14 @@
     "hidePictures": "画像を非表示",
     "pictures": "画像",
     "removePicture": "{{title}} を削除"
+  },
+  "subprojects": {
+    "field": "ワークストリーム",
+    "none": "なし",
+    "noWorkstream": "ワークストリームなし",
+    "archivedName": "{{name}}(アーカイブ済み)",
+    "moveTo": "ワークストリームへ移動",
+    "chipTitle": "ワークストリーム:{{name}}",
+    "menuLabel": "{{itemTitle}}のワークストリーム"
   }
 }

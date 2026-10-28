@@ -1,5 +1,6 @@
 import { IterationField } from '../../iterations/IterationField'
 import { TaskTypeField } from '../../task-types/TaskTypeField'
+import { SubprojectField } from './subproject-ui'
 import {
   useMemo,
   useRef,
@@ -690,6 +691,12 @@ function DrawerBody({
             />
           </TaskPart>
         )}
+        <SubprojectField
+          subprojects={ws.subprojects}
+          value={ws.editSubprojectId}
+          error={saveErrorOf(ws, 'subprojectId')}
+          onChange={ws.setEditSubprojectId}
+        />
         {(ws.iterations.length > 0 || !!ws.editIterationId) && (
           <TaskPart part="iteration" inUse={!!ws.editIterationId}>
             <IterationField

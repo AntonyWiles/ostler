@@ -2787,5 +2787,14 @@
     "hidePictures": "Ocultar imágenes",
     "pictures": "Imágenes",
     "removePicture": "Quitar {{title}}"
+  },
+  "subprojects": {
+    "field": "Flujo de trabajo",
+    "none": "Ninguno",
+    "noWorkstream": "Sin flujo de trabajo",
+    "archivedName": "{{name}} (archivado)",
+    "moveTo": "Mover a flujo de trabajo",
+    "chipTitle": "Flujo de trabajo: {{name}}",
+    "menuLabel": "Flujo de trabajo de {{itemTitle}}"
   }
 }

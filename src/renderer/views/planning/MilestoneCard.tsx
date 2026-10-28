@@ -41,6 +41,7 @@ import { MilestoneDue } from './MilestoneDue'
 import type { MilestoneProgress } from './milestone-progress'
 import './MilestoneCard.css'
 import { t } from '@shared/i18n'
+import { SubprojectChip } from './subproject-ui'
 import { formatDateTime, formatRelativeTime } from '@shared/format'
 import { HEALTH_TONE } from '@shared/planning/health'
 import { pinEntries, usePins } from '../../pins/PinsProvider'
@@ -377,6 +378,14 @@ export function MilestoneCard({
 
       <div className="milestone-card__meta">
         <MilestoneDue milestone={milestone} />
+        {/* A scoped view holds one workstream, so the chip would say the same on every card. */}
+        {!ws.subprojectScope && (
+          <SubprojectChip
+            className="milestone-card__subproject"
+            subprojects={ws.subprojects}
+            subprojectId={milestone.subprojectId}
+          />
+        )}
         {costTotal && (
           <p className="milestone-card__costs">
             {t('projects:costs.milestoneTotal', { amount: costTotal })}

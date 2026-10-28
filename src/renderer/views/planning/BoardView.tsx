@@ -10,6 +10,7 @@ import {
 import type { PlanningWorkItem, PlanningWorkItemStatus } from '@shared/ostler-api'
 import { dropIndex } from '@shared/planning/board'
 import { fieldIdOf, groupByField, groupTasks, isGroupableField } from '@shared/planning/list'
+import { groupableSubprojects } from './subproject-ui'
 import { type PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
 import { MemoPlanningCard } from './PlanningCard'
 import { BoardColumnItems } from './BoardColumnItems'
@@ -413,6 +414,15 @@ export function BoardView({ ws, toolbarEnd }: { ws: PlanningWorkspace; toolbarEn
       taskTypes: ws.taskTypes
     }).map((group) => ({ id: group.key, title: group.label, items: group.items }))
 
+  // The project's workstreams in order, then the tasks with none: the List's grouping.
+  const subprojectLanes = (): Swimlane[] =>
+    groupTasks(ws.filteredWorkItems, 'subproject', {
+      projectedStatus: ws.projectedStatus,
+      milestones: ws.milestones,
+      people: [],
+      subprojects: groupableSubprojects(ws.subprojects, ws.filteredWorkItems)
+    }).map((group) => ({ id: group.key, title: group.label, items: group.items }))
+
   const fieldLanes = (): Swimlane[] =>
     groupField
       ? groupByField(ws.filteredWorkItems, groupField).map((group) => ({
@@ -430,13 +440,15 @@ export function BoardView({ ws, toolbarEnd }: { ws: PlanningWorkspace; toolbarEn
         ? iterationLanes()
         : ws.boardGroupBy === 'type'
           ? typeLanes()
-          : ws.boardGroupBy === 'milestone'
-            ? milestoneLanes()
-            : ws.boardGroupBy === 'goal'
-              ? goalLanes()
-              : ws.boardGroupBy === 'origin'
-                ? originLanes()
-                : []
+          : ws.boardGroupBy === 'subproject'
+            ? subprojectLanes()
+            : ws.boardGroupBy === 'milestone'
+              ? milestoneLanes()
+              : ws.boardGroupBy === 'goal'
+                ? goalLanes()
+                : ws.boardGroupBy === 'origin'
+                  ? originLanes()
+                  : []
 
   /** One column, on the board or inside a lane. */
   const renderColumn = (target: BoardColumn, items: PlanningWorkItem[], lane?: Swimlane) => {

@@ -63,6 +63,7 @@ export function useWorkItemDrawer(
   const [milestoneValue, setMilestoneValue] = useState('')
   const [iterationValue, setIterationValue] = useState('')
   const [typeValue, setTypeValue] = useState('')
+  const [subprojectValue, setSubprojectValue] = useState('')
   const [targetDateValue, setTargetDateValue] = useState('')
   const [startDateValue, setStartDateValue] = useState('')
   const [showFromValue, setShowFromValue] = useState('')
@@ -127,6 +128,9 @@ export function useWorkItemDrawer(
         return
       case 'typeId':
         setTypeValue((value as string | null) ?? '')
+        return
+      case 'subprojectId':
+        setSubprojectValue((value as string | null) ?? '')
         return
       case 'targetDate':
         setTargetDateValue((value as string | null) ?? '')
@@ -203,6 +207,7 @@ export function useWorkItemDrawer(
     setMilestoneValue(item.milestoneId ?? '')
     setIterationValue(item.iterationId ?? '')
     setTypeValue(item.typeId ?? '')
+    setSubprojectValue(item.subprojectId ?? '')
     setTargetDateValue(item.targetDate ?? '')
     setStartDateValue(item.startDate ?? '')
     setShowFromValue(item.showFrom ?? '')
@@ -432,6 +437,10 @@ export function useWorkItemDrawer(
     setTypeValue(value)
     saves.change('typeId', value, 'now')
   }
+  const setEditSubprojectId = (value: string) => {
+    setSubprojectValue(value)
+    saves.change('subprojectId', value, 'now')
+  }
   const setEditTargetDate = (value: string) => {
     setTargetDateValue(value)
     saves.change('targetDate', value, 'pause')
@@ -536,6 +545,8 @@ export function useWorkItemDrawer(
     setEditIterationId,
     editTypeId: typeValue,
     setEditTypeId,
+    editSubprojectId: subprojectValue,
+    setEditSubprojectId,
     editTargetDate: targetDateValue,
     setEditTargetDate,
     editStartDate: startDateValue,

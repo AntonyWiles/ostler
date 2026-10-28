@@ -46,6 +46,7 @@ import { t } from '@shared/i18n'
 import { taskIdLabel, taskKey } from '@shared/task-key'
 import { TaskTypeIconFor } from '../../../task-types/TaskTypeIcon'
 import { DateEditor, EstimateEditor, TitleEditor, priorityMenuEntries } from '../inline-editors'
+import { SubprojectChip, subprojectOptions } from '../subproject-ui'
 
 /** The List's date editor, also used by My work. */
 export { DateEditor }
@@ -87,6 +88,7 @@ export const EDITABLE_COLUMNS: readonly ListColumnId[] = [
   'due',
   'estimate',
   'milestone',
+  'subproject',
   'labels'
 ]
 
@@ -327,6 +329,8 @@ export function listColumns(
     }
   const personName = (id: string | null) => (id ? (people.byId.get(id)?.name ?? '') : '')
   const milestoneName = (id: string | null) => (id ? (ws.milestoneNames.get(id) ?? '') : '')
+  const subprojectName = (id: string | null) =>
+    id ? (ws.subprojects?.find((sub) => sub.id === id)?.name ?? '') : ''
   const checklist = (row: ListTreeRow) => {
     const total = row.item.acceptanceCriteria.length
     const ticked = row.item.acceptanceCriteria.filter((text) =>
@@ -341,6 +345,7 @@ export function listColumns(
     status: ws.projectedStatus,
     personName,
     milestoneName,
+    subprojectName,
     commentCount: (id) => ws.commentCounts[id] ?? 0
   })
   const sortBy = (id: ListColumnId): Pick<DataTableColumn<ListTreeRow>, 'compare' | 'isEmpty'> => {
@@ -639,6 +644,35 @@ export function listColumns(
               }
             }))
           ])}
+        />
+      )
+    },
+    subproject: {
+      id: 'subproject',
+      header: t('tasks:subprojects.field'),
+      width: 170,
+      ...sortBy('subproject'),
+      ...clickToEdit('subproject'),
+      cell: (row) => (
+        <EditableCell
+          editing={isEditing(row, 'subproject')}
+          display={
+            row.item.subprojectId ? (
+              <SubprojectChip subprojects={ws.subprojects} subprojectId={row.item.subprojectId} />
+            ) : null
+          }
+          editor={menu(
+            row,
+            t('tasks:subprojects.menuLabel', { itemTitle: row.item.title }),
+            subprojectOptions(ws.subprojects, row.item.subprojectId).map((option) => ({
+              label: option.label,
+              disabled: option.disabled,
+              onSelect: () => {
+                const next = option.value || null
+                if (next !== (row.item.subprojectId ?? null)) save(row, { subprojectId: next })
+              }
+            }))
+          )}
         />
       )
     },

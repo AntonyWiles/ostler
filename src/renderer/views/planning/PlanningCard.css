@@ -199,6 +199,10 @@
   line-height: var(--leading-body-sm);
 }
 
+.task-card__subproject {
+  max-width: 100%;
+}
+
 .task-card__label {
   max-width: 100%;
 }

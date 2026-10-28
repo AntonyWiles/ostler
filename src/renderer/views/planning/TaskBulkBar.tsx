@@ -10,6 +10,7 @@ import { placeOfKey } from '@shared/board-columns'
 import { useFeatures } from '../../navigation/features'
 import { usePeople } from '../../context/PeopleContext'
 import { peopleOptions, PRIORITY_OPTIONS } from './task-options'
+import { liveSubprojects } from './subproject-ui'
 import './TaskToolbar.css'
 import { t } from '@shared/i18n'
 
@@ -163,6 +164,26 @@ export function TaskBulkBar({
           ...ws.milestones.map((milestone) => ({ value: milestone.id, label: milestone.name }))
         ]}
       />
+      {liveSubprojects(ws.subprojects).length > 0 && (
+        <Select
+          label={t('tasks:subprojects.moveTo')}
+          hideLabel
+          size="sm"
+          value=""
+          disabled={ws.busy}
+          onChange={(event) => {
+            const value = event.target.value
+            void ws
+              .bulkUpdateWorkItems(selectedIds, { subprojectId: value === 'none' ? null : value })
+              .then(finish)
+          }}
+          options={[
+            { value: '', label: t('tasks:subprojects.moveTo'), disabled: true },
+            { value: 'none', label: t('tasks:subprojects.none') },
+            ...liveSubprojects(ws.subprojects).map((sub) => ({ value: sub.id, label: sub.name }))
+          ]}
+        />
+      )}
       {ws.taskTypes.length > 0 && (
         <Select
           label={t('tasks:taskTypes.setType')}

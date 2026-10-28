@@ -2662,5 +2662,14 @@
     "hidePictures": "Hide pictures",
     "pictures": "Pictures",
     "removePicture": "Remove {{title}}"
+  },
+  "subprojects": {
+    "field": "Workstream",
+    "none": "None",
+    "noWorkstream": "No workstream",
+    "archivedName": "{{name}} (archived)",
+    "moveTo": "Move to workstream",
+    "chipTitle": "Workstream: {{name}}",
+    "menuLabel": "Workstream of {{itemTitle}}"
   }
 }

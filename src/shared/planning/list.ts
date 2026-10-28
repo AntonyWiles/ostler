@@ -30,6 +30,8 @@ export const LIST_COLUMN_IDS = [
   'due',
   'estimate',
   'milestone',
+  /** The task's workstream (sub-project). */
+  'subproject',
   'labels',
   'checklist',
   'comments',
@@ -89,6 +91,9 @@ export const LIST_COLUMN_LABELS: Record<ListColumnId, string> = {
   get milestone() {
     return t('tasks:list.milestone')
   },
+  get subproject() {
+    return t('tasks:subprojects.field')
+  },
   get labels() {
     return t('tasks:list.labels')
   },
@@ -111,6 +116,8 @@ export type ListGroupBy =
   | 'status'
   | 'assignee'
   | 'milestone'
+  /** The task's workstream (sub-project); offered once the project has one and the view is not scoped. */
+  | 'subproject'
   | 'priority'
   | 'label'
   | 'due'
@@ -142,6 +149,12 @@ export const LIST_GROUP_BY: readonly { value: ListGroupBy; label: string }[] = [
     value: 'milestone',
     get label() {
       return t('tasks:list.milestone')
+    }
+  },
+  {
+    value: 'subproject',
+    get label() {
+      return t('tasks:subprojects.field')
     }
   },
   {
@@ -185,12 +198,18 @@ export function listGroupByOptions(
   fields: readonly PlanningFieldDefinition[],
   options: {
     hasTypes?: boolean
+    /** The project has a workstream and the view shows the whole project. */
+    hasSubprojects?: boolean
     current?: ListGroupBy
   } = {}
 ): { value: ListGroupBy; label: string }[] {
   return [
     ...LIST_GROUP_BY.filter(
-      (option) => option.value !== 'type' || options.hasTypes || options.current === 'type'
+      (option) =>
+        (option.value !== 'type' || options.hasTypes || options.current === 'type') &&
+        (option.value !== 'subproject' ||
+          options.hasSubprojects ||
+          options.current === 'subproject')
     ),
     ...fields
       .filter(isGroupableField)
@@ -357,6 +376,8 @@ export interface ListGroupContext {
   fields?: readonly PlanningFieldDefinition[]
   /** The project's task types (N2.7a), in its order, for grouping by type. */
   taskTypes?: readonly { id: string; name: string }[]
+  /** The project's workstreams (sub-projects), in order, for grouping by workstream. */
+  subprojects?: readonly { id: string; name: string }[]
   /** The project's column settings (R2.4): its words, and no group for a hidden empty column. */
   columns?: PlanningColumnSettings | null
   today?: Date
@@ -437,6 +458,27 @@ export function groupTasks(
           label: t('tasks:list.noMilestone'),
           items: of(''),
           quickAdd: { milestoneId: null }
+        }
+      ]
+    }
+    case 'subproject': {
+      const subs = context.subprojects ?? []
+      const known = new Set(subs.map((sub) => sub.id))
+      const of = by((item) =>
+        item.subprojectId && known.has(item.subprojectId) ? item.subprojectId : ''
+      )
+      return [
+        ...subs.map((sub) => ({
+          key: `subproject:${sub.id}`,
+          label: sub.name,
+          items: of(sub.id),
+          quickAdd: { subprojectId: sub.id }
+        })),
+        {
+          key: 'subproject:none',
+          label: t('tasks:subprojects.noWorkstream'),
+          items: of(''),
+          quickAdd: { subprojectId: null }
         }
       ]
     }
@@ -571,6 +613,8 @@ export interface ListSortContext {
   status: (item: PlanningWorkItem) => PlanningWorkItemStatus
   personName: (id: string | null) => string
   milestoneName: (id: string | null) => string
+  /** A workstream's name; left out where the project's workstreams are not loaded. */
+  subprojectName?: (id: string | null) => string
   commentCount: (id: string) => number
 }
 
@@ -597,6 +641,7 @@ function checklistShare(item: PlanningWorkItem): { total: number; ticked: number
  */
 export function listComparers(context: ListSortContext): Record<ListColumnId, ListComparer> {
   const { personName, milestoneName, commentCount } = context
+  const subprojectName = context.subprojectName ?? (() => '')
   return {
     title: { compare: (a, b) => a.title.localeCompare(b.title) },
     status: {
@@ -625,6 +670,13 @@ export function listComparers(context: ListSortContext): Record<ListColumnId, Li
     milestone: {
       compare: (a, b) => milestoneName(a.milestoneId).localeCompare(milestoneName(b.milestoneId)),
       isEmpty: (item) => !milestoneName(item.milestoneId)
+    },
+    subproject: {
+      compare: (a, b) =>
+        subprojectName(a.subprojectId ?? null).localeCompare(
+          subprojectName(b.subprojectId ?? null)
+        ),
+      isEmpty: (item) => !subprojectName(item.subprojectId ?? null)
     },
     labels: {
       compare: (a, b) => a.labels[0].localeCompare(b.labels[0]),

@@ -132,8 +132,16 @@ export function normalizeListSettings(value: unknown): ListViewSettings {
  * Whether a column shows: chosen, and for the ID column (N9.8a), only once
  * the project has a prefix to make IDs with. The List and its printout share it.
  */
-export function isListColumnShown(column: ListColumnSetting, hasTaskIds: boolean): boolean {
-  return column.visible && (column.id !== 'key' || hasTaskIds)
+export function isListColumnShown(
+  column: ListColumnSetting,
+  hasTaskIds: boolean,
+  hasSubprojects = false
+): boolean {
+  return (
+    column.visible &&
+    (column.id !== 'key' || hasTaskIds) &&
+    (column.id !== 'subproject' || hasSubprojects)
+  )
 }
 
 /**

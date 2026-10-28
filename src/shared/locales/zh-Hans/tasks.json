@@ -2499,5 +2499,14 @@
     "hidePictures": "隐藏图片",
     "pictures": "图片",
     "removePicture": "移除 {{title}}"
+  },
+  "subprojects": {
+    "field": "工作流",
+    "none": "无",
+    "noWorkstream": "无工作流",
+    "archivedName": "{{name}}(已归档)",
+    "moveTo": "移至工作流",
+    "chipTitle": "工作流:{{name}}",
+    "menuLabel": "{{itemTitle}}的工作流"
   }
 }

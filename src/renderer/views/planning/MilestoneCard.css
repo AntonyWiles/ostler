@@ -30,6 +30,10 @@
   color: var(--color-text-secondary);
 }
 
+.milestone-card__subproject {
+  min-width: 0;
+}
+
 .milestone-card__meta {
   display: flex;
   align-items: center;

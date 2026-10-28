@@ -2,6 +2,7 @@ import type { PlanningWorkspace } from '../../../hooks/usePlanningWorkspace'
 import { Checkbox, SegmentedControl, Select } from '../../../ui'
 import { fieldColumnId, isGroupableField } from '@shared/planning/list'
 import { t } from '@shared/i18n'
+import { liveSubprojects } from '../subproject-ui'
 
 type GroupBy = PlanningWorkspace['boardGroupBy']
 type SortBy = PlanningWorkspace['boardSortBy']
@@ -32,6 +33,11 @@ export function BoardViewOptionsFields({ ws }: { ws: PlanningWorkspace }) {
           // And once it has a task type (N2.7a).
           ...(ws.taskTypes.length > 0 || ws.boardGroupBy === 'type'
             ? [{ value: 'type', label: t('tasks:taskTypes.field') }]
+            : []),
+          // And once it has a workstream, in a view of the whole project.
+          ...((liveSubprojects(ws.subprojects).length > 0 && !ws.subprojectScope) ||
+          ws.boardGroupBy === 'subproject'
+            ? [{ value: 'subproject', label: t('tasks:subprojects.field') }]
             : []),
           ...ws.fields
             .filter(isGroupableField)

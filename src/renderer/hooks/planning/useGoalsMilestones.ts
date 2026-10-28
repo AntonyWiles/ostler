@@ -67,7 +67,13 @@ export function useGoalsMilestones(runner: PlanningRunner, records: PlanningReco
 
   const editMilestoneDetails = async (
     milestone: PlanningMilestone,
-    updates: { name: string; outcome: string; successCriteria?: string[] }
+    updates: {
+      name: string
+      outcome: string
+      successCriteria?: string[]
+      /** The workstream (sub-project) to move it to; null for none; left out, unchanged. */
+      subprojectId?: string | null
+    }
   ) => {
     const name = updates.name.trim()
     if (!name) {
@@ -83,7 +89,8 @@ export function useGoalsMilestones(runner: PlanningRunner, records: PlanningReco
         const result = await window.ostlerAPI.updatePlanningMilestone(milestone.id, {
           name,
           outcome: updates.outcome.trim(),
-          ...(successCriteria ? { successCriteria } : {})
+          ...(successCriteria ? { successCriteria } : {}),
+          ...(updates.subprojectId !== undefined ? { subprojectId: updates.subprojectId } : {})
         })
         assertResult(result)
         replaceMilestone(result.value)

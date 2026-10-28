@@ -37,6 +37,7 @@ import {
 
 type BulkUpdate = {
   milestoneId?: string | null
+  subprojectId?: string | null
   priority?: PlanningPriority
   labels?: string[]
   assigneeId?: string | null

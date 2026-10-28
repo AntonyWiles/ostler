@@ -25,6 +25,7 @@ import type { TimerApi } from '../../time/TimerProvider'
 import type { FocusApi } from '../../time/FocusProvider'
 import { t } from '@shared/i18n'
 import { canCloseAsWontDo } from '@shared/planning/wont-do'
+import { liveSubprojects, subprojectOptions } from './subproject-ui'
 
 /**
  * A task's actions, for its card's right-click menu and its More menu: one
@@ -173,6 +174,23 @@ export function taskMenuItems(
         }))
       ]
     },
+    ...(liveSubprojects(ws.subprojects).length > 0
+      ? [
+          {
+            type: 'group' as const,
+            label: t('tasks:subprojects.moveTo'),
+            items: subprojectOptions(ws.subprojects, item.subprojectId).map((option) => ({
+              label: option.label,
+              disabled:
+                ws.busy ||
+                option.disabled ||
+                (option.value || null) === (item.subprojectId ?? null),
+              onSelect: () =>
+                void ws.updateWorkItemInline(item, { subprojectId: option.value || null })
+            }))
+          }
+        ]
+      : []),
     ...(agentItems.length > 0 ? [{ type: 'separator' as const }, ...agentItems] : []),
     { type: 'separator' },
     // My day (N1.4): picked for today, with undo in its toast.

@@ -28,6 +28,8 @@ export type DrawerField =
   | 'milestoneId'
   | 'iterationId'
   | 'typeId'
+  /** The workstream (sub-project) the task belongs to. */
+  | 'subprojectId'
   | 'targetDate'
   | 'startDate'
   | 'showFrom'
@@ -69,6 +71,7 @@ export const DRAWER_FIELDS: readonly DrawerField[] = [
   'milestoneId',
   'iterationId',
   'typeId',
+  'subprojectId',
   'targetDate',
   'startDate',
   'showFrom',
@@ -131,6 +134,7 @@ export function normalizeSavedValue(field: DrawerField, value: unknown): unknown
     case 'milestoneId':
     case 'iterationId':
     case 'typeId':
+    case 'subprojectId':
     case 'targetDate':
     case 'startDate':
     case 'showFrom':
@@ -187,6 +191,8 @@ export function savedValueOf(
       return item.iterationId ?? null
     case 'typeId':
       return item.typeId ?? null
+    case 'subprojectId':
+      return item.subprojectId ?? null
     case 'targetDate':
       return item.targetDate
     case 'startDate':

@@ -2643,5 +2643,14 @@
     "hidePictures": "Bilder ausblenden",
     "pictures": "Bilder",
     "removePicture": "{{title}} entfernen"
+  },
+  "subprojects": {
+    "field": "Workstream",
+    "none": "Keiner",
+    "noWorkstream": "Kein Workstream",
+    "archivedName": "{{name}} (archiviert)",
+    "moveTo": "In Workstream verschieben",
+    "chipTitle": "Workstream: {{name}}",
+    "menuLabel": "Workstream von {{itemTitle}}"
   }
 }

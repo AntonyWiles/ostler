@@ -8,6 +8,7 @@ import type {
   PlanningIteration,
   PlanningMilestone,
   PlanningMilestoneStatus,
+  PlanningSubproject,
   TaskSplitJob
 } from '@shared/ostler-api'
 import type { PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
@@ -59,6 +60,7 @@ import { useMoneySummary } from '../../costs/useMoney'
 import { useMilestoneBaseline } from './baselines/useMilestoneBaseline'
 import { formatMoney } from '@shared/money'
 import { t } from '@shared/i18n'
+import { SubprojectField } from './subproject-ui'
 
 const GOAL_STATUS_OPTIONS: { value: PlanningGoalStatus; label: string }[] = [
   {
@@ -699,11 +701,17 @@ export function GoalsMilestonesPanel({ ws }: { ws: PlanningWorkspace }) {
         <RecordEditDialog
           editing={editing}
           busy={ws.busy}
+          subprojects={ws.subprojects}
           onClose={() => setEditing(null)}
-          onSave={(name, outcome, successCriteria) =>
+          onSave={(name, outcome, successCriteria, subprojectId) =>
             editing.kind === 'goal'
               ? ws.editGoalDetails(editing.record, { title: name, outcome })
-              : ws.editMilestoneDetails(editing.record, { name, outcome, successCriteria })
+              : ws.editMilestoneDetails(editing.record, {
+                  name,
+                  outcome,
+                  successCriteria,
+                  subprojectId
+                })
           }
         />
       )}
@@ -783,13 +791,21 @@ export function GoalsMilestonesPanel({ ws }: { ws: PlanningWorkspace }) {
 function RecordEditDialog({
   editing,
   busy,
+  subprojects,
   onClose,
   onSave
 }: {
   editing: Editing
   busy: boolean
+  subprojects: readonly PlanningSubproject[] | undefined
   onClose: () => void
-  onSave: (name: string, outcome: string, successCriteria: string[]) => Promise<boolean>
+  /** `subprojectId` is undefined when the workstream was not changed. */
+  onSave: (
+    name: string,
+    outcome: string,
+    successCriteria: string[],
+    subprojectId: string | null | undefined
+  ) => Promise<boolean>
 }) {
   const isGoal = editing.kind === 'goal'
   const [name, setName] = useState(
@@ -799,6 +815,8 @@ function RecordEditDialog({
   const [criteria, setCriteria] = useState<string[]>(
     editing.kind === 'milestone' ? editing.record.successCriteria : []
   )
+  const savedSubproject = editing.kind === 'milestone' ? (editing.record.subprojectId ?? '') : ''
+  const [subprojectId, setSubprojectId] = useState(savedSubproject)
   const formId = `edit-${editing.kind}-${editing.record.id}`
 
   return (
@@ -830,7 +848,8 @@ function RecordEditDialog({
         className="dialog-form"
         onSubmit={(event) => {
           event.preventDefault()
-          void onSave(name, outcome, criteria).then((saved) => {
+          const moved = subprojectId === savedSubproject ? undefined : subprojectId || null
+          void onSave(name, outcome, criteria, moved).then((saved) => {
             if (saved) onClose()
           })
         }}
@@ -852,6 +871,14 @@ function RecordEditDialog({
           value={outcome}
           onChange={(event) => setOutcome(event.target.value)}
         />
+        {!isGoal && (
+          <SubprojectField
+            size="md"
+            subprojects={subprojects}
+            value={subprojectId}
+            onChange={setSubprojectId}
+          />
+        )}
         {!isGoal && <SuccessCriteriaEditor items={criteria} onChange={setCriteria} />}
       </form>
       {!isGoal && <LinkedFrom kind="milestone" id={editing.record.id} onOpen={onClose} />}

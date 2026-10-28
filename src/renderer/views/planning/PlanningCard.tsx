@@ -53,6 +53,7 @@ import { useTimer } from '../../time/TimerProvider'
 import { useFocus } from '../../time/FocusProvider'
 import { timeAgainstEstimate } from '@shared/time/estimate'
 import { cardPropsEqual } from './card-memo'
+import { SubprojectChip } from './subproject-ui'
 import { CardGithubLinks } from '../../github/CardGithubLinks'
 import { TaskTypeIcon } from '../../task-types/TaskTypeIcon'
 import { fieldValueText, hasFieldValue } from '@shared/planning/custom-fields'
@@ -143,6 +144,11 @@ export function PlanningCard({
   const aged = isAgedInColumn(changedAt, now)
   const unmet = ws.unmetDependencies(item)
   const blockerCount = ws.openBlockersByWorkItem.get(item.id) ?? 0
+  // A scoped view holds one workstream, so the chip would say the same on every card.
+  const showSubproject =
+    !ws.subprojectScope &&
+    !!item.subprojectId &&
+    !!ws.subprojects?.some((s) => s.id === item.subprojectId)
   const taskType = item.typeId ? ws.taskTypeById.get(item.typeId) : undefined
   const sourceChanged = ws.changedSourceWorkItemIds.has(item.id)
   const attachedCount = ws.attachmentCounts[item.id] ?? 0
@@ -586,8 +592,15 @@ export function PlanningCard({
           </span>
         </div>
 
-        {(item.labels.length > 0 || pill) && (
+        {(item.labels.length > 0 || pill || showSubproject) && (
           <div className="task-card__chips">
+            {showSubproject && (
+              <SubprojectChip
+                className="task-card__subproject"
+                subprojects={ws.subprojects}
+                subprojectId={item.subprojectId}
+              />
+            )}
             {pill && (
               <Badge tone={PILLS[pill].tone} className="task-card__pill" title={pillTitle}>
                 {PILLS[pill].word}

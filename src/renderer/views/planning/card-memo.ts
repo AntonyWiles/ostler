@@ -30,7 +30,9 @@ export const CARD_WORKSPACE_INPUTS = [
   'projectedStatus',
   'fields',
   'taskTypeById',
-  'boardCardFields'
+  'boardCardFields',
+  'subprojects',
+  'subprojectScope'
 ] as const satisfies ReadonlyArray<keyof PlanningWorkspace>
 
 export interface CardMemoProps {

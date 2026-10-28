@@ -73,6 +73,7 @@ import {
   type ListViewSettings
 } from './list-settings'
 import type { PlanningFieldDefinition } from '@shared/ostler-api'
+import { groupableSubprojects, liveSubprojects } from '../subproject-ui'
 import '../TaskToolbar.css'
 import './ListView.css'
 import { t } from '@shared/i18n'
@@ -152,10 +153,13 @@ const FIELD_SEARCH_FROM = 6
 function ColumnPicker({
   settings,
   fields,
+  hasSubprojects,
   onChange
 }: {
   settings: ListViewSettings
   fields: readonly PlanningFieldDefinition[]
+  /** The project has a workstream and the view shows all of it: the column is on offer. */
+  hasSubprojects: boolean
   onChange: (columns: ListViewSettings['columns']) => void
 }) {
   const buttonRef = useRef<HTMLButtonElement | null>(null)
@@ -174,7 +178,9 @@ function ColumnPicker({
       : (fields.find((field) => field.id === fieldId)?.name ?? '')
   }
   const isField = (id: ListColumnKey) => fieldIdOf(id) !== null
-  const builtIn = settings.columns.filter((column) => !isField(column.id))
+  const builtIn = settings.columns.filter(
+    (column) => !isField(column.id) && (column.id !== 'subproject' || hasSubprojects)
+  )
   const custom = settings.columns.filter((column) => isField(column.id))
   const needle = query.trim().toLowerCase()
   const shownCustom = custom.filter((column) => fieldName(column.id).toLowerCase().includes(needle))
@@ -271,7 +277,8 @@ function ListViewOptions({
   hideDone,
   onHideDone,
   fields,
-  hasTypes
+  hasTypes,
+  hasSubprojects
 }: {
   /** No column sort: the project's manual order (D31), the Board's own. */
   manual: boolean
@@ -283,6 +290,8 @@ function ListViewOptions({
   fields: readonly PlanningFieldDefinition[]
   /** The project has task types (N2.7a), so Group by offers Type. */
   hasTypes: boolean
+  /** The project has a workstream and the view shows all of it, so Group by offers Workstream. */
+  hasSubprojects: boolean
 }) {
   const buttonRef = useRef<HTMLButtonElement | null>(null)
   const [open, setOpen] = useState(false)
@@ -325,10 +334,12 @@ function ListViewOptions({
           size="sm"
           value={groupBy}
           onChange={(event) => onGroupBy(event.target.value as ListGroupBy)}
-          options={listGroupByOptions(fields, { hasTypes, current: groupBy }).map((option) => ({
-            value: option.value,
-            label: option.label
-          }))}
+          options={listGroupByOptions(fields, { hasTypes, hasSubprojects, current: groupBy }).map(
+            (option) => ({
+              value: option.value,
+              label: option.label
+            })
+          )}
         />
         <Checkbox
           label={t('views:listView.hideDone')}
@@ -379,6 +390,8 @@ export function ListView({
   const announce = useAnnounce()
   const estimateUnit = useProjectEstimateUnit(ws.projectId)
   const taskPrefix = useProjectTaskPrefix(ws.projectId)
+  // Workstreams show only once the project has one, and in a view of the whole project.
+  const showSubprojects = liveSubprojects(ws.subprojects).length > 0 && !ws.subprojectScope
   const filters = useTaskView(ws.projectId, 'list', LIST_VIEW_SPEC)
   // The project's fields as they are now: their columns, and none for a deleted one (R2.2).
   const settings = useMemo(
@@ -506,7 +519,7 @@ export function ListView({
     }
   }
   const shown = (column: ListViewSettings['columns'][number]) =>
-    isListColumnShown(column, taskPrefix !== null)
+    isListColumnShown(column, taskPrefix !== null, showSubprojects)
   const ideaColumns = someday
     ? SCORE_COLUMN_IDS.map((field) =>
         scoreColumn(field, { ws, editing, setEditing, refocus: setFocusRowId })
@@ -563,6 +576,7 @@ export function ListView({
     people: people.all,
     fields: ws.fields,
     taskTypes: ws.taskTypes,
+    subprojects: groupableSubprojects(ws.subprojects, filtered),
     columns: ws.statusWords.columns
   })
   const unit = ESTIMATE_UNIT_SHORT[estimateUnit]
@@ -774,6 +788,7 @@ export function ListView({
           <ColumnPicker
             settings={settings}
             fields={ws.fields}
+            hasSubprojects={showSubprojects}
             onChange={(columns) => update({ columns })}
           />
           <ListViewOptions
@@ -785,6 +800,7 @@ export function ListView({
             onHideDone={filters.setHideDone}
             fields={ws.fields}
             hasTypes={ws.taskTypes.length > 0}
+            hasSubprojects={showSubprojects}
           />
           <IconButton
             icon={Replace}

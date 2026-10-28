@@ -54,7 +54,8 @@ export const TASK_CSV_COLUMNS: readonly TaskCsvColumn[] = [
   'title',
   'description',
   // The task's ID (N9.8a) leads "Export all tasks" instead (`allTaskCsvColumns`).
-  ...LIST_COLUMN_IDS.filter((id) => id !== 'title' && id !== 'key')
+  // The workstream column is the List's own: the file has no column for it.
+  ...LIST_COLUMN_IDS.filter((id) => id !== 'title' && id !== 'key' && id !== 'subproject')
 ]
 
 export const TASK_CSV_LABELS: Record<ListColumnId | 'description', string> = {
