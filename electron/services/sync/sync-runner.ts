@@ -227,7 +227,7 @@ export async function pullChanges(
       }
 
       // What a file may change depends on its sender's role when it was written (D1, D7).
-      // Owners and Editors change anything; a Viewer only its own comments.
+      // Owners and Editors change anything; a Contributor their own comments and work (D5); a Viewer only its own comments.
       // The personal share has no roles: every device in it is one person's (D13).
       const sender = senderOf(db, share.share_id, batch.memberId)
       const role =
@@ -236,10 +236,16 @@ export async function pullChanges(
           : sender
             ? roleAtSequence(db, share.share_id, sender.personKey, deviceId, file.sequence)
             : 'viewer'
+      const senderId = sender?.personId ?? null
       const allowed =
         role === 'owner' || role === 'editor'
           ? batch.changes
-          : batch.changes.filter((change) => isOwnComment(db, change, sender?.personId ?? null))
+          : role === 'contributor'
+            ? batch.changes.filter(
+                (change) =>
+                  isOwnComment(db, change, senderId) || isContributorChange(db, change, senderId)
+              )
+            : batch.changes.filter((change) => isOwnComment(db, change, senderId))
       if (allowed.length < batch.changes.length) {
         result.skipped += batch.changes.length - allowed.length
         result.problems.push({ deviceId, sequence: file.sequence, reason: 'not-allowed' })
@@ -306,6 +312,65 @@ function isOwnComment(db: Database.Database, change: SyncChange, personId: strin
   const author = change.columns.author_person_id
   if (author !== undefined && author !== personId) return false
   return stored !== undefined || author === personId
+}
+
+/** The id of the person a stored task is assigned to, or null (no such task, or nobody). */
+function storedAssignee(db: Database.Database, workItemId: unknown): string | null {
+  if (typeof workItemId !== 'string') return null
+  const row = db
+    .prepare('SELECT assignee_id FROM planning_work_items WHERE id = @id')
+    .get({ id: workItemId }) as { assignee_id: string | null } | undefined
+  return row?.assignee_id ?? null
+}
+
+/**
+ * Whether a change is one a Contributor may make (D5): an update to a task assigned to
+ * them that keeps it theirs; a check, time block or blocker of such a task; or a time entry
+ * of their own. Judged on the stored row and on the incoming columns, both.
+ */
+function isContributorChange(
+  db: Database.Database,
+  change: SyncChange,
+  personId: string | null
+): boolean {
+  if (personId === null) return false
+  let key: unknown
+  try {
+    key = JSON.parse(change.rowKey)
+  } catch {
+    return false
+  }
+  if (!Array.isArray(key) || typeof key[0] !== 'string') return false
+  const { columns, op } = change
+  switch (change.table) {
+    case 'planning_work_items': {
+      if (op !== 'upsert' || storedAssignee(db, key[0]) !== personId) return false
+      return columns.assignee_id === undefined || columns.assignee_id === personId
+    }
+    case 'planning_checklist_checks': {
+      if (columns.work_item_id !== undefined && columns.work_item_id !== key[0]) return false
+      return storedAssignee(db, key[0]) === personId
+    }
+    case 'planning_time_blocks':
+    case 'planning_blockers': {
+      const stored = db
+        .prepare(`SELECT work_item_id FROM ${change.table} WHERE id = @id`)
+        .get({ id: key[0] }) as { work_item_id: string } | undefined
+      const items = [stored?.work_item_id, columns.work_item_id].filter((id) => id !== undefined)
+      return items.length > 0 && items.every((id) => storedAssignee(db, id) === personId)
+    }
+    case 'planning_time_entries': {
+      const stored = db
+        .prepare('SELECT person_id FROM planning_time_entries WHERE id = @id')
+        .get({ id: key[0] }) as { person_id: string | null } | undefined
+      if (stored && stored.person_id !== personId) return false
+      if (op === 'delete') return stored !== undefined
+      if (columns.person_id !== undefined && columns.person_id !== personId) return false
+      return stored !== undefined || columns.person_id === personId
+    }
+    default:
+      return false
+  }
 }
 
 /** The comment id a row key names (`["<id>"]`), or null when it names none. */

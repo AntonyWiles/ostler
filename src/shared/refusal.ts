@@ -35,7 +35,21 @@ export function refusalLogLine(prefix: string, error: unknown): string {
 /** The message the database guard raises on a Viewer's PC (electron/services/sync/capture.ts, D9). */
 export const READ_ONLY_MESSAGE = 'ostler:read-only'
 
-/** Whether a failed write was refused because this PC only views the project. */
+/** The message the guard raises on a Contributor's PC for a write outside their own work (D5). */
+export const CONTRIBUTOR_ONLY_MESSAGE = 'ostler:contributor-only'
+
+/** Whether a failed write was refused because this PC's person is a Contributor and the write is not theirs to make. */
+export function isContributorOnlyError(error: unknown): boolean {
+  return error instanceof Error && error.message.includes(CONTRIBUTOR_ONLY_MESSAGE)
+}
+
+/**
+ * Whether a failed write was refused by the sharing guard: this PC only views the project,
+ * or is a Contributor writing outside their own work. Background writers skip both alike.
+ */
 export function isReadOnlyError(error: unknown): boolean {
-  return error instanceof Error && error.message.includes(READ_ONLY_MESSAGE)
+  return (
+    error instanceof Error &&
+    (error.message.includes(READ_ONLY_MESSAGE) || isContributorOnlyError(error))
+  )
 }

@@ -993,6 +993,7 @@
     "notShared": "此项目未共享。",
     "notAnOwner": "只有此项目的所有者才能执行此操作。",
     "readOnly": "你可以查看此项目，但不能更改。如需编辑，请联系所有者。",
+    "contributorOnly": "你在这里是贡献者：你可以更改分配给你的任务、你自己的工时和你自己的评论。",
     "invalidRole": "请选择所有者、编辑者、贡献者或查看者。",
     "notEveryoneSupports": "此项目中的所有人都需要使用最新版本的 {{brand}}，您才能将某人设为贡献者。",
     "sharedProjectName": "共享项目",

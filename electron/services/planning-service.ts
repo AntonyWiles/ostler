@@ -2298,7 +2298,9 @@ export class PlanningService {
    * share (D9). Background work skips such a project rather than trip the guard.
    */
   isViewerProject(projectId: string): boolean {
-    return myRoleOf(this.db, projectId) === 'viewer'
+    // A Contributor cannot create the tasks background work would make (D5), so is skipped too.
+    const role = myRoleOf(this.db, projectId)
+    return role === 'viewer' || role === 'contributor'
   }
 
   /** Permanently deletes binned items older than the retention period. Returns how many went. */

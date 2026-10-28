@@ -177,9 +177,11 @@ export async function pullRecords(
   return result
 }
 
-/** Whether this PC may change the project's shared settings: anyone in a personal share, else an Owner or Editor. */
+/** Whether this PC may change the project's shared settings: anyone in a personal share, else an Owner or Editor (a Contributor is treated as a Viewer here, D5). */
 function mayChangeSettings(share: ShareRow): boolean {
-  return share.kind === 'personal' || share.my_role !== 'viewer'
+  return (
+    share.kind === 'personal' || (share.my_role !== 'viewer' && share.my_role !== 'contributor')
+  )
 }
 
 /** Whether the member who wrote a settings file may change them, as this PC knows their role now. */
@@ -190,7 +192,8 @@ function writerMayChangeSettings(
 ): boolean {
   if (share.kind === 'personal') return true
   const sender = senderOf(db, share.share_id, memberId)
-  return sender !== null && roleOf(db, share.share_id, sender.personKey) !== 'viewer'
+  const role = sender === null ? null : roleOf(db, share.share_id, sender.personKey)
+  return role !== null && role !== 'viewer' && role !== 'contributor'
 }
 
 /** The ids of the people the project's shared rows name (tasks, milestones and so on). */

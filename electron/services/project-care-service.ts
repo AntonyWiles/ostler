@@ -165,9 +165,9 @@ export class ProjectCareService {
    * Nothing changes if the backup fails.
    */
   async repairRecords(projectId: string): Promise<ProjectRecordsRepair> {
-    // A Viewer's PC cannot change a shared project (D9), so refuse before the backup is made.
+    // A Viewer's or Contributor's PC cannot change a shared project (D9), so refuse before the backup is made.
     const role = this.roleHere(projectId)
-    if (role === 'viewer') throw new Refusal(t('errors:sharing.readOnly'))
+    if (role === 'viewer' || role === 'contributor') throw new Refusal(t('errors:sharing.readOnly'))
     const backup = await this.options.createFullBackup()
     const db = this.openDatabase()
     try {

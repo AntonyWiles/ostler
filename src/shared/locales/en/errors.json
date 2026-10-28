@@ -848,6 +848,7 @@
     "notShared": "This project isn't shared.",
     "notAnOwner": "Only an owner of this project can do that.",
     "readOnly": "You can view this project but not change it. Ask an owner if you need to edit it.",
+    "contributorOnly": "You're a Contributor here: you can change tasks assigned to you, your own time and your own comments.",
     "invalidRole": "Choose Owner, Editor, Contributor or Viewer.",
     "notEveryoneSupports": "Everyone in this project needs the latest version of {{brand}} before you can make someone a Contributor.",
     "sharedProjectName": "Shared project",

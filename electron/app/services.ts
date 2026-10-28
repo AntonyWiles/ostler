@@ -1673,7 +1673,8 @@ export async function createAppServices(dir: string): Promise<AppServices> {
   const databasePath = join(dataDir, 'ostler.db')
   configStore = new ConfigStore(join(dataDir, 'config.json'))
   // A Viewer of a shared project can't change the settings its members share, from any surface.
-  configStore.isViewerOf = (projectId) => syncService?.myRole(projectId) === 'viewer'
+  configStore.isViewerOf = (projectId) =>
+    ['viewer', 'contributor'].includes(syncService?.myRole(projectId) ?? '')
   orgPolicy = await readPolicy(systemPolicySources((message) => console.warn(message)))
   configStore.setPolicy(orgPolicy)
   configStore.setProjectsChangedListener(notifyProjectsChanged)

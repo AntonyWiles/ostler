@@ -1009,6 +1009,7 @@
     "notShared": "Este projeto não está compartilhado.",
     "notAnOwner": "Só um proprietário deste projeto pode fazer isso.",
     "readOnly": "Você pode ver este projeto, mas não alterá-lo. Peça a um proprietário se precisar editá-lo.",
+    "contributorOnly": "Você é colaborador aqui: pode alterar as tarefas atribuídas a você, seu próprio tempo e seus próprios comentários.",
     "invalidRole": "Escolha Proprietário, Editor, Colaborador ou Leitor.",
     "notEveryoneSupports": "Todos neste projeto precisam da versão mais recente do {{brand}} antes que você possa tornar alguém um colaborador.",
     "sharedProjectName": "Projeto compartilhado",

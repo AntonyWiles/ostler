@@ -1001,6 +1001,7 @@
     "notShared": "Dieses Projekt ist nicht geteilt.",
     "notAnOwner": "Das kann nur ein Eigentümer dieses Projekts.",
     "readOnly": "Sie können dieses Projekt ansehen, aber nicht ändern. Bitten Sie einen Eigentümer, wenn Sie es bearbeiten müssen.",
+    "contributorOnly": "Sie sind hier Mitwirkender: Sie können Ihnen zugewiesene Aufgaben, Ihre eigene Zeit und Ihre eigenen Kommentare ändern.",
     "invalidRole": "Wählen Sie Eigentümer, Bearbeiter, Mitwirkender oder Betrachter.",
     "notEveryoneSupports": "Alle in diesem Projekt brauchen die neueste Version von {{brand}}, bevor Sie jemanden zum Mitwirkenden machen können.",
     "sharedProjectName": "Geteiltes Projekt",

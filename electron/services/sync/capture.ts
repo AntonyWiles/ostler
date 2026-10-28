@@ -189,9 +189,54 @@ function guardTriggersFor(shape: TableShape, entry: SyncedTable): string {
     table === 'planning_comments'
       ? `${prefix}${quote('author_person_id')} IS (SELECT id FROM people WHERE is_me = 1)`
       : '0'
-  const refuse = (suffix: string, when: string, timing: string, op: string) =>
+  const refuse = (
+    suffix: string,
+    when: string,
+    timing: string,
+    op: string,
+    message = 'ostler:read-only'
+  ) =>
     `CREATE TEMP TRIGGER IF NOT EXISTS ${quote(`ostler_sync_guard_${table}_${suffix}`)} ${timing} ${op} ON main.${quote(table)}
-    WHEN NOT ostler_sync_applying() AND ${when} BEGIN SELECT RAISE(ABORT, 'ostler:read-only'); END;`
+    WHEN NOT ostler_sync_applying() AND ${when} BEGIN SELECT RAISE(ABORT, '${message}'); END;`
+  // A Contributor (D5) writes only their own comments and work on tasks assigned to them.
+  const contributor = (prefix: 'OLD.' | 'NEW.') =>
+    `EXISTS (SELECT 1 FROM sync_shares WHERE project_id = ${projectScope(link, prefix)} AND my_role = 'contributor')`
+  const me = '(SELECT id FROM people WHERE is_me = 1)'
+  const mine = (prefix: 'OLD.' | 'NEW.') =>
+    `${prefix}${quote('work_item_id')} IN (SELECT id FROM planning_work_items WHERE assignee_id = ${me})`
+  /** Whether a Contributor may make this write besides writing their own comment. */
+  const allowedForContributor = (op: 'insert' | 'update' | 'delete'): string => {
+    const both = (test: (prefix: 'OLD.' | 'NEW.') => string) =>
+      op === 'insert'
+        ? test('NEW.')
+        : op === 'delete'
+          ? test('OLD.')
+          : `(${test('OLD.')} AND ${test('NEW.')})`
+    if (table === 'planning_work_items') {
+      return op === 'update'
+        ? `(OLD.${quote('assignee_id')} = ${me} AND NEW.${quote('assignee_id')} = ${me})`
+        : '0'
+    }
+    if (
+      table === 'planning_checklist_checks' ||
+      table === 'planning_time_blocks' ||
+      table === 'planning_blockers'
+    ) {
+      return both(mine)
+    }
+    if (table === 'planning_time_entries')
+      return both((prefix) => `${prefix}${quote('person_id')} = ${me}`)
+    return '0'
+  }
+  const refuseContributor = (op: 'insert' | 'update' | 'delete') => {
+    const when =
+      op === 'insert'
+        ? `${contributor('NEW.')} AND NOT (${own('NEW.')} OR ${allowedForContributor(op)})`
+        : op === 'delete'
+          ? `${contributor('OLD.')} AND NOT (${own('OLD.')} OR ${allowedForContributor(op)})`
+          : `(${contributor('OLD.')} OR ${contributor('NEW.')}) AND NOT ((${own('OLD.')} AND ${own('NEW.')}) OR ${allowedForContributor(op)})`
+    return refuse(`contributor_${op}`, when, 'BEFORE', op.toUpperCase(), 'ostler:contributor-only')
+  }
   return [
     refuse('insert', `${viewer('NEW.')} AND NOT (${own('NEW.')})`, 'BEFORE', 'INSERT'),
     refuse(
@@ -200,7 +245,10 @@ function guardTriggersFor(shape: TableShape, entry: SyncedTable): string {
       'BEFORE',
       'UPDATE'
     ),
-    refuse('delete', `${viewer('OLD.')} AND NOT (${own('OLD.')})`, 'BEFORE', 'DELETE')
+    refuse('delete', `${viewer('OLD.')} AND NOT (${own('OLD.')})`, 'BEFORE', 'DELETE'),
+    refuseContributor('insert'),
+    refuseContributor('update'),
+    refuseContributor('delete')
   ].join('\n')
 }
 
