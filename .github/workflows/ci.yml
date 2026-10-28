@@ -7,6 +7,14 @@ name: CI
 # free minutes. The start-up test and the e2e run stay in the release workflow
 # and on the owner's machine.
 #
+# One `npm run verify` on a single runner took over 30 minutes (the unit tests
+# alone took 18, most of it Git and file work that Windows does slowly), so the
+# gate is split into parallel jobs that each run a slice of it through
+# `scripts/verify.cjs --only <steps> [--shard i/n]`: the static checks in one
+# job, and each test suite in shards, so a run takes about as long as its
+# slowest shard. `npm run verify` on its own is still the whole gate, run in
+# order, for the owner's machine.
+#
 # Push only, not pull_request: a branch with an open PR would run twice.
 
 on:
@@ -22,7 +30,9 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  verify:
+  # Typecheck, lint and the format check.
+  static:
+    name: Typecheck, lint, format
     runs-on: windows-latest
     timeout-minutes: 30
 
@@ -39,6 +49,83 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      # Typecheck, lint, format, unit, component and integration tests.
       - name: Verify
-        run: npm run verify
+        run: node scripts/verify.cjs --only typecheck,lint,format:check --no-electron-rebuild
+
+  # Unit tests, in 4 shards that run side by side.
+  unit:
+    name: Unit tests ${{ matrix.shard }}/4
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    runs-on: windows-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Verify
+        run: node scripts/verify.cjs --only test --shard ${{ matrix.shard }}/4 --no-electron-rebuild
+
+  # Component tests, in 3 shards that run side by side.
+  components:
+    name: Component tests ${{ matrix.shard }}/3
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    runs-on: windows-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Verify
+        run: node scripts/verify.cjs --only test:components --shard ${{ matrix.shard }}/3 --no-electron-rebuild
+
+  # Integration tests, in 3 shards that run side by side.
+  integration:
+    name: Integration tests ${{ matrix.shard }}/3
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    runs-on: windows-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Verify
+        run: node scripts/verify.cjs --only test:integration --shard ${{ matrix.shard }}/3 --no-electron-rebuild
