@@ -1,4 +1,12 @@
-import { useEffect, useRef, useState, type DragEvent, type KeyboardEvent } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type DragEvent,
+  type KeyboardEvent,
+  type PointerEvent
+} from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import type { RendererProject } from '@shared/ostler-api'
 import { BRAND } from '@shared/brand'
@@ -85,6 +93,25 @@ interface SidebarProps {
  * grouping (`groupProjectsByArea`); a project drags between areas, and an
  * area's heading drags, or moves with Alt+↑/↓, to reorder the areas.
  */
+/** The open sidebar's width, remembered across launches. */
+const WIDTH_KEY = 'ostler.sidebar-width'
+const MIN_WIDTH = 200
+const MAX_WIDTH = 480
+const KEYBOARD_STEP = 16
+
+function clampWidth(width: number): number {
+  return Math.round(Math.min(Math.max(width, MIN_WIDTH), MAX_WIDTH))
+}
+
+function readWidth(): number | null {
+  try {
+    const stored = Number(window.localStorage.getItem(WIDTH_KEY))
+    return Number.isFinite(stored) && stored > 0 ? clampWidth(stored) : null
+  } catch {
+    return null
+  }
+}
+
 export function Sidebar({
   collapsed,
   onToggleCollapsed,
@@ -100,6 +127,54 @@ export function Sidebar({
   const unread = inbox.value?.unreadCount ?? 0
   const here = parseAppPath(location.pathname)
   const currentProjectId = here && 'projectId' in here ? here.projectId : null
+  const asideRef = useRef<HTMLElement>(null)
+  // null: the stylesheet's 240 px, until the person drags the edge.
+  const [width, setWidthState] = useState<number | null>(readWidth)
+
+  const setWidth = useCallback((next: number) => {
+    const clamped = clampWidth(next)
+    setWidthState(clamped)
+    try {
+      window.localStorage.setItem(WIDTH_KEY, String(clamped))
+    } catch {
+      // Not remembered; still applies for now.
+    }
+  }, [])
+
+  const currentWidth = () => width ?? asideRef.current?.getBoundingClientRect().width ?? MIN_WIDTH
+
+  const onResizeKey = (event: KeyboardEvent<HTMLDivElement>) => {
+    // The handle is on the right edge: Right widens, Left narrows.
+    const delta = { ArrowRight: KEYBOARD_STEP, ArrowLeft: -KEYBOARD_STEP }[event.key]
+    if (delta !== undefined) {
+      event.preventDefault()
+      setWidth(currentWidth() + delta)
+    } else if (event.key === 'Home') {
+      event.preventDefault()
+      setWidth(MIN_WIDTH)
+    } else if (event.key === 'End') {
+      event.preventDefault()
+      setWidth(MAX_WIDTH)
+    }
+  }
+
+  const onResizeStart = (event: PointerEvent<HTMLDivElement>) => {
+    event.preventDefault()
+    const handle = event.currentTarget
+    const left = asideRef.current?.getBoundingClientRect().left ?? 0
+    handle.setPointerCapture?.(event.pointerId)
+    document.body.classList.add('ostler-sidebar-resizing')
+    const move = (moveEvent: globalThis.PointerEvent) => setWidth(moveEvent.clientX - left)
+    const stop = () => {
+      document.body.classList.remove('ostler-sidebar-resizing')
+      handle.removeEventListener('pointermove', move)
+      handle.removeEventListener('pointerup', stop)
+      handle.removeEventListener('pointercancel', stop)
+    }
+    handle.addEventListener('pointermove', move)
+    handle.addEventListener('pointerup', stop)
+    handle.addEventListener('pointercancel', stop)
+  }
 
   const destination = (id: GlobalViewId): string => {
     if (id === 'home') return homePath()
@@ -148,76 +223,94 @@ export function Sidebar({
   )
 
   return (
-    <aside
-      className={`ostler-sidebar${collapsed ? ' collapsed' : ''}`}
-      aria-label={t('navigation:sidebar.sidebar')}
-    >
-      <div className="ostler-sidebar-header">
-        <div className="ostler-sidebar-logo">
-          <Icon icon={Hexagon} size="lg" className="logo-icon" />
-          {!collapsed && <span>{BRAND.name}</span>}
-        </div>
-        <IconButton
-          label={
-            collapsed
-              ? t('navigation:sidebar.expandSidebar')
-              : t('navigation:sidebar.collapseSidebar')
-          }
-          shortcut={shortcut('sidebar').keys}
-          icon={collapsed ? PanelLeftOpen : PanelLeftClose}
-          size="sm"
-          aria-expanded={!collapsed}
-          onClick={onToggleCollapsed}
-        />
-      </div>
-
-      <div className="ostler-sidebar-search">
-        <Tooltip
-          content={collapsed ? t('navigation:sidebar.search') : null}
-          shortcut={collapsed ? shortcut('palette').keys : undefined}
-        >
-          <button
-            type="button"
-            className="ostler-sidebar-link ostler-sidebar-search-button"
-            data-tour="search"
-            onClick={onOpenPalette}
-            aria-label={collapsed ? t('navigation:sidebar.search') : undefined}
-            aria-keyshortcuts="Control+K"
-          >
-            <Icon icon={Search} />
-            {!collapsed && (
-              <>
-                <span className="ostler-sidebar-label">{t('navigation:sidebar.search2')}</span>
-                <Kbd shortcut={shortcut('palette').keys} />
-              </>
-            )}
-          </button>
-        </Tooltip>
-      </div>
-
-      <nav className="ostler-sidebar-nav" aria-label={t('navigation:sidebar.main')}>
-        {views.filter((view) => view.order < SIDEBAR_PROJECTS_ORDER).map(renderViewLink)}
-      </nav>
-
-      <PinnedSection projects={projects} collapsed={collapsed} />
-
-      <ProjectList
-        projects={projects}
-        areas={areas ?? []}
-        collapsed={collapsed}
-        currentProjectId={currentProjectId}
-        onNewProject={onNewProject}
-        onReordered={() => void refreshProjects()}
-      />
-
-      <nav
-        className="ostler-sidebar-nav ostler-sidebar-nav--end"
-        aria-label={t('navigation:sidebar.more')}
+    <>
+      <aside
+        ref={asideRef}
+        className={`ostler-sidebar${collapsed ? ' collapsed' : ''}`}
+        style={!collapsed && width !== null ? { width } : undefined}
+        aria-label={t('navigation:sidebar.sidebar')}
       >
-        {views.filter((view) => view.order >= SIDEBAR_PROJECTS_ORDER).map(renderViewLink)}
-        <HelpMenu collapsed={collapsed} />
-      </nav>
-    </aside>
+        <div className="ostler-sidebar-header">
+          <div className="ostler-sidebar-logo">
+            <Icon icon={Hexagon} size="lg" className="logo-icon" />
+            {!collapsed && <span>{BRAND.name}</span>}
+          </div>
+          <IconButton
+            label={
+              collapsed
+                ? t('navigation:sidebar.expandSidebar')
+                : t('navigation:sidebar.collapseSidebar')
+            }
+            shortcut={shortcut('sidebar').keys}
+            icon={collapsed ? PanelLeftOpen : PanelLeftClose}
+            size="sm"
+            aria-expanded={!collapsed}
+            onClick={onToggleCollapsed}
+          />
+        </div>
+
+        <div className="ostler-sidebar-search">
+          <Tooltip
+            content={collapsed ? t('navigation:sidebar.search') : null}
+            shortcut={collapsed ? shortcut('palette').keys : undefined}
+          >
+            <button
+              type="button"
+              className="ostler-sidebar-link ostler-sidebar-search-button"
+              data-tour="search"
+              onClick={onOpenPalette}
+              aria-label={collapsed ? t('navigation:sidebar.search') : undefined}
+              aria-keyshortcuts="Control+K"
+            >
+              <Icon icon={Search} />
+              {!collapsed && (
+                <>
+                  <span className="ostler-sidebar-label">{t('navigation:sidebar.search2')}</span>
+                  <Kbd shortcut={shortcut('palette').keys} />
+                </>
+              )}
+            </button>
+          </Tooltip>
+        </div>
+
+        <nav className="ostler-sidebar-nav" aria-label={t('navigation:sidebar.main')}>
+          {views.filter((view) => view.order < SIDEBAR_PROJECTS_ORDER).map(renderViewLink)}
+        </nav>
+
+        <PinnedSection projects={projects} collapsed={collapsed} />
+
+        <ProjectList
+          projects={projects}
+          areas={areas ?? []}
+          collapsed={collapsed}
+          currentProjectId={currentProjectId}
+          onNewProject={onNewProject}
+          onReordered={() => void refreshProjects()}
+        />
+
+        <nav
+          className="ostler-sidebar-nav ostler-sidebar-nav--end"
+          aria-label={t('navigation:sidebar.more')}
+        >
+          {views.filter((view) => view.order >= SIDEBAR_PROJECTS_ORDER).map(renderViewLink)}
+          <HelpMenu collapsed={collapsed} />
+        </nav>
+      </aside>
+      {!collapsed && (
+        <div
+          role="separator"
+          aria-orientation="vertical"
+          aria-label={t('common:drawer.resizePanel')}
+          aria-valuenow={Math.round(currentWidth())}
+          aria-valuemin={MIN_WIDTH}
+          aria-valuemax={MAX_WIDTH}
+          tabIndex={0}
+          className="ostler-sidebar-resize"
+          onKeyDown={onResizeKey}
+          onPointerDown={onResizeStart}
+        />
+      )}
+    </>
   )
 }
 

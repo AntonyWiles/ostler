@@ -15,6 +15,38 @@
   transition: width var(--motion-normal) var(--ease-standard);
 }
 
+/* Drag (or arrow keys) to widen the open sidebar; a zero-width sibling over its border. */
+.ostler-sidebar-resize {
+  position: relative;
+  z-index: 1;
+  flex: 0 0 var(--space-200);
+  margin: 0 calc(-1 * var(--space-100));
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.ostler-sidebar-resize:hover,
+.ostler-sidebar-resize:focus-visible {
+  background: linear-gradient(
+    to right,
+    transparent calc(50% - var(--border-width)),
+    var(--color-focus) calc(50% - var(--border-width)),
+    var(--color-focus) calc(50% + var(--border-width)),
+    transparent calc(50% + var(--border-width))
+  );
+  outline: none;
+}
+
+/* No width animation while dragging, and the cursor stays put over the page. */
+.ostler-sidebar-resizing .ostler-sidebar {
+  transition: none;
+}
+
+.ostler-sidebar-resizing {
+  cursor: col-resize;
+  user-select: none;
+}
+
 .ostler-sidebar.collapsed {
   /* The icon rail stays centred; it has no room to keep for a scrollbar. */
   scrollbar-gutter: auto;

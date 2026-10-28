@@ -12,7 +12,7 @@
   background: var(--color-surface-raised);
   color: var(--color-text);
   border-left: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-lg) 0 0 var(--radius-lg);
+  border-radius: 0;
   box-shadow: var(--shadow-lg);
   outline: none;
   animation: ui-drawer-in var(--motion-normal) var(--ease-standard);
