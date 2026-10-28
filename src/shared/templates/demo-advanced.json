@@ -9,7 +9,8 @@
     "name": "Advanced demo",
     "color": "#0d9488",
     "estimateUnit": "hours",
-    "icon": "wrench"
+    "icon": "wrench",
+    "taskPrefix": "CAF"
   },
   "people": [
     {
@@ -51,10 +52,26 @@
       "name": "Room",
       "type": "choice",
       "options": [
-        { "ref": "counter", "name": "Counter", "color": "#f59e0b" },
-        { "ref": "seating", "name": "Seating area", "color": "#22c55e" },
-        { "ref": "kitchen", "name": "Kitchen", "color": "#ef4444" },
-        { "ref": "shopfront", "name": "Shopfront", "color": "#3b82f6" }
+        {
+          "ref": "counter",
+          "name": "Counter",
+          "color": "#f59e0b"
+        },
+        {
+          "ref": "seating",
+          "name": "Seating area",
+          "color": "#22c55e"
+        },
+        {
+          "ref": "kitchen",
+          "name": "Kitchen",
+          "color": "#ef4444"
+        },
+        {
+          "ref": "shopfront",
+          "name": "Shopfront",
+          "color": "#3b82f6"
+        }
       ]
     },
     {
@@ -62,10 +79,26 @@
       "name": "Trades",
       "type": "choices",
       "options": [
-        { "ref": "joinery", "name": "Joinery", "color": "#a16207" },
-        { "ref": "electrics", "name": "Electrics", "color": "#eab308" },
-        { "ref": "plumbing", "name": "Plumbing", "color": "#0ea5e9" },
-        { "ref": "decorating", "name": "Decorating", "color": "#ec4899" }
+        {
+          "ref": "joinery",
+          "name": "Joinery",
+          "color": "#a16207"
+        },
+        {
+          "ref": "electrics",
+          "name": "Electrics",
+          "color": "#eab308"
+        },
+        {
+          "ref": "plumbing",
+          "name": "Plumbing",
+          "color": "#0ea5e9"
+        },
+        {
+          "ref": "decorating",
+          "name": "Decorating",
+          "color": "#ec4899"
+        }
       ]
     },
     {
@@ -228,10 +261,16 @@
     {
       "name": "Waiting work gets attention",
       "enabled": true,
-      "trigger": { "kind": "statusChanged", "to": "blocked" },
+      "trigger": {
+        "kind": "statusChanged",
+        "to": "blocked"
+      },
       "conditions": [],
       "actions": [
-        { "kind": "setPriority", "priority": "high" },
+        {
+          "kind": "setPriority",
+          "priority": "high"
+        },
         {
           "kind": "addComment",
           "text": "Moved to Waiting on someone: say who we're waiting on, and since when."
@@ -241,23 +280,58 @@
     {
       "name": "Snags start with photos",
       "enabled": true,
-      "trigger": { "kind": "taskCreated" },
-      "conditions": [{ "kind": "label", "op": "is", "label": "Snag" }],
-      "actions": [{ "kind": "addChecklistItems", "items": ["Photo before", "Photo after"] }]
+      "trigger": {
+        "kind": "taskCreated"
+      },
+      "conditions": [
+        {
+          "kind": "label",
+          "op": "is",
+          "label": "Snag"
+        }
+      ],
+      "actions": [
+        {
+          "kind": "addChecklistItems",
+          "items": ["Photo before", "Photo after"]
+        }
+      ]
     },
     {
       "name": "Tell me when Marta needs to look",
       "enabled": true,
-      "trigger": { "kind": "statusChanged", "to": "review" },
+      "trigger": {
+        "kind": "statusChanged",
+        "to": "review"
+      },
       "conditions": [],
-      "actions": [{ "kind": "notifyMe", "message": "Ready for Marta to sign off" }]
+      "actions": [
+        {
+          "kind": "notifyMe",
+          "message": "Ready for Marta to sign off"
+        }
+      ]
     },
     {
       "name": "Archive signed-off work",
       "enabled": false,
-      "trigger": { "kind": "statusChanged", "to": "done" },
-      "conditions": [{ "kind": "field", "op": "is", "fieldId": "signedOff", "value": true }],
-      "actions": [{ "kind": "archive" }]
+      "trigger": {
+        "kind": "statusChanged",
+        "to": "done"
+      },
+      "conditions": [
+        {
+          "kind": "field",
+          "op": "is",
+          "fieldId": "signedOff",
+          "value": true
+        }
+      ],
+      "actions": [
+        {
+          "kind": "archive"
+        }
+      ]
     }
   ],
   "tasks": [
@@ -275,7 +349,10 @@
       "startDate": "-11d",
       "dueDate": "-9d",
       "estimate": 8,
-      "fieldValues": { "room": "counter", "trades": ["joinery"] }
+      "fieldValues": {
+        "room": "counter",
+        "trades": ["joinery"]
+      }
     },
     {
       "ref": "t2",
@@ -291,7 +368,10 @@
       "startDate": "-10d",
       "dueDate": "-7d",
       "estimate": 10,
-      "fieldValues": { "room": "seating", "trades": ["joinery"] }
+      "fieldValues": {
+        "room": "seating",
+        "trades": ["joinery"]
+      }
     },
     {
       "ref": "t3",
@@ -306,7 +386,10 @@
       "assigneeRef": "leah",
       "dueDate": "-11d",
       "estimate": 1,
-      "fieldValues": { "orderNo": "SK-20418", "delivery": "-11d" }
+      "fieldValues": {
+        "orderNo": "SK-20418",
+        "delivery": "-11d"
+      }
     },
     {
       "ref": "t4",
@@ -324,12 +407,28 @@
       "estimate": 12,
       "dependsOnRefs": ["t1"],
       "checklist": [
-        { "text": "Counter circuit", "checked": true },
-        { "text": "Coffee machine supply", "checked": true },
-        { "text": "Lighting circuit", "checked": false },
-        { "text": "Test and certificate", "checked": false, "dueDate": "+1d" }
+        {
+          "text": "Counter circuit",
+          "checked": true
+        },
+        {
+          "text": "Coffee machine supply",
+          "checked": true
+        },
+        {
+          "text": "Lighting circuit",
+          "checked": false
+        },
+        {
+          "text": "Test and certificate",
+          "checked": false,
+          "dueDate": "+1d"
+        }
       ],
-      "fieldValues": { "room": "counter", "trades": ["electrics"] }
+      "fieldValues": {
+        "room": "counter",
+        "trades": ["electrics"]
+      }
     },
     {
       "ref": "t5",
@@ -346,7 +445,10 @@
       "dueDate": "+2d",
       "estimate": 6,
       "dependsOnRefs": ["t2"],
-      "fieldValues": { "room": "counter", "trades": ["plumbing"] }
+      "fieldValues": {
+        "room": "counter",
+        "trades": ["plumbing"]
+      }
     },
     {
       "ref": "t6",
@@ -361,7 +463,9 @@
       "assigneeRef": "leah",
       "dueDate": "+2d",
       "estimate": 1,
-      "fieldValues": { "delivery": "+9d" }
+      "fieldValues": {
+        "delivery": "+9d"
+      }
     },
     {
       "ref": "t7",
@@ -392,7 +496,10 @@
       "dueDate": "+4d",
       "estimate": 8,
       "dependsOnRefs": ["t4"],
-      "fieldValues": { "room": "seating", "trades": ["decorating"] }
+      "fieldValues": {
+        "room": "seating",
+        "trades": ["decorating"]
+      }
     },
     {
       "ref": "t9",
@@ -409,8 +516,17 @@
       "dueDate": "+11d",
       "estimate": 16,
       "dependsOnRefs": ["t8", "t7"],
-      "dependsOnLinks": [{ "ref": "t8", "type": "finish-to-start", "lagDays": 3 }],
-      "fieldValues": { "room": "seating", "trades": ["decorating"] }
+      "dependsOnLinks": [
+        {
+          "ref": "t8",
+          "type": "finish-to-start",
+          "lagDays": 3
+        }
+      ],
+      "fieldValues": {
+        "room": "seating",
+        "trades": ["decorating"]
+      }
     },
     {
       "ref": "t10",
@@ -427,8 +543,17 @@
       "dueDate": "+8d",
       "estimate": 14,
       "dependsOnRefs": ["t8", "t5"],
-      "dependsOnLinks": [{ "ref": "t8", "type": "start-to-start", "lagDays": 2 }],
-      "fieldValues": { "room": "seating", "trades": ["joinery"] }
+      "dependsOnLinks": [
+        {
+          "ref": "t8",
+          "type": "start-to-start",
+          "lagDays": 2
+        }
+      ],
+      "fieldValues": {
+        "room": "seating",
+        "trades": ["joinery"]
+      }
     },
     {
       "ref": "t11",
@@ -445,7 +570,10 @@
       "dueDate": "+12d",
       "estimate": 12,
       "dependsOnRefs": ["t6", "t10"],
-      "fieldValues": { "room": "counter", "trades": ["joinery"] }
+      "fieldValues": {
+        "room": "counter",
+        "trades": ["joinery"]
+      }
     },
     {
       "ref": "t11a",
@@ -486,7 +614,44 @@
       "dueDate": "+13d",
       "estimate": 5,
       "dependsOnRefs": ["t9"],
-      "fieldValues": { "room": "counter", "trades": ["electrics"] }
+      "fieldValues": {
+        "room": "counter",
+        "trades": ["electrics"]
+      }
+    },
+    {
+      "ref": "t22",
+      "title": "Order the pendant lights",
+      "description": "Three brass pendants for over the counter, from the lighting supplier.\n\n**This task shows:** a column of the project's own. On order counts as active, so it sits on the Board after On site. Its checklist items have dates and people of their own, which show on that person's Home. The task's ID, at the foot of its drawer, comes from the project's prefix.",
+      "status": "active",
+      "columnRef": "onorder",
+      "priority": "medium",
+      "labels": [],
+      "milestoneRef": "m3",
+      "iterationRef": "w2",
+      "typeRef": "order",
+      "assigneeRef": "leah",
+      "dueDate": "+5d",
+      "estimate": 1,
+      "checklist": [
+        {
+          "text": "Pick three pendants with Marta",
+          "checked": true,
+          "assigneeRef": "leah"
+        },
+        {
+          "text": "Pay the deposit",
+          "checked": false,
+          "dueDate": "+1d",
+          "assigneeRef": "leah"
+        },
+        {
+          "text": "Book the delivery",
+          "checked": false,
+          "dueDate": "+4d",
+          "assigneeRef": "tom"
+        }
+      ]
     },
     {
       "ref": "t13",
@@ -501,7 +666,9 @@
       "dueDate": "+18d",
       "impact": 4,
       "effort": 3,
-      "fieldValues": { "room": "shopfront" }
+      "fieldValues": {
+        "room": "shopfront"
+      }
     },
     {
       "ref": "t14",
@@ -540,12 +707,26 @@
       "dueDate": "+15d",
       "estimate": 1,
       "checklist": [
-        { "text": "Photo before", "checked": true },
-        { "text": "Fix", "checked": false },
-        { "text": "Photo after", "checked": false },
-        { "text": "Marta has seen it", "checked": false }
+        {
+          "text": "Photo before",
+          "checked": true
+        },
+        {
+          "text": "Fix",
+          "checked": false
+        },
+        {
+          "text": "Photo after",
+          "checked": false
+        },
+        {
+          "text": "Marta has seen it",
+          "checked": false
+        }
       ],
-      "fieldValues": { "room": "seating" }
+      "fieldValues": {
+        "room": "seating"
+      }
     },
     {
       "ref": "t17",
@@ -557,7 +738,9 @@
       "typeRef": "snag",
       "resolution": "wont-do",
       "resolutionReason": "Duplicate of the wobbly bench snag.",
-      "fieldValues": { "room": "seating" }
+      "fieldValues": {
+        "room": "seating"
+      }
     },
     {
       "ref": "t18",
@@ -568,7 +751,10 @@
       "labels": ["Nice to have"],
       "impact": 3,
       "effort": 1,
-      "fieldValues": { "room": "counter", "trades": ["electrics"] }
+      "fieldValues": {
+        "room": "counter",
+        "trades": ["electrics"]
+      }
     },
     {
       "ref": "t19",
@@ -579,7 +765,9 @@
       "labels": ["Nice to have"],
       "impact": 4,
       "effort": 4,
-      "fieldValues": { "room": "shopfront" }
+      "fieldValues": {
+        "room": "shopfront"
+      }
     },
     {
       "ref": "t20",
@@ -601,7 +789,11 @@
       "dueDate": "+4d",
       "estimate": 1,
       "recurrence": {
-        "rule": { "every": "week", "interval": 1, "weekdays": [1] },
+        "rule": {
+          "every": "week",
+          "interval": 1,
+          "weekdays": [1]
+        },
         "endsOn": "+21d",
         "remaining": null,
         "rotationRefs": ["leah", "tom"],
@@ -610,8 +802,16 @@
     }
   ],
   "taskLinks": [
-    { "fromRef": "t17", "toRef": "t16", "kind": "duplicates" },
-    { "fromRef": "t19", "toRef": "t13", "kind": "relates" }
+    {
+      "fromRef": "t17",
+      "toRef": "t16",
+      "kind": "duplicates"
+    },
+    {
+      "fromRef": "t19",
+      "toRef": "t13",
+      "kind": "relates"
+    }
   ],
   "decisions": [
     {
@@ -648,6 +848,16 @@
       "taskRef": "t9",
       "authorRef": "tom",
       "body": "Plaster needs three dry days before paint."
+    },
+    {
+      "taskRef": "t22",
+      "authorRef": "tom",
+      "body": "Delivery can only come on a weekday morning: the café is open at weekends."
+    },
+    {
+      "taskRef": "t22",
+      "authorRef": "leah",
+      "body": "> **Tom (demo)** wrote:\n>\n> Delivery can only come on a weekday morning: the café is open at weekends.\n\nI'll book Tuesday morning. To reply like this, use Quote on a comment."
     }
   ],
   "timeEntries": [
@@ -838,7 +1048,12 @@
       "name": "Marta Lewis (demo)",
       "organisation": "Harbour Café",
       "role": "Owner",
-      "phones": [{ "label": "Mobile", "number": "07700 900123" }],
+      "phones": [
+        {
+          "label": "Mobile",
+          "number": "07700 900123"
+        }
+      ],
       "emails": ["marta@example.com"],
       "website": "",
       "address": "12 Quay Street",
@@ -849,7 +1064,12 @@
       "name": "Brightwire Electrical (demo)",
       "organisation": "Brightwire Electrical",
       "role": "Electrical supplies",
-      "phones": [{ "label": "Trade counter", "number": "01632 960001" }],
+      "phones": [
+        {
+          "label": "Trade counter",
+          "number": "01632 960001"
+        }
+      ],
       "emails": ["orders@example.com"],
       "website": "https://example.com",
       "address": "Unit 4, Mill Lane",
@@ -860,7 +1080,12 @@
       "name": "Oak & Tile Co. (demo)",
       "organisation": "Oak & Tile Co.",
       "role": "Worktops",
-      "phones": [{ "label": "Work", "number": "01632 960002" }],
+      "phones": [
+        {
+          "label": "Work",
+          "number": "01632 960002"
+        }
+      ],
       "emails": ["sales@example.com"],
       "website": "https://example.com",
       "address": "",
@@ -868,10 +1093,26 @@
     }
   ],
   "taskContacts": [
-    { "taskRef": "t4", "contactRef": "brightwire", "role": "supplier" },
-    { "taskRef": "t6", "contactRef": "oaktile", "role": "supplier" },
-    { "taskRef": "t6", "contactRef": "marta", "role": "asked-for-it" },
-    { "taskRef": "t7", "contactRef": "marta", "role": "asked-for-it" }
+    {
+      "taskRef": "t4",
+      "contactRef": "brightwire",
+      "role": "supplier"
+    },
+    {
+      "taskRef": "t6",
+      "contactRef": "oaktile",
+      "role": "supplier"
+    },
+    {
+      "taskRef": "t6",
+      "contactRef": "marta",
+      "role": "asked-for-it"
+    },
+    {
+      "taskRef": "t7",
+      "contactRef": "marta",
+      "role": "asked-for-it"
+    }
   ],
   "shopping": [
     {
@@ -916,13 +1157,46 @@
       "name": "Plan agreed with Marta",
       "savedAt": "2026-01-02T12:00:00.000Z",
       "entries": [
-        { "kind": "task", "ref": "t8", "start": "2026-01-17", "due": "2026-01-18" },
-        { "kind": "task", "ref": "t9", "start": "2026-01-21", "due": "2026-01-24" },
-        { "kind": "task", "ref": "t10", "start": "2026-01-19", "due": "2026-01-22" },
-        { "kind": "task", "ref": "t11", "start": "2026-01-23", "due": "2026-01-25" },
-        { "kind": "task", "ref": "t12", "start": "2026-01-25", "due": "2026-01-26" },
-        { "kind": "milestone", "ref": "m2", "due": "2026-01-20" },
-        { "kind": "milestone", "ref": "m3", "due": "2026-02-03" }
+        {
+          "kind": "task",
+          "ref": "t8",
+          "start": "2026-01-17",
+          "due": "2026-01-18"
+        },
+        {
+          "kind": "task",
+          "ref": "t9",
+          "start": "2026-01-21",
+          "due": "2026-01-24"
+        },
+        {
+          "kind": "task",
+          "ref": "t10",
+          "start": "2026-01-19",
+          "due": "2026-01-22"
+        },
+        {
+          "kind": "task",
+          "ref": "t11",
+          "start": "2026-01-23",
+          "due": "2026-01-25"
+        },
+        {
+          "kind": "task",
+          "ref": "t12",
+          "start": "2026-01-25",
+          "due": "2026-01-26"
+        },
+        {
+          "kind": "milestone",
+          "ref": "m2",
+          "due": "2026-01-20"
+        },
+        {
+          "kind": "milestone",
+          "ref": "m3",
+          "due": "2026-02-03"
+        }
       ]
     }
   ],
@@ -935,7 +1209,14 @@
       "review": "Client sign-off",
       "done": "Done"
     },
-    "hidden": []
+    "hidden": [],
+    "custom": [
+      {
+        "ref": "onorder",
+        "name": "On order",
+        "countsAs": "active"
+      }
+    ]
   },
   "taskTemplates": [
     {
@@ -985,6 +1266,109 @@
       "body": "Marta's happy with the four-week closure. She asked for two extra sockets behind the counter and wants to see paint samples on the wall, not on card.\n\n**This note shows:** a Library item marked Human only, so Ostler AI never reads it.",
       "aiAccess": "human-only",
       "tags": ["client", "meetings"]
+    },
+    {
+      "kind": "whiteboard",
+      "title": "Counter layout",
+      "summary": "A sketch of the counter, the sink and the lights",
+      "tags": [],
+      "whiteboard": {
+        "objects": [
+          {
+            "id": "frame",
+            "kind": "frame",
+            "x": 0,
+            "y": 0,
+            "width": 760,
+            "height": 420,
+            "z": 1,
+            "colour": "grey",
+            "text": "Counter, sink and lights",
+            "link": null,
+            "groupId": null,
+            "data": {}
+          },
+          {
+            "id": "counter",
+            "kind": "note",
+            "x": 40,
+            "y": 80,
+            "width": 200,
+            "height": 200,
+            "z": 2,
+            "colour": "yellow",
+            "text": "Oak counter top, 3 m",
+            "link": null,
+            "groupId": null,
+            "data": {
+              "textSize": "medium"
+            }
+          },
+          {
+            "id": "sink",
+            "kind": "note",
+            "x": 280,
+            "y": 80,
+            "width": 200,
+            "height": 200,
+            "z": 3,
+            "colour": "teal",
+            "text": "Sink at the left end, by the back door",
+            "link": null,
+            "groupId": null,
+            "data": {
+              "textSize": "medium"
+            }
+          },
+          {
+            "id": "lights",
+            "kind": "note",
+            "x": 520,
+            "y": 80,
+            "width": 200,
+            "height": 200,
+            "z": 4,
+            "colour": "orange",
+            "text": "Three pendants over the counter",
+            "link": null,
+            "groupId": null,
+            "data": {
+              "textSize": "medium"
+            }
+          },
+          {
+            "id": "line",
+            "kind": "connector",
+            "x": 240,
+            "y": 180,
+            "width": 40,
+            "height": 0,
+            "z": 5,
+            "colour": "black",
+            "text": "",
+            "link": null,
+            "groupId": null,
+            "data": {
+              "from": {
+                "objectId": "counter",
+                "x": 240,
+                "y": 180
+              },
+              "to": {
+                "objectId": "sink",
+                "x": 280,
+                "y": 180
+              },
+              "startHead": "none",
+              "endHead": "arrow",
+              "route": "straight",
+              "stroke": "medium",
+              "dashed": false
+            }
+          }
+        ],
+        "pictures": []
+      }
     }
   ],
   "pins": [

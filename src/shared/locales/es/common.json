@@ -153,7 +153,8 @@
     "today": "Hoy",
     "tomorrow": "Mañana",
     "nextWeek": "Próxima semana",
-    "clear": "Vaciar"
+    "clear": "Vaciar",
+    "notADate": "No es una fecha válida. Revisa el día, el mes y el año."
   },
   "dialog": {
     "close": "Cerrar"

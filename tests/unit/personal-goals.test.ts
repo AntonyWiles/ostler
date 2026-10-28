@@ -462,7 +462,7 @@ describe('pins and countdowns of goals of one’s own (N5.6b)', () => {
       /measure with a target date/
     )
 
-    // Unpin and Undo; delete the goal and the pin shows as gone.
+    // Unpin and Undo; delete the goal and its pin is left out of the list (MOP-39).
     const removed = planning.pins.delete(pin.id)
     expect(planning.pins.restore(removed).countdown).toBe(true)
     goals.update(save.id, { status: 'achieved' })
@@ -470,7 +470,7 @@ describe('pins and countdowns of goals of one’s own (N5.6b)', () => {
     expect(planning.pins.countdowns()[0].done).toBe(true)
     goals.delete(save.id)
     expect(
-      planning.pins.list({ place: 'sidebar' }).find((entry) => entry.id === pin.id)?.exists
-    ).toBe(false)
+      planning.pins.list({ place: 'sidebar' }).find((entry) => entry.id === pin.id)
+    ).toBeUndefined()
   })
 })

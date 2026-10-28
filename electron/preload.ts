@@ -1003,6 +1003,8 @@ const api: OstlerAPI = {
     ipcRenderer.invoke(IPC_CHANNELS.STICKY_PIN, projectId, taskId, unpinOldest === true),
   unpinStickyTask: () => ipcRenderer.invoke(IPC_CHANNELS.STICKY_UNPIN),
   getStickyTask: () => ipcRenderer.invoke(IPC_CHANNELS.STICKY_GET),
+  openTaskWindow: (projectId, taskId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.TASK_WINDOW_OPEN, projectId, taskId),
   openNewTaskWindow: (projectId, draft) =>
     ipcRenderer.invoke(IPC_CHANNELS.NEW_TASK_WINDOW_OPEN, projectId, draft),
   takeNewTaskDraft: () => ipcRenderer.invoke(IPC_CHANNELS.NEW_TASK_WINDOW_TAKE),

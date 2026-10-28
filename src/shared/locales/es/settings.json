@@ -334,7 +334,9 @@
     "inAppShort": "6 segundos",
     "inAppNormal": "10 segundos",
     "inAppLong": "20 segundos",
-    "inAppUntilClosed": "Hasta que las cierre"
+    "inAppUntilClosed": "Hasta que las cierre",
+    "inAppUndo": "Mostrar avisos de Deshacer",
+    "inAppUndoHint": "Desactivado: un cambio que puedes deshacer, como «Movido a la papelera», ya no aparece. Sigue guardado bajo la campana, con su Deshacer."
   },
   "calendars": {
     "title": "Calendarios",

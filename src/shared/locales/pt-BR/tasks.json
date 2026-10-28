@@ -15,7 +15,8 @@
     "pinComment": "Fixar comentário",
     "unpinComment": "Desafixar comentário",
     "pinned": "Fixado",
-    "quoteWrote": "{{name}} escreveu:"
+    "quoteWrote": "{{name}} escreveu:",
+    "attachToComment": "Anexar arquivos a este comentário"
   },
   "archiveView": {
     "recycleBin": "Lixeira",
@@ -95,7 +96,8 @@
     "archived": "Arquivado",
     "couldNotAddPerson": "Não foi possível adicionar essa pessoa",
     "addPerson": "Adicionar pessoa “{{name}}”",
-    "assignee": "Responsável"
+    "assignee": "Responsável",
+    "unassignMe": "Remover minha atribuição"
   },
   "blockersPanel": {
     "blockers": "Bloqueios",
@@ -136,7 +138,11 @@
     "columnsHint": "Só esta visualização muda. Para renomear colunas ou ocultá-las no projeto inteiro, use Personalizar quadro.",
     "viewOptionsHidden_one": "Opções de exibição · {{count}} coluna oculta",
     "viewOptionsHidden_other": "Opções de exibição · {{count}} colunas ocultas",
-    "viewOptionsHidden_many": "Opções de exibição · {{count}} colunas ocultas"
+    "viewOptionsHidden_many": "Opções de exibição · {{count}} colunas ocultas",
+    "showHiddenColumns_one": "Mostrar {{count}} coluna oculta",
+    "showHiddenColumns_other": "Mostrar {{count}} colunas ocultas",
+    "showHiddenColumns_many": "Mostrar {{count}} colunas ocultas",
+    "hideHiddenColumns": "Ocultar de novo as colunas ocultas"
   },
   "boardView": {
     "sortedHint": "Classificado por {{sort}}. Escolha Ordem manual para organizar os cartões à mão.",

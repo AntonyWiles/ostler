@@ -31,6 +31,20 @@ describe('DateField', () => {
     expect(input).toHaveAccessibleDescription('Tomorrow')
   })
 
+  it('keeps a mistyped year in the box, marked invalid, without saving it (MOP-41)', () => {
+    const onChange = vi.fn()
+    render(<Harness initial="2026-10-28" onChange={onChange} />)
+    const input = screen.getByLabelText('Due')
+    fireEvent.change(input, { target: { value: '0080-10-28' } })
+    expect(onChange).not.toHaveBeenCalled()
+    expect(input).toHaveValue('0080-10-28')
+    expect(input).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.getByText('Not a real date. Check the day, month and year.')).toBeInTheDocument()
+    fireEvent.change(input, { target: { value: '2080-10-28' } })
+    expect(onChange).toHaveBeenCalledWith('2080-10-28')
+    expect(input).not.toHaveAttribute('aria-invalid')
+  })
+
   it('says how overdue a past due date is', () => {
     render(<DateField label="Due" value={inDays(-2)} onChange={() => {}} />)
     expect(screen.getByText('Overdue by 2 days')).toHaveClass('is-overdue')

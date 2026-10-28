@@ -334,7 +334,9 @@
     "inAppShort": "6 secondes",
     "inAppNormal": "10 secondes",
     "inAppLong": "20 secondes",
-    "inAppUntilClosed": "Jusqu’à ce que je les ferme"
+    "inAppUntilClosed": "Jusqu’à ce que je les ferme",
+    "inAppUndo": "Afficher les avis Annuler",
+    "inAppUndoHint": "Désactivé : une modification que vous pouvez annuler, comme « Déplacé dans la corbeille », ne s’affiche plus. Elle reste sous la cloche, avec son Annuler."
   },
   "calendars": {
     "title": "Calendriers",

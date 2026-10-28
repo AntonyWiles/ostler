@@ -32,8 +32,10 @@ import {
   isEditable
 } from '../../ui'
 import {
+  AppWindow,
   Archive,
   Ban,
+  ExternalLink,
   CalendarClock,
   Copy,
   Icon,
@@ -136,7 +138,14 @@ function saveErrorOf(ws: PlanningWorkspace, field: DrawerField): string | undefi
  * title, description and checklist text after a pause, and whatever is typed
  * when the field is left or the drawer closes. There is no Save or Cancel.
  */
-export function WorkItemDrawer({ ws }: { ws: PlanningWorkspace }) {
+export function WorkItemDrawer({
+  ws,
+  onBackToMain
+}: {
+  ws: PlanningWorkspace
+  /** In a task's own window (MOP-12): Back to main window, in place of Pop out. */
+  onBackToMain?: () => void
+}) {
   const item = ws.selectedWorkItem
   const titleRef = useRef<HTMLTextAreaElement | null>(null)
   const [question, setQuestion] = useState<{
@@ -183,6 +192,13 @@ export function WorkItemDrawer({ ws }: { ws: PlanningWorkspace }) {
 
   const descriptionRef = useRef<HTMLTextAreaElement>(null)
   const { attachFiles } = useAttachFiles(item?.projectId ?? '', item?.id ?? '')
+
+  /** Pop out (MOP-12): the task, saved, moves to a window of its own; the drawer here closes. */
+  const popOut = async () => {
+    if (!item) return
+    const { projectId, id } = item
+    await requestLeave(() => void window.ostlerAPI.openTaskWindow(projectId, id))
+  }
 
   /**
    * A picture pasted anywhere in the task is attached to it; pasted into the
@@ -255,6 +271,21 @@ export function WorkItemDrawer({ ws }: { ws: PlanningWorkspace }) {
           item ? (
             <>
               <DrawerSaveStatus status={ws.saveStatus} onRetry={ws.retrySaves} />
+              {onBackToMain ? (
+                <IconButton
+                  size="sm"
+                  icon={AppWindow}
+                  label={t('tasks:createRecordModal.backToMainWindow')}
+                  onClick={onBackToMain}
+                />
+              ) : (
+                <IconButton
+                  size="sm"
+                  icon={ExternalLink}
+                  label={t('tasks:createRecordModal.popOut')}
+                  onClick={() => void popOut()}
+                />
+              )}
               <TaskMoreMenu ws={ws} item={item} />
             </>
           ) : null

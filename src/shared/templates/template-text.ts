@@ -77,14 +77,23 @@ function mapText(value: unknown, inText: boolean, change: (text: string) => stri
   return Object.fromEntries(
     Object.entries(value as Json).map(([key, entry]) => {
       if (SKIPPED_KEYS.has(key)) {
-        // The Board's column names are words; which columns are hidden is not.
+        // The Board's column names are words, the project's own columns' too
+        // (MOP-26); which columns are hidden and what they count as is not.
         if (key !== 'columns' || entry === null || typeof entry !== 'object') return [key, entry]
         const columns = entry as Json
         const names = Object.entries((columns.names ?? {}) as Json).map(([status, name]) => [
           status,
           mapText(name, true, change)
         ])
-        return [key, { ...columns, names: Object.fromEntries(names) }]
+        const custom = Array.isArray(columns.custom)
+          ? {
+              custom: (columns.custom as Json[]).map((column) => ({
+                ...column,
+                name: mapText(column.name, true, change)
+              }))
+            }
+          : {}
+        return [key, { ...columns, names: Object.fromEntries(names), ...custom }]
       }
       return [key, mapText(entry, TEXT_KEYS.has(key), change)]
     })

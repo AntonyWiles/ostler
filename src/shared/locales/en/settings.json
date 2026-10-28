@@ -359,7 +359,9 @@
     "inAppShort": "6 seconds",
     "inAppNormal": "10 seconds",
     "inAppLong": "20 seconds",
-    "inAppUntilClosed": "Until I close them"
+    "inAppUntilClosed": "Until I close them",
+    "inAppUndo": "Show Undo notices",
+    "inAppUndoHint": "Off: a change you can take back, such as \"Moved to the recycle bin\", no longer pops up. It is still kept under the bell, with its Undo."
   },
   "calendars": {
     "title": "Calendars",

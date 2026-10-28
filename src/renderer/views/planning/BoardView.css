@@ -33,6 +33,13 @@
     border-color var(--motion-fast) var(--ease-standard);
 }
 
+/* A hidden column shown for now from the toolbar's eye (MOP-43): dashed, so
+   it reads as one this view normally leaves out. */
+.board-column.is-peeked {
+  border-color: var(--color-border);
+  border-style: dashed;
+}
+
 .board-column.is-drop-target {
   background: var(--color-accent-subtle);
   border-color: var(--color-accent);

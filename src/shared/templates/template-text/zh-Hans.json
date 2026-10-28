@@ -484,5 +484,19 @@
   "Weekly review": "每周复习",
   "Practice exam 1": "模拟考试 1",
   "Revise weak topics": "复习薄弱主题",
-  "Practice exam 2": "模拟考试 2"
+  "Practice exam 2": "模拟考试 2",
+  "On order": "已下单",
+  "Order the pendant lights": "订购吊灯",
+  "Three brass pendants for over the counter, from the lighting supplier.\n\n**This task shows:** a column of the project's own. On order counts as active, so it sits on the Board after On site. Its checklist items have dates and people of their own, which show on that person's Home. The task's ID, at the foot of its drawer, comes from the project's prefix.": "柜台上方的三盏黄铜吊灯，向灯具供应商订购。\n\n**此任务展示：**项目自己的列。“已下单”算作进行中，因此在看板上排在“施工中”之后。它的清单项各有自己的日期和负责人，会显示在该负责人的主页上。抽屉底部的任务 ID 来自项目的前缀。",
+  "Pick three pendants with Marta": "和 Marta 挑选三盏吊灯",
+  "Pay the deposit": "支付定金",
+  "Book the delivery": "预约送货",
+  "Counter, sink and lights": "柜台、水槽和灯具",
+  "Oak counter top, 3 m": "橡木柜台台面，3 米",
+  "Sink at the left end, by the back door": "水槽在左端，靠近后门",
+  "Three pendants over the counter": "柜台上方三盏吊灯",
+  "Counter layout": "柜台布局",
+  "A sketch of the counter, the sink and the lights": "柜台、水槽和灯具的草图",
+  "Delivery can only come on a weekday morning: the café is open at weekends.": "只能在工作日上午送货：周末咖啡馆照常营业。",
+  "> **Tom (demo)** wrote:\n>\n> Delivery can only come on a weekday morning: the café is open at weekends.\n\nI'll book Tuesday morning. To reply like this, use Quote on a comment.": "> **Tom (demo)** 写道：\n>\n> 只能在工作日上午送货：周末咖啡馆照常营业。\n\n我预约周二上午。要这样回复，请在评论上使用“引用”。"
 }

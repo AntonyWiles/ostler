@@ -334,7 +334,9 @@
     "inAppShort": "6 secondi",
     "inAppNormal": "10 secondi",
     "inAppLong": "20 secondi",
-    "inAppUntilClosed": "Finché non le chiudo"
+    "inAppUntilClosed": "Finché non le chiudo",
+    "inAppUndo": "Mostra gli avvisi Annulla",
+    "inAppUndoHint": "Disattivato: una modifica che puoi annullare, come «Spostato nel cestino», non compare più. Resta sotto la campanella, con il suo Annulla."
   },
   "calendars": {
     "title": "Calendari",

@@ -877,7 +877,11 @@ export function ListView({
         selectedIds={new Set(selectedIds)}
         onSelectionChange={setSelectedIds}
         onToggleGroup={(groupId) => setCollapsedGroups((current) => toggle(current, groupId))}
-        onRowActivate={(row) => ws.openWorkItem(row.item)}
+        onRowActivate={(row) => {
+          // A double-click's first click opened a cell's picker (MOP-8): the drawer replaces it.
+          setEditing(null)
+          ws.openWorkItem(row.item)
+        }}
         onCellKeyDown={onCellKeyDown}
         activeRowId={ws.selectedWorkItemId}
         focusRowId={focusRowId}

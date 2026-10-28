@@ -1,8 +1,9 @@
-import { useId, useRef, useState, type FocusEvent } from 'react'
+import { useEffect, useId, useRef, useState, type FocusEvent } from 'react'
+import { isIsoDate } from '@shared/dates'
 import { Button } from './Button'
 import { Field, useFieldIds, type FieldChromeProps } from './Field'
 import { Popover } from './Popover'
-import { CalendarDays, Icon } from './icons'
+import { ChevronDown, Icon } from './icons'
 import { addDays, daysFromToday, relativeDateText, toIsoDate } from './date-text'
 import { cx } from './cx'
 import './DateField.css'
@@ -29,8 +30,21 @@ export interface DateFieldProps extends FieldChromeProps {
 }
 
 /**
+ * Whether a date the input holds can be saved: a real day with a four-digit
+ * year from 1000 on. Typing a year digit by digit passes through 0002, 0020
+ * and 0202 on its way to 2026; none of those is saved.
+ */
+export function isSavableDate(value: string): boolean {
+  return isIsoDate(value) && Number(value.slice(0, 4)) >= 1000
+}
+
+/**
  * A native date input, a quick-pick pop-up (Today, Tomorrow, Next week,
  * Clear), and the date in words beside it ("Tomorrow", "Overdue by 2 days").
+ *
+ * A date that is not a real one yet (a half-typed or mistyped year) stays in
+ * the box as typed, marked invalid, and is not saved, so a slip of the year
+ * never throws away the day and month (MOP-41).
  */
 export function DateField({
   label,
@@ -52,10 +66,18 @@ export function DateField({
   const baseId = useId()
   const relativeId = `${baseId}-relative`
   const noteId = `${baseId}-note`
-  const relative = value ? relativeDateText(value, { due }) : ''
+  // What the box shows: the saved value, or a date being typed that is not one yet.
+  const [draft, setDraft] = useState(value)
+  const [badDraft, setBadDraft] = useState(false)
+  useEffect(() => {
+    setDraft(value)
+    setBadDraft(false)
+  }, [value])
+  const relative = value && !badDraft ? relativeDateText(value, { due }) : ''
+  const shownError = error ?? (badDraft ? t('common:dateField.notADate') : undefined)
   const ids = useFieldIds(
     id,
-    { hint, error },
+    { hint, error: shownError },
     [relative ? relativeId : null, note ? noteId : null].filter(Boolean).join(' ') || undefined
   )
   const buttonRef = useRef<HTMLButtonElement | null>(null)
@@ -64,8 +86,18 @@ export function DateField({
   const overdue = due && days !== null && days < 0
 
   const pick = (next: string) => {
+    setDraft(next)
+    setBadDraft(false)
     onChange(next)
     setOpen(false)
+  }
+  const typed = (input: HTMLInputElement) => {
+    const next = input.value
+    setDraft(next)
+    // An empty value with badInput is a part left blank or half typed, not a clear.
+    const bad = next === '' ? input.validity.badInput : !isSavableDate(next)
+    setBadDraft(bad)
+    if (!bad && next !== value) onChange(next)
   }
   const today = new Date()
 
@@ -74,7 +106,7 @@ export function DateField({
       label={label}
       hideLabel={hideLabel}
       hint={hint}
-      error={error}
+      error={shownError}
       className={className}
       ids={ids}
     >
@@ -83,14 +115,14 @@ export function DateField({
           <input
             id={ids.controlId}
             type="date"
-            value={value}
+            value={draft}
             min={min}
             max={max}
             disabled={disabled}
             aria-invalid={ids.invalid || undefined}
             aria-describedby={ids.describedBy}
             className="tabular-nums"
-            onChange={(event) => onChange(event.target.value)}
+            onChange={(event) => typed(event.target)}
             onFocus={onFocus}
             onBlur={onBlur}
           />
@@ -105,7 +137,8 @@ export function DateField({
             disabled={disabled}
             onClick={() => setOpen((wasOpen) => !wasOpen)}
           >
-            <Icon icon={CalendarDays} />
+            {/* A drop-down arrow, not a second calendar beside the input's own (MOP-40). */}
+            <Icon icon={ChevronDown} />
           </button>
         </div>
         {relative && (

@@ -115,7 +115,8 @@
     "today": "今天",
     "tomorrow": "明天",
     "nextWeek": "下周",
-    "clear": "清空"
+    "clear": "清空",
+    "notADate": "不是有效的日期。请检查日、月和年。"
   },
   "dialog": {
     "close": "关闭"

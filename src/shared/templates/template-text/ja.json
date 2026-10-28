@@ -484,5 +484,19 @@
   "Weekly review": "毎週の復習",
   "Practice exam 1": "模擬試験1",
   "Revise weak topics": "苦手なテーマを復習する",
-  "Practice exam 2": "模擬試験2"
+  "Practice exam 2": "模擬試験2",
+  "On order": "発注済み",
+  "Order the pendant lights": "ペンダントライトを発注する",
+  "Three brass pendants for over the counter, from the lighting supplier.\n\n**This task shows:** a column of the project's own. On order counts as active, so it sits on the Board after On site. Its checklist items have dates and people of their own, which show on that person's Home. The task's ID, at the foot of its drawer, comes from the project's prefix.": "カウンターの上に吊るす真鍮のペンダントライト 3 灯。照明業者から。\n\n**このタスクで見られること：** プロジェクト独自の列です。「発注済み」は進行中として数えられ、ボードでは「現場作業中」の後に並びます。チェックリストの項目にはそれぞれ日付と担当者があり、その人のホームに表示されます。ドロワー下部のタスク ID は、プロジェクトの接頭辞から作られます。",
+  "Pick three pendants with Marta": "Marta とペンダントを 3 つ選ぶ",
+  "Pay the deposit": "手付金を払う",
+  "Book the delivery": "配達を予約する",
+  "Counter, sink and lights": "カウンター、シンク、照明",
+  "Oak counter top, 3 m": "オーク材のカウンター天板、3 m",
+  "Sink at the left end, by the back door": "シンクは左端、裏口のそば",
+  "Three pendants over the counter": "カウンターの上にペンダント 3 灯",
+  "Counter layout": "カウンターのレイアウト",
+  "A sketch of the counter, the sink and the lights": "カウンター、シンク、照明のスケッチ",
+  "Delivery can only come on a weekday morning: the café is open at weekends.": "配達は平日の午前中しかできません。週末はカフェが営業しているためです。",
+  "> **Tom (demo)** wrote:\n>\n> Delivery can only come on a weekday morning: the café is open at weekends.\n\nI'll book Tuesday morning. To reply like this, use Quote on a comment.": "> **Tom (demo)** さんのコメント：\n>\n> 配達は平日の午前中しかできません。週末はカフェが営業しているためです。\n\n火曜の午前で予約します。このように返信するには、コメントの「引用」を使います。"
 }

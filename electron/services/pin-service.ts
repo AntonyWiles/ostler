@@ -96,8 +96,9 @@ export function isPinKind(value: unknown): value is PinKind {
  * Pins (N5.2a, N37): pointers to tasks, milestones, decisions, Library items,
  * saved views and project views, in the sidebar or on a project's Overview.
  * The desktop app and the automation API both write through here. A pin never
- * touches its target: unpinning leaves the item as it is, and deleting the
- * item leaves the pin, which then shows as gone.
+ * touches its target: unpinning leaves the item as it is. Deleting the item
+ * keeps the pin but leaves it out of every list (MOP-39), so restoring the
+ * item from the recycle bin brings its pin back where it was.
  */
 export class PinService {
   /** Today and the working days a countdown is worded with (N5.2b); set by the app. */
@@ -240,7 +241,8 @@ export class PinService {
         rows = rows.filter((row) => row.project_id === projectId)
       }
     }
-    return this.resolve(rows.map(toPin))
+    // A pin whose item was deleted is left out (MOP-39); it is kept so a restore brings it back.
+    return this.resolve(rows.map(toPin)).filter((pin) => pin.exists)
   }
 
   get(pinId: string): Pin {

@@ -77,11 +77,14 @@ describe('AssigneeField', () => {
     expect(screen.getByText('ada', { selector: 'output' })).toBeInTheDocument()
   })
 
-  it('assigns to me in one click, and the button goes once it is me', () => {
+  it('assigns to me in one click, and the same button then unassigns me (MOP-13)', () => {
     render(<AssigneeHarness />)
     fireEvent.click(screen.getByRole('button', { name: 'Assign to me' }))
     expect(screen.getByText('me', { selector: 'output' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Assign to me' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Unassign me' }))
+    expect(screen.getByText('nobody', { selector: 'output' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Assign to me' })).toBeInTheDocument()
   })
 
   it('adds a person who is not on the list', async () => {

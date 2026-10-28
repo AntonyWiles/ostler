@@ -1,5 +1,6 @@
 import { useId } from 'react'
 import { paletteColorFor } from '@shared/project-colors'
+import { FREQUENT_LABEL_COUNT } from '@shared/planning/frequent-labels'
 import { Chip, Combobox } from '../../ui'
 import { Check, Icon, Plus } from '../../ui/icons'
 import './TaskLabelsField.css'
@@ -10,7 +11,9 @@ import { t } from '@shared/i18n'
  * of their own, each a click to add and a click to take off again, so the
  * usual labels never need typing. The task's other labels show as chips with
  * a remove button, and the picker finds any of the project's labels or
- * creates a new one.
+ * creates a new one. When few labels are in use yet, the row is topped up
+ * with the project's other labels, so a project whose labels are set up but
+ * not used still shows them without typing (MOP-44).
  */
 export function TaskLabelsField({
   labels,
@@ -34,15 +37,19 @@ export function TaskLabelsField({
     if (text && !labels.includes(text)) onChange([...labels, text])
   }
   const remove = (label: string) => onChange(labels.filter((other) => other !== label))
-  const others = labels.filter((label) => !frequent.includes(label))
+  const quick = [...frequent, ...known.filter((label) => !frequent.includes(label))].slice(
+    0,
+    Math.max(frequent.length, FREQUENT_LABEL_COUNT)
+  )
+  const others = labels.filter((label) => !quick.includes(label))
   return (
     <div className="task-labels" role="group" aria-labelledby={headingId}>
       <span id={headingId} className="ui-field__label">
         {t('tasks:taskLabelsField.labels')}
       </span>
-      {frequent.length > 0 && (
+      {quick.length > 0 && (
         <div className="task-labels__chips">
-          {frequent.map((label) => {
+          {quick.map((label) => {
             const on = labels.includes(label)
             return (
               <button

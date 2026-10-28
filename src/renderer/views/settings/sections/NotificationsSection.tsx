@@ -129,6 +129,14 @@ function InAppGroup() {
           label: t(IN_APP_DURATION_LABEL_KEYS[duration])
         }))}
       />
+      <Switch
+        label={t('settings:notificationsSection.inAppUndo')}
+        hint={t('settings:notificationsSection.inAppUndoHint')}
+        checked={config.notifications.inAppUndo !== false}
+        onChange={(event) =>
+          void saveConfig({ notifications: { inAppUndo: event.target.checked } })
+        }
+      />
     </SettingsGroup>
   )
 }

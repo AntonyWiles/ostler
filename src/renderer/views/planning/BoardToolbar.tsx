@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
 import { useOptionalSearchParams } from '../../hooks/useOptionalSearchParams'
 import { Button, Checkbox, IconButton, Popover, Toolbar } from '../../ui'
-import { Columns3Cog, ListChecks, SlidersHorizontal } from '../../ui/icons'
+import { Columns3Cog, Eye, EyeOff, ListChecks, SlidersHorizontal } from '../../ui/icons'
 import { TaskFilterFields } from './TaskFilterFields'
 import { HiddenTasksNote } from './HiddenTasksNote'
 import { BoardViewOptionsFields } from './board-layout/BoardViewOptionsFields'
@@ -47,6 +47,19 @@ export function BoardFilterBar({ ws, end }: { ws: PlanningWorkspace; end?: React
           <>
             <BoardTaskCount ws={ws} />
             <HiddenTasksNote hidden={ws.boardHidden} />
+            {hiddenColumns > 0 && (
+              <IconButton
+                size="sm"
+                icon={ws.peekHiddenColumns ? EyeOff : Eye}
+                label={
+                  ws.peekHiddenColumns
+                    ? t('tasks:boardToolbar.hideHiddenColumns')
+                    : t('tasks:boardToolbar.showHiddenColumns', { count: hiddenColumns })
+                }
+                pressed={ws.peekHiddenColumns}
+                onClick={() => ws.setPeekHiddenColumns(!ws.peekHiddenColumns)}
+              />
+            )}
             <IconButton
               size="sm"
               icon={ListChecks}

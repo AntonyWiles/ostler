@@ -8,6 +8,8 @@ import { PeopleProvider } from './context/PeopleContext'
 import { AppShell } from './shell/AppShell'
 import { PopOutShell } from './shell/PopOutShell'
 import { NewTaskWindow } from './shell/NewTaskWindow'
+import { TaskWindow } from './shell/TaskWindow'
+import type { TaskWindowRef } from '@shared/task-window'
 import { StickyTaskWindow } from './sticky/StickyTaskWindow'
 import type { StickyTaskRef } from '@shared/sticky-task'
 import { HomeView } from './views/home/HomeView'
@@ -91,12 +93,15 @@ function startPath(popOutRoute: string | null, sticky: boolean): string {
 export function App({
   popOutRoute = null,
   stickyTask = null,
-  newTask = null
+  newTask = null,
+  taskWindow = null
 }: {
   popOutRoute?: string | null
   stickyTask?: StickyTaskRef | null
   newTask?: { projectId: string } | null
+  taskWindow?: TaskWindowRef | null
 } = {}) {
+  const ownWindow = stickyTask !== null || newTask !== null || taskWindow !== null
   return (
     <LocaleProvider>
       <ErrorBoundary scope="app">
@@ -112,17 +117,15 @@ export function App({
                         <PeopleProvider>
                           <DaysOffProvider>
                             <CalendarsProvider>
-                              <MemoryRouter
-                                initialEntries={[
-                                  startPath(popOutRoute, stickyTask !== null || newTask !== null)
-                                ]}
-                              >
-                                {!popOutRoute && !stickyTask && !newTask && <DemoLanguageOffer />}
+                              <MemoryRouter initialEntries={[startPath(popOutRoute, ownWindow)]}>
+                                {!popOutRoute && !ownWindow && <DemoLanguageOffer />}
                                 <LanguageBoundary>
                                   {stickyTask ? (
                                     <StickyTaskWindow taskRef={stickyTask} />
                                   ) : newTask ? (
                                     <NewTaskWindow projectId={newTask.projectId} />
+                                  ) : taskWindow ? (
+                                    <TaskWindow taskRef={taskWindow} />
                                   ) : (
                                     <FirstRunGate>
                                       <Routes>

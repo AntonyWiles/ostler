@@ -249,6 +249,12 @@ export function fieldListColumns(
         align: field.type === 'number' ? 'end' : undefined,
         compare: (a, b) => sorting.compare(a.item, b.item),
         isEmpty: (row) => sorting.isEmpty!(row.item),
+        // One plain click opens the field's editor (MOP-8).
+        onCellClick: (row, event) => {
+          if (event.shiftKey || event.ctrlKey || event.metaKey || event.altKey) return
+          if (editing?.rowId === row.item.id && editing.columnId === id) return
+          setEditing({ rowId: row.item.id, columnId: id })
+        },
         cell: (row) => (
           <EditableCell
             editing={editing?.rowId === row.item.id && editing.columnId === id}
@@ -292,6 +298,17 @@ export function listColumns(
     setEditing(null)
     refocus(row.item.id)
   }
+  // One plain click on a cell opens its picker (MOP-8), as Enter or F2 does.
+  const clickToEdit = (
+    columnId: ListColumnId
+  ): Pick<DataTableColumn<ListTreeRow>, 'onCellClick'> => ({
+    onCellClick: (row, event) => {
+      if (event.shiftKey || event.ctrlKey || event.metaKey || event.altKey) return
+      // A click inside the open editor reaches the cell through its portal.
+      if (isEditing(row, columnId)) return
+      setEditing({ rowId: row.item.id, columnId })
+    }
+  })
   const save = (row: ListTreeRow, patch: UpdatePlanningWorkItemInput) => {
     close(row)
     void ws.updateWorkItemInline(row.item, patch)
@@ -414,6 +431,7 @@ export function listColumns(
       header: t('views:listCells.status'),
       width: 140,
       ...sortBy('status'),
+      ...clickToEdit('status'),
       cell: (row) => (
         <EditableCell
           editing={isEditing(row, 'status')}
@@ -441,6 +459,7 @@ export function listColumns(
       header: t('views:listCells.priority'),
       width: 120,
       ...sortBy('priority'),
+      ...clickToEdit('priority'),
       cell: (row) => (
         <EditableCell
           editing={isEditing(row, 'priority')}
@@ -458,6 +477,7 @@ export function listColumns(
       header: t('views:listCells.assignee2'),
       width: 170,
       ...sortBy('assignee'),
+      ...clickToEdit('assignee'),
       cell: (row) => {
         const person = row.item.assigneeId ? people.byId.get(row.item.assigneeId) : undefined
         return (
@@ -503,6 +523,7 @@ export function listColumns(
       header: t('views:listCells.start'),
       width: 110,
       ...sortBy('start'),
+      ...clickToEdit('start'),
       cell: (row) => (
         <EditableCell
           editing={isEditing(row, 'start')}
@@ -532,6 +553,7 @@ export function listColumns(
       header: t('views:listCells.due'),
       width: 110,
       ...sortBy('due'),
+      ...clickToEdit('due'),
       cell: (row) => {
         const done = ws.projectedStatus(row.item) === 'done'
         return (
@@ -561,6 +583,7 @@ export function listColumns(
       width: 100,
       align: 'end',
       ...sortBy('estimate'),
+      ...clickToEdit('estimate'),
       cell: (row) => (
         <EditableCell
           editing={isEditing(row, 'estimate')}
@@ -591,6 +614,7 @@ export function listColumns(
       header: t('views:listCells.milestone'),
       width: 170,
       ...sortBy('milestone'),
+      ...clickToEdit('milestone'),
       cell: (row) => (
         <EditableCell
           editing={isEditing(row, 'milestone')}
@@ -623,6 +647,7 @@ export function listColumns(
       header: t('views:listCells.labels2'),
       width: 200,
       ...sortBy('labels'),
+      ...clickToEdit('labels'),
       cell: (row) => (
         <EditableCell
           editing={isEditing(row, 'labels')}

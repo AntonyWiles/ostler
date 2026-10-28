@@ -154,11 +154,13 @@ describe('labels a click each', () => {
 
   it('adds and takes off a usual label in one click, and keeps the others as chips', () => {
     const onChange = vi.fn()
+    // Eight usual labels fill the one-click row, so 'rare' is a chip.
+    const usual = ['urgent', 'docs', 'a', 'b', 'c', 'd', 'e', 'f']
     const { rerender } = render(
       <TaskLabelsField
         labels={['rare']}
-        known={['rare', 'urgent', 'docs']}
-        frequent={['urgent', 'docs']}
+        known={['rare', ...usual]}
+        frequent={usual}
         onChange={onChange}
       />
     )
@@ -171,13 +173,22 @@ describe('labels a click each', () => {
     rerender(
       <TaskLabelsField
         labels={['rare', 'urgent']}
-        known={['rare', 'urgent', 'docs']}
-        frequent={['urgent', 'docs']}
+        known={['rare', ...usual]}
+        frequent={usual}
         onChange={onChange}
       />
     )
     fireEvent.click(screen.getByRole('button', { name: 'urgent' }))
     expect(onChange).toHaveBeenLastCalledWith(['rare'])
+  })
+
+  it('tops the row up with labels no task uses yet, so none needs typing (MOP-44)', () => {
+    const onChange = vi.fn()
+    render(
+      <TaskLabelsField labels={[]} known={['docs', 'urgent']} frequent={[]} onChange={onChange} />
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'urgent' }))
+    expect(onChange).toHaveBeenLastCalledWith(['urgent'])
   })
 
   it('offers the usual labels in New task', async () => {

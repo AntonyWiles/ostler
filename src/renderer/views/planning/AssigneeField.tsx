@@ -13,7 +13,7 @@ export function PersonAvatar({ person, size = 'sm' }: { person: Person; size?: '
 
 /**
  * Who is doing a task (P5.1): a Combobox of people with their avatars, with
- * "Assign to me" one click away and "Add person" for a name that is not on
+ * "Assign to me" (or, once it is, "Unassign me") one click away and "Add person" for a name that is not on
  * the list. It offers the address book and the task's project's own people
  * (`offered`). Archived people are not offered, but a task already assigned
  * to one keeps showing them.
@@ -77,14 +77,18 @@ export function AssigneeField({
         emptyText={t('tasks:assigneeField.typeNameAddPerson')}
         error={error ?? undefined}
       />
-      {people.me && value !== people.me.id && (
+      {/* Always there, so the field never changes width (MOP-13): once the
+          task is yours it offers to take you off it instead. */}
+      {people.me && (
         <Button
           size="sm"
           variant="ghost"
           className="assignee-field__me"
-          onClick={() => onChange(people.me!.id)}
+          onClick={() => onChange(value === people.me!.id ? null : people.me!.id)}
         >
-          {t('tasks:assigneeField.assignMe')}
+          {value === people.me.id
+            ? t('tasks:assigneeField.unassignMe')
+            : t('tasks:assigneeField.assignMe')}
         </Button>
       )}
     </div>

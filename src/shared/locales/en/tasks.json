@@ -15,7 +15,8 @@
     "pinComment": "Pin comment",
     "unpinComment": "Unpin comment",
     "pinned": "Pinned",
-    "quoteWrote": "{{name}} wrote:"
+    "quoteWrote": "{{name}} wrote:",
+    "attachToComment": "Attach files to this comment"
   },
   "archiveView": {
     "recycleBin": "Recycle bin",
@@ -88,7 +89,8 @@
     "archived": "Archived",
     "couldNotAddPerson": "Could not add that person",
     "addPerson": "Add person “{{name}}”",
-    "assignee": "Assignee"
+    "assignee": "Assignee",
+    "unassignMe": "Unassign me"
   },
   "blockersPanel": {
     "blockers": "Blockers",
@@ -127,7 +129,10 @@
     "showAllColumns": "Show all",
     "columnsHint": "Only this view changes. To rename columns or hide them for the whole project, use Customise board.",
     "viewOptionsHidden_one": "View options · {{count}} column hidden",
-    "viewOptionsHidden_other": "View options · {{count}} columns hidden"
+    "viewOptionsHidden_other": "View options · {{count}} columns hidden",
+    "showHiddenColumns_one": "Show {{count}} hidden column",
+    "showHiddenColumns_other": "Show {{count}} hidden columns",
+    "hideHiddenColumns": "Hide the hidden columns again"
   },
   "boardView": {
     "sortedHint": "Sorted by {{sort}}. Choose Manual order to arrange cards by hand.",

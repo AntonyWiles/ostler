@@ -514,7 +514,7 @@ export function BoardView({ ws, toolbarEnd }: { ws: PlanningWorkspace; toolbarEn
         items={columnMenu}
       >
         <section
-          className={`board-column ostler-planning-column ostler-planning-column--${status}${isDropTarget ? ' is-drop-target' : ''}`}
+          className={`board-column ostler-planning-column ostler-planning-column--${status}${isDropTarget ? ' is-drop-target' : ''}${ws.peekHiddenColumns && ws.boardHiddenColumns.includes(key) ? ' is-peeked' : ''}`}
           aria-label={column}
           onDragOver={onDragOver}
           onDragLeave={(event) => {

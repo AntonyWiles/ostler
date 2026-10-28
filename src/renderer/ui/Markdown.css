@@ -131,3 +131,28 @@ li:focus-within > .ui-markdown-li-action {
   border: var(--border-width) solid var(--color-border);
   border-radius: var(--radius-md);
 }
+
+/* A quoted passage (MOP-22): a bar down its left and a sunken background, so
+   it is plain where the quote ends and the reply starts. */
+blockquote {
+  margin: var(--space-200) 0;
+  padding: var(--space-100) var(--space-300);
+  background: var(--color-surface-sunken);
+  border-left: calc(var(--border-width) * 3) solid var(--color-border-strong);
+  border-radius: 0 var(--radius-control) var(--radius-control) 0;
+  color: var(--color-text-secondary);
+}
+
+blockquote > :first-child {
+  margin-top: 0;
+}
+
+blockquote > :last-child {
+  margin-bottom: 0;
+}
+
+@media (forced-colors: active) {
+  blockquote {
+    border-left-color: CanvasText;
+  }
+}

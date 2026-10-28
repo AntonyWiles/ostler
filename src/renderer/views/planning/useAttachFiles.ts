@@ -22,6 +22,19 @@ export function pictureMarkdown(projectId: string, pictures: LibraryItem[]): str
 }
 
 /**
+ * Markdown for Library items added to a text, one per line: a picture shows,
+ * any other file is a link that opens it (MOP-13, files on a comment).
+ */
+export function attachmentMarkdown(projectId: string, items: LibraryItem[]): string {
+  return items
+    .map((item) => {
+      const url = itemLinkUrl({ kind: 'library', projectId, id: item.id }, BRAND.urlScheme)
+      return item.kind === 'image' ? `![${item.title}](${url})` : `[${item.title}](${url})`
+    })
+    .join('\n')
+}
+
+/**
  * A picture pasted into the description of a task not made yet: kept in the
  * project's Library and handed to `addPictures`, which shows it as a
  * thumbnail under the description (MOP-31). Creating the task attaches it.

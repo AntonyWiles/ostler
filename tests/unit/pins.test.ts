@@ -122,7 +122,7 @@ describe('pins (N5.2a)', () => {
     expect(() => pins().move(shortcut.id, { beforeId: a.id })).toThrow(/same place/)
   })
 
-  it('shows a gone or archived target, and unpinning never touches the item', () => {
+  it('leaves out a deleted target, shows an archived one, and unpinning never touches the item', () => {
     const kept = task('Kept')
     const gone = task('Gone')
     const doc = library.createItem(P1, { kind: 'note', title: 'Notes' })
@@ -136,13 +136,24 @@ describe('pins (N5.2a)', () => {
     const listed = pins().list({ place: 'sidebar' })
     expect(listed.map((pin) => [pin.exists, pin.archived, pin.title])).toEqual([
       [true, true, 'Kept'],
-      [false, false, null],
       [true, true, 'Notes']
     ])
+    // A task in the recycle bin is left out too, and restoring it brings its pin back.
+    const binned = task('Binned')
+    pins().create({ place: 'sidebar', kind: 'task', targetId: binned.id })
+    const sidebarTitles = () =>
+      pins()
+        .list({ place: 'sidebar' })
+        .map((pin) => pin.title)
+    planning.moveWorkItemToBin(binned.id, human)
+    expect(sidebarTitles()).toEqual(['Kept', 'Notes'])
+    planning.restoreWorkItem(binned.id, human)
+    expect(sidebarTitles()).toEqual(['Kept', 'Notes', 'Binned'])
+    planning.moveWorkItemToBin(binned.id, human)
 
     const removed = pins().delete(keptPin.id)
     expect(planning.getWorkItem(kept.id).title).toBe('Kept')
-    expect(pins().list({ place: 'sidebar' })).toHaveLength(2)
+    expect(pins().list({ place: 'sidebar' })).toHaveLength(1)
     // Undo puts it back where it was.
     pins().restore(removed)
     expect(pins().list({ place: 'sidebar' })[0].id).toBe(keptPin.id)

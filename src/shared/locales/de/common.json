@@ -134,7 +134,8 @@
     "today": "Heute",
     "tomorrow": "Morgen",
     "nextWeek": "Nächste Woche",
-    "clear": "Leeren"
+    "clear": "Leeren",
+    "notADate": "Kein gültiges Datum. Prüfen Sie Tag, Monat und Jahr."
   },
   "dialog": {
     "close": "Schließen"

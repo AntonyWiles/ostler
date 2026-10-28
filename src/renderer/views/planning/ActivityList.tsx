@@ -12,6 +12,7 @@ import {
   chevronClass,
   ChevronRight,
   Icon,
+  Paperclip,
   Pencil,
   Pin,
   Plug,
@@ -24,6 +25,7 @@ import {
   type LucideIcon
 } from '../../ui/icons'
 import { PersonAvatar } from './AssigneeField'
+import { attachmentMarkdown, useAttachFiles } from './useAttachFiles'
 import { commentPermissions } from '@shared/comment-permissions'
 import { useMyShareRole } from '../../hooks/useMyShareRole'
 import './Activity.css'
@@ -225,6 +227,17 @@ function CommentEntry({
   }
   const [editing, setEditing] = useState(false)
   const edited = comment.updatedAt > comment.createdAt
+  const { pickFiles } = useAttachFiles(comment.projectId, comment.workItemId)
+  // Attach files (MOP-13): kept in the Library and attached to the task like
+  // any attachment, and linked at the end of this comment.
+  const attach = async () => {
+    const items = await pickFiles()
+    if (items.length === 0) return
+    const body = `${comment.body.trimEnd()}\n\n${attachmentMarkdown(comment.projectId, items)}`
+    const result = await window.ostlerAPI.updatePlanningComment(comment.id, body)
+    if (!result.ok) return onError(result.error)
+    onChanged()
+  }
 
   const remove = async () => {
     const result = await window.ostlerAPI.deletePlanningComment(comment.id)
@@ -272,6 +285,14 @@ function CommentEntry({
                 }
                 aria-pressed={pinned}
                 onClick={() => void togglePin()}
+              />
+            )}
+            {can.edit && (
+              <IconButton
+                size="sm"
+                icon={Paperclip}
+                label={t('tasks:activityList.attachToComment')}
+                onClick={() => void attach()}
               />
             )}
             {can.edit && (

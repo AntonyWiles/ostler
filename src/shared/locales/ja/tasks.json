@@ -15,7 +15,8 @@
     "pinComment": "コメントを固定",
     "unpinComment": "コメントの固定を外す",
     "pinned": "固定済み",
-    "quoteWrote": "{{name}} さんのコメント:"
+    "quoteWrote": "{{name}} さんのコメント:",
+    "attachToComment": "このコメントにファイルを添付"
   },
   "archiveView": {
     "recycleBin": "ごみ箱",
@@ -81,7 +82,8 @@
     "archived": "アーカイブ済み",
     "couldNotAddPerson": "その人を追加できませんでした",
     "addPerson": "「{{name}}」を追加",
-    "assignee": "担当者"
+    "assignee": "担当者",
+    "unassignMe": "自分の割り当てを外す"
   },
   "blockersPanel": {
     "blockers": "ブロッカー",
@@ -118,7 +120,9 @@
     "columnsShown": "このボードの列",
     "showAllColumns": "すべて表示",
     "columnsHint": "変わるのはこのビューだけです。列の名前を変えたりプロジェクト全体で非表示にしたりするには、「ボードをカスタマイズ」を使います。",
-    "viewOptionsHidden_other": "表示オプション · {{count}} 列を非表示"
+    "viewOptionsHidden_other": "表示オプション · {{count}} 列を非表示",
+    "showHiddenColumns_other": "非表示の列を {{count}} 列表示",
+    "hideHiddenColumns": "非表示の列を再び隠す"
   },
   "boardView": {
     "sortedHint": "{{sort}}で並べ替えています。カードを手動で並べるには、手動の順序を選んでください。",

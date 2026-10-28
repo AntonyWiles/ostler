@@ -15,7 +15,8 @@
     "pinComment": "Fijar comentario",
     "unpinComment": "Desfijar comentario",
     "pinned": "Fijado",
-    "quoteWrote": "{{name}} escribió:"
+    "quoteWrote": "{{name}} escribió:",
+    "attachToComment": "Adjuntar archivos a este comentario"
   },
   "archiveView": {
     "recycleBin": "Papelera de reciclaje",
@@ -95,7 +96,8 @@
     "archived": "Archivado",
     "couldNotAddPerson": "No se pudo agregar a esa persona",
     "addPerson": "Agregar a la persona «{{name}}»",
-    "assignee": "Responsable"
+    "assignee": "Responsable",
+    "unassignMe": "Quitarme"
   },
   "blockersPanel": {
     "blockers": "Bloqueos",
@@ -136,7 +138,11 @@
     "columnsHint": "Solo cambia esta vista. Para cambiar el nombre de las columnas u ocultarlas en todo el proyecto, usa Personalizar tablero.",
     "viewOptionsHidden_one": "Opciones de vista · {{count}} columna oculta",
     "viewOptionsHidden_other": "Opciones de vista · {{count}} columnas ocultas",
-    "viewOptionsHidden_many": "Opciones de vista · {{count}} columnas ocultas"
+    "viewOptionsHidden_many": "Opciones de vista · {{count}} columnas ocultas",
+    "showHiddenColumns_one": "Mostrar {{count}} columna oculta",
+    "showHiddenColumns_other": "Mostrar {{count}} columnas ocultas",
+    "showHiddenColumns_many": "Mostrar {{count}} columnas ocultas",
+    "hideHiddenColumns": "Volver a ocultar las columnas ocultas"
   },
   "boardView": {
     "sortedHint": "Ordenado por {{sort}}. Elige Orden manual para colocar las tarjetas a mano.",

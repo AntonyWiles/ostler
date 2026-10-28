@@ -40,6 +40,16 @@ describe('ContextMenu', () => {
     expect(screen.getByRole('menu', { name: 'Task actions' })).toBeInTheDocument()
   })
 
+  it('closes on a press anywhere outside the menu, the element it was opened on too (MOP-46)', () => {
+    const { target } = setup()
+    fireEvent.contextMenu(target, { clientX: 10, clientY: 20 })
+    fireEvent.mouseDown(target)
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+    fireEvent.contextMenu(target, { clientX: 10, clientY: 20 })
+    fireEvent.mouseDown(document.body)
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+  })
+
   it('ignores F10 without Shift', () => {
     const { target } = setup()
     fireEvent.keyDown(target, { key: 'F10' })

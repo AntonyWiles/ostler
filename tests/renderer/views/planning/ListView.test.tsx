@@ -180,6 +180,24 @@ describe('ListView', () => {
     expect(cellIn('Write brief', 'Status')).toHaveTextContent('Ready')
   })
 
+  it('opens a cell picker with one click, and Ctrl with a click does not (MOP-8)', async () => {
+    const updatePlanningWorkItem = vi.fn(async (id: string, patch: object) => ({
+      ok: true as const,
+      value: makeWorkItem(id, { title: 'Write brief', ...patch })
+    }))
+    renderView([makeWorkItem('a', { title: 'Write brief', status: 'ready' })], {
+      updatePlanningWorkItem
+    })
+    await screen.findByRole('grid', { name: 'Tasks' })
+    fireEvent.click(cellIn('Write brief', 'Status'))
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'In progress' }))
+    await waitFor(() => expect(cellIn('Write brief', 'Status')).toHaveTextContent('In progress'))
+    expect(updatePlanningWorkItem).toHaveBeenCalledTimes(1)
+    // Ctrl with a click selects, as before: no picker.
+    fireEvent.click(cellIn('Write brief', 'Status'), { ctrlKey: true })
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+  })
+
   it('shows a saved status edit at once', async () => {
     const updatePlanningWorkItem = vi.fn(async (id: string, patch: object) => ({
       ok: true as const,

@@ -484,5 +484,19 @@
   "Weekly review": "Repaso semanal",
   "Practice exam 1": "Examen de práctica 1",
   "Revise weak topics": "Repasar los temas flojos",
-  "Practice exam 2": "Examen de práctica 2"
+  "Practice exam 2": "Examen de práctica 2",
+  "On order": "Pedido",
+  "Order the pendant lights": "Pedir las lámparas colgantes",
+  "Three brass pendants for over the counter, from the lighting supplier.\n\n**This task shows:** a column of the project's own. On order counts as active, so it sits on the Board after On site. Its checklist items have dates and people of their own, which show on that person's Home. The task's ID, at the foot of its drawer, comes from the project's prefix.": "Tres lámparas colgantes de latón sobre la barra, del proveedor de iluminación.\n\n**Esta tarea muestra:** una columna propia del proyecto. Pedido cuenta como activa, así que va en el tablero después de En obra. Los elementos de su lista tienen fechas y personas propias, que aparecen en el Inicio de esa persona. El ID de la tarea, al pie de su panel, viene del prefijo del proyecto.",
+  "Pick three pendants with Marta": "Elegir tres lámparas con Marta",
+  "Pay the deposit": "Pagar la señal",
+  "Book the delivery": "Reservar la entrega",
+  "Counter, sink and lights": "Barra, fregadero y lámparas",
+  "Oak counter top, 3 m": "Encimera de roble, 3 m",
+  "Sink at the left end, by the back door": "Fregadero en el extremo izquierdo, junto a la puerta trasera",
+  "Three pendants over the counter": "Tres lámparas colgantes sobre la barra",
+  "Counter layout": "Distribución de la barra",
+  "A sketch of the counter, the sink and the lights": "Un boceto de la barra, el fregadero y las lámparas",
+  "Delivery can only come on a weekday morning: the café is open at weekends.": "La entrega solo puede ser un día laborable por la mañana: el café abre los fines de semana.",
+  "> **Tom (demo)** wrote:\n>\n> Delivery can only come on a weekday morning: the café is open at weekends.\n\nI'll book Tuesday morning. To reply like this, use Quote on a comment.": "> **Tom (demo)** escribió:\n>\n> La entrega solo puede ser un día laborable por la mañana: el café abre los fines de semana.\n\nReservo el martes por la mañana. Para responder así, usa Citar en un comentario."
 }

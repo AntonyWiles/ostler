@@ -15,7 +15,8 @@
     "pinComment": "Kommentar anheften",
     "unpinComment": "Kommentar lösen",
     "pinned": "Angeheftet",
-    "quoteWrote": "{{name}} schrieb:"
+    "quoteWrote": "{{name}} schrieb:",
+    "attachToComment": "Dateien an diesen Kommentar anhängen"
   },
   "archiveView": {
     "recycleBin": "Papierkorb",
@@ -88,7 +89,8 @@
     "archived": "Archiviert",
     "couldNotAddPerson": "Diese Person konnte nicht hinzugefügt werden",
     "addPerson": "Person „{{name}}“ hinzufügen",
-    "assignee": "Zuständige Person"
+    "assignee": "Zuständige Person",
+    "unassignMe": "Mich entfernen"
   },
   "blockersPanel": {
     "blockers": "Blockaden",
@@ -127,7 +129,10 @@
     "showAllColumns": "Alle anzeigen",
     "columnsHint": "Nur diese Ansicht ändert sich. Um Spalten umzubenennen oder für das ganze Projekt auszublenden, nutze „Board anpassen“.",
     "viewOptionsHidden_one": "Ansichtsoptionen · {{count}} Spalte ausgeblendet",
-    "viewOptionsHidden_other": "Ansichtsoptionen · {{count}} Spalten ausgeblendet"
+    "viewOptionsHidden_other": "Ansichtsoptionen · {{count}} Spalten ausgeblendet",
+    "showHiddenColumns_one": "{{count}} ausgeblendete Spalte zeigen",
+    "showHiddenColumns_other": "{{count}} ausgeblendete Spalten zeigen",
+    "hideHiddenColumns": "Ausgeblendete Spalten wieder ausblenden"
   },
   "boardView": {
     "sortedHint": "Sortiert nach {{sort}}. Wählen Sie „Manuelle Reihenfolge“, um die Karten von Hand anzuordnen.",

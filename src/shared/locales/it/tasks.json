@@ -15,7 +15,8 @@
     "pinComment": "Fissa commento",
     "unpinComment": "Rimuovi commento fissato",
     "pinned": "Fissato",
-    "quoteWrote": "{{name}} ha scritto:"
+    "quoteWrote": "{{name}} ha scritto:",
+    "attachToComment": "Allega file a questo commento"
   },
   "archiveView": {
     "recycleBin": "Cestino",
@@ -95,7 +96,8 @@
     "archived": "Archiviato",
     "couldNotAddPerson": "Impossibile aggiungere questa persona",
     "addPerson": "Aggiungi persona “{{name}}”",
-    "assignee": "Assegnatario"
+    "assignee": "Assegnatario",
+    "unassignMe": "Rimuovimi"
   },
   "blockersPanel": {
     "blockers": "Blocchi",
@@ -136,7 +138,11 @@
     "columnsHint": "Cambia solo questa vista. Per rinominare le colonne o nasconderle per tutto il progetto, usa Personalizza board.",
     "viewOptionsHidden_one": "Opzioni di vista · {{count}} colonna nascosta",
     "viewOptionsHidden_other": "Opzioni di vista · {{count}} colonne nascoste",
-    "viewOptionsHidden_many": "Opzioni di vista · {{count}} colonne nascoste"
+    "viewOptionsHidden_many": "Opzioni di vista · {{count}} colonne nascoste",
+    "showHiddenColumns_one": "Mostra {{count}} colonna nascosta",
+    "showHiddenColumns_other": "Mostra {{count}} colonne nascoste",
+    "showHiddenColumns_many": "Mostra {{count}} colonne nascoste",
+    "hideHiddenColumns": "Nascondi di nuovo le colonne nascoste"
   },
   "boardView": {
     "sortedHint": "Ordinate per {{sort}}. Scegli Ordine manuale per disporre le schede a mano.",

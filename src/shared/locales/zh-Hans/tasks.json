@@ -15,7 +15,8 @@
     "pinComment": "置顶评论",
     "unpinComment": "取消置顶评论",
     "pinned": "已置顶",
-    "quoteWrote": "{{name}} 写道："
+    "quoteWrote": "{{name}} 写道：",
+    "attachToComment": "为此评论添加附件"
   },
   "archiveView": {
     "recycleBin": "回收站",
@@ -81,7 +82,8 @@
     "archived": "已归档",
     "couldNotAddPerson": "无法添加该成员",
     "addPerson": "添加成员“{{name}}”",
-    "assignee": "负责人"
+    "assignee": "负责人",
+    "unassignMe": "取消分配给我"
   },
   "blockersPanel": {
     "blockers": "阻塞项",
@@ -118,7 +120,9 @@
     "columnsShown": "此看板上的列",
     "showAllColumns": "全部显示",
     "columnsHint": "只会更改此视图。要重命名列或在整个项目中隐藏列，请使用“自定义看板”。",
-    "viewOptionsHidden_other": "视图选项 · 已隐藏 {{count}} 列"
+    "viewOptionsHidden_other": "视图选项 · 已隐藏 {{count}} 列",
+    "showHiddenColumns_other": "显示 {{count}} 个隐藏的列",
+    "hideHiddenColumns": "再次隐藏这些列"
   },
   "boardView": {
     "sortedHint": "当前按 {{sort}} 排序。选择“手动排序”可手动调整卡片顺序。",

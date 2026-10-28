@@ -15,7 +15,8 @@
     "pinComment": "Épingler le commentaire",
     "unpinComment": "Désépingler le commentaire",
     "pinned": "Épinglé",
-    "quoteWrote": "{{name}} a écrit :"
+    "quoteWrote": "{{name}} a écrit :",
+    "attachToComment": "Joindre des fichiers à ce commentaire"
   },
   "archiveView": {
     "recycleBin": "Corbeille",
@@ -95,7 +96,8 @@
     "archived": "Archivé",
     "couldNotAddPerson": "Impossible d’ajouter cette personne",
     "addPerson": "Ajouter la personne « {{name}} »",
-    "assignee": "Responsable"
+    "assignee": "Responsable",
+    "unassignMe": "Me retirer"
   },
   "blockersPanel": {
     "blockers": "Blocages",
@@ -136,7 +138,11 @@
     "columnsHint": "Seule cette vue change. Pour renommer des colonnes ou les masquer pour tout le projet, utilisez Personnaliser le kanban.",
     "viewOptionsHidden_one": "Options d’affichage · {{count}} colonne masquée",
     "viewOptionsHidden_other": "Options d’affichage · {{count}} colonnes masquées",
-    "viewOptionsHidden_many": "Options d’affichage · {{count}} colonnes masquées"
+    "viewOptionsHidden_many": "Options d’affichage · {{count}} colonnes masquées",
+    "showHiddenColumns_one": "Afficher {{count}} colonne masquée",
+    "showHiddenColumns_other": "Afficher {{count}} colonnes masquées",
+    "showHiddenColumns_many": "Afficher {{count}} colonnes masquées",
+    "hideHiddenColumns": "Masquer de nouveau les colonnes masquées"
   },
   "boardView": {
     "sortedHint": "Trié par {{sort}}. Choisissez Ordre manuel pour placer les cartes à la main.",

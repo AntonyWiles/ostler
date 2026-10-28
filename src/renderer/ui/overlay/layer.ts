@@ -256,11 +256,17 @@ export function layerOf(element: Element | null): number | undefined {
 
 /**
  * The z-index an overlay opened from inside another layer needs: one above
- * that layer, so a menu in a dialog is not drawn behind the dialog.
+ * that layer, so a menu in a dialog is not drawn behind the dialog. A layer
+ * opened from inside another overlay (Quick dates in a checklist item's panel,
+ * in the task drawer) goes one above that overlay, which may itself sit above
+ * a drawer: without it the inner one opened behind the drawer (MOP-40).
  */
 function layerAbove(anchor: Element | null): number | undefined {
-  const z = layerOf(anchor)
-  return z === undefined ? undefined : z + 1
+  const floating = anchor?.closest<HTMLElement>('.ui-floating')
+  const z = floating
+    ? Number.parseInt(floating.style.zIndex || getComputedStyle(floating).zIndex, 10)
+    : layerOf(anchor)
+  return z === undefined || !Number.isFinite(z) ? undefined : z + 1
 }
 
 /**
@@ -278,6 +284,7 @@ export function useAnchoredLayer({
   const { ref: floatingRef } = useDismissable(onClose, { enabled: open })
   const closeRef = useRef(onClose)
   closeRef.current = onClose
+  const atPoint = point !== null
 
   useEffect(() => {
     if (!open) return
@@ -289,7 +296,10 @@ export function useAnchoredLayer({
       if (!target) return
       const panel = floatingRef.current
       if (panel?.contains(target)) return
-      if (anchorRef.current?.contains(target)) return
+      // A button's own menu toggles on its button, so a press there is not
+      // outside. A context menu's anchor is the card or column it was opened
+      // on, often most of the screen: a press anywhere there closes it (MOP-46).
+      if (!atPoint && anchorRef.current?.contains(target)) return
       if (panel && inLayerOpenedFrom(panel, target)) return
       closeRef.current()
     }
@@ -298,7 +308,7 @@ export function useAnchoredLayer({
       document.removeEventListener('mousedown', onMouseDown, true)
       if (floating) layerAnchors.delete(floating)
     }
-  }, [open, anchorRef, floatingRef])
+  }, [open, atPoint, anchorRef, floatingRef])
 
   // Closing removes the surface; its last frame fades out (exit.ts).
   useLayoutEffect(() => {

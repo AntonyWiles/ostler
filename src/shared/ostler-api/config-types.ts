@@ -172,6 +172,12 @@ export interface OstlerConfig {
      * notification centre either way.
      */
     inAppDuration: InAppNotificationDuration
+    /**
+     * Undo notices ("Moved to the recycle bin" with Undo) pop up in the corner
+     * (MOP-38). Off, they go straight to the notification centre, Undo and all.
+     * Missing in older configs: read as on.
+     */
+    inAppUndo?: boolean
   }
   git: {
     enabled: boolean
@@ -457,7 +463,8 @@ export const DEFAULT_CONFIG: OstlerConfig = {
     keepRemindingMinutes: 15,
     // Config migration 35 writes this into every config (N3.5).
     focus: DEFAULT_FOCUS_SETTINGS,
-    inAppDuration: 'normal'
+    inAppDuration: 'normal',
+    inAppUndo: true
   },
   git: {
     enabled: true,

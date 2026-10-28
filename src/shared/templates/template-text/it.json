@@ -484,5 +484,19 @@
   "Weekly review": "Ripasso settimanale",
   "Practice exam 1": "Simulazione d’esame 1",
   "Revise weak topics": "Ripassare gli argomenti deboli",
-  "Practice exam 2": "Simulazione d’esame 2"
+  "Practice exam 2": "Simulazione d’esame 2",
+  "On order": "Ordinato",
+  "Order the pendant lights": "Ordinare le lampade a sospensione",
+  "Three brass pendants for over the counter, from the lighting supplier.\n\n**This task shows:** a column of the project's own. On order counts as active, so it sits on the Board after On site. Its checklist items have dates and people of their own, which show on that person's Home. The task's ID, at the foot of its drawer, comes from the project's prefix.": "Tre lampade a sospensione in ottone sopra il bancone, dal fornitore di illuminazione.\n\n**Questa attività mostra:** una colonna propria del progetto. Ordinato conta come attiva, quindi sta sulla bacheca dopo In cantiere. Le voci della sua checklist hanno date e persone proprie, che compaiono nella Home di quella persona. L’ID dell’attività, in fondo al suo pannello, viene dal prefisso del progetto.",
+  "Pick three pendants with Marta": "Scegliere tre lampade con Marta",
+  "Pay the deposit": "Pagare l’acconto",
+  "Book the delivery": "Prenotare la consegna",
+  "Counter, sink and lights": "Bancone, lavello e luci",
+  "Oak counter top, 3 m": "Piano del bancone in rovere, 3 m",
+  "Sink at the left end, by the back door": "Lavello all’estremità sinistra, vicino alla porta sul retro",
+  "Three pendants over the counter": "Tre lampade a sospensione sopra il bancone",
+  "Counter layout": "Disposizione del bancone",
+  "A sketch of the counter, the sink and the lights": "Uno schizzo del bancone, del lavello e delle luci",
+  "Delivery can only come on a weekday morning: the café is open at weekends.": "La consegna può arrivare solo un mattino feriale: nel fine settimana il caffè è aperto.",
+  "> **Tom (demo)** wrote:\n>\n> Delivery can only come on a weekday morning: the café is open at weekends.\n\nI'll book Tuesday morning. To reply like this, use Quote on a comment.": "> **Tom (demo)** ha scritto:\n>\n> La consegna può arrivare solo un mattino feriale: nel fine settimana il caffè è aperto.\n\nPrenoto martedì mattina. Per rispondere così, usa Cita su un commento."
 }

@@ -324,7 +324,9 @@
     "inAppShort": "6秒",
     "inAppNormal": "10秒",
     "inAppLong": "20秒",
-    "inAppUntilClosed": "閉じるまで"
+    "inAppUntilClosed": "閉じるまで",
+    "inAppUndo": "「元に戻す」の通知を表示",
+    "inAppUndoHint": "オフ：「ごみ箱に移動しました」など元に戻せる変更が表示されなくなります。ベルの下には「元に戻す」付きで残ります。"
   },
   "calendars": {
     "title": "カレンダー",

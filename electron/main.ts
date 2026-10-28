@@ -10,6 +10,7 @@ import { moveLegacyDataFolder, renameLegacyFiles } from './app/rename-migration'
 import {
   createPopOutWindow,
   createNewTaskWindow,
+  createTaskWindow,
   createStickyTaskWindow,
   createWindow,
   focusWindow,
@@ -18,7 +19,11 @@ import {
 } from './app/window'
 import { StickyTaskWindows } from './app/sticky-task-windows'
 import { NewTaskWindows } from './app/new-task-windows'
-import { registerNewTaskWindowHandlers } from './ipc/new-task-window-handlers'
+import { TaskWindows } from './app/task-windows'
+import {
+  registerNewTaskWindowHandlers,
+  registerTaskWindowHandlers
+} from './ipc/new-task-window-handlers'
 import { registerStickyTaskHandlers } from './ipc/sticky-task-handlers'
 import { PopOutWindows } from './app/pop-out-windows'
 import { registerPopOutHandlers } from './ipc/pop-out-handlers'
@@ -386,6 +391,24 @@ async function startApp(): Promise<void> {
     giveBack: (sender, draft) => newTaskWindows.giveBack(sender, draft),
     takeReturned: (projectId) => newTaskWindows.takeReturned(projectId)
   })
+  // A task in a window of its own (MOP-12): made like every window.
+  const taskWindows = new TaskWindows<BrowserWindow>({
+    create: (projectId, taskId) => {
+      const win = createTaskWindow({
+        appearance: initialAppearance(started.configStore.get().ui),
+        chrome: integration.windowOptions(),
+        projectId,
+        taskId
+      })
+      registerOstlerWindow(win)
+      integration.attachPopOut(win)
+      return win
+    },
+    focus: focusWindow,
+    projectExists: (projectId) =>
+      started.configStore.get().projects.some((project) => project.id === projectId)
+  })
+  registerTaskWindowHandlers({ open: (projectId, taskId) => taskWindows.open(projectId, taskId) })
   // Sticky task on the desktop (N5.8b): made like every window
   // (`createOstlerWindow`), on top of others, never taking the focus.
   const stickyWindows = new StickyTaskWindows<BrowserWindow>({

@@ -324,7 +324,9 @@
     "inAppShort": "6 秒",
     "inAppNormal": "10 秒",
     "inAppLong": "20 秒",
-    "inAppUntilClosed": "直到我关闭为止"
+    "inAppUntilClosed": "直到我关闭为止",
+    "inAppUndo": "显示“撤销”通知",
+    "inAppUndoHint": "关闭后：可以撤销的更改（例如“已移到回收站”）不再弹出，但仍会连同“撤销”保留在铃铛下。"
   },
   "calendars": {
     "title": "日历",

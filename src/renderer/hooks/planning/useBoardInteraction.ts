@@ -80,11 +80,15 @@ export function useBoardInteraction(
   // project's own columns (Project settings › Board) are not changed.
   const boardHiddenColumns = boardView.options.hiddenColumns
   const setBoardHiddenColumns = (hiddenColumns: string[]) => boardView.setOptions({ hiddenColumns })
+  // The toolbar's eye (MOP-43): shows the hidden columns for a look, without
+  // changing which ones this view hides. Not kept: the next visit hides them.
+  const [peekHiddenColumns, setPeekHiddenColumns] = useState(false)
   const shownColumns = useMemo(() => {
+    if (peekHiddenColumns) return columns
     const shown = columns.filter((column) => !boardHiddenColumns.includes(column.key))
     // Never an empty board: with every column hidden, all of them show.
     return shown.length > 0 ? shown : columns
-  }, [columns, boardHiddenColumns])
+  }, [columns, boardHiddenColumns, peekHiddenColumns])
   const boardShowBoxes = boardView.options.showBoxes
   const setBoardShowBoxes = (showBoxes: boolean) => boardView.setOptions({ showBoxes })
 
@@ -234,6 +238,9 @@ export function useBoardInteraction(
     shownColumns,
     boardHiddenColumns,
     setBoardHiddenColumns,
+    /** Hidden columns shown for now, from the toolbar's eye (MOP-43). */
+    peekHiddenColumns,
+    setPeekHiddenColumns,
     /** This project's status words and the statuses its pickers offer. */
     statusWords,
     setColumnWipLimit,

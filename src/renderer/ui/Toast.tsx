@@ -145,6 +145,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const [centers, setCenters] = useState(0)
   // Starts true so nothing flashes before the config loads.
   const [hintSeen, setHintSeen] = useState(true)
+  // Settings › Notifications › Show Undo notices (MOP-38).
+  const showUndoRef = useRef(true)
   // 'showing' once the hint has come up this run; 'over' once the toasts it came with are gone.
   const hintShownThisRun = useRef<'none' | 'showing' | 'over'>('none')
   const nextId = useRef(1)
@@ -156,6 +158,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       if (!cancelled && result.ok) {
         const tips = normalizeTipsSettings(result.value.ui?.tips)
         setHintSeen(!tips.enabled || tips.dismissed.includes(NOTIFICATION_CENTER_HINT_ID))
+        showUndoRef.current = result.value.notifications?.inAppUndo !== false
       }
     }
     void load()
@@ -190,7 +193,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
   const announce = useAnnounce()
   const show = useCallback(
-    (options: Omit<ToastEntry, 'id'>) => {
+    (options: Omit<ToastEntry, 'id'>, quiet = false) => {
       const id = nextId.current++
       const record: NotificationRecord = {
         tone: 'info',
@@ -198,9 +201,11 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         id,
         at: Date.now(),
         used: false,
-        read: false
+        read: quiet
       }
       setRecords((list) => [record, ...list].slice(0, NOTIFICATION_HISTORY_LIMIT))
+      // A quiet one goes to the notification centre only, already read.
+      if (quiet) return id
       setVisible((ids) => [...ids, id].slice(-MAX_VISIBLE_TOASTS))
       announce(toastWords(options))
       return id
@@ -210,13 +215,16 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
   const toastUndo = useCallback(
     (title: string, undo: () => void | Promise<unknown>, body?: ReactNode) =>
-      show({
-        title,
-        body,
-        tone: 'success',
-        undo,
-        action: { label: t('common:toast.undo'), onClick: undo }
-      }),
+      show(
+        {
+          title,
+          body,
+          tone: 'success',
+          undo,
+          action: { label: t('common:toast.undo'), onClick: undo }
+        },
+        !showUndoRef.current
+      ),
     [show]
   )
 

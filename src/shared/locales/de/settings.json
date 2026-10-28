@@ -329,7 +329,9 @@
     "inAppShort": "6 Sekunden",
     "inAppNormal": "10 Sekunden",
     "inAppLong": "20 Sekunden",
-    "inAppUntilClosed": "Bis ich sie schließe"
+    "inAppUntilClosed": "Bis ich sie schließe",
+    "inAppUndo": "Rückgängig-Hinweise anzeigen",
+    "inAppUndoHint": "Aus: Eine Änderung, die Sie zurücknehmen können, etwa „In den Papierkorb verschoben“, erscheint nicht mehr. Sie bleibt mit ihrem Rückgängig unter der Glocke."
   },
   "calendars": {
     "title": "Kalender",

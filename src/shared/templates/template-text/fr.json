@@ -484,5 +484,19 @@
   "Weekly review": "Révision de la semaine",
   "Practice exam 1": "Examen blanc 1",
   "Revise weak topics": "Réviser les points faibles",
-  "Practice exam 2": "Examen blanc 2"
+  "Practice exam 2": "Examen blanc 2",
+  "On order": "Commandé",
+  "Order the pendant lights": "Commander les suspensions",
+  "Three brass pendants for over the counter, from the lighting supplier.\n\n**This task shows:** a column of the project's own. On order counts as active, so it sits on the Board after On site. Its checklist items have dates and people of their own, which show on that person's Home. The task's ID, at the foot of its drawer, comes from the project's prefix.": "Trois suspensions en laiton au-dessus du comptoir, chez le fournisseur d’éclairage.\n\n**Cette tâche montre :** une colonne propre au projet. Commandé compte comme en cours : elle se place sur le tableau après Sur le chantier. Les éléments de sa liste ont leurs propres dates et personnes, qui s’affichent sur l’Accueil de cette personne. L’ID de la tâche, en bas de son panneau, vient du préfixe du projet.",
+  "Pick three pendants with Marta": "Choisir trois suspensions avec Marta",
+  "Pay the deposit": "Payer l’acompte",
+  "Book the delivery": "Réserver la livraison",
+  "Counter, sink and lights": "Comptoir, évier et luminaires",
+  "Oak counter top, 3 m": "Plan de comptoir en chêne, 3 m",
+  "Sink at the left end, by the back door": "Évier au bout gauche, près de la porte de service",
+  "Three pendants over the counter": "Trois suspensions au-dessus du comptoir",
+  "Counter layout": "Plan du comptoir",
+  "A sketch of the counter, the sink and the lights": "Un croquis du comptoir, de l’évier et des luminaires",
+  "Delivery can only come on a weekday morning: the café is open at weekends.": "La livraison ne peut se faire qu’un matin en semaine : le café est ouvert le week-end.",
+  "> **Tom (demo)** wrote:\n>\n> Delivery can only come on a weekday morning: the café is open at weekends.\n\nI'll book Tuesday morning. To reply like this, use Quote on a comment.": "> **Tom (demo)** a écrit :\n>\n> La livraison ne peut se faire qu’un matin en semaine : le café est ouvert le week-end.\n\nJe réserve mardi matin. Pour répondre ainsi, utilisez Citer sur un commentaire."
 }

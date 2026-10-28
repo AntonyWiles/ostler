@@ -484,5 +484,19 @@
   "Weekly review": "Revisão semanal",
   "Practice exam 1": "Simulado 1",
   "Revise weak topics": "Revisar os tópicos fracos",
-  "Practice exam 2": "Simulado 2"
+  "Practice exam 2": "Simulado 2",
+  "On order": "Encomendado",
+  "Order the pendant lights": "Encomendar os pendentes",
+  "Three brass pendants for over the counter, from the lighting supplier.\n\n**This task shows:** a column of the project's own. On order counts as active, so it sits on the Board after On site. Its checklist items have dates and people of their own, which show on that person's Home. The task's ID, at the foot of its drawer, comes from the project's prefix.": "Três pendentes de latão sobre o balcão, do fornecedor de iluminação.\n\n**Esta tarefa mostra:** uma coluna própria do projeto. Encomendado conta como ativa, então fica no quadro depois de Na obra. Os itens da lista têm datas e pessoas próprias, que aparecem no Início dessa pessoa. O ID da tarefa, no rodapé do painel, vem do prefixo do projeto.",
+  "Pick three pendants with Marta": "Escolher três pendentes com a Marta",
+  "Pay the deposit": "Pagar o sinal",
+  "Book the delivery": "Agendar a entrega",
+  "Counter, sink and lights": "Balcão, pia e luminárias",
+  "Oak counter top, 3 m": "Tampo do balcão em carvalho, 3 m",
+  "Sink at the left end, by the back door": "Pia na ponta esquerda, perto da porta dos fundos",
+  "Three pendants over the counter": "Três pendentes sobre o balcão",
+  "Counter layout": "Layout do balcão",
+  "A sketch of the counter, the sink and the lights": "Um esboço do balcão, da pia e das luminárias",
+  "Delivery can only come on a weekday morning: the café is open at weekends.": "A entrega só pode ser numa manhã de dia útil: o café abre nos fins de semana.",
+  "> **Tom (demo)** wrote:\n>\n> Delivery can only come on a weekday morning: the café is open at weekends.\n\nI'll book Tuesday morning. To reply like this, use Quote on a comment.": "> **Tom (demo)** escreveu:\n>\n> A entrega só pode ser numa manhã de dia útil: o café abre nos fins de semana.\n\nVou agendar terça de manhã. Para responder assim, use Citar em um comentário."
 }

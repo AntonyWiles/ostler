@@ -185,6 +185,23 @@
   opacity: 0.5;
 }
 
+/* A project dragged over another (MOP-42): a line where it would go, or the
+   row outlined when it would go inside. */
+.projects-list li.is-drop-before {
+  box-shadow: inset 0 calc(var(--border-width) * 2) 0 var(--color-accent);
+}
+
+.projects-list li.is-drop-after {
+  box-shadow: inset 0 calc(var(--border-width) * -2) 0 var(--color-accent);
+}
+
+.projects-list li.is-drop-inside > .project-link,
+.projects-list li.is-drop-inside > * > .project-link {
+  outline: calc(var(--border-width) * 2) solid var(--color-accent);
+  outline-offset: calc(var(--border-width) * -2);
+  background: var(--color-accent-subtle);
+}
+
 /* A sub-project (MOP-32) sits indented under its parent; not while collapsed. */
 .ostler-sidebar:not(.collapsed) .projects-list li.is-nested {
   padding-inline-start: var(--space-400);

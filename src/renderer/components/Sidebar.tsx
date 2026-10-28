@@ -290,6 +290,9 @@ function readFolded(): Set<string> {
   }
 }
 
+/** Where a dragged project lands on a project's row (MOP-42). */
+type DropZone = 'before' | 'inside' | 'after'
+
 function ProjectList({
   projects,
   areas,
@@ -317,6 +320,8 @@ function ProjectList({
   } | null>(null)
   const [dragging, setDragging] = useState<string | null>(null)
   const [draggingArea, setDraggingArea] = useState<string | null>(null)
+  // Where a dragged project would land on the row under it (MOP-42).
+  const [dropHint, setDropHint] = useState<{ id: string; zone: DropZone } | null>(null)
   const [focusId, setFocusId] = useState<string | null>(null)
   const [folded, setFolded] = useState<Set<string>>(readFolded)
   const linkRefs = useRef(new Map<string, HTMLAnchorElement>())
@@ -407,8 +412,16 @@ function ProjectList({
     void save(movedToArea(id, areaId), id, { [id]: areaId })
 
   /** Puts a project inside another, or (null) back at the top level (MOP-32). */
-  const setParent = async (id: string, parentProjectId: string | null) => {
-    const result = await window.ostlerAPI.updateProject(id, { parentProjectId })
+  const setParent = async (
+    id: string,
+    parentProjectId: string | null,
+    /** Coming out by a drag, the area it lands in: its own `areaId` waited while it was nested. */
+    areaId?: string | null
+  ) => {
+    const result = await window.ostlerAPI.updateProject(
+      id,
+      areaId === undefined ? { parentProjectId } : { parentProjectId, areaId }
+    )
     if (!result.ok) {
       toast({ title: t('projects:nesting.couldntMove'), body: result.error, tone: 'danger' })
       return
@@ -499,14 +512,46 @@ function ProjectList({
     ]
   }
 
-  const onDrop = (event: DragEvent, targetId: string) => {
+  /**
+   * Where a project dragged over `targetId` lands (MOP-42): the middle of the
+   * row puts it inside that project (or, on a sub-project, beside it in the
+   * same parent), the top and bottom edges put it before or after, at the
+   * target's level.
+   */
+  const dropZoneAt = (event: DragEvent, draggedId: string, targetId: string): DropZone => {
+    const rect = event.currentTarget.getBoundingClientRect()
+    const y = (event.clientY - rect.top) / Math.max(rect.height, 1)
+    const into = parentOfId.get(targetId)?.id ?? targetId
+    const canNest =
+      into !== draggedId && possibleParents(shown, draggedId).some((p) => p.id === into)
+    if (canNest && y > 0.25 && y < 0.75) return 'inside'
+    return y < 0.5 ? 'before' : 'after'
+  }
+
+  const onDrop = async (event: DragEvent, targetId: string) => {
     event.preventDefault()
     event.stopPropagation()
     const draggedId = event.dataTransfer.getData('text/x-ostler-project') || dragging
+    const zone = dropHint?.id === targetId ? dropHint.zone : 'before'
     setDragging(null)
-    if (!draggedId || !byId.has(draggedId)) return
+    setDropHint(null)
+    if (!draggedId || !byId.has(draggedId) || draggedId === targetId) return
+    const targetParent = parentOfId.get(targetId)?.id ?? null
+    const currentParent = parentOfId.get(draggedId)?.id ?? null
+    // Inside: into the target, or into a sub-project's parent. Before or after:
+    // at the target's own level, so dropping beside a top-level project moves
+    // a sub-project out, and beside a sub-project moves it into that parent.
+    const nextParent = zone === 'inside' ? (targetParent ?? targetId) : targetParent
+    if (nextParent !== currentParent) {
+      const allowed =
+        nextParent === null || possibleParents(shown, draggedId).some((p) => p.id === nextParent)
+      const landsIn = nextParent === null ? (areaOf.get(targetId) ?? null) : undefined
+      if (allowed) await setParent(draggedId, nextParent, landsIn)
+      if (zone === 'inside' || !allowed) return
+    }
     const targetArea = areaOf.get(targetId) ?? null
-    void save(dropProject(ids, draggedId, targetId), undefined, { [draggedId]: targetArea })
+    const order = dropProject(ids, draggedId, targetId)
+    void save(order, undefined, nextParent === null ? { [draggedId]: targetArea } : {})
   }
 
   const onDropOnArea = (event: DragEvent, area: ProjectArea | null) => {
@@ -523,7 +568,13 @@ function ProjectList({
       if (moving) void areaActions.move(moving, to - from)
       return
     }
-    if (draggedId && byId.has(draggedId)) toArea(draggedId, area?.id ?? null)
+    if (!draggedId || !byId.has(draggedId)) return
+    // A sub-project is in its parent's area: dropped on an area it comes out first (MOP-42).
+    const run = async () => {
+      if (parentOfId.get(draggedId)) await setParent(draggedId, null, area?.id ?? null)
+      else toArea(draggedId, area?.id ?? null)
+    }
+    void run()
   }
 
   const toggleFold = (key: string) => {
@@ -590,14 +641,26 @@ function ProjectList({
         key={project.id}
         data-motion-key={`project:${project.id}`}
         className={
-          [dragging === project.id && 'is-dragging', parentOfId.get(project.id) && 'is-nested']
+          [
+            dragging === project.id && 'is-dragging',
+            parentOfId.get(project.id) && 'is-nested',
+            dropHint?.id === project.id && `is-drop-${dropHint.zone}`
+          ]
             .filter(Boolean)
             .join(' ') || undefined
         }
         onDragOver={(event) => {
-          if (dragging) event.preventDefault()
+          if (!dragging || dragging === project.id) return
+          event.preventDefault()
+          const zone = dropZoneAt(event, dragging, project.id)
+          if (dropHint?.id !== project.id || dropHint.zone !== zone)
+            setDropHint({ id: project.id, zone })
         }}
-        onDrop={(event) => onDrop(event, project.id)}
+        onDragLeave={(event) => {
+          if (event.currentTarget.contains(event.relatedTarget as Node | null)) return
+          setDropHint((hint) => (hint?.id === project.id ? null : hint))
+        }}
+        onDrop={(event) => void onDrop(event, project.id)}
       >
         <ContextMenu
           label={t('navigation:sidebar.actions', { projectName: project.name })}
@@ -620,7 +683,10 @@ function ProjectList({
               event.dataTransfer.effectAllowed = 'move'
               setDragging(project.id)
             }}
-            onDragEnd={() => setDragging(null)}
+            onDragEnd={() => {
+              setDragging(null)
+              setDropHint(null)
+            }}
             onKeyDown={(event) => onKeyDown(event, project.id)}
           >
             <ProjectMark project={project} className="project-color" />

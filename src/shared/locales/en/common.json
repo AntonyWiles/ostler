@@ -138,7 +138,8 @@
     "today": "Today",
     "tomorrow": "Tomorrow",
     "nextWeek": "Next week",
-    "clear": "Clear"
+    "clear": "Clear",
+    "notADate": "Not a real date. Check the day, month and year."
   },
   "dialog": {
     "close": "Close"

@@ -86,14 +86,16 @@ export function TaskChecklistEditor({
 
   return (
     <div className="task-checklist">
-      {onCheck && saved.length > 0 && (
+      {/* Shown from the first row, not from the first save: appearing while
+          the first item was typed pushed the whole drawer down (MOP-13). */}
+      {onCheck && (saved.length > 0 || items.length > 0) && (
         <div className="task-checklist__progress">
           <ProgressBar
             label={t('tasks:taskChecklistEditor.checklistProgress')}
             value={doneCount}
-            max={saved.length}
+            max={Math.max(saved.length, 1)}
             valueText={checklistProgressText(doneCount, saved.length)}
-            tone={doneCount === saved.length ? 'success' : 'accent'}
+            tone={saved.length > 0 && doneCount === saved.length ? 'success' : 'accent'}
           />
           <span className="task-checklist__progress-text" aria-hidden="true">
             {checklistProgressText(doneCount, saved.length)}

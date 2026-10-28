@@ -153,7 +153,8 @@
     "today": "Oggi",
     "tomorrow": "Domani",
     "nextWeek": "Settimana prossima",
-    "clear": "Svuota"
+    "clear": "Svuota",
+    "notADate": "Non è una data valida. Controlla giorno, mese e anno."
   },
   "dialog": {
     "close": "Chiudi"

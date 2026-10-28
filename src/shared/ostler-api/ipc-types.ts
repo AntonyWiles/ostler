@@ -432,6 +432,7 @@ import type { VCardContact } from '../vcard'
 import type { PopOutInfo, PopOutOpenResult } from '../pop-out'
 import type { StickyPinResult, StickyTaskRef } from '../sticky-task'
 import type { NewTaskDraft, NewTaskWindowResult } from '../new-task-window'
+import type { TaskWindowResult } from '../task-window'
 import type { GoalCheckInResult } from './planning-types'
 import type {
   EventQuery,
@@ -1163,6 +1164,7 @@ export const IPC_CHANNELS = {
   ON_FLUSH_EDITS: 'ostler:on-flush-edits',
   ON_OPEN_IN_MAIN_WINDOW: 'ostler:on-open-in-main-window',
   NEW_TASK_WINDOW_OPEN: 'ostler:new-task-window-open',
+  TASK_WINDOW_OPEN: 'ostler:task-window-open',
   NEW_TASK_WINDOW_TAKE: 'ostler:new-task-window-take',
   NEW_TASK_WINDOW_RETURN: 'ostler:new-task-window-return',
   NEW_TASK_WINDOW_TAKE_RETURNED: 'ostler:new-task-window-take-returned',
@@ -2841,6 +2843,8 @@ export interface OstlerAPI {
   unpinStickyTask(): Promise<Result<void>>
   /** The task this sticky window shows, or null in any other window. */
   getStickyTask(): Promise<Result<StickyTaskRef | null>>
+  /** Opens one task in a window of its own (MOP-12), or brings its open window forward. */
+  openTaskWindow(projectId: string, taskId: string): Promise<Result<TaskWindowResult>>
   /** Moves a half-written New task into a window of its own, with its draft. */
   openNewTaskWindow(projectId: string, draft: NewTaskDraft): Promise<Result<NewTaskWindowResult>>
   /** In a New task window: the draft it opened with, once. */

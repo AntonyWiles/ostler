@@ -15,6 +15,7 @@ import { popOutHash } from '@shared/pop-out'
 import { POP_OUT_MIN_SIZE, type PopOutPlace } from './pop-out-windows'
 import { stickyTaskHash, type StickyTaskRef } from '@shared/sticky-task'
 import { newTaskWindowHash } from '@shared/new-task-window'
+import { taskWindowHash } from '@shared/task-window'
 import { STICKY_MIN_SIZE } from './sticky-task-windows'
 import { attachTextMenu } from './desktop/text-menu'
 
@@ -218,6 +219,26 @@ export function createNewTaskWindow(options: {
     bounds: { width: 760, height: 820 },
     minSize: { width: 520, height: 480 },
     hash: newTaskWindowHash(options.projectId)
+  })
+}
+
+/**
+ * Opens one task in a window of its own (MOP-12): through `createOstlerWindow`, on the task
+ * window hash, with the main window's title bar and icon. Off screen it stays off screen,
+ * unfocused, off the taskbar and muted.
+ */
+export function createTaskWindow(options: {
+  appearance: InitialAppearance
+  chrome?: Partial<BrowserWindowConstructorOptions>
+  projectId: string
+  taskId: string
+}): BrowserWindow {
+  return createOstlerWindow({
+    appearance: options.appearance,
+    chrome: options.chrome,
+    bounds: { width: 720, height: 860 },
+    minSize: { width: 480, height: 480 },
+    hash: taskWindowHash({ projectId: options.projectId, taskId: options.taskId })
   })
 }
 

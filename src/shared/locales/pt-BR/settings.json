@@ -334,7 +334,9 @@
     "inAppShort": "6 segundos",
     "inAppNormal": "10 segundos",
     "inAppLong": "20 segundos",
-    "inAppUntilClosed": "Até eu fechar"
+    "inAppUntilClosed": "Até eu fechar",
+    "inAppUndo": "Mostrar avisos de Desfazer",
+    "inAppUndoHint": "Desligado: uma alteração que você pode desfazer, como \"Movido para a lixeira\", não aparece mais. Ela continua guardada sob o sino, com o Desfazer."
   },
   "calendars": {
     "title": "Calendários",
