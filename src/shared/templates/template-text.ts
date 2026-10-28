@@ -78,8 +78,15 @@ function mapText(value: unknown, inText: boolean, change: (text: string) => stri
     Object.entries(value as Json).map(([key, entry]) => {
       if (SKIPPED_KEYS.has(key)) {
         // The Board's column names are words, the project's own columns' too
-        // (MOP-26); which columns are hidden and what they count as is not.
-        if (key !== 'columns' || entry === null || typeof entry !== 'object') return [key, entry]
+        // (MOP-26); which columns are hidden and what they count as is not. A
+        // saved List view's `columns` is a list of column ids, with no words.
+        if (
+          key !== 'columns' ||
+          entry === null ||
+          typeof entry !== 'object' ||
+          Array.isArray(entry)
+        )
+          return [key, entry]
         const columns = entry as Json
         const names = Object.entries((columns.names ?? {}) as Json).map(([status, name]) => [
           status,

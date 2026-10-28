@@ -1491,7 +1491,7 @@
           {
             "id": "title",
             "visible": true,
-            "width": null
+            "width": 280
           },
           {
             "id": "status",
@@ -1509,7 +1509,22 @@
             "width": null
           },
           {
+            "id": "start",
+            "visible": true,
+            "width": null
+          },
+          {
             "id": "due",
+            "visible": true,
+            "width": null
+          },
+          {
+            "id": "estimate",
+            "visible": true,
+            "width": null
+          },
+          {
+            "id": "milestone",
             "visible": true,
             "width": null
           },
@@ -1520,6 +1535,26 @@
           },
           {
             "id": "field:#field.room",
+            "visible": true,
+            "width": null
+          },
+          {
+            "id": "field:#field.trades",
+            "visible": true,
+            "width": null
+          },
+          {
+            "id": "labels",
+            "visible": true,
+            "width": null
+          },
+          {
+            "id": "checklist",
+            "visible": true,
+            "width": null
+          },
+          {
+            "id": "comments",
             "visible": true,
             "width": null
           }
@@ -1558,7 +1593,69 @@
             "direction": "asc"
           }
         ],
-        "groupBy": "milestone"
+        "groupBy": "milestone",
+        "columns": [
+          {
+            "id": "key",
+            "visible": true,
+            "width": null
+          },
+          {
+            "id": "title",
+            "visible": true,
+            "width": 280
+          },
+          {
+            "id": "status",
+            "visible": true,
+            "width": null
+          },
+          {
+            "id": "priority",
+            "visible": true,
+            "width": null
+          },
+          {
+            "id": "start",
+            "visible": true,
+            "width": null
+          },
+          {
+            "id": "due",
+            "visible": true,
+            "width": null
+          },
+          {
+            "id": "estimate",
+            "visible": true,
+            "width": null
+          },
+          {
+            "id": "milestone",
+            "visible": true,
+            "width": null
+          },
+          {
+            "id": "field:#field.room",
+            "visible": true,
+            "width": null
+          },
+          {
+            "id": "field:#field.trades",
+            "visible": true,
+            "width": null
+          },
+          {
+            "id": "checklist",
+            "visible": true,
+            "width": null
+          },
+          {
+            "id": "assignee",
+            "visible": false,
+            "width": null
+          }
+        ]
       }
     },
     {
@@ -1582,9 +1679,14 @@
       "options": {
         "columns": [
           {
-            "id": "title",
+            "id": "key",
             "visible": true,
             "width": null
+          },
+          {
+            "id": "title",
+            "visible": true,
+            "width": 280
           },
           {
             "id": "status",
@@ -1592,7 +1694,22 @@
             "width": null
           },
           {
+            "id": "priority",
+            "visible": true,
+            "width": null
+          },
+          {
             "id": "assignee",
+            "visible": true,
+            "width": null
+          },
+          {
+            "id": "due",
+            "visible": true,
+            "width": null
+          },
+          {
+            "id": "milestone",
             "visible": true,
             "width": null
           },
@@ -1607,8 +1724,13 @@
             "width": null
           },
           {
-            "id": "due",
-            "visible": false,
+            "id": "estimate",
+            "visible": true,
+            "width": null
+          },
+          {
+            "id": "comments",
+            "visible": true,
             "width": null
           }
         ],

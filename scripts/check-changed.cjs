@@ -267,6 +267,29 @@ async function tests(files) {
     : result(false, summary, lines)
 }
 
+// Files that mean a new feature or a new kind of data. When a change touches
+// one and no demo file, the agent is asked to decide whether the demos should
+// show it. A reminder only: it never fails the check, because many such
+// changes (a bug fix, a rename) have nothing to show.
+const FEATURE_FILES = [
+  /^electron\/services\/database\/migrations\//,
+  /^src\/shared\/ostler-api\/(project|template)-types\.ts$/,
+  /^electron\/services\/project-package-service\.ts$/,
+  /^src\/renderer\/navigation\/registry\.ts$/
+]
+const DEMO_FILES = /^src\/shared\/templates\/(sample|demo-advanced)\.json$/
+
+function demoReminder(files) {
+  const touched = files.filter((f) => FEATURE_FILES.some((re) => re.test(f)))
+  if (touched.length === 0 || files.some((f) => DEMO_FILES.test(f))) return []
+  return [
+    `demos: ${touched.join(', ')} changed but neither demo did.`,
+    'If this adds a feature or kind of data a new person would want to see, add it to',
+    'src/shared/templates/sample.json and/or demo-advanced.json (see AGENTS.md, "Demo projects");',
+    'if not, say in your report why the demos do not need it.'
+  ]
+}
+
 async function main() {
   const startedAt = Date.now()
   const files = changedFiles().filter((f) => fs.existsSync(path.join(root, f)))
@@ -291,6 +314,9 @@ async function main() {
     process.stdout.write(`  ${r.ok ? 'ok  ' : 'FAIL'} ${name.padEnd(12)} ${r.detail}\n`)
     for (const line of r.lines) process.stdout.write(`       ${line}\n`)
   }
+  for (const line of demoReminder(files))
+    process.stdout.write(`  note ${line}
+`)
   const failed = steps.filter(([, r]) => !r.ok).map(([name]) => name)
   const seconds = Math.round((Date.now() - startedAt) / 1000)
   if (failed.length) {

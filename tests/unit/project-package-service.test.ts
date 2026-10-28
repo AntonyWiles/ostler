@@ -361,6 +361,14 @@ describe('createProjectFromPackage', () => {
     expect(views.find((view) => view.name === 'Snags by room')!.config.options.groupBy).toBe(
       `field:${room.id}`
     )
+    const list = views.find((view) => view.viewType === 'list' && view.isDefault)!
+    const shown = (list.config.options.columns as { id: string; visible: boolean }[])
+      .filter((column) => column.visible)
+      .map((column) => column.id)
+    expect(shown).toEqual(
+      expect.arrayContaining(['priority', 'start', 'estimate', `field:${room.id}`])
+    )
+    expect(shown.length).toBeGreaterThanOrEqual(12)
     const assignee = views.find((view) => view.name === "Tom's open work")!.config.filter
       .conditions[0].value as string[]
     expect(people.list().find((person) => person.id === assignee[0])?.name).toBe('Tom (demo)')
