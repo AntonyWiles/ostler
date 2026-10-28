@@ -43,6 +43,7 @@ import {
   inviteFor,
   isServerLocation,
   joinShare,
+  memberPersonId,
   refreshMembers,
   shareProject,
   SharingError,
@@ -386,13 +387,19 @@ export class SyncService {
    * Removes a person from a shared project: each of their devices is removed in
    * turn (one key rotation per device). Refuses this person (this PC's own).
    */
-  async removePerson(projectId: string, personKey: string): Promise<void> {
+  async removePerson(
+    projectId: string,
+    personKey: string,
+    /** Runs after the checks and before any key rotation, with the person's id (open tasks handed on). */
+    beforeRemoving?: (personId: string) => void
+  ): Promise<void> {
     assertOwner(this.db, projectId)
     const share = this.shareRow(projectId)
     if (!share) throw new RemoveMemberError('not-shared')
     const person = this.peopleOf(share).find((candidate) => candidate.personKey === personKey)
     if (!person) throw new RemoveMemberError('not-a-member')
     if (person.isMe) throw new RemoveMemberError('this-pc')
+    beforeRemoving?.(person.personId ?? memberPersonId(personKey))
     for (const device of person.devices) await this.removeMember(projectId, device.memberId)
   }
 
@@ -1004,7 +1011,7 @@ export class SyncService {
   private peopleOf(share: ShareRow): ShareMember[] {
     const rows = this.db
       .prepare(
-        `SELECT member_id, name, joined_at, me, left_at, COALESCE(person_public_key, public_key) AS person_key
+        `SELECT member_id, name, joined_at, me, left_at, person_id, COALESCE(person_public_key, public_key) AS person_key
          FROM sync_members WHERE share_id = @shareId AND removed_at IS NULL ORDER BY joined_at, name`
       )
       .all({ shareId: share.share_id }) as {
@@ -1013,6 +1020,7 @@ export class SyncService {
       joined_at: number
       me: string | null
       left_at: number | null
+      person_id: string | null
       person_key: string
     }[]
     const byPerson = new Map<string, typeof rows>()
@@ -1025,8 +1033,21 @@ export class SyncService {
         .reverse()
         .map((device) => meName(device.me))
         .find(Boolean)
+      const personId =
+        devices.find((device) => device.person_id)?.person_id ?? memberPersonId(personKey)
+      const openTasks = (
+        this.db
+          .prepare(
+            `SELECT COUNT(*) AS n FROM planning_work_items
+             WHERE project_id = @projectId AND assignee_id = @personId AND status <> 'done'
+               AND deleted_at IS NULL AND archived_at IS NULL`
+          )
+          .get({ projectId: share.project_id, personId }) as { n: number }
+      ).n
       return {
         personKey,
+        personId,
+        openTasks,
         name: named ?? devices[devices.length - 1].name,
         role: roleOf(this.db, share.share_id, personKey),
         devices: devices.map((device) => ({

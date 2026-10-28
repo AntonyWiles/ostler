@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { describe, expect, it, vi } from 'vitest'
 import type { RendererProject, ShareState } from '@shared/ostler-api'
 import { ProjectSharingPanel } from '@renderer/components/ProjectSharingPanel'
+import { StaticPeopleProvider } from '@renderer/context/PeopleContext'
 import { ConfirmProvider, ToastProvider } from '@renderer/ui'
 import { installOstlerApi, RENDERER_DEFAULT_CONFIG } from '../fixtures/ostler-api'
 
@@ -245,10 +246,63 @@ describe('Project settings › Sharing', () => {
     const dialog = await screen.findByRole('alertdialog', { name: 'Remove Ben from Garden?' })
     expect(removeSharePerson).not.toHaveBeenCalled()
     fireEvent.click(within(dialog).getByRole('button', { name: 'Remove' }))
-    await waitFor(() => expect(removeSharePerson).toHaveBeenCalledWith('p1', 'key-ben'))
+    await waitFor(() => expect(removeSharePerson).toHaveBeenCalledWith('p1', 'key-ben', null))
     await waitFor(() =>
       expect(screen.getByRole('list', { name: 'Members' })).not.toHaveTextContent('Ben')
     )
+  })
+
+  it('gives the open tasks of a removed person to the person chosen', async () => {
+    const person = (id: string, name: string, isMe: boolean) =>
+      ({
+        id,
+        name,
+        isMe,
+        projectId: null,
+        archivedAt: null,
+        initials: name[0],
+        color: '#3b82f6'
+      }) as never
+    const removeSharePerson = vi.fn(async () => ({
+      ok: true as const,
+      value: { ...shared, members: [shared.members[0]] }
+    }))
+    installOstlerApi({
+      getShareState: async () => ({
+        ok: true,
+        value: {
+          ...shared,
+          members: [
+            { ...shared.members[0], personId: 'ann-id' },
+            { ...shared.members[1], personId: 'ben-id', openTasks: 3 }
+          ]
+        }
+      }),
+      removeSharePerson
+    })
+    render(
+      <ToastProvider>
+        <ConfirmProvider>
+          <StaticPeopleProvider
+            people={[
+              person('ann-id', 'Ann', true),
+              person('cy-id', 'Cy', false),
+              person('ben-id', 'Ben', false)
+            ]}
+          >
+            <ProjectSharingPanel project={project} />
+          </StaticPeopleProvider>
+        </ConfirmProvider>
+      </ToastProvider>
+    )
+    fireEvent.click(await screen.findByRole('button', { name: 'Remove Ben' }))
+    const dialog = await screen.findByRole('alertdialog', { name: 'Remove Ben from Garden?' })
+    expect(within(dialog).getByText('Ben has 3 open tasks here.')).toBeInTheDocument()
+    fireEvent.change(within(dialog).getByLabelText('Give their open tasks to'), {
+      target: { value: 'cy-id' }
+    })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Remove' }))
+    await waitFor(() => expect(removeSharePerson).toHaveBeenCalledWith('p1', 'key-ben', 'cy-id'))
   })
 
   it('lists a person with two devices once, with the device count', async () => {

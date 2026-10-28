@@ -474,6 +474,10 @@
     "removeTitle": "Remove {{name}} from {{projectName}}?",
     "removeBody": "They keep what they already have. Nothing changed from now on reaches them, and the old invite stops working: copy a new one for anyone who joins later.",
     "removeConfirm": "Remove",
+    "removeGiveTo": "Give their open tasks to",
+    "removeNobody": "Nobody",
+    "removeOpenTasks_one": "{{name}} has {{count}} open task here.",
+    "removeOpenTasks_other": "{{name}} has {{count}} open tasks here.",
     "removed": "{{name}} was removed",
     "removedHereTitle": "You were removed from this project",
     "removedHereBody": "Another member removed this PC. Everything already here stays, but changes are no longer sent or received. Leave the project to keep working on it on your own."

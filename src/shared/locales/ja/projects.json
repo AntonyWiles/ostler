@@ -1283,6 +1283,10 @@
     "removeTitle": "{{projectName}}から{{name}}さんを削除しますか？",
     "removeBody": "その人はすでに持っているものを持ち続けます。今後の変更はその人に届かなくなり、以前の招待は使えなくなります。あとから参加する人には新しい招待をコピーしてください。",
     "removeConfirm": "削除",
+    "removeGiveTo": "未完了のタスクの引き継ぎ先",
+    "removeNobody": "なし",
+    "removeOpenTasks_one": "{{name}}さんにはここに未完了のタスクが{{count}}件あります。",
+    "removeOpenTasks_other": "{{name}}さんにはここに未完了のタスクが{{count}}件あります。",
     "removed": "{{name}}さんを削除しました",
     "removedHereTitle": "このプロジェクトから削除されました",
     "removedHereBody": "ほかのメンバーがこのPCを削除しました。ここにあるものはすべて残りますが、変更の送受信は行われなくなりました。自分だけで作業を続けるには、プロジェクトから抜けてください。"

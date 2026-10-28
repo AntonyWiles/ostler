@@ -21,6 +21,7 @@ import {
   syncPlaces
 } from '../services/sync/share-folder-finder'
 import { pickProjectFolder } from '../services/sync/personal-shares'
+import type { PeopleService } from '../services/people-service'
 import type { SyncService } from '../services/sync/sync-service'
 import type { SyncServerSettings } from '../services/sync/sync-server-settings'
 import { SyncServerError } from '../services/sync/http-transport'
@@ -32,6 +33,8 @@ export interface SharingHandlerDependencies {
   /** The sync server (integrations phase 7); null when it can't be kept. */
   syncServer: SyncServerSettings | null
   configStore: ConfigStore
+  /** Hands a removed person's open tasks on; without it removal only removes. */
+  peopleService?: Pick<PeopleService, 'handOverOpenTasks'>
   dataDir: string
   getMainWindow(): BrowserWindow | null
 }
@@ -46,6 +49,7 @@ export function registerSharingHandlers({
   syncService,
   syncServer,
   configStore,
+  peopleService,
   dataDir,
   getMainWindow
 }: SharingHandlerDependencies): void {
@@ -291,10 +295,26 @@ export function registerSharingHandlers({
 
   handleIpc(
     IPC_CHANNELS.REMOVE_SHARE_PERSON,
-    async (_event, projectId: string, personKey: string) => {
+    async (_event, projectId: string, personKey: string, giveOpenTasksTo?: unknown) => {
       if (typeof personKey !== 'string')
         throw new Error(t('errors:sharing.removeMember.not-a-member'))
-      await syncService.removePerson(projectId, personKey).catch(refuse)
+      if (giveOpenTasksTo !== undefined && giveOpenTasksTo !== null) {
+        if (typeof giveOpenTasksTo !== 'string' || !isEntityId(giveOpenTasksTo)) {
+          throw new Error(t('errors:peopleService.chooseSomeoneElseToTake'))
+        }
+      }
+      // Owner and member checks run first inside removePerson; the tasks are handed on
+      // (ordinary Owner edits, captured for the others) before the key rotates.
+      await syncService
+        .removePerson(
+          projectId,
+          personKey,
+          giveOpenTasksTo !== undefined && peopleService
+            ? (personId) =>
+                void peopleService.handOverOpenTasks(projectId, personId, giveOpenTasksTo)
+            : undefined
+        )
+        .catch(refuse)
       return syncService.stateOf(projectId)
     }
   )

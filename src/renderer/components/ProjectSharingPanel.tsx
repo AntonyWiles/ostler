@@ -17,6 +17,7 @@ import { shareFolderName, sharePlaceKind } from '@shared/sync-place'
 import {
   Badge,
   Button,
+  Dialog,
   InlineAlert,
   Select,
   Skeleton,
@@ -28,6 +29,7 @@ import {
 import { Check, Icon, Minus } from '../ui/icons'
 import { CareGroup, CareRow } from './project-care/CareRow'
 import { placeOf } from '../devices/place'
+import { usePeople } from '../context/PeopleContext'
 import { PlaceChooser } from '../devices/PlaceChooser'
 import { sharedWith } from './StatusBarSharing'
 
@@ -135,6 +137,75 @@ function MembershipHistory({ events }: { events: MembershipEvent[] }) {
   )
 }
 
+/**
+ * Removing a person from a shared project. Their open tasks here can go to
+ * someone else in the same step (Me by default) or to nobody; main hands them
+ * on before the key changes.
+ */
+function RemoveMemberDialog({
+  member,
+  project,
+  busy,
+  onCancel,
+  onRemove
+}: {
+  member: ShareMember
+  project: RendererProject
+  busy: boolean
+  onCancel: () => void
+  onRemove: (giveOpenTasksTo: string | null) => void
+}) {
+  const people = usePeople()
+  const takers = people.offered(project.id).filter((candidate) => candidate.id !== member.personId)
+  const [taker, setTaker] = useState<string | null>(null)
+  const chosen = taker ?? takers.find((candidate) => candidate.isMe)?.id ?? ''
+  const openTasks = member.openTasks ?? 0
+  return (
+    <Dialog
+      open
+      role="alertdialog"
+      size="sm"
+      onClose={onCancel}
+      canDismiss={!busy}
+      title={t('projects:projectSharing.removeTitle', {
+        name: member.name,
+        projectName: project.name
+      })}
+      footer={
+        <>
+          <Button onClick={onCancel} disabled={busy}>
+            {t('common:confirm.cancel')}
+          </Button>
+          <Button variant="danger" disabled={busy} onClick={() => onRemove(chosen || null)}>
+            {t('projects:projectSharing.removeConfirm')}
+          </Button>
+        </>
+      }
+    >
+      <p>{t('projects:projectSharing.removeBody')}</p>
+      {openTasks > 0 && (
+        <p>
+          {t('projects:projectSharing.removeOpenTasks', { name: member.name, count: openTasks })}
+        </p>
+      )}
+      <Select
+        label={t('projects:projectSharing.removeGiveTo')}
+        value={chosen}
+        onChange={(event) => setTaker(event.target.value)}
+        options={[
+          ...takers.map((candidate) => ({
+            value: candidate.id,
+            label: candidate.isMe
+              ? t('settings:deletePersonDialog.you', { personName: candidate.name })
+              : candidate.name
+          })),
+          { value: '', label: t('projects:projectSharing.removeNobody') }
+        ]}
+      />
+    </Dialog>
+  )
+}
+
 /** What the sharer does with the folder for someone to join, in the sync app it is in ("share the folder … in Google Drive."). */
 function shareFolderStep(folder: string): string {
   const kind = sharePlaceKind(folder)
@@ -167,6 +238,7 @@ export function ProjectSharingPanel({ project }: { project: RendererProject }) {
   const [links, setLinks] = useState<PersonLinkCandidate[]>([])
   // The sync apps' folders on this PC, offered as places to share through.
   const [places, setPlaces] = useState<SyncPlaceView[]>([])
+  const [removing, setRemoving] = useState<ShareMember | null>(null)
   const [history, setHistory] = useState<MembershipEvent[]>([])
 
   useEffect(() => {
@@ -304,20 +376,11 @@ export function ProjectSharingPanel({ project }: { project: RendererProject }) {
     }
   }
 
-  const removeMember = async (member: ShareMember) => {
-    const ok = await confirm({
-      title: t('projects:projectSharing.removeTitle', {
-        name: member.name,
-        projectName: project.name
-      }),
-      body: t('projects:projectSharing.removeBody'),
-      confirmLabel: t('projects:projectSharing.removeConfirm'),
-      tone: 'danger'
-    })
-    if (!ok) return
+  const removeMember = async (member: ShareMember, giveOpenTasksTo: string | null) => {
     const done = await run(`remove-${member.personKey}`, () =>
-      window.ostlerAPI.removeSharePerson(project.id, member.personKey)
+      window.ostlerAPI.removeSharePerson(project.id, member.personKey, giveOpenTasksTo)
     )
+    setRemoving(null)
     if (!done) return
     setState(done.value)
     toast({ title: t('projects:projectSharing.removed', { name: member.name }), tone: 'success' })
@@ -422,6 +485,15 @@ export function ProjectSharingPanel({ project }: { project: RendererProject }) {
   return (
     <>
       {alert}
+      {removing && (
+        <RemoveMemberDialog
+          member={removing}
+          project={project}
+          busy={busy !== null}
+          onCancel={() => setRemoving(null)}
+          onRemove={(giveOpenTasksTo) => void removeMember(removing, giveOpenTasksTo)}
+        />
+      )}
       <CareGroup
         title={t('projects:projectSharing.title')}
         description={
@@ -656,7 +728,7 @@ export function ProjectSharingPanel({ project }: { project: RendererProject }) {
                   aria-label={t('projects:projectSharing.removeLabel', { name: member.name })}
                   loading={busy === `remove-${member.personKey}`}
                   disabled={busy !== null}
-                  onClick={() => void removeMember(member)}
+                  onClick={() => setRemoving(member)}
                 >
                   {t('projects:projectSharing.remove')}
                 </Button>

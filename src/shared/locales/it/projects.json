@@ -1389,6 +1389,11 @@
     "removeTitle": "Rimuovere {{name}} da {{projectName}}?",
     "removeBody": "Conserva ciò che ha già. Ciò che cambia da ora in poi non gli arriva più, e il vecchio invito smette di funzionare: copiane uno nuovo per chi si unirà in seguito.",
     "removeConfirm": "Rimuovi",
+    "removeGiveTo": "Assegna le sue attività aperte a",
+    "removeNobody": "Nessuno",
+    "removeOpenTasks_one": "{{name}} ha {{count}} attività aperta qui.",
+    "removeOpenTasks_many": "{{name}} ha {{count}} attività aperte qui.",
+    "removeOpenTasks_other": "{{name}} ha {{count}} attività aperte qui.",
     "removed": "{{name}} è stato rimosso",
     "removedHereTitle": "Sei stato rimosso da questo progetto",
     "removedHereBody": "Un altro membro ha rimosso questo PC. Tutto ciò che è già qui resta, ma le modifiche non vengono più inviate né ricevute. Lascia il progetto per continuare a lavorarci da solo."

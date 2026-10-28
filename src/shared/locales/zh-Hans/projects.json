@@ -1283,6 +1283,10 @@
     "removeTitle": "要从 {{projectName}} 中移除 {{name}} 吗？",
     "removeBody": "对方会保留已有的内容。从现在起的更改都不会再传给对方，旧邀请也会失效：之后要加入的人，请为其复制新的邀请。",
     "removeConfirm": "移除",
+    "removeGiveTo": "将其未完成任务交给",
+    "removeNobody": "无人",
+    "removeOpenTasks_one": "{{name}}在此有 {{count}} 项未完成任务。",
+    "removeOpenTasks_other": "{{name}}在此有 {{count}} 项未完成任务。",
     "removed": "已移除 {{name}}",
     "removedHereTitle": "你已被移出此项目",
     "removedHereBody": "另一位成员移除了这台电脑。这里已有的内容都会保留，但不再发送或接收更改。退出项目即可继续独自处理它。"

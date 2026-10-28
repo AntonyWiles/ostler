@@ -1336,6 +1336,10 @@
     "removeTitle": "{{name}} aus {{projectName}} entfernen?",
     "removeBody": "Die Person behält, was sie schon hat. Was sich ab jetzt ändert, erreicht sie nicht mehr, und die alte Einladung funktioniert nicht mehr: Kopieren Sie eine neue für alle, die später beitreten.",
     "removeConfirm": "Entfernen",
+    "removeGiveTo": "Offene Aufgaben übergeben an",
+    "removeNobody": "Niemanden",
+    "removeOpenTasks_one": "{{name}} hat hier {{count}} offene Aufgabe.",
+    "removeOpenTasks_other": "{{name}} hat hier {{count}} offene Aufgaben.",
     "removed": "{{name}} wurde entfernt",
     "removedHereTitle": "Sie wurden aus diesem Projekt entfernt",
     "removedHereBody": "Ein anderes Mitglied hat diesen PC entfernt. Alles, was schon hier ist, bleibt, aber Änderungen werden nicht mehr gesendet oder empfangen. Verlassen Sie das Projekt, um allein daran weiterzuarbeiten."

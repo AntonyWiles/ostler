@@ -1316,6 +1316,7 @@ function registerHandlers(): void {
       syncService,
       syncServer: syncServerSettings,
       configStore,
+      peopleService,
       dataDir,
       getMainWindow: dialogParent
     })

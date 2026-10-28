@@ -23,6 +23,10 @@ export interface ShareMember {
   role?: ShareRole
   /** When they left the project on their own, with every device; absent while they are in it. */
   leftAt?: number
+  /** The person's id in the address book or the project, when this PC knows it. */
+  personId?: string
+  /** How many open tasks they have in this project; present for an Owner removing them. */
+  openTasks?: number
 }
 
 /** One line of a shared project's membership history (who joined, left, was removed or changed role). */

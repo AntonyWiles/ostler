@@ -245,6 +245,50 @@ export class PeopleService {
     })()
   }
 
+  /**
+   * Gives one person's open tasks in a project (and their checklist items on
+   * those tasks) to `toPersonId`, or to nobody, in one transaction. Done,
+   * archived and deleted tasks are left alone, as are other projects. Returns
+   * how many tasks changed hands.
+   */
+  handOverOpenTasks(projectId: string, fromPersonId: string, toPersonId: string | null): number {
+    return this.db.transaction(() => {
+      if (toPersonId !== null) {
+        if (toPersonId === fromPersonId) {
+          throw new Error(t('errors:peopleService.chooseSomeoneElseToTake'))
+        }
+        const taker = this.require(toPersonId)
+        if (taker.archivedAt !== null) {
+          throw new Error(t('errors:peopleService.unarchivePersonFirst'))
+        }
+        if (!this.canTake(taker, projectId)) {
+          throw new Error(t('errors:peopleService.cannotTakeTasks', { personName: taker.name }))
+        }
+      }
+      const open = `FROM planning_work_items WHERE project_id = @projectId AND status <> 'done'
+         AND deleted_at IS NULL AND archived_at IS NULL`
+      const changed = (
+        this.db
+          .prepare(`SELECT COUNT(*) AS n ${open} AND assignee_id = @from`)
+          .get({ projectId, from: fromPersonId }) as { n: number }
+      ).n
+      this.db
+        .prepare(
+          `UPDATE planning_checklist_details SET assignee_id = @to
+           WHERE assignee_id = @from AND work_item_id IN (SELECT id ${open})`
+        )
+        .run({ projectId, from: fromPersonId, to: toPersonId })
+      this.db
+        .prepare(
+          `UPDATE planning_work_items SET assignee_id = @to
+           WHERE assignee_id = @from AND project_id = @projectId AND status <> 'done'
+             AND deleted_at IS NULL AND archived_at IS NULL`
+        )
+        .run({ projectId, from: fromPersonId, to: toPersonId })
+      return changed
+    })()
+  }
+
   /** Whether `person` may be given work in `projectId`: the address book, or that project's own. */
   canTake(person: Person, projectId: string): boolean {
     return person.projectId === null || person.projectId === projectId

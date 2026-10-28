@@ -3007,7 +3007,12 @@ export interface OstlerAPI {
    */
   removeShareMember(projectId: string, memberId: string): Promise<Result<ShareState | null>>
   /** Removes every device of one person (their `personKey`) from a shared project. */
-  removeSharePerson(projectId: string, personKey: string): Promise<Result<ShareState | null>>
+  removeSharePerson(
+    projectId: string,
+    personKey: string,
+    /** A person to give their open tasks in this project to first; null leaves them with nobody; omitted leaves them as they are. */
+    giveOpenTasksTo?: string | null
+  ): Promise<Result<ShareState | null>>
   /** Changes a person's role in a shared project (Owner, Editor or Viewer). Only an Owner may. */
   setShareRole(
     projectId: string,

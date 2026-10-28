@@ -1389,6 +1389,11 @@
     "removeTitle": "Retirer {{name}} de {{projectName}} ?",
     "removeBody": "Cette personne garde ce qu’elle a déjà. Ce qui change à partir de maintenant ne l’atteint plus, et l’ancienne invitation cesse de fonctionner : copiez-en une nouvelle pour quiconque rejoint plus tard.",
     "removeConfirm": "Retirer",
+    "removeGiveTo": "Donner ses tâches ouvertes à",
+    "removeNobody": "Personne",
+    "removeOpenTasks_one": "{{name}} a {{count}} tâche ouverte ici.",
+    "removeOpenTasks_many": "{{name}} a {{count}} tâches ouvertes ici.",
+    "removeOpenTasks_other": "{{name}} a {{count}} tâches ouvertes ici.",
     "removed": "{{name}} a été retiré",
     "removedHereTitle": "Vous avez été retiré de ce projet",
     "removedHereBody": "Un autre membre a retiré ce PC. Tout ce qui est déjà ici reste, mais les modifications ne sont plus envoyées ni reçues. Quittez le projet pour continuer à y travailler seul."
