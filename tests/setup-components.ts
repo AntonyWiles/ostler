@@ -31,6 +31,17 @@ if (spawnSync('git', ['config', 'user.email'], { encoding: 'utf8' }).stdout.trim
   process.env.GIT_CONFIG_GLOBAL = config
 }
 
+// Node 25 and later ship their own `localStorage`, which is undefined unless Node is
+// started with --localstorage-file. Vitest's jsdom environment sees the name is taken
+// and leaves it, so component tests find no storage at all. Put jsdom's back.
+// Vitest keeps the jsdom instance as `jsdom`; its window still has the storage.
+const jsdomWindow = (globalThis as { jsdom?: { window: Window } }).jsdom?.window
+if (jsdomWindow && typeof globalThis.localStorage === 'undefined') {
+  for (const name of ['localStorage', 'sessionStorage'] as const) {
+    Object.defineProperty(globalThis, name, { value: jsdomWindow[name], configurable: true })
+  }
+}
+
 // A lazy component's chunk (lazyNamed) is compiled the first time it renders,
 // which a busy machine can make take longer than the second Testing Library
 // waits for what it shows. The test file's modules are imported by now, so
