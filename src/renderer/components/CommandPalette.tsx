@@ -27,6 +27,7 @@ import {
   helpPath,
   searchPath,
   timesheetPath,
+  teamPath,
   workloadPath,
   weeklyReviewPath,
   timelineOverviewPath,
@@ -605,23 +606,25 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
                     ? timesheetPath()
                     : view.id === 'workload'
                       ? workloadPath()
-                      : view.id === 'weekly-review'
-                        ? weeklyReviewPath()
-                        : view.id === 'timeline-overview'
-                          ? timelineOverviewPath()
-                          : view.id === 'contacts'
-                            ? contactsPath()
-                            : view.id === 'goals'
-                              ? goalsPath()
-                              : view.id === 'undo-history'
-                                ? undoHistoryPath()
-                                : view.id === 'help'
-                                  ? helpPath()
-                                  : agentsDestination(
-                                      projects,
-                                      currentProject?.id ?? null,
-                                      activity.byProject
-                                    )
+                      : view.id === 'team'
+                        ? teamPath()
+                        : view.id === 'weekly-review'
+                          ? weeklyReviewPath()
+                          : view.id === 'timeline-overview'
+                            ? timelineOverviewPath()
+                            : view.id === 'contacts'
+                              ? contactsPath()
+                              : view.id === 'goals'
+                                ? goalsPath()
+                                : view.id === 'undo-history'
+                                  ? undoHistoryPath()
+                                  : view.id === 'help'
+                                    ? helpPath()
+                                    : agentsDestination(
+                                        projects,
+                                        currentProject?.id ?? null,
+                                        activity.byProject
+                                      )
       const keys = 'shortcut' in view && view.shortcut ? shortcut(view.shortcut) : undefined
       list.push({
         id: `global:${view.id}`,

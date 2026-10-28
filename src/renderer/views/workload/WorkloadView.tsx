@@ -30,7 +30,7 @@ import { useDaysOff } from '../../context/DaysOffContext'
 import { useHomeFeed } from '../../hooks/useHomeFeed'
 import { useToday } from '../../hooks/useToday'
 import { useRenderedMark } from '../../lib/perf-marks'
-import { settingsPath, taskPath, workloadPath } from '../../navigation/paths'
+import { settingsPath, taskPath, teamPath, workloadPath } from '../../navigation/paths'
 import {
   Button,
   DateField,
@@ -445,6 +445,12 @@ export function WorkloadView() {
         }
         actions={
           <>
+            <Link
+              className="workload__team-link"
+              to={teamPath({ team: team?.id, project: projectId || undefined })}
+            >
+              {t('views:workload.teamLink')}
+            </Link>
             <Button
               variant="ghost"
               icon={ChevronLeft}

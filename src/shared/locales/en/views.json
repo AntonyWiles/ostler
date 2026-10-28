@@ -1119,7 +1119,8 @@
     "start": "Start",
     "due": "Due",
     "couldntChange": "Couldn't change {{title}}",
-    "close": "Close"
+    "close": "Close",
+    "teamLink": "Team"
   },
   "myWork": {
     "checklistItems": "Checklist items",
@@ -1932,5 +1933,40 @@
       "missingDescription": "It may have been deleted, or moved to another project.",
       "loadFailed": "Couldn't open this whiteboard"
     }
+  },
+  "team": {
+    "title": "Team",
+    "subtitle": "What needs attention for each person, across projects.",
+    "team": "Team",
+    "allPeople": "All people",
+    "project": "Project",
+    "allProjects": "All projects",
+    "workloadLink": "Workload",
+    "gridLabel": "Team workload",
+    "person": "Person",
+    "open": "Open",
+    "overdue": "Overdue",
+    "dueThisWeek": "Due this week",
+    "blocked": "Blocked",
+    "stalled": "Stalled",
+    "hours": "Hours this week",
+    "away": "Away",
+    "lastActive": "Last active",
+    "hoursOf": "{{hours}} h of {{capacity}} h",
+    "hoursOnly": "{{hours}} h",
+    "awayOn": "Away {{date}}",
+    "awayRange": "Away {{first}}–{{last}}",
+    "none": "Not away",
+    "never": "No activity",
+    "unknownPerson": "Unknown person",
+    "showTasks": "Show open tasks for {{name}}",
+    "tasksOf": "Open tasks for {{name}}",
+    "openTask": "Open {{title}}",
+    "noTasks": "No open tasks.",
+    "loading": "Loading the team",
+    "couldntLoad": "Couldn't load the team: {{error}}",
+    "emptyTitle": "No one to show",
+    "emptyBody": "Make a team in Settings › People, or add people there, to see their work here.",
+    "peopleSettings": "Open People settings"
   }
 }

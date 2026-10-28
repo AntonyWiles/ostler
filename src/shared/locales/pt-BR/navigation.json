@@ -55,6 +55,10 @@
     "undoHistory": {
       "label": "Histórico de desfazer",
       "keywords": "histórico, desfazer, refazer, alterações, registro, linha do tempo, restaurar, o que eu mudei, atividade"
+    },
+    "team": {
+      "label": "Equipe",
+      "keywords": "equipe, pessoas, líder, atrasadas, bloqueadas, carga"
     }
   },
   "views": {

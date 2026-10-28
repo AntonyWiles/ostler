@@ -29,6 +29,7 @@ import {
   helpPath,
   searchPath,
   timesheetPath,
+  teamPath,
   workloadPath,
   weeklyReviewPath,
   timelineOverviewPath,
@@ -200,6 +201,7 @@ export function Sidebar({
     if (id === 'search') return searchPath()
     if (id === 'timesheet') return timesheetPath()
     if (id === 'workload') return workloadPath()
+    if (id === 'team') return teamPath()
     if (id === 'weekly-review') return weeklyReviewPath()
     if (id === 'timeline-overview') return timelineOverviewPath()
     if (id === 'contacts') return contactsPath()

@@ -1198,7 +1198,8 @@
     "start": "Inizio",
     "due": "Scadenza",
     "couldntChange": "Impossibile modificare {{title}}",
-    "close": "Chiudi"
+    "close": "Chiudi",
+    "teamLink": "Squadra"
   },
   "myWork": {
     "checklistItems": "Voci dell’elenco di controllo",
@@ -2068,5 +2069,40 @@
       "missingDescription": "Potrebbe essere stata eliminata o spostata in un altro progetto.",
       "loadFailed": "Impossibile aprire questa lavagna"
     }
+  },
+  "team": {
+    "title": "Squadra",
+    "subtitle": "Ciò che richiede attenzione per ogni persona, su tutti i progetti.",
+    "team": "Squadra",
+    "allPeople": "Tutte le persone",
+    "project": "Progetto",
+    "allProjects": "Tutti i progetti",
+    "workloadLink": "Carico di lavoro",
+    "gridLabel": "Panoramica della squadra",
+    "person": "Persona",
+    "open": "Aperte",
+    "overdue": "In ritardo",
+    "dueThisWeek": "In scadenza questa settimana",
+    "blocked": "Bloccate",
+    "stalled": "Ferme",
+    "hours": "Ore questa settimana",
+    "away": "Assente",
+    "lastActive": "Ultima attività",
+    "hoursOf": "{{hours}} h su {{capacity}} h",
+    "hoursOnly": "{{hours}} h",
+    "awayOn": "Assente {{date}}",
+    "awayRange": "Assente {{first}}–{{last}}",
+    "none": "Non assente",
+    "never": "Nessuna attività",
+    "unknownPerson": "Persona sconosciuta",
+    "showTasks": "Mostra le attività aperte di {{name}}",
+    "tasksOf": "Attività aperte di {{name}}",
+    "openTask": "Apri {{title}}",
+    "noTasks": "Nessuna attività aperta.",
+    "loading": "Caricamento della squadra",
+    "couldntLoad": "Impossibile caricare la squadra: {{error}}",
+    "emptyTitle": "Nessuno da mostrare",
+    "emptyBody": "Crea una squadra in Impostazioni › Persone, o aggiungi persone lì, per vederne il lavoro qui.",
+    "peopleSettings": "Apri le impostazioni Persone"
   }
 }

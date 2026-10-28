@@ -46,6 +46,7 @@ const SearchView = lazyNamed(() => import('./views/search/SearchView'), 'SearchV
 const TimesheetView = lazyNamed(() => import('./views/timesheet/TimesheetView'), 'TimesheetView')
 // Workload's code is the registry's too (R3.2).
 const WorkloadView = GLOBAL_VIEWS.find((view) => view.id === 'workload')!.element!
+const TeamView = GLOBAL_VIEWS.find((view) => view.id === 'team')!.element!
 // So is the weekly review's (N1.5).
 const WeeklyReviewView = GLOBAL_VIEWS.find((view) => view.id === 'weekly-review')!.element!
 // And the Timeline across projects' (N5.4).
@@ -178,6 +179,14 @@ export function App({
                                             element={
                                               <Page>
                                                 <WorkloadView />
+                                              </Page>
+                                            }
+                                          />
+                                          <Route
+                                            path="team"
+                                            element={
+                                              <Page>
+                                                <TeamView />
                                               </Page>
                                             }
                                           />

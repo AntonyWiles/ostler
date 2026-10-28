@@ -225,3 +225,8 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.workload__team-link {
+  color: var(--color-accent);
+  font-size: var(--text-body-sm);
+}

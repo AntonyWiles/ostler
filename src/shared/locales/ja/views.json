@@ -1030,7 +1030,8 @@
     "start": "開始",
     "due": "期限",
     "couldntChange": "{{title}}を変更できませんでした",
-    "close": "閉じる"
+    "close": "閉じる",
+    "teamLink": "チーム"
   },
   "myWork": {
     "checklistItems": "チェックリスト項目",
@@ -1782,5 +1783,40 @@
       "missingDescription": "削除されたか、別のプロジェクトに移動された可能性があります。",
       "loadFailed": "このホワイトボードを開けませんでした"
     }
+  },
+  "team": {
+    "title": "チーム",
+    "subtitle": "プロジェクト全体で、各メンバーの注意が必要なこと。",
+    "team": "チーム",
+    "allPeople": "全員",
+    "project": "プロジェクト",
+    "allProjects": "すべてのプロジェクト",
+    "workloadLink": "作業量",
+    "gridLabel": "チームの概要",
+    "person": "メンバー",
+    "open": "未完了",
+    "overdue": "期限切れ",
+    "dueThisWeek": "今週期限",
+    "blocked": "ブロック中",
+    "stalled": "停滞",
+    "hours": "今週の時間",
+    "away": "不在",
+    "lastActive": "最終アクティビティ",
+    "hoursOf": "{{hours}}時間 / {{capacity}}時間",
+    "hoursOnly": "{{hours}}時間",
+    "awayOn": "{{date}}は不在",
+    "awayRange": "{{first}}〜{{last}}は不在",
+    "none": "不在なし",
+    "never": "アクティビティなし",
+    "unknownPerson": "不明なメンバー",
+    "showTasks": "{{name}}の未完了タスクを表示",
+    "tasksOf": "{{name}}の未完了タスク",
+    "openTask": "{{title}}を開く",
+    "noTasks": "未完了のタスクはありません。",
+    "loading": "チームを読み込み中",
+    "couldntLoad": "チームを読み込めませんでした: {{error}}",
+    "emptyTitle": "表示する人がいません",
+    "emptyBody": "設定 › メンバー でチームを作成するかメンバーを追加すると、ここに作業が表示されます。",
+    "peopleSettings": "メンバー設定を開く"
   }
 }

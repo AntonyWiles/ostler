@@ -1030,7 +1030,8 @@
     "start": "开始",
     "due": "截止",
     "couldntChange": "无法更改 {{title}}",
-    "close": "关闭"
+    "close": "关闭",
+    "teamLink": "团队"
   },
   "myWork": {
     "checklistItems": "检查项",
@@ -1782,5 +1783,40 @@
       "missingDescription": "它可能已被删除，或已移到其他项目。",
       "loadFailed": "无法打开这个白板"
     }
+  },
+  "team": {
+    "title": "团队",
+    "subtitle": "跨项目查看每个人需要关注的事项。",
+    "team": "团队",
+    "allPeople": "所有人",
+    "project": "项目",
+    "allProjects": "所有项目",
+    "workloadLink": "工作量",
+    "gridLabel": "团队概览",
+    "person": "成员",
+    "open": "未完成",
+    "overdue": "已逾期",
+    "dueThisWeek": "本周到期",
+    "blocked": "已阻塞",
+    "stalled": "停滞",
+    "hours": "本周工时",
+    "away": "休假",
+    "lastActive": "最近活跃",
+    "hoursOf": "{{hours}} 小时 / {{capacity}} 小时",
+    "hoursOnly": "{{hours}} 小时",
+    "awayOn": "{{date}}休假",
+    "awayRange": "{{first}}–{{last}}休假",
+    "none": "无休假",
+    "never": "无活动",
+    "unknownPerson": "未知成员",
+    "showTasks": "显示 {{name}} 的未完成任务",
+    "tasksOf": "{{name}} 的未完成任务",
+    "openTask": "打开 {{title}}",
+    "noTasks": "没有未完成的任务。",
+    "loading": "正在加载团队",
+    "couldntLoad": "无法加载团队：{{error}}",
+    "emptyTitle": "没有可显示的人",
+    "emptyBody": "在 设置 › 成员 中创建团队或添加成员，即可在此查看他们的工作。",
+    "peopleSettings": "打开成员设置"
   }
 }

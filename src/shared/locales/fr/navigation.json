@@ -55,6 +55,10 @@
     "undoHistory": {
       "label": "Historique des annulations",
       "keywords": "historique, annuler, rétablir, modifications, journal, chronologie, restaurer, qu’ai-je modifié, activité"
+    },
+    "team": {
+      "label": "Équipe",
+      "keywords": "équipe, personnes, responsable, retard, bloquées, charge"
     }
   },
   "views": {

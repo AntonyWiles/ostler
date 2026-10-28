@@ -60,6 +60,14 @@ export function workloadPath(
   return withQuery('/workload', { week, ...params })
 }
 
+/**
+ * The Team view (team-leaders plan, D4): everyone's load across projects; `team` and `project`
+ * open it filtered.
+ */
+export function teamPath(params?: { team?: string | null; project?: string | null }): string {
+  return withQuery('/team', { ...params })
+}
+
 /** The Timeline across projects (N5.4). */
 export function timelineOverviewPath(): string {
   return '/timeline'
@@ -197,6 +205,7 @@ export type AppLocation =
   | { kind: 'search' }
   | { kind: 'timesheet' }
   | { kind: 'workload' }
+  | { kind: 'team' }
   | { kind: 'weekly-review' }
   | { kind: 'contacts' }
   | { kind: 'goals' }
@@ -216,6 +225,7 @@ export function parseAppPath(pathname: string): AppLocation | null {
   if (parts.length === 1 && parts[0] === 'search') return { kind: 'search' }
   if (parts.length === 1 && parts[0] === 'timesheet') return { kind: 'timesheet' }
   if (parts.length === 1 && parts[0] === 'workload') return { kind: 'workload' }
+  if (parts.length === 1 && parts[0] === 'team') return { kind: 'team' }
   if (parts.length === 1 && parts[0] === 'weekly-review') return { kind: 'weekly-review' }
   if (parts.length === 1 && parts[0] === 'contacts') return { kind: 'contacts' }
   if (parts.length === 1 && parts[0] === 'goals') return { kind: 'goals' }

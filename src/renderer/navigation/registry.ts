@@ -254,6 +254,23 @@ export const GLOBAL_VIEWS = [
     ...lazyView(() => import('../views/workload/WorkloadView'), 'WorkloadView')
   },
   {
+    // Team (team-leaders plan, D4): no sidebar row. Reached from the command
+    // palette and Workload's header.
+    id: 'team',
+    scope: 'global',
+    get label() {
+      return t('navigation:globalViews.team.label')
+    },
+    icon: UsersRound,
+    order: 43,
+    placement: 'more',
+    get keywords() {
+      return keywordList('navigation:globalViews.team.keywords')
+    },
+    isAvailable: always,
+    ...lazyView(() => import('../views/team/TeamView'), 'TeamView')
+  },
+  {
     // Contacts (N6.5, N48): no sidebar row. Reached from the command
     // palette, a task's Contacts section and search.
     id: 'contacts',

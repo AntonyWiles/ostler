@@ -1198,7 +1198,8 @@
     "start": "Início",
     "due": "Vencimento",
     "couldntChange": "Não foi possível alterar {{title}}",
-    "close": "Fechar"
+    "close": "Fechar",
+    "teamLink": "Equipe"
   },
   "myWork": {
     "checklistItems": "Itens da lista de verificação",
@@ -2068,5 +2069,40 @@
       "missingDescription": "Ele pode ter sido excluído ou movido para outro projeto.",
       "loadFailed": "Não foi possível abrir este quadro branco"
     }
+  },
+  "team": {
+    "title": "Equipe",
+    "subtitle": "O que precisa de atenção para cada pessoa, em todos os projetos.",
+    "team": "Equipe",
+    "allPeople": "Todas as pessoas",
+    "project": "Projeto",
+    "allProjects": "Todos os projetos",
+    "workloadLink": "Carga de trabalho",
+    "gridLabel": "Visão da equipe",
+    "person": "Pessoa",
+    "open": "Abertas",
+    "overdue": "Atrasadas",
+    "dueThisWeek": "Vencem esta semana",
+    "blocked": "Bloqueadas",
+    "stalled": "Paradas",
+    "hours": "Horas esta semana",
+    "away": "Ausente",
+    "lastActive": "Última atividade",
+    "hoursOf": "{{hours}} h de {{capacity}} h",
+    "hoursOnly": "{{hours}} h",
+    "awayOn": "Ausente {{date}}",
+    "awayRange": "Ausente {{first}}–{{last}}",
+    "none": "Sem ausência",
+    "never": "Sem atividade",
+    "unknownPerson": "Pessoa desconhecida",
+    "showTasks": "Mostrar as tarefas abertas de {{name}}",
+    "tasksOf": "Tarefas abertas de {{name}}",
+    "openTask": "Abrir {{title}}",
+    "noTasks": "Nenhuma tarefa aberta.",
+    "loading": "Carregando a equipe",
+    "couldntLoad": "Não foi possível carregar a equipe: {{error}}",
+    "emptyTitle": "Ninguém para mostrar",
+    "emptyBody": "Crie uma equipe em Ajustes › Pessoas, ou adicione pessoas lá, para ver o trabalho delas aqui.",
+    "peopleSettings": "Abrir os ajustes de Pessoas"
   }
 }
