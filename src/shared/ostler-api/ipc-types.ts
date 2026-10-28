@@ -312,6 +312,7 @@ import type {
   PlanningReminder,
   PlanningReminderOptions
 } from './home-types'
+import type { TeamOverviewQuery, TeamOverviewRow } from './team-types'
 import type { Briefing, BriefingWriteUp } from './briefing-types'
 import type { ActivityPage, ActivityQuery, PlanningComment } from './activity-types'
 import type { AppCommand, MenuContext, WindowControl, WindowState } from './desktop-types'
@@ -812,6 +813,7 @@ export const IPC_CHANNELS = {
   GET_ASSIGNED_TASKS: 'ostler:get-assigned-tasks',
   GET_ASSIGNED_CHECKLIST_ITEMS: 'ostler:get-assigned-checklist-items',
   GET_WORKLOAD_TASKS: 'ostler:get-workload-tasks',
+  GET_TEAM_OVERVIEW: 'ostler:get-team-overview',
   GET_TIMELINE_OVERVIEW: 'ostler:get-timeline-overview',
   GET_PLAN_MY_DAY: 'ostler:get-plan-my-day',
   ADD_TO_MY_DAY: 'ostler:add-to-my-day',
@@ -2198,6 +2200,8 @@ export interface OstlerAPI {
   ): Promise<Result<HomeChecklistItem[]>>
   /** Workload (R3.2): every unfinished task that can count in the weeks shown, in one call. */
   getWorkloadTasks(query: WorkloadTasksQuery): Promise<Result<AssignedTask[]>>
+  /** The Team view: each person's open, late, blocked and logged work across projects, in one call. */
+  getTeamOverview(query: TeamOverviewQuery): Promise<Result<TeamOverviewRow[]>>
   /** The Timeline across projects (N5.4): every enabled project's milestones and date span, in one call. */
   getTimelineOverview(): Promise<Result<TimelineOverviewProject[]>>
   /** Plan my day (N1.4): today's list, what was left from the last list, and what to pick from. */

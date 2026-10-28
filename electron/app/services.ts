@@ -1812,7 +1812,8 @@ export async function createAppServices(dir: string): Promise<AppServices> {
     getProjects: () => configStore.getProjects(),
     getMeId: () => planningService.humanActor().personId ?? null,
     agentsOn: () => configStore.get().harness.enabled,
-    agentAttention
+    agentAttention,
+    getPeople: () => peopleService.list()
   })
   progressService = new ProgressService({
     db: planningService.database,

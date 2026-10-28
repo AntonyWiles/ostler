@@ -619,6 +619,7 @@ const api: OstlerAPI = {
   getAssignedChecklistItems: (query) =>
     ipcRenderer.invoke(IPC_CHANNELS.GET_ASSIGNED_CHECKLIST_ITEMS, query),
   getWorkloadTasks: (query) => ipcRenderer.invoke(IPC_CHANNELS.GET_WORKLOAD_TASKS, query),
+  getTeamOverview: (query) => ipcRenderer.invoke(IPC_CHANNELS.GET_TEAM_OVERVIEW, query),
   getTimelineOverview: () => ipcRenderer.invoke(IPC_CHANNELS.GET_TIMELINE_OVERVIEW),
   getPlanMyDay: (today) => ipcRenderer.invoke(IPC_CHANNELS.GET_PLAN_MY_DAY, today),
   addToMyDay: (workItemId, placement) =>

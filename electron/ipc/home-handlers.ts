@@ -2,6 +2,7 @@ import { IPC_CHANNELS } from '@shared/ostler-api'
 import type {
   AssignedTasksQuery,
   WorkloadTasksQuery,
+  TeamOverviewQuery,
   InboxSnooze,
   PlanningRecurrenceInput,
   Briefing,
@@ -127,6 +128,31 @@ export function workloadTasksQuery(
   return { projectIds, through: input.through }
 }
 
+/** The Team view's query from the renderer: a date, optionally a team id and chosen projects. */
+export function teamOverviewQuery(
+  raw: unknown,
+  getProject: (projectId: string) => WatchedProject
+): TeamOverviewQuery {
+  if (!raw || typeof raw !== 'object') throw new Error('Send which week the Team view shows')
+  const input = raw as Record<string, unknown>
+  if (typeof input.today !== 'string') throw new Error('today must use YYYY-MM-DD')
+  const query: TeamOverviewQuery = { today: input.today }
+  if (input.teamId !== undefined && input.teamId !== null) {
+    if (typeof input.teamId !== 'string' || input.teamId.length > 200)
+      throw new Error('Choose a team')
+    query.teamId = input.teamId
+  }
+  if (input.projectIds !== undefined && input.projectIds !== null) {
+    if (!Array.isArray(input.projectIds) || input.projectIds.length > 500)
+      throw new Error('Choose projects')
+    query.projectIds = input.projectIds.map((id) => {
+      if (typeof id !== 'string') throw new Error('Choose projects')
+      return getProject(id).id
+    })
+  }
+  return query
+}
+
 /**
  * Reschedule's query from the renderer (N1.3): a date, a mode the service
  * checks, task ids when named, and a person when named.
@@ -197,6 +223,9 @@ export function registerHomeHandlers({
   })
   handleIpc(IPC_CHANNELS.GET_WORKLOAD_TASKS, async (_event, raw: unknown) =>
     homeService.getWorkloadTasks(workloadTasksQuery(raw, getProject))
+  )
+  handleIpc(IPC_CHANNELS.GET_TEAM_OVERVIEW, async (_event, raw: unknown) =>
+    homeService.getTeamOverview(teamOverviewQuery(raw, getProject))
   )
   handleIpc(IPC_CHANNELS.GET_TIMELINE_OVERVIEW, async () => homeService.getTimelineOverview())
   const myDayChange = <T>(change: () => T): T => {

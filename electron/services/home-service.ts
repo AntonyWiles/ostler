@@ -6,6 +6,9 @@ import type {
   HomeChecklistItem,
   AssignedTasksQuery,
   WorkloadTasksQuery,
+  TeamOverviewQuery,
+  TeamOverviewRow,
+  Person,
   HomeDay,
   MyDayTask,
   MyWork,
@@ -33,6 +36,7 @@ import {
 import { queryLeftOver, queryMyDay } from './my-day-service'
 import { queryChecklistItems } from './home-checklist-items'
 import { queryTimelineOverview } from './timeline-overview'
+import { queryTeamOverview, sqlTeamOverviewDeps } from './team-overview'
 
 /** What agents want from the person in one project, read from the harness. */
 export interface AgentAttention {
@@ -81,6 +85,8 @@ export interface HomeServiceDependencies {
   agentsOn(): boolean
   /** The harness's questions and reviews for a project with a folder, or null. */
   agentAttention(project: WatchedProject): AgentAttention | null
+  /** The people in the address book and in projects, for the Team view. */
+  getPeople?(): Person[]
 }
 
 /**
@@ -300,6 +306,17 @@ export class HomeService {
   getWorkloadTasks(query: WorkloadTasksQuery): AssignedTask[] {
     if (!isIsoDate(query.through)) throw new Error('through must use YYYY-MM-DD')
     return queryWorkloadTasks(this.deps.db, this.enabledProjects(), query)
+  }
+
+  /** The Team view: one row per person across the enabled projects (team-leaders plan, D4). */
+  getTeamOverview(query: TeamOverviewQuery): TeamOverviewRow[] {
+    if (!isIsoDate(query.today)) throw new Error('today must use YYYY-MM-DD')
+    return queryTeamOverview(
+      this.deps.db,
+      this.enabledProjects(),
+      query,
+      sqlTeamOverviewDeps(this.deps.db, () => this.deps.getPeople?.() ?? [])
+    )
   }
 
   /** The Timeline across projects (N5.4): milestones and date spans, in one query. */
