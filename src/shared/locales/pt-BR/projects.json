@@ -1307,6 +1307,14 @@
     "roleContributor": "Colaborador",
     "changeRole": "Função de {{name}}",
     "viewerNotice": "Você pode ver este projeto. Peça a um proprietário para editar.",
+    "inviteAsContributor": "Colaborador",
+    "contributorNeedsLatest": "Todos precisam da versão mais recente do {{brand}}",
+    "inviteRoleHint": {
+      "editor": "Pode editar tudo no projeto.",
+      "contributor": "Pode trabalhar nas tarefas atribuídas a ele, registrar seu tempo e comentar.",
+      "viewer": "Pode ver o projeto e comentar."
+    },
+    "contributorNotice": "Você é Colaborador: pode trabalhar nas tarefas atribuídas a você, registrar seu tempo e comentar.",
     "waitingToSend_one": "{{count}} alteração esperando para ser enviada.",
     "waitingToSend_other": "{{count}} alterações esperando para ser enviadas.",
     "waitingToSend_many": "{{count}} alterações esperando para ser enviadas.",

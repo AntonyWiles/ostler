@@ -407,6 +407,30 @@ describe('Project settings › Sharing', () => {
     await waitFor(() => expect(setShareRole).toHaveBeenCalledWith('p1', 'key-ben', 'viewer'))
   })
 
+  it('offers Contributor when inviting only once everyone supports it', async () => {
+    installOstlerApi({
+      getShareState: async () => ({ ok: true, value: { ...shared, sharedCapabilities: [] } })
+    })
+    const { unmount } = renderPanel()
+    const picker = await screen.findByRole('combobox', { name: 'Invite as' })
+    const without = within(picker).getByRole('option', { name: /Contributor/ }) as HTMLOptionElement
+    expect(without.disabled).toBe(true)
+    expect(without.textContent).toContain('Everyone needs the latest version of')
+    unmount()
+    installOstlerApi({
+      getShareState: async () => ({
+        ok: true,
+        value: { ...shared, sharedCapabilities: ['contributor-role'] }
+      })
+    })
+    renderPanel()
+    const withIt = await screen.findByRole('combobox', { name: 'Invite as' })
+    const option = within(withIt).getByRole('option', { name: 'Contributor' }) as HTMLOptionElement
+    expect(option.disabled).toBe(false)
+    fireEvent.change(withIt, { target: { value: 'contributor' } })
+    expect(screen.getByText(/log their time and comment/)).toBeTruthy()
+  })
+
   it('says the folder is already in the personal space, and opens it, when the project is in it', async () => {
     const openShareFolder = vi.fn(async () => ({ ok: true as const, value: undefined }))
     installOstlerApi({

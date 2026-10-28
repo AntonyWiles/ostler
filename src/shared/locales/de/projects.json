@@ -1258,6 +1258,14 @@
     "roleContributor": "Mitwirkender",
     "changeRole": "Rolle für {{name}}",
     "viewerNotice": "Sie können dieses Projekt ansehen. Bitten Sie einen Eigentümer, es zu bearbeiten.",
+    "inviteAsContributor": "Mitwirkender",
+    "contributorNeedsLatest": "Alle brauchen die neueste Version von {{brand}}",
+    "inviteRoleHint": {
+      "editor": "Kann alles im Projekt bearbeiten.",
+      "contributor": "Kann an ihm zugewiesenen Aufgaben arbeiten, Zeit erfassen und kommentieren.",
+      "viewer": "Kann das Projekt ansehen und kommentieren."
+    },
+    "contributorNotice": "Sie sind Mitwirkender: Sie können an Ihnen zugewiesenen Aufgaben arbeiten, Ihre Zeit erfassen und kommentieren.",
     "waitingToSend_one": "{{count}} Änderung wartet darauf, gesendet zu werden.",
     "waitingToSend_other": "{{count}} Änderungen warten darauf, gesendet zu werden.",
     "waitingToApply_one": "{{count}} Änderung von jemand anderem wartet auf etwas, das sie braucht.",

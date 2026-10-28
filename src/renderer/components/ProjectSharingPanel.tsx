@@ -229,7 +229,7 @@ export function ProjectSharingPanel({ project }: { project: RendererProject }) {
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   // The role the invite gives: an Editor unless the Owner picks a Viewer.
-  const [inviteRole, setInviteRole] = useState<'editor' | 'viewer'>('editor')
+  const [inviteRole, setInviteRole] = useState<'editor' | 'contributor' | 'viewer'>('editor')
   // Email invite (MOP-4): the address, once asked for; null while closed.
   const [emailTo, setEmailTo] = useState<string | null>(null)
   const [emailReady, setEmailReady] = useState(false)
@@ -461,6 +461,8 @@ export function ProjectSharingPanel({ project }: { project: RendererProject }) {
 
   // Only an Owner sees the controls that change the project's people (D1); Editors and Viewers see the roles.
   const isOwner = state.myRole === 'owner'
+  // A Contributor may be offered only once every PC understands the role (D4).
+  const canOfferContributor = state.sharedCapabilities.includes('contributor-role')
   // The other people still in it. With none, leaving is only stopping sharing.
   const others = state.members.filter((member) => !member.isMe && member.leftAt === undefined)
   const alone = others.length === 0
@@ -560,12 +562,24 @@ export function ProjectSharingPanel({ project }: { project: RendererProject }) {
                   hideLabel
                   size="sm"
                   value={inviteRole}
-                  onChange={(event) => setInviteRole(event.target.value as 'editor' | 'viewer')}
+                  onChange={(event) =>
+                    setInviteRole(event.target.value as 'editor' | 'contributor' | 'viewer')
+                  }
                   options={[
                     { value: 'editor', label: t('projects:projectSharing.inviteCanEdit') },
+                    {
+                      value: 'contributor',
+                      label: canOfferContributor
+                        ? t('projects:projectSharing.inviteAsContributor')
+                        : `${t('projects:projectSharing.inviteAsContributor')} - ${t('projects:projectSharing.contributorNeedsLatest', { brand: BRAND.name })}`,
+                      disabled: !canOfferContributor
+                    },
                     { value: 'viewer', label: t('projects:projectSharing.inviteCanView') }
                   ]}
                 />
+                <span className="project-care-backup__size">
+                  {t(`projects:projectSharing.inviteRoleHint.${inviteRole}`)}
+                </span>
                 <Button
                   loading={busy === 'invite'}
                   disabled={busy !== null}
@@ -716,10 +730,16 @@ export function ProjectSharingPanel({ project }: { project: RendererProject }) {
                   value={member.role}
                   disabled={busy !== null}
                   onChange={(event) => void changeRole(member, event.target.value as ShareRole)}
-                  options={(['owner', 'editor', 'viewer'] as const).map((role) => ({
-                    value: role,
-                    label: roleLabel(role)
-                  }))}
+                  options={SHARE_ROLES.map((role) => {
+                    const blocked = role === 'contributor' && !canOfferContributor
+                    return {
+                      value: role,
+                      label: blocked
+                        ? `${roleLabel(role)} - ${t('projects:projectSharing.contributorNeedsLatest', { brand: BRAND.name })}`
+                        : roleLabel(role),
+                      disabled: blocked && member.role !== 'contributor'
+                    }
+                  })}
                 />
               )}
               {isOwner && !member.isMe && !state.removed && member.leftAt === undefined && (

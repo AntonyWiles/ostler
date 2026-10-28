@@ -1209,6 +1209,14 @@
     "roleContributor": "協力者",
     "changeRole": "{{name}}さんの役割",
     "viewerNotice": "このプロジェクトは閲覧できます。編集はオーナーに依頼してください。",
+    "inviteAsContributor": "協力者",
+    "contributorNeedsLatest": "全員が{{brand}}の最新版を使う必要があります",
+    "inviteRoleHint": {
+      "editor": "プロジェクトのすべてを編集できます。",
+      "contributor": "自分に割り当てられたタスクの作業、時間の記録、コメントができます。",
+      "viewer": "プロジェクトの閲覧とコメントができます。"
+    },
+    "contributorNotice": "あなたは協力者です。自分に割り当てられたタスクの作業、時間の記録、コメントができます。",
     "waitingToSend_other": "{{count}}件の変更が送信待ちです。",
     "waitingToApply_other": "ほかの人からの{{count}}件の変更が、必要なものの到着を待っています。",
     "problemsTitle": "共有フォルダー内の一部のファイルを読み取れませんでした",

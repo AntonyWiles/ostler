@@ -136,19 +136,28 @@ function ViewRenderedMark({ ready, viewKey }: { ready: boolean; viewKey: string 
  * the edits themselves, so no control needs to be hidden for this to hold.
  */
 function ViewerNotice({ projectId }: { projectId: string }) {
-  const [viewer, setViewer] = useState(false)
+  const [role, setRole] = useState<'viewer' | 'contributor' | null>(null)
   useEffect(() => {
     const load = () =>
       void window.ostlerAPI.getShareState(projectId).then((result) => {
-        setViewer(result.ok && result.value?.myRole === 'viewer')
+        const mine = result.ok ? result.value?.myRole : null
+        setRole(mine === 'viewer' || mine === 'contributor' ? mine : null)
       })
     load()
     return window.ostlerAPI.onProjectStateChange((update) => {
       if (update.field === 'sharing' && update.projectId === projectId) load()
     })
   }, [projectId])
-  if (!viewer) return null
-  return <InlineAlert tone="info">{t('projects:projectSharing.viewerNotice')}</InlineAlert>
+  if (!role) return null
+  return (
+    <InlineAlert tone="info">
+      {t(
+        role === 'contributor'
+          ? 'projects:projectSharing.contributorNotice'
+          : 'projects:projectSharing.viewerNotice'
+      )}
+    </InlineAlert>
+  )
 }
 
 function ProjectNotFound() {

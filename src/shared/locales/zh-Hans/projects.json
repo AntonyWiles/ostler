@@ -1209,6 +1209,14 @@
     "roleContributor": "贡献者",
     "changeRole": "{{name}} 的角色",
     "viewerNotice": "你可以查看此项目。如需编辑，请联系所有者。",
+    "inviteAsContributor": "贡献者",
+    "contributorNeedsLatest": "所有人都需要{{brand}}的最新版本",
+    "inviteRoleHint": {
+      "editor": "可以编辑项目中的所有内容。",
+      "contributor": "可以处理分配给自己的任务、记录时间和评论。",
+      "viewer": "可以查看项目并评论。"
+    },
+    "contributorNotice": "你是贡献者：你可以处理分配给你的任务、记录时间和评论。",
     "waitingToSend_other": "{{count}} 项更改等待发送。",
     "waitingToApply_other": "来自他人的 {{count}} 项更改正在等待所需的内容。",
     "problemsTitle": "共享文件夹中的部分文件无法读取",

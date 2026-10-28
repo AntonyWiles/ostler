@@ -1307,6 +1307,14 @@
     "roleContributor": "Contributeur",
     "changeRole": "Rôle de {{name}}",
     "viewerNotice": "Vous pouvez consulter ce projet. Demandez à un propriétaire pour le modifier.",
+    "inviteAsContributor": "Contributeur",
+    "contributorNeedsLatest": "Tout le monde a besoin de la dernière version de {{brand}}",
+    "inviteRoleHint": {
+      "editor": "Peut tout modifier dans le projet.",
+      "contributor": "Peut travailler sur les tâches qui lui sont assignées, noter son temps et commenter.",
+      "viewer": "Peut consulter le projet et commenter."
+    },
+    "contributorNotice": "Vous êtes Contributeur : vous pouvez travailler sur les tâches qui vous sont assignées, noter votre temps et commenter.",
     "waitingToSend_one": "{{count}} modification en attente d’envoi.",
     "waitingToSend_other": "{{count}} modifications en attente d’envoi.",
     "waitingToSend_many": "{{count}} modifications en attente d’envoi.",
