@@ -31,6 +31,7 @@ import { useMyShareRole } from '../../hooks/useMyShareRole'
 import './Activity.css'
 import { t } from '@shared/i18n'
 import { groupActivity, type ActivityFeedItem } from '@shared/activity-groups'
+import { markdownExcerpt } from '@shared/markdown-excerpt'
 
 const ACTOR_ICONS: Partial<Record<ActivityEntry['actor']['kind'], LucideIcon>> = {
   agent: Bot,
@@ -347,24 +348,30 @@ function ActivityRow({
   headline,
   actions,
   context,
-  children
+  children,
+  compact = false
 }: {
   entry: ActivityEntry
   headline: ReactNode
   actions?: ReactNode
   context?: ReactNode
   children?: ReactNode
+  /** One quiet line: the context sits after the sentence instead of beneath it. */
+  compact?: boolean
 }) {
   return (
-    <li className={`activity-row activity-row--${entry.kind}`}>
+    <li
+      className={`activity-row activity-row--${entry.kind}${compact ? ' activity-row--compact' : ''}`}
+    >
       <ActivityActorMark actor={entry.actor} />
       <div className="activity-row__main">
         <div className="activity-row__head">
           <span className="activity-row__summary">{headline}</span>
+          {compact && context}
           <ActivityTime at={entry.at} />
           {actions && <span className="activity-row__actions">{actions}</span>}
         </div>
-        {context}
+        {!compact && context}
         {children}
       </div>
     </li>
@@ -520,10 +527,17 @@ export function ActivityList({
             />
           )
         }
+        // In the project feed a change is one quiet line, so comments stand out.
         return (
-          <ActivityRow key={entry.id} entry={entry} headline={entry.summary} context={context}>
+          <ActivityRow
+            key={entry.id}
+            entry={entry}
+            headline={entry.summary}
+            context={context}
+            compact={Boolean(onOpenTask) && entry.kind !== 'comment'}
+          >
             {entry.kind === 'comment' && entry.comment && onOpenTask && (
-              <p className="activity-row__excerpt">{entry.comment.body}</p>
+              <p className="activity-row__excerpt">{markdownExcerpt(entry.comment.body)}</p>
             )}
           </ActivityRow>
         )

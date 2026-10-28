@@ -122,11 +122,19 @@ button.activity-row__task:hover {
   text-decoration: underline;
 }
 
+/* A change in the project feed: one quiet line, task and time after the
+   sentence. Comments keep their own line for the task and the excerpt. */
+.activity-row--compact .activity-row__task {
+  align-self: baseline;
+}
+
 .activity-row__excerpt {
   display: -webkit-box;
   margin: 0;
+  padding-left: var(--space-300);
   overflow: hidden;
-  color: var(--color-text-secondary);
+  border-left: var(--border-width) solid var(--color-border-strong);
+  color: var(--color-text);
   font-size: var(--text-body-sm);
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
