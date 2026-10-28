@@ -67,6 +67,7 @@ const EXPECTED_TABLES = [
   'planning_rule_runs',
   'planning_rules',
   'planning_status_history',
+  'planning_subprojects',
   'planning_task_links',
   'planning_task_templates',
   'planning_task_types',

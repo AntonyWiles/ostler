@@ -1630,6 +1630,7 @@
       "label": "label",
       "field": "custom field",
       "taskType": "task type",
+      "subproject": "workstream",
       "template": "template",
       "rule": "rule",
       "savedView": "saved view",

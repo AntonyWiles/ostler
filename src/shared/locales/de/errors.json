@@ -659,6 +659,17 @@
     "noNext": "Nach dieser Iteration gibt es keine geplante mehr. Erstellen Sie eine oder verschieben Sie nicht erledigte Aufgaben aus jeder Iteration heraus.",
     "alreadyRestored": "Diese Iteration ist bereits wiederhergestellt."
   },
+  "planningSubprojects": {
+    "notFound": "Workstream nicht gefunden.",
+    "otherProject": "Dieser Workstream gehört nicht zu diesem Projekt.",
+    "nameRequired": "Ein Workstream braucht einen Namen.",
+    "nameTooLong": "Der Name eines Workstreams darf höchstens {{max}} Zeichen lang sein.",
+    "unknownPerson": "Wählen Sie Personen aus der Personenliste.",
+    "directionInvalid": "Ein Workstream lässt sich nach oben (-1) oder unten (1) verschieben.",
+    "descriptionInvalid": "Die Beschreibung eines Workstreams muss ein Text mit höchstens 4000 Zeichen sein.",
+    "iconInvalid": "Wählen Sie eines der Projektsymbole.",
+    "statusInvalid": "Ein Workstream ist aktiv, pausiert oder erledigt."
+  },
   "planningTaskTypes": {
     "notFound": "Aufgabentyp nicht gefunden.",
     "otherProject": "Dieser Aufgabentyp gehört zu einem anderen Projekt.",

@@ -1746,6 +1746,7 @@
       "label": "etichetta",
       "field": "campo personalizzato",
       "taskType": "tipo di attività",
+      "subproject": "flusso di lavoro",
       "template": "modello",
       "rule": "regola",
       "savedView": "vista salvata",

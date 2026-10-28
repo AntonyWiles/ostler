@@ -1504,6 +1504,7 @@
       "label": "标签",
       "field": "自定义字段",
       "taskType": "任务类型",
+      "subproject": "工作流",
       "template": "模板",
       "rule": "规则",
       "savedView": "已保存的视图",

@@ -143,6 +143,7 @@ import { isLinkKind, linkRole } from '@shared/planning/links'
 import { PlanningColumns } from './planning-columns'
 import { PlanningIterations } from './planning-iterations'
 import { PlanningTaskTypes } from './planning-task-types'
+import { PlanningSubprojects } from './planning-subprojects'
 import { PlanningRules } from './planning-rules'
 import { TaskTemplates } from './task-templates'
 import type { RuleChange } from '@shared/planning/rules'
@@ -187,6 +188,7 @@ interface MilestoneRow extends Partial<RoundColumns> {
   id: string
   project_id: string
   goal_id: string | null
+  subproject_id?: string | null
   name: string
   outcome: string
   target_date: string | null
@@ -239,6 +241,7 @@ interface WorkItemRow {
   recurred_to_id?: string | null
   iteration_id?: string | null
   type_id?: string | null
+  subproject_id?: string | null
   round_source_id?: string | null
   resolution?: PlanningResolution | null
   resolution_reason?: string
@@ -369,6 +372,8 @@ export class PlanningService {
   readonly iterations: PlanningIterations
   /** Task types (N2.7a, N22). */
   readonly taskTypes: PlanningTaskTypes
+  /** Sub-projects, shown as workstreams: named parts of one project. */
+  readonly subprojects: PlanningSubprojects
   /** Rules (R6.2, D45): applied in the transaction of the change that sets them off. */
   readonly rules: PlanningRules
   /** Task templates (N2.1): a task and its subtasks, saved to make again. */
@@ -463,6 +468,10 @@ export class PlanningService {
       requireTemplateUsable: (templateId, projectId) => {
         this.taskTemplates.requireUsableIn(templateId, projectId)
       }
+    })
+    this.subprojects = new PlanningSubprojects(this.db, {
+      requireProject: (projectId) => this.requireProject(projectId),
+      changed: (projectId) => this.changed(projectId)
     })
     this.rules = new PlanningRules(this.db, {
       requireProject: (projectId) => this.requireProject(projectId),
@@ -1101,11 +1110,14 @@ export class PlanningService {
     this.requireProject(projectId)
     const goalId = input.goalId ?? null
     if (goalId) this.requireGoalForProject(goalId, projectId)
+    const subprojectId = input.subprojectId ?? null
+    if (subprojectId) this.subprojects.requireInProject(subprojectId, projectId)
     const now = Date.now()
     const milestone: PlanningMilestone = {
       id: uuidv4(),
       projectId,
       goalId,
+      subprojectId,
       name: this.requiredText(input.name, 'Milestone name', 160),
       outcome: this.optionalText(input.outcome, 'Milestone outcome', 4000),
       targetDate: this.targetDate(input.targetDate),
@@ -1118,8 +1130,8 @@ export class PlanningService {
       this.db
         .prepare(
           `INSERT INTO planning_milestones
-          (id, project_id, goal_id, name, outcome, target_date, success_criteria, status, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+          (id, project_id, goal_id, name, outcome, target_date, success_criteria, status, created_at, updated_at, subproject_id)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
         )
         .run(
           milestone.id,
@@ -1131,7 +1143,8 @@ export class PlanningService {
           JSON.stringify(milestone.successCriteria),
           milestone.status,
           milestone.createdAt,
-          milestone.updatedAt
+          milestone.updatedAt,
+          milestone.subprojectId
         )
       return milestone
     })
@@ -1142,9 +1155,13 @@ export class PlanningService {
     this.requireProject(current.projectId)
     const goalId = updates.goalId === undefined ? current.goalId : updates.goalId
     if (goalId) this.requireGoalForProject(goalId, current.projectId)
+    const subprojectId =
+      updates.subprojectId === undefined ? current.subprojectId : updates.subprojectId
+    if (subprojectId) this.subprojects.requireInProject(subprojectId, current.projectId)
     const milestone: PlanningMilestone = {
       ...current,
       goalId,
+      subprojectId,
       name:
         updates.name === undefined
           ? current.name
@@ -1170,7 +1187,8 @@ export class PlanningService {
       this.db
         .prepare(
           `UPDATE planning_milestones
-         SET goal_id = ?, name = ?, outcome = ?, target_date = ?, success_criteria = ?, status = ?, updated_at = ?
+         SET goal_id = ?, name = ?, outcome = ?, target_date = ?, success_criteria = ?, status = ?, updated_at = ?,
+             subproject_id = ?
          WHERE id = ?`
         )
         .run(
@@ -1181,6 +1199,7 @@ export class PlanningService {
           JSON.stringify(milestone.successCriteria),
           milestone.status,
           milestone.updatedAt,
+          milestone.subprojectId,
           milestone.id
         )
       return milestone
@@ -1423,6 +1442,8 @@ export class PlanningService {
     if (iterationId) this.iterations.requireInProject(iterationId, projectId)
     const typeId = input.typeId ?? null
     if (typeId) this.taskTypes.requireInProject(typeId, projectId)
+    const subprojectId = input.subprojectId ?? null
+    if (subprojectId) this.subprojects.requireInProject(subprojectId, projectId)
     // A quick capture waits in To triage when the project asks (N4.3a).
     const capture =
       input.capture === undefined
@@ -1495,7 +1516,8 @@ export class PlanningService {
       fieldValues: {},
       fieldFills: {},
       iterationId,
-      typeId
+      typeId,
+      subprojectId
     }
     const fieldValues = this.fields.validate(projectId, input.fieldValues)
     for (const [fieldId, value] of fieldValues)
@@ -1525,8 +1547,8 @@ export class PlanningService {
              parent_work_item_id, task_code, phase_code, phase_name, subtask_phase_number, subtask_phase_name,
              verification_status, verified_by, verified_at, verification_notes, created_at, updated_at,
              import_batch_id, order_key, iteration_id, show_from, someday, type_id, plan_first, number,
-             impact, effort, in_triage, captured_by, column_id)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+             impact, effort, in_triage, captured_by, column_id, subproject_id)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
         )
         .run(
           item.id,
@@ -1571,7 +1593,8 @@ export class PlanningService {
           item.effort ?? null,
           item.inTriage ? 1 : 0,
           item.capturedBy ?? null,
-          item.columnId ?? null
+          item.columnId ?? null,
+          item.subprojectId ?? null
         )
       this.replaceDependencies(item.id, dependencyLinksOf(item))
       this.fields.write(projectId, item.id, fieldValues)
@@ -1763,6 +1786,9 @@ export class PlanningService {
     if (iterationId) this.iterations.requireInProject(iterationId, current.projectId)
     const typeId = updates.typeId === undefined ? (current.typeId ?? null) : updates.typeId
     if (typeId) this.taskTypes.requireInProject(typeId, current.projectId)
+    const subprojectId =
+      updates.subprojectId === undefined ? (current.subprojectId ?? null) : updates.subprojectId
+    if (subprojectId) this.subprojects.requireInProject(subprojectId, current.projectId)
     const { dependencyIds, dependencyLinks } =
       updates.dependencyIds === undefined && updates.dependencyLinks === undefined
         ? { dependencyIds: current.dependencyIds, dependencyLinks: dependencyLinksOf(current) }
@@ -1801,6 +1827,7 @@ export class PlanningService {
       milestoneId,
       iterationId,
       typeId,
+      subprojectId,
       subtaskPhaseNumber,
       subtaskPhaseName,
       title:
@@ -1910,7 +1937,7 @@ export class PlanningService {
                acceptance_criteria = ?, target_date = ?, start_date = ?, assignee_id = ?, estimate = ?,
                auto_queue = ?, subtask_phase_number = ?, subtask_phase_name = ?, updated_at = ?,
                iteration_id = ?, show_from = ?, someday = ?, type_id = ?, plan_first = ?,
-               impact = ?, effort = ?, column_id = ?
+               impact = ?, effort = ?, column_id = ?, subproject_id = ?
            WHERE id = ?`
         )
         .run(
@@ -1937,6 +1964,7 @@ export class PlanningService {
           item.impact ?? null,
           item.effort ?? null,
           item.columnId ?? null,
+          item.subprojectId ?? null,
           item.id
         )
       if (Boolean(current.inTriage) !== Boolean(item.inTriage))
@@ -4172,6 +4200,7 @@ export class PlanningService {
       id: row.id,
       projectId: row.project_id,
       goalId: row.goal_id,
+      subprojectId: row.subproject_id ?? null,
       name: row.name,
       outcome: row.outcome,
       targetDate: row.target_date,
@@ -4295,6 +4324,7 @@ export class PlanningService {
       orderKey: row.order_key ?? '',
       iterationId: row.iteration_id ?? null,
       typeId: row.type_id ?? null,
+      subprojectId: row.subproject_id ?? null,
       resolution: row.resolution ?? null,
       resolutionReason: row.resolution_reason ?? '',
       showFrom: row.show_from ?? null,

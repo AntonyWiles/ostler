@@ -652,6 +652,17 @@
     "noNext": "此迭代之后没有已规划的迭代。请新建一个，或将未完成的任务移出所有迭代。",
     "alreadyRestored": "该迭代已恢复。"
   },
+  "planningSubprojects": {
+    "notFound": "未找到该工作流。",
+    "otherProject": "该工作流不在此项目中。",
+    "nameRequired": "工作流需要一个名称。",
+    "nameTooLong": "工作流的名称最多 {{max}} 个字符。",
+    "unknownPerson": "请选择人员列表中的人员。",
+    "directionInvalid": "工作流可以上移(-1)或下移(1)。",
+    "descriptionInvalid": "工作流的说明必须是不超过 4000 个字符的文本。",
+    "iconInvalid": "请选择项目图标之一。",
+    "statusInvalid": "工作流的状态为进行中、已搁置或已完成。"
+  },
   "planningTaskTypes": {
     "notFound": "找不到任务类型。",
     "otherProject": "该任务类型属于其他项目。",

@@ -1746,6 +1746,7 @@
       "label": "étiquette",
       "field": "champ personnalisé",
       "taskType": "type de tâche",
+      "subproject": "flux de travail",
       "template": "modèle",
       "rule": "règle",
       "savedView": "vue enregistrée",

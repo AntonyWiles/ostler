@@ -22,6 +22,8 @@ import type {
   CreatePlanningGoalInput,
   CreatePlanningMilestoneInput,
   CreatePlanningIterationInput,
+  CreatePlanningSubprojectInput,
+  UpdatePlanningSubprojectInput,
   CreatePlanningTaskTypeInput,
   PlanningTaskTypeDeletion,
   UpdatePlanningTaskTypeInput,
@@ -241,6 +243,30 @@ export function registerPlanningHandlers({
   )
   handleIpc(IPC_CHANNELS.RESTORE_PLANNING_TASK_TYPE, (_event, deletion: PlanningTaskTypeDeletion) =>
     planningService.taskTypes.restore(deletion)
+  )
+  // Workstreams (sub-projects): the service resolves each id and checks its project.
+  projectIpc(IPC_CHANNELS.LIST_SUBPROJECTS, (project) =>
+    planningService.subprojects.list(project.id)
+  )
+  projectIpc(IPC_CHANNELS.CREATE_SUBPROJECT, (project, input: CreatePlanningSubprojectInput) =>
+    planningService.subprojects.create(project.id, {
+      ...input,
+      color: input?.color ?? project.color
+    })
+  )
+  handleIpc(
+    IPC_CHANNELS.UPDATE_SUBPROJECT,
+    (_event, id: string, input: UpdatePlanningSubprojectInput) =>
+      planningService.subprojects.update(id, input)
+  )
+  handleIpc(IPC_CHANNELS.MOVE_SUBPROJECT, (_event, id: string, direction: -1 | 1) =>
+    planningService.subprojects.move(id, direction)
+  )
+  handleIpc(IPC_CHANNELS.ARCHIVE_SUBPROJECT, (_event, id: string, archived: boolean) =>
+    planningService.subprojects.archive(id, archived)
+  )
+  handleIpc(IPC_CHANNELS.DELETE_SUBPROJECT, (_event, id: string) =>
+    planningService.subprojects.delete(id)
   )
   // Rules (R6.2): the service resolves each id and checks its project.
   projectIpc(IPC_CHANNELS.GET_PLANNING_RULES, (project) => planningService.rules.list(project.id))
@@ -746,7 +772,8 @@ export function registerPlanningHandlers({
   )
   commentIpc(
     IPC_CHANNELS.PIN_PLANNING_COMMENT,
-    (commentId, pinned) => planningService.pinComment(commentId, (pinned as unknown) === true, human()),
+    (commentId, pinned) =>
+      planningService.pinComment(commentId, (pinned as unknown) === true, human()),
     commentProject
   )
   commentIpc(

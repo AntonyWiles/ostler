@@ -660,6 +660,17 @@
     "noNext": "There's no planned iteration after this one. Create one, or move unfinished tasks out of any iteration.",
     "alreadyRestored": "That iteration is already back."
   },
+  "planningSubprojects": {
+    "notFound": "Workstream not found.",
+    "otherProject": "That workstream is not in this project.",
+    "nameRequired": "A workstream needs a name.",
+    "nameTooLong": "A workstream's name can be at most {{max}} characters.",
+    "unknownPerson": "Choose people who are in the people list.",
+    "directionInvalid": "Move a workstream up (-1) or down (1).",
+    "descriptionInvalid": "A workstream's description must be text of at most 4000 characters.",
+    "iconInvalid": "Choose one of the project icons.",
+    "statusInvalid": "A workstream is active, on hold or done."
+  },
   "planningTaskTypes": {
     "notFound": "Task type not found.",
     "otherProject": "That task type belongs to another project.",

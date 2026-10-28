@@ -27,6 +27,7 @@ export const SYNCED_TABLES: Readonly<Record<string, SyncedTable>> = {
   planning_labels: { project: P },
   planning_fields: { project: P },
   planning_task_types: { project: P },
+  planning_subprojects: { project: P },
   planning_task_templates: { project: P },
   planning_rules: { project: P },
   planning_column_settings: { project: P },

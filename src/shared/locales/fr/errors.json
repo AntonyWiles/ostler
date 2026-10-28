@@ -666,6 +666,17 @@
     "noNext": "Il n’y a pas d’itération planifiée après celle-ci. Créez-en une, ou sortez les tâches non terminées de toute itération.",
     "alreadyRestored": "Cette itération est déjà restaurée."
   },
+  "planningSubprojects": {
+    "notFound": "Flux de travail introuvable.",
+    "otherProject": "Ce flux de travail n'est pas dans ce projet.",
+    "nameRequired": "Un flux de travail a besoin d'un nom.",
+    "nameTooLong": "Le nom d'un flux de travail peut compter au plus {{max}} caractères.",
+    "unknownPerson": "Choisissez des personnes de la liste des personnes.",
+    "directionInvalid": "Déplacez un flux de travail vers le haut (-1) ou vers le bas (1).",
+    "descriptionInvalid": "La description d'un flux de travail doit être un texte d'au plus 4000 caractères.",
+    "iconInvalid": "Choisissez l'une des icônes de projet.",
+    "statusInvalid": "Un flux de travail est actif, en pause ou terminé."
+  },
   "planningTaskTypes": {
     "notFound": "Type de tâche introuvable.",
     "otherProject": "Ce type de tâche appartient à un autre projet.",

@@ -1625,6 +1625,7 @@
       "label": "Label",
       "field": "Benutzerdefiniertes Feld",
       "taskType": "Aufgabentyp",
+      "subproject": "Workstream",
       "template": "Vorlage",
       "rule": "Regel",
       "savedView": "Gespeicherte Ansicht",

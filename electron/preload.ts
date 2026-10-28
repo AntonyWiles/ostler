@@ -383,6 +383,15 @@ const api: OstlerAPI = {
     ipcRenderer.invoke(IPC_CHANNELS.DELETE_PLANNING_TASK_TYPE, typeId),
   restorePlanningTaskType: (deletion) =>
     ipcRenderer.invoke(IPC_CHANNELS.RESTORE_PLANNING_TASK_TYPE, deletion),
+  listSubprojects: (projectId) => ipcRenderer.invoke(IPC_CHANNELS.LIST_SUBPROJECTS, projectId),
+  createSubproject: (projectId, input) =>
+    ipcRenderer.invoke(IPC_CHANNELS.CREATE_SUBPROJECT, projectId, input),
+  updateSubproject: (id, input) => ipcRenderer.invoke(IPC_CHANNELS.UPDATE_SUBPROJECT, id, input),
+  moveSubproject: (id, direction) =>
+    ipcRenderer.invoke(IPC_CHANNELS.MOVE_SUBPROJECT, id, direction),
+  archiveSubproject: (id, archived) =>
+    ipcRenderer.invoke(IPC_CHANNELS.ARCHIVE_SUBPROJECT, id, archived),
+  deleteSubproject: (id) => ipcRenderer.invoke(IPC_CHANNELS.DELETE_SUBPROJECT, id),
   getPlanningRules: (projectId) => ipcRenderer.invoke(IPC_CHANNELS.GET_PLANNING_RULES, projectId),
   createPlanningRule: (projectId, input) =>
     ipcRenderer.invoke(IPC_CHANNELS.CREATE_PLANNING_RULE, projectId, input),

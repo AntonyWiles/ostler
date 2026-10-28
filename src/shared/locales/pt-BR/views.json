@@ -1746,6 +1746,7 @@
       "label": "rótulo",
       "field": "campo personalizado",
       "taskType": "tipo de tarefa",
+      "subproject": "fluxo de trabalho",
       "template": "modelo",
       "rule": "regra",
       "savedView": "exibição salva",

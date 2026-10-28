@@ -1504,6 +1504,7 @@
       "label": "ラベル",
       "field": "カスタムフィールド",
       "taskType": "タスクの種類",
+      "subproject": "ワークストリーム",
       "template": "テンプレート",
       "rule": "ルール",
       "savedView": "保存したビュー",

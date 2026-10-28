@@ -39,6 +39,7 @@ export const TRACKED_TABLES: Readonly<Record<string, TrackedTable>> = {
   planning_labels: { kind: 'label', idColumn: 'name', nameColumn: 'name' },
   planning_fields: { kind: 'field', nameColumn: 'name' },
   planning_task_types: { kind: 'taskType', nameColumn: 'name' },
+  planning_subprojects: { kind: 'subproject', nameColumn: 'name' },
   planning_task_templates: { kind: 'template', nameColumn: 'name' },
   planning_rules: { kind: 'rule', nameColumn: 'name' },
   // A view's kept default settings follow every filter and sort; only named views are steps.
@@ -114,7 +115,8 @@ export const REFERENCE_NAMES: Readonly<Record<string, { table: string; column: s
   iteration_id: { table: 'planning_iterations', column: 'name' },
   parent_work_item_id: { table: 'planning_work_items', column: 'title' },
   depends_on_id: { table: 'planning_work_items', column: 'title' },
-  type_id: { table: 'planning_task_types', column: 'name' }
+  type_id: { table: 'planning_task_types', column: 'name' },
+  subproject_id: { table: 'planning_subprojects', column: 'name' }
 }
 
 /**

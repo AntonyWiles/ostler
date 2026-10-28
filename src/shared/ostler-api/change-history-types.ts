@@ -15,6 +15,7 @@ export const CHANGE_SUBJECT_KINDS = [
   'label',
   'field',
   'taskType',
+  'subproject',
   'template',
   'rule',
   'savedView',

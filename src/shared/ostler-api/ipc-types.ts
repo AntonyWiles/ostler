@@ -376,7 +376,10 @@ import type {
   PlanningDescriptionVersion,
   PlanningLinkKind,
   MarkDuplicateResult,
-  CopyWorkItemResult
+  CopyWorkItemResult,
+  CreatePlanningSubprojectInput,
+  PlanningSubproject,
+  UpdatePlanningSubprojectInput
 } from './planning-types'
 import type {
   CreateSavedViewInput,
@@ -664,6 +667,12 @@ export const IPC_CHANNELS = {
   REORDER_PLANNING_TASK_TYPES: 'ostler:reorder-planning-task-types',
   DELETE_PLANNING_TASK_TYPE: 'ostler:delete-planning-task-type',
   RESTORE_PLANNING_TASK_TYPE: 'ostler:restore-planning-task-type',
+  LIST_SUBPROJECTS: 'ostler:list-subprojects',
+  CREATE_SUBPROJECT: 'ostler:create-subproject',
+  UPDATE_SUBPROJECT: 'ostler:update-subproject',
+  MOVE_SUBPROJECT: 'ostler:move-subproject',
+  ARCHIVE_SUBPROJECT: 'ostler:archive-subproject',
+  DELETE_SUBPROJECT: 'ostler:delete-subproject',
   GET_PLANNING_RULES: 'ostler:get-planning-rules',
   CREATE_PLANNING_RULE: 'ostler:create-planning-rule',
   UPDATE_PLANNING_RULE: 'ostler:update-planning-rule',
@@ -1778,6 +1787,22 @@ export interface OstlerAPI {
   /** Deletes it and clears it from its tasks. Pass the result to restore. */
   deletePlanningTaskType(typeId: string): Promise<Result<PlanningTaskTypeDeletion>>
   restorePlanningTaskType(deletion: PlanningTaskTypeDeletion): Promise<Result<PlanningTaskType>>
+  /** A project's workstreams (sub-projects), archived ones included, in their order. */
+  listSubprojects(projectId: string): Promise<Result<PlanningSubproject[]>>
+  /** Adds a workstream; its colour defaults to the project's. */
+  createSubproject(
+    projectId: string,
+    input: CreatePlanningSubprojectInput
+  ): Promise<Result<PlanningSubproject>>
+  updateSubproject(
+    id: string,
+    input: UpdatePlanningSubprojectInput
+  ): Promise<Result<PlanningSubproject>>
+  /** Moves it one place earlier (-1) or later (1); returns the project's list. */
+  moveSubproject(id: string, direction: -1 | 1): Promise<Result<PlanningSubproject[]>>
+  archiveSubproject(id: string, archived: boolean): Promise<Result<PlanningSubproject>>
+  /** Deletes it; its tasks and milestones go to the top level of the project. */
+  deleteSubproject(id: string): Promise<Result<PlanningSubproject>>
   /** A project's rules (R6.2, D45), oldest first: the order they run in. */
   getPlanningRules(projectId: string): Promise<Result<PlanningRule[]>>
   createPlanningRule(

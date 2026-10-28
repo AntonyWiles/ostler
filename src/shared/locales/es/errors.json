@@ -666,6 +666,17 @@
     "noNext": "No hay ninguna iteración planificada después de esta. Crea una, o saca las tareas sin terminar de cualquier iteración.",
     "alreadyRestored": "Esa iteración ya está restaurada."
   },
+  "planningSubprojects": {
+    "notFound": "No se encontró el flujo de trabajo.",
+    "otherProject": "Ese flujo de trabajo no está en este proyecto.",
+    "nameRequired": "Un flujo de trabajo necesita un nombre.",
+    "nameTooLong": "El nombre de un flujo de trabajo puede tener como máximo {{max}} caracteres.",
+    "unknownPerson": "Elige personas que estén en la lista de personas.",
+    "directionInvalid": "Mueve un flujo de trabajo hacia arriba (-1) o hacia abajo (1).",
+    "descriptionInvalid": "La descripción de un flujo de trabajo debe ser texto de hasta 4000 caracteres.",
+    "iconInvalid": "Elige uno de los iconos de proyecto.",
+    "statusInvalid": "Un flujo de trabajo está activo, en pausa o terminado."
+  },
   "planningTaskTypes": {
     "notFound": "No se encontró el tipo de tarea.",
     "otherProject": "Ese tipo de tarea pertenece a otro proyecto.",

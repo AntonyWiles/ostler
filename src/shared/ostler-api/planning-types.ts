@@ -11,6 +11,7 @@ import type {
 import type { PlanningRuleRunSummary } from './rule-types'
 import type { GoalCheckIn, GoalMeasure } from '../goal-measures'
 import type { MilestoneRepeat } from '../milestone-rounds'
+import type { ProjectIcon } from '../project-icons'
 import type { PlanFirstChoice } from '../plan-first'
 
 // ─── Planning Types ─────────────────────────────────────────────────────────
@@ -137,6 +138,8 @@ export interface PlanningMilestone {
   id: string
   projectId: string
   goalId: string | null
+  /** The workstream (sub-project) it belongs to, or null for the whole project. Optional only for records built outside the database. */
+  subprojectId?: string | null
   name: string
   outcome: string
   targetDate: string | null
@@ -275,6 +278,8 @@ export interface PlanningWorkItem {
   id: string
   projectId: string
   milestoneId: string | null
+  /** The workstream (sub-project) it belongs to, or null for the whole project. Optional only for records built outside the database. */
+  subprojectId?: string | null
   title: string
   description: string
   status: PlanningWorkItemStatus
@@ -600,6 +605,8 @@ export interface CreatePlanningMilestoneInput {
   name: string
   outcome?: string
   goalId?: string | null
+  /** A workstream of the same project. */
+  subprojectId?: string | null
   targetDate?: string | null
   successCriteria?: string[]
 }
@@ -609,7 +616,10 @@ export type UpdatePlanningMilestoneInput = Partial<
     PlanningMilestone,
     'name' | 'outcome' | 'goalId' | 'targetDate' | 'successCriteria' | 'status'
   >
->
+> & {
+  /** Moves it into a workstream of the same project; `null` for the whole project. */
+  subprojectId?: string | null
+}
 
 export interface CreatePlanningWorkItemInput {
   title: string
@@ -653,6 +663,8 @@ export interface CreatePlanningWorkItemInput {
   fieldValues?: PlanningFieldValuesInput
   /** The iteration it goes in (R6.1), or null. */
   iterationId?: string | null
+  /** The workstream (sub-project) it goes in, of the same project, or null. */
+  subprojectId?: string | null
   /** Its task type (N2.7a), or null for none. */
   typeId?: string | null
   /**
@@ -741,6 +753,7 @@ export type UpdatePlanningWorkItemInput = Partial<
     | 'subtaskPhaseName'
     | 'iterationId'
     | 'typeId'
+    | 'subprojectId'
   >
 > & {
   /** Custom field values by field id (R2.2): only the fields named change; `null` clears one. */
@@ -1318,3 +1331,39 @@ export type AIMilestoneAction =
   | { kind: 'add-success-criterion'; text: string }
   | { kind: 'add-acceptance-criterion'; workItemId: string; text: string }
   | { kind: 'include-library-item'; itemId: string; title: string }
+
+/** How far along a workstream is. */
+export type PlanningSubprojectStatus = 'active' | 'on_hold' | 'done'
+
+/**
+ * A named part of one project (a team, a workstream). It shares everything
+ * with its project; only tasks and milestones say which part they belong to.
+ */
+export interface PlanningSubproject {
+  id: string
+  projectId: string
+  name: string
+  description: string
+  color: string
+  icon: ProjectIcon | null
+  leadId: string | null
+  memberIds: string[]
+  status: PlanningSubprojectStatus
+  position: number
+  archivedAt: number | null
+  createdAt: number
+  updatedAt: number
+}
+
+export interface CreatePlanningSubprojectInput {
+  name: string
+  description?: string
+  /** Left out, the project's colour. */
+  color?: string
+  icon?: ProjectIcon | null
+  leadId?: string | null
+  memberIds?: string[]
+  status?: PlanningSubprojectStatus
+}
+
+export type UpdatePlanningSubprojectInput = Partial<CreatePlanningSubprojectInput>
