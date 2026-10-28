@@ -517,6 +517,8 @@
     "noArea": "No area",
     "openProject": "Show {{project}}'s tasks",
     "closeProject": "Hide {{project}}'s tasks",
+    "openWorkstream": "Show tasks of workstream {{name}}",
+    "closeWorkstream": "Hide tasks of workstream {{name}}",
     "noDatesYet": "No dates yet",
     "loadingProject": "Loading tasks…",
     "nothingDated": "No dated tasks or milestones",

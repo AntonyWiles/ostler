@@ -1415,6 +1415,7 @@
     "deleteNamed": "Supprimer le volet {{name}}",
     "couldntRestore": "Impossible de restaurer le volet",
     "edit": "Modifier",
-    "editNamed": "Modifier le volet {{name}}"
+    "editNamed": "Modifier le volet {{name}}",
+    "pathLabel": "{{project}} › {{subproject}}"
   }
 }

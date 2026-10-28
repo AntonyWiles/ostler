@@ -152,6 +152,8 @@ export function TimelineOverviewView() {
   const today = useToday()
   const [settings, setSettings] = useState<TimelineOverviewSettings>(loadTimelineOverviewSettings)
   const [opened, setOpened] = useState<string[]>([])
+  // Workstreams (sub-projects) folded shut under their project.
+  const [foldedSubs, setFoldedSubs] = useState<string[]>([])
   const [, setVersion] = useState(0)
   const workspaces = useRef(new Map<string, PlanningWorkspace>()).current
   const bump = useCallback(() => setVersion((value) => value + 1), [])
@@ -204,7 +206,8 @@ export function TimelineOverviewView() {
         ? null
         : {
             items: ws.workItems.filter((item) => ws.projectedStatus(item) !== 'done'),
-            milestones: ws.milestones
+            milestones: ws.milestones,
+            subprojects: ws.subprojects
           }
     )
   }
@@ -213,7 +216,8 @@ export function TimelineOverviewView() {
     areas,
     overview: overview.value,
     opened: plans,
-    people: people.byId
+    people: people.byId,
+    collapsedSubprojects: new Set(foldedSubs)
   })
 
   const toggle = (projectId: string) =>
@@ -221,6 +225,13 @@ export function TimelineOverviewView() {
       current.includes(projectId)
         ? current.filter((id) => id !== projectId)
         : [...current, projectId]
+    )
+
+  const toggleSub = (subprojectId: string) =>
+    setFoldedSubs((current) =>
+      current.includes(subprojectId)
+        ? current.filter((id) => id !== subprojectId)
+        : [...current, subprojectId]
     )
 
   // Conflicts in the opened projects, judged on every task, as on the project Timeline.
@@ -428,10 +439,11 @@ export function TimelineOverviewView() {
       }
       return
     }
-    if (row.kind !== 'project') return
+    if (row.kind !== 'project' && row.kind !== 'subproject') return
     if ((event.key === 'ArrowRight' && !row.open) || (event.key === 'ArrowLeft' && row.open)) {
       event.preventDefault()
-      toggle(row.project.id)
+      if (row.kind === 'project') toggle(row.project.id)
+      else toggleSub(row.subproject.id)
     }
   }
 
@@ -473,6 +485,28 @@ export function TimelineOverviewView() {
         </div>
       )
     }
+    if (row.kind === 'subproject')
+      return (
+        <div className="timeline-overview__subproject">
+          <button
+            type="button"
+            className="timeline-group__toggle"
+            data-overview-row=""
+            aria-expanded={row.open}
+            aria-label={t(
+              row.open
+                ? 'views:timelineOverview.closeWorkstream'
+                : 'views:timelineOverview.openWorkstream',
+              { name: row.subproject.name }
+            )}
+            onClick={() => toggleSub(row.subproject.id)}
+            onKeyDown={(event) => onRowKeyDown(event, row)}
+          >
+            <Icon icon={ChevronRight} className={chevronClass(row.open)} />
+            <span className="timeline-group__name">{row.subproject.name}</span>
+          </button>
+        </div>
+      )
     if (row.kind === 'note')
       return (
         <div className="timeline-overview__note">
@@ -705,9 +739,11 @@ export function TimelineOverviewView() {
                 ? 'timeline-row--group timeline-overview__area-row'
                 : row.kind === 'project'
                   ? 'timeline-overview__project-row'
-                  : row.kind === 'task' && row.row.kind === 'group'
-                    ? 'timeline-row--group'
-                    : undefined
+                  : row.kind === 'subproject'
+                    ? 'timeline-row--group timeline-overview__subproject-row'
+                    : row.kind === 'task' && row.row.kind === 'group'
+                      ? 'timeline-row--group'
+                      : undefined
             }
             renderLabel={renderLabel}
             barsFor={barsFor}

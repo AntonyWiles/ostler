@@ -1415,6 +1415,7 @@
     "deleteNamed": "Eliminar el flujo de trabajo {{name}}",
     "couldntRestore": "No se pudo restaurar el flujo de trabajo",
     "edit": "Editar",
-    "editNamed": "Editar el flujo de trabajo {{name}}"
+    "editNamed": "Editar el flujo de trabajo {{name}}",
+    "pathLabel": "{{project}} › {{subproject}}"
   }
 }

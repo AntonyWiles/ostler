@@ -1362,6 +1362,7 @@
     "deleteNamed": "Delete workstream {{name}}",
     "couldntRestore": "Couldn't restore the workstream",
     "edit": "Edit",
-    "editNamed": "Edit workstream {{name}}"
+    "editNamed": "Edit workstream {{name}}",
+    "pathLabel": "{{project}} › {{subproject}}"
   }
 }

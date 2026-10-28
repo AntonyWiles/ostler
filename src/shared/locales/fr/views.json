@@ -537,6 +537,8 @@
     "noArea": "Aucun domaine",
     "openProject": "Afficher les tâches de {{project}}",
     "closeProject": "Masquer les tâches de {{project}}",
+    "openWorkstream": "Afficher les tâches du volet {{name}}",
+    "closeWorkstream": "Masquer les tâches du volet {{name}}",
     "noDatesYet": "Pas encore de dates",
     "loadingProject": "Chargement des tâches…",
     "nothingDated": "Aucune tâche datée ni aucun jalon",

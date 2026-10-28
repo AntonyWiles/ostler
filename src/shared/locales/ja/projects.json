@@ -1309,6 +1309,7 @@
     "deleteNamed": "ワークストリーム「{{name}}」を削除",
     "couldntRestore": "ワークストリームを復元できませんでした",
     "edit": "編集",
-    "editNamed": "ワークストリーム「{{name}}」を編集"
+    "editNamed": "ワークストリーム「{{name}}」を編集",
+    "pathLabel": "{{project}} › {{subproject}}"
   }
 }

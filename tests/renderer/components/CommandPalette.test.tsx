@@ -2,7 +2,12 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
-import type { RendererProject, SavedView, SearchResult } from '@shared/ostler-api'
+import type {
+  PlanningSubproject,
+  RendererProject,
+  SavedView,
+  SearchResult
+} from '@shared/ostler-api'
 import { CommandPalette, Highlight } from '@renderer/components/CommandPalette'
 import { installOstlerApi } from '../fixtures/ostler-api'
 
@@ -27,7 +32,40 @@ vi.mock('@renderer/context/OstlerContext', () => ({
 }))
 
 function Where() {
-  return <span data-testid="where">{useLocation().pathname}</span>
+  const location = useLocation()
+  return (
+    <>
+      <span data-testid="where">{location.pathname}</span>
+      <span data-testid="search">{location.search}</span>
+    </>
+  )
+}
+
+const SUBPROJECTS: PlanningSubproject[] = [
+  {
+    id: 's1',
+    projectId: 'alpha',
+    name: 'Website',
+    archivedAt: null
+  } as PlanningSubproject,
+  {
+    id: 's2',
+    projectId: 'alpha',
+    name: 'Retired stream',
+    archivedAt: 5
+  } as PlanningSubproject
+]
+
+const TASK_IN_WORKSTREAM: SearchResult = {
+  type: 'task',
+  id: 't9',
+  projectId: 'alpha',
+  title: 'Tidy footer',
+  snippet: [],
+  workItemId: 't9',
+  key: 'ALP-9',
+  subprojectId: 's1',
+  score: -3
 }
 
 const FOUND: SearchResult[] = [
@@ -78,13 +116,14 @@ const VIEWS: SavedView[] = [
   }
 ]
 
-function renderPalette(onOpenChange = vi.fn()) {
+function renderPalette(onOpenChange = vi.fn(), found: SearchResult[] = FOUND) {
   const search = vi.fn(async (query: string) => ({
     ok: true as const,
-    value: query.startsWith('col') ? FOUND : []
+    value: query.startsWith('col') ? found : []
   }))
   installOstlerApi({
     search,
+    listSubprojects: async () => ({ ok: true, value: SUBPROJECTS }),
     listSavedViews: async () => ({ ok: true, value: VIEWS })
   })
   render(
@@ -185,6 +224,26 @@ describe('CommandPalette', () => {
     await waitFor(() =>
       expect(screen.getByTestId('where').textContent).toBe('/projects/alpha/list')
     )
+  })
+
+  it('lists workstreams below the projects and opens one scoped to it', async () => {
+    renderPalette()
+    const search = screen.getByRole('combobox', { name: 'Command palette search' })
+    fireEvent.change(search, { target: { value: 'website' } })
+    const option = await screen.findByRole('option', { name: /Website/ })
+    expect(option.textContent).toContain('Alpha launch')
+    expect(screen.queryByRole('option', { name: /Retired stream/ })).toBeNull()
+    fireEvent.click(option)
+    await waitFor(() => expect(screen.getByTestId('search').textContent).toBe('?sub=s1'))
+    expect(screen.getByTestId('where').textContent).toBe('/projects/alpha')
+  })
+
+  it('names a task result by its project and workstream', async () => {
+    renderPalette(vi.fn(), [TASK_IN_WORKSTREAM])
+    const search = screen.getByRole('combobox', { name: 'Command palette search' })
+    fireEvent.change(search, { target: { value: 'col' } })
+    const option = await screen.findByRole('option', { name: /Tidy footer/ })
+    await waitFor(() => expect(option.textContent).toContain('Alpha launch › Website'))
   })
 })
 

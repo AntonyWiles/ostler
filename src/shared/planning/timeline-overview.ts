@@ -1,6 +1,7 @@
 import type {
   Person,
   PlanningMilestone,
+  PlanningSubproject,
   PlanningWorkItem,
   TimelineOverviewProject
 } from '../ostler-api'
@@ -92,6 +93,8 @@ export interface OpenedProjectPlan {
   /** Its tasks to draw: the caller leaves out done ones, as the project Timeline does. */
   items: readonly PlanningWorkItem[]
   milestones: readonly PlanningMilestone[]
+  /** Its sub-projects (shown as workstreams), archived ones included; left out when it has none. */
+  subprojects?: readonly PlanningSubproject[]
 }
 
 /** A row on the Timeline across projects. */
@@ -108,6 +111,15 @@ export type TimelineOverviewRow<P> =
       project: P
       /** Its milestones and date span; null until the first read. */
       entry: TimelineOverviewProject | null
+      open: boolean
+    }
+  | {
+      kind: 'subproject'
+      /** The project's rows prefix, `sub:`, and the sub-project's id. */
+      id: string
+      projectId: string
+      subproject: PlanningSubproject
+      /** Its rows are shown; false when it is folded. */
       open: boolean
     }
   | {
@@ -130,6 +142,11 @@ export function openedRowPrefix(projectId: string): string {
   return `${projectId}:`
 }
 
+/** The id a sub-project's row carries, and the prefix on the ids of the rows under it. */
+export function subprojectRowId(projectId: string, subprojectId: string): string {
+  return `${openedRowPrefix(projectId)}sub:${subprojectId}`
+}
+
 /**
  * Every row of the Timeline across projects: one per project, in areas when
  * there are any (N5.1's one grouping; empty areas left out), and under an
@@ -144,6 +161,8 @@ export function buildTimelineOverviewRows<P extends { id: string; areaId?: strin
   /** The opened projects: their plan, or null while it is read. */
   opened: ReadonlyMap<string, OpenedProjectPlan | null>
   people: ReadonlyMap<string, Person>
+  /** The ids of sub-projects folded shut. */
+  collapsedSubprojects?: ReadonlySet<string>
 }): TimelineOverviewRow<P>[] {
   const entries = new Map((input.overview ?? []).map((entry) => [entry.projectId, entry]))
   const rows: TimelineOverviewRow<P>[] = []
@@ -170,16 +189,61 @@ export function buildTimelineOverviewRows<P extends { id: string; areaId?: strin
         continue
       }
       const dated = plan.items.filter((item) => taskTimelineBar(item) !== null)
-      const inner = buildTimelineRows(dated, {
-        groupBy: 'milestone',
-        collapsed: new Set(),
-        milestones: plan.milestones,
-        people: input.people
+      // A project's live sub-projects are rows of their own under it (D15); work in none
+      // of them, or in an archived one, stays on the project's own rows.
+      const live = (plan.subprojects ?? []).filter((sub) => sub.archivedAt === null)
+      const liveIds = new Set(live.map((sub) => sub.id))
+      const inSub = (subprojectId: string | null | undefined) =>
+        subprojectId != null && liveIds.has(subprojectId)
+      const section = (
+        items: readonly PlanningWorkItem[],
+        milestones: readonly PlanningMilestone[],
+        idPrefix: string
+      ): TimelineRow[] =>
+        buildTimelineRows(items, {
+          groupBy: 'milestone',
+          collapsed: new Set(),
+          milestones,
+          people: input.people
+        }).map((row) => (idPrefix ? { ...row, id: `${idPrefix}${row.id}` } : row))
+      const own = section(
+        dated.filter((item) => !inSub(item.subprojectId)),
+        plan.milestones.filter((milestone) => !inSub(milestone.subprojectId)),
+        ''
+      )
+      const subs = live.flatMap((sub) => {
+        const id = subprojectRowId(project.id, sub.id)
+        const inner = section(
+          dated.filter((item) => item.subprojectId === sub.id),
+          plan.milestones.filter((milestone) => milestone.subprojectId === sub.id),
+          `sub:${sub.id}:`
+        )
+        if (inner.length === 0) return []
+        const open = !input.collapsedSubprojects?.has(sub.id)
+        const head: TimelineOverviewRow<P> = {
+          kind: 'subproject',
+          id,
+          projectId: project.id,
+          subproject: sub,
+          open
+        }
+        return [
+          head,
+          ...(open
+            ? inner.map((row): TimelineOverviewRow<P> => ({
+                kind: 'task',
+                id: `${prefix}${row.id}`,
+                projectId: project.id,
+                row
+              }))
+            : [])
+        ]
       })
-      if (inner.length === 0)
+      if (own.length === 0 && subs.length === 0)
         rows.push({ kind: 'note', id: `${prefix}empty`, projectId: project.id, note: 'empty' })
-      for (const row of inner)
+      for (const row of own)
         rows.push({ kind: 'task', id: `${prefix}${row.id}`, projectId: project.id, row })
+      rows.push(...subs)
     }
   }
   return rows

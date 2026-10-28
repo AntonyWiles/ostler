@@ -489,6 +489,8 @@
     "noArea": "无领域",
     "openProject": "显示 {{project}} 的任务",
     "closeProject": "隐藏 {{project}} 的任务",
+    "openWorkstream": "显示工作流 {{name}} 的任务",
+    "closeWorkstream": "隐藏工作流 {{name}} 的任务",
     "noDatesYet": "还没有日期",
     "loadingProject": "正在加载任务…",
     "nothingDated": "没有带日期的任务或里程碑",

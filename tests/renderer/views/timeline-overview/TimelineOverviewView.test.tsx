@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type {
   OstlerAPI,
   PlanningMilestone,
+  PlanningSubproject,
   PlanningWorkItem,
   TimelineOverviewProject,
   UpdatePlanningMilestoneInput,
@@ -300,5 +301,52 @@ describe('TimelineOverviewView (N5.4)', () => {
     await waitFor(() =>
       expect(screen.queryByRole('button', { name: /^Pack boxes,/ })).not.toBeInTheDocument()
     )
+  })
+
+  it('shows a project’s live workstreams as folding rows under it, with their own tasks', async () => {
+    const website = {
+      id: 's1',
+      projectId: 'p1',
+      name: 'Website',
+      archivedAt: null
+    } as PlanningSubproject
+    const retired = {
+      id: 's2',
+      projectId: 'p1',
+      name: 'Retired stream',
+      archivedAt: 5
+    } as PlanningSubproject
+    const dated = { startDate: '2026-10-05', targetDate: '2026-10-09', status: 'active' as const }
+    const items = [
+      makeWorkItem('pack', { projectId: 'p1', title: 'Pack boxes', ...dated }),
+      makeWorkItem('footer', {
+        projectId: 'p1',
+        title: 'Tidy footer',
+        subprojectId: 's1',
+        ...dated
+      }),
+      makeWorkItem('old', { projectId: 'p1', title: 'Old banner', subprojectId: 's2', ...dated })
+    ]
+    renderView({
+      getPlanningWorkItems: async () => ({ ok: true, value: items }),
+      listSubprojects: async () => ({ ok: true, value: [website, retired] })
+    })
+    await screen.findByRole('button', { name: /^House move: Milestone: Keys,/ })
+    act(() => openButton('House move').click())
+    const toggle = await screen.findByRole('button', { name: 'Hide tasks of workstream Website' })
+    await screen.findByRole('button', { name: /^Tidy footer,/ })
+    // Work in no workstream, or an archived one, stays on the project; an archived one has no row.
+    expect(screen.getByRole('button', { name: /^Pack boxes,/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Old banner,/ })).toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: /workstream Retired stream/ })
+    ).not.toBeInTheDocument()
+    act(() => toggle.click())
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: /^Tidy footer,/ })).not.toBeInTheDocument()
+    )
+    expect(
+      screen.getByRole('button', { name: 'Show tasks of workstream Website' })
+    ).toHaveAttribute('aria-expanded', 'false')
   })
 })

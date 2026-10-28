@@ -18,6 +18,7 @@ import { FillDayButton, PassedBlocks } from '../../components/time-blocks/BlockM
 import { shiftIsoDate } from '@shared/dates'
 import '../../components/time-blocks/time-blocks.css'
 import { TaskLink } from '../planning/TaskPeek'
+import { useAllSubprojects } from '../../hooks/useAllSubprojects'
 
 /**
  * My day on Home (N1.4): the tasks picked for today, in the person's order.
@@ -35,6 +36,7 @@ export function MyDaySection({
   onChanged: () => void
 }) {
   const { toast, toastUndo } = useToast()
+  const { labelFor } = useAllSubprojects([...new Set(tasks.map((task) => task.projectId))])
   const noticeRepeat = useRepeatNotice(async () => {})
   // The order shown at once on a move; the reload brings the saved one.
   const [order, setOrder] = useState(tasks)
@@ -202,7 +204,7 @@ export function MyDaySection({
                     style={{ background: task.projectColor }}
                     aria-hidden="true"
                   />
-                  {task.projectName}
+                  {labelFor(task.projectName, task.subprojectId)}
                 </span>
                 {due && (
                   <span className={task.targetDate! < today && !done ? 'is-overdue' : undefined}>

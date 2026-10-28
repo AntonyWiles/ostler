@@ -489,6 +489,8 @@
     "noArea": "エリアなし",
     "openProject": "{{project}}のタスクを表示",
     "closeProject": "{{project}}のタスクを非表示",
+    "openWorkstream": "ワークストリーム「{{name}}」のタスクを表示",
+    "closeWorkstream": "ワークストリーム「{{name}}」のタスクを非表示",
     "noDatesYet": "まだ日付がありません",
     "loadingProject": "タスクを読み込み中…",
     "nothingDated": "日付のあるタスクやマイルストーンはありません",

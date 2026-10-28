@@ -185,6 +185,27 @@ describe('My day on Home', () => {
   })
 })
 
+describe('Where a task in My day lives', () => {
+  it('names the project and the workstream, or the project alone', async () => {
+    installOstlerApi({
+      listSubprojects: async () => ({
+        ok: true,
+        value: [{ id: 's1', projectId: 'web', name: 'Launch site', archivedAt: 7 } as never]
+      })
+    })
+    renderIn(
+      <MyDaySection
+        tasks={[task('a', { subprojectId: 's1' }), task('b')]}
+        today={TODAY}
+        onChanged={vi.fn()}
+      />
+    )
+    // An archived workstream keeps its name.
+    expect(await screen.findByText('Website › Launch site')).toBeInTheDocument()
+    expect(screen.getAllByText('Website')).toHaveLength(1)
+  })
+})
+
 describe('Quick add to My day', () => {
   it('adds the new task to today’s My day when ticked', async () => {
     const addToMyDay = vi.fn(async () => ({

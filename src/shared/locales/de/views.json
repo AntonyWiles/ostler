@@ -513,6 +513,8 @@
     "noArea": "Kein Bereich",
     "openProject": "Aufgaben von {{project}} anzeigen",
     "closeProject": "Aufgaben von {{project}} ausblenden",
+    "openWorkstream": "Aufgaben von Arbeitsstrang {{name}} anzeigen",
+    "closeWorkstream": "Aufgaben von Arbeitsstrang {{name}} ausblenden",
     "noDatesYet": "Noch keine Termine",
     "loadingProject": "Aufgaben werden geladen…",
     "nothingDated": "Keine datierten Aufgaben oder Meilensteine",

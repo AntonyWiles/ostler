@@ -537,6 +537,8 @@
     "noArea": "Nessuna area",
     "openProject": "Mostra le attività di {{project}}",
     "closeProject": "Nascondi le attività di {{project}}",
+    "openWorkstream": "Mostra le attività del filone {{name}}",
+    "closeWorkstream": "Nascondi le attività del filone {{name}}",
     "noDatesYet": "Ancora nessuna data",
     "loadingProject": "Caricamento delle attività…",
     "nothingDated": "Nessuna attività o traguardo con data",

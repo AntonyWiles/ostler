@@ -493,14 +493,18 @@ export class SearchService {
    * and marked when it waits in To triage (N4.3a).
    */
   private withTaskKeys(results: SearchResult[]): SearchResult[] {
-    const read = this.db.prepare('SELECT number, in_triage FROM planning_work_items WHERE id = ?')
+    const read = this.db.prepare(
+      'SELECT number, in_triage, subproject_id FROM planning_work_items WHERE id = ?'
+    )
     return results.map((result) => {
       if (result.type !== 'task') return result
-      const row = read.get(result.id) as { number: number | null; in_triage: number } | undefined
+      const row = read.get(result.id) as
+        { number: number | null; in_triage: number; subproject_id: string | null } | undefined
       const key = taskKey(this.getTaskPrefix(result.projectId), row?.number)
       return {
         ...result,
         ...(key ? { key } : {}),
+        ...(row?.subproject_id ? { subprojectId: row.subproject_id } : {}),
         ...(row?.in_triage ? { inTriage: true as const } : {})
       }
     })

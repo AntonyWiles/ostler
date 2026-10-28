@@ -27,7 +27,8 @@ const COLUMNS = [
   'linked_harness_task_id',
   'show_from',
   'someday',
-  'in_triage'
+  'in_triage',
+  'subproject_id'
 ]
 
 /** The `SELECT` list, each column after `alias.` when an alias is given. */
@@ -63,6 +64,7 @@ export interface HomeTaskRow {
   show_from: string | null
   someday: number
   in_triage: number
+  subproject_id: string | null
 }
 
 /** A row as Home lists it, with its project's name, colour and estimate unit. */
@@ -72,6 +74,7 @@ export function toHomeTask(row: HomeTaskRow, project: WatchedProject): MyDayTask
     projectId: row.project_id,
     projectName: project.name,
     projectColor: project.color,
+    subprojectId: row.subproject_id,
     title: row.title,
     status: row.status,
     priority: row.priority,

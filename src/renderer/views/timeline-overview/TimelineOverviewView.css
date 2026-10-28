@@ -112,3 +112,15 @@
     fill: CanvasText;
   }
 }
+
+.timeline-overview__subproject {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+  padding: 0 var(--space-200) 0 var(--space-400);
+}
+
+.timeline-overview__subproject .timeline-group__toggle {
+  font-weight: var(--weight-medium);
+}

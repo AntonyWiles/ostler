@@ -22,6 +22,7 @@ import {
   myWorkPath,
   parseAppPath,
   projectPath,
+  subprojectPath,
   statusUpdatePath,
   helpPath,
   searchPath,
@@ -88,6 +89,8 @@ import { groupProjectsByArea } from '@shared/project-areas'
 import { isProjectIcon } from '@shared/project-icons'
 import { PROJECT_ICON_GLYPHS } from './project-icon-glyphs'
 import { joinSentences, keywordList, t } from '@shared/i18n'
+import { projectAndSubprojectName } from '@shared/subproject-label'
+import { useAllSubprojects } from '../hooks/useAllSubprojects'
 import { describePopOutRoute, useOpenInNewWindow } from '../shell/pop-out'
 import { parseTaskKey, taskIdLabel, taskKey } from '@shared/task-key'
 
@@ -141,6 +144,10 @@ interface CommandPaletteProps {
  */
 export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPaletteProps) {
   const { projects, areas } = useOstler()
+  // Workstreams are read only while the palette is open.
+  const { byProject: subprojectsByProject, subprojectById } = useAllSubprojects(
+    open ? projects.map((project) => project.id) : []
+  )
   const features = useFeatures()
   const activity = useAgentActivity()
   const quickAdd = useQuickAdd()
@@ -706,6 +713,21 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
       }
     }
 
+    // Workstreams (sub-projects), below the projects: each opens its project scoped to it.
+    for (const project of projects) {
+      for (const sub of subprojectsByProject.get(project.id) ?? []) {
+        if (sub.archivedAt !== null) continue
+        list.push({
+          id: `subproject:${sub.id}`,
+          group: t('projects:subprojects.workstreams'),
+          label: sub.name,
+          icon: Layers,
+          hint: project.name,
+          run: go(subprojectPath(project.id, sub.id))
+        })
+      }
+    }
+
     for (const project of projects) {
       if (project.id === currentProject?.id) continue
       const projectCtx = viewContext(features, project)
@@ -805,6 +827,7 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
   }, [
     open,
     projects,
+    subprojectsByProject,
     areas,
     savedViews,
     navigate,
@@ -834,6 +857,9 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
     for (const result of found.results) {
       const kind = SEARCH_TYPES[result.type]
       const project = projects.find((candidate) => candidate.id === result.projectId)
+      const place = project
+        ? projectAndSubprojectName(project.name, subprojectById(result.subprojectId)?.name ?? null)
+        : ''
       const entry: Command = {
         id: `found:${result.type}:${result.id}`,
         group: kind.group,
@@ -848,9 +874,9 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
           result.key
             ? t('tasks:taskId.withProject', {
                 id: taskIdLabel(result.key),
-                project: project?.name ?? ''
+                project: place
               })
-            : project?.name
+            : place || undefined
         ]),
         snippet: result.snippet,
         run: () => {
@@ -888,7 +914,7 @@ export function CommandPalette({ open, onOpenChange, onNewProject }: CommandPale
           ]
         : [])
     ]
-  }, [trimmed, found, projects, navigate, setOpen, askOstler])
+  }, [trimmed, found, projects, subprojectById, navigate, setOpen, askOstler])
 
   /** The task picker's results: starting a timer on one closes the palette. */
   const timerCommands = useMemo<Command[]>(() => {

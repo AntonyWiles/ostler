@@ -1,5 +1,9 @@
 import { IterationField } from '../../iterations/IterationField'
 import { TaskTypeField } from '../../task-types/TaskTypeField'
+import { Link } from 'react-router-dom'
+import type { PlanningSubproject } from '@shared/ostler-api'
+import { projectAndSubprojectName } from '@shared/subproject-label'
+import { subprojectPath } from '../../navigation/paths'
 import { SubprojectField } from './subproject-ui'
 import {
   useMemo,
@@ -291,7 +295,7 @@ export function WorkItemDrawer({
             </>
           ) : null
         }
-        footer={item ? <DrawerFooter item={item} /> : null}
+        footer={item ? <DrawerFooter item={item} subprojects={ws.subprojects} /> : null}
       >
         {item && (
           <form
@@ -504,12 +508,29 @@ function DrawerParts({ ws, children }: { ws: PlanningWorkspace; children: ReactN
   )
 }
 
-function DrawerFooter({ item }: { item: PlanningWorkItem }) {
+function DrawerFooter({
+  item,
+  subprojects
+}: {
+  item: PlanningWorkItem
+  subprojects: readonly PlanningSubproject[]
+}) {
   const id = useTaskId(item)
   const copy = useCopyTaskText()
+  const project = useProjectList().find((candidate) => candidate.id === item.projectId)
+  const subproject = item.subprojectId
+    ? subprojects.find((candidate) => candidate.id === item.subprojectId)
+    : undefined
   return (
     <div className="task-drawer__footer">
       <div className="task-drawer__stamps">
+        {project && subproject && (
+          <div className="task-drawer__place">
+            <Link to={subprojectPath(project.id, subproject.id)}>
+              {projectAndSubprojectName(project.name, subproject.name)}
+            </Link>
+          </div>
+        )}
         <span className="task-drawer__stamp-line">
           {id && (
             <>

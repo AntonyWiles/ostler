@@ -1415,6 +1415,7 @@
     "deleteNamed": "Elimina il filone {{name}}",
     "couldntRestore": "Impossibile ripristinare il filone",
     "edit": "Modifica",
-    "editNamed": "Modifica il filone {{name}}"
+    "editNamed": "Modifica il filone {{name}}",
+    "pathLabel": "{{project}} › {{subproject}}"
   }
 }

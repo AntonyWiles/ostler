@@ -1362,6 +1362,7 @@
     "deleteNamed": "Arbeitsstrang {{name}} löschen",
     "couldntRestore": "Der Arbeitsstrang konnte nicht wiederhergestellt werden",
     "edit": "Bearbeiten",
-    "editNamed": "Arbeitsstrang {{name}} bearbeiten"
+    "editNamed": "Arbeitsstrang {{name}} bearbeiten",
+    "pathLabel": "{{project}} › {{subproject}}"
   }
 }

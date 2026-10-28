@@ -1309,6 +1309,7 @@
     "deleteNamed": "删除工作流 {{name}}",
     "couldntRestore": "无法恢复该工作流",
     "edit": "编辑",
-    "editNamed": "编辑工作流 {{name}}"
+    "editNamed": "编辑工作流 {{name}}",
+    "pathLabel": "{{project}} › {{subproject}}"
   }
 }

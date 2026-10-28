@@ -537,6 +537,8 @@
     "noArea": "Sem área",
     "openProject": "Mostrar as tarefas de {{project}}",
     "closeProject": "Ocultar as tarefas de {{project}}",
+    "openWorkstream": "Mostrar as tarefas da frente de trabalho {{name}}",
+    "closeWorkstream": "Ocultar as tarefas da frente de trabalho {{name}}",
     "noDatesYet": "Sem datas ainda",
     "loadingProject": "Carregando tarefas…",
     "nothingDated": "Nenhuma tarefa ou marco com data",

@@ -1415,6 +1415,7 @@
     "deleteNamed": "Excluir a frente de trabalho {{name}}",
     "couldntRestore": "Não foi possível restaurar a frente de trabalho",
     "edit": "Editar",
-    "editNamed": "Editar a frente de trabalho {{name}}"
+    "editNamed": "Editar a frente de trabalho {{name}}",
+    "pathLabel": "{{project}} › {{subproject}}"
   }
 }

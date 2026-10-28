@@ -1580,7 +1580,6 @@ test('assigns a task to me, sets its due date and ticks its checklist, and the c
     checkedCriteria: ['Guest list agreed'],
     status: 'ready'
   })
-
 })
 
 test('comments on a task, changes its priority, and sees both in its activity', async () => {

@@ -66,6 +66,7 @@ import { RescheduleDialog } from '../../components/reschedule/RescheduleDialog'
 import { PlanMyDayDialog } from '../../components/my-day/PlanMyDayDialog'
 import { useAddToMyDay } from '../../hooks/useMyDay'
 import { MyDaySection } from './MyDaySection'
+import { useAllSubprojects } from '../../hooks/useAllSubprojects'
 import { ChecklistItemRows } from './ChecklistItemRows'
 import { HOME_LIST_LIMIT, HomeListMore, shareLimit } from './HomeListMore'
 import { listDayName } from './my-day-text'
@@ -558,6 +559,7 @@ function TaskRows({
   const addToMyDay = useAddToMyDay(onChanged)
   const people = usePeople()
   const { byProject } = useAllProjectColumns()
+  const { labelFor } = useAllSubprojects([...new Set(tasks.map((task) => task.projectId))])
   const { toast } = useToast()
   // The list is read again below, so the notice needs no reload of its own.
   const noticeRepeat = useRepeatNotice(async () => {})
@@ -628,7 +630,7 @@ function TaskRows({
                   style={{ background: task.projectColor }}
                   aria-hidden="true"
                 />
-                {task.projectName}
+                {labelFor(task.projectName, task.subprojectId)}
               </span>
               {task.reason === 'new-today' && (
                 <Badge tone="accent">{REASON_TEXT['new-today']}</Badge>

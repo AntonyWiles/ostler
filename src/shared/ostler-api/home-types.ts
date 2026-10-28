@@ -16,6 +16,8 @@ export interface HomeTask {
   projectId: string
   projectName: string
   projectColor: string
+  /** The sub-project (shown as a workstream) the task is in, or null. */
+  subprojectId?: string | null
   title: string
   status: PlanningWorkItemStatus
   priority: PlanningPriority
