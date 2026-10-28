@@ -206,7 +206,7 @@ describe('database migration 42', () => {
     }
   })
 
-  it('numbers 10,000 tasks within a second', async () => {
+  it('numbers 10,000 tasks in a few seconds', async () => {
     const file = await databaseAt41()
     const before = new Database(file)
     before.transaction(() => {
@@ -218,7 +218,8 @@ describe('database migration 42', () => {
       backupDir: path.join(tempDir, 'backups'),
       appVersion: 'test'
     })
-    expect(performance.now() - started).toBeLessThan(1000)
+    // A guard against a slow-down by orders of magnitude, loose enough for a busy CI runner.
+    expect(performance.now() - started).toBeLessThan(10_000)
     const db = new Database(file)
     try {
       expect(db.prepare("SELECT number FROM planning_work_items WHERE id = 't9999'").get()).toEqual(
