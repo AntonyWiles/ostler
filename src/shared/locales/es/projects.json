@@ -1367,6 +1367,37 @@
     "removedHereBody": "Otro miembro quitó este PC. Todo lo que ya está aquí se queda, pero los cambios ya no se envían ni se reciben. Sal del proyecto para seguir trabajando en él por tu cuenta."
   },
   "subprojects": {
-    "scopeBack": "Todo {{projectName}}"
+    "scopeBack": "Todo {{projectName}}",
+    "workstreamsOf": "Flujos de trabajo de {{projectName}}",
+    "showWorkstreamsOf": "Mostrar los flujos de trabajo de {{projectName}}",
+    "hideWorkstreamsOf": "Ocultar los flujos de trabajo de {{projectName}}",
+    "newWorkstream": "Nuevo flujo de trabajo",
+    "openWorkstream": "Abrir flujo de trabajo",
+    "actionsFor": "Acciones del flujo de trabajo {{name}}",
+    "rename": "Cambiar nombre",
+    "editDetails": "Editar detalles",
+    "markOnHold": "Marcar en pausa",
+    "markActive": "Marcar como activo",
+    "markDone": "Marcar como hecho",
+    "archive": "Archivar",
+    "delete": "Eliminar",
+    "deleteTitle": "¿Eliminar el flujo de trabajo {{name}}?",
+    "deleteBody": "Sus tareas e hitos pasan al proyecto, fuera de cualquier flujo de trabajo.",
+    "deleteConfirm": "Eliminar flujo de trabajo",
+    "statusOnHold": "En pausa",
+    "statusDone": "Hecho",
+    "renameWorkstream": "Cambiar el nombre del flujo de trabajo {{name}}",
+    "editDetailsOf": "Editar el flujo de trabajo {{name}}",
+    "cancel": "Cancelar",
+    "save": "Guardar",
+    "create": "Crear",
+    "name": "Nombre",
+    "description": "Descripción",
+    "lead": "Responsable",
+    "members": "Miembros",
+    "couldntSave": "No se pudo guardar el flujo de trabajo",
+    "couldntMove": "No se pudo mover el flujo de trabajo",
+    "couldntArchive": "No se pudo archivar el flujo de trabajo",
+    "couldntDelete": "No se pudo eliminar el flujo de trabajo"
   }
 }

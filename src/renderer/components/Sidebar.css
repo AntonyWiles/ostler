@@ -318,3 +318,67 @@
   color: var(--color-text-muted);
   font-size: var(--text-caption);
 }
+
+/* Workstreams (sub-projects) sit indented under their project; not while collapsed. */
+.project-row {
+  position: relative;
+}
+
+.project-row--disclosable .project-link {
+  padding-inline-start: var(--space-500);
+}
+
+.project-disclosure {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: var(--space-050);
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--space-300);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: none;
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+
+.project-disclosure:hover {
+  color: var(--color-text);
+}
+
+.project-disclosure:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-focus);
+  outline-offset: calc(var(--focus-ring-offset) * -1);
+}
+
+.subprojects-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-050);
+  margin: var(--space-050) 0 0;
+  padding: 0;
+  padding-inline-start: var(--space-400);
+  list-style: none;
+}
+
+.subproject-link.is-resting .project-name {
+  color: var(--color-text-secondary);
+}
+
+.subproject-dialog {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-200);
+}
+
+.subproject-dialog-members {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-100);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}

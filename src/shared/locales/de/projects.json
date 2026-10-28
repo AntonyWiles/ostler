@@ -1314,6 +1314,37 @@
     "removedHereBody": "Ein anderes Mitglied hat diesen PC entfernt. Alles, was schon hier ist, bleibt, aber Änderungen werden nicht mehr gesendet oder empfangen. Verlassen Sie das Projekt, um allein daran weiterzuarbeiten."
   },
   "subprojects": {
-    "scopeBack": "Alles in {{projectName}}"
+    "scopeBack": "Alles in {{projectName}}",
+    "workstreamsOf": "Arbeitsstränge von {{projectName}}",
+    "showWorkstreamsOf": "Arbeitsstränge von {{projectName}} anzeigen",
+    "hideWorkstreamsOf": "Arbeitsstränge von {{projectName}} ausblenden",
+    "newWorkstream": "Neuer Arbeitsstrang",
+    "openWorkstream": "Arbeitsstrang öffnen",
+    "actionsFor": "Aktionen für Arbeitsstrang {{name}}",
+    "rename": "Umbenennen",
+    "editDetails": "Details bearbeiten",
+    "markOnHold": "Als pausiert markieren",
+    "markActive": "Als aktiv markieren",
+    "markDone": "Als erledigt markieren",
+    "archive": "Archivieren",
+    "delete": "Löschen",
+    "deleteTitle": "Arbeitsstrang {{name}} löschen?",
+    "deleteBody": "Seine Aufgaben und Meilensteine gehen an das Projekt über, außerhalb jedes Arbeitsstrangs.",
+    "deleteConfirm": "Arbeitsstrang löschen",
+    "statusOnHold": "Pausiert",
+    "statusDone": "Erledigt",
+    "renameWorkstream": "Arbeitsstrang {{name}} umbenennen",
+    "editDetailsOf": "Arbeitsstrang {{name}} bearbeiten",
+    "cancel": "Abbrechen",
+    "save": "Speichern",
+    "create": "Erstellen",
+    "name": "Name",
+    "description": "Beschreibung",
+    "lead": "Leitung",
+    "members": "Mitglieder",
+    "couldntSave": "Der Arbeitsstrang konnte nicht gespeichert werden",
+    "couldntMove": "Der Arbeitsstrang konnte nicht verschoben werden",
+    "couldntArchive": "Der Arbeitsstrang konnte nicht archiviert werden",
+    "couldntDelete": "Der Arbeitsstrang konnte nicht gelöscht werden"
   }
 }

@@ -1261,6 +1261,37 @@
     "removedHereBody": "ほかのメンバーがこのPCを削除しました。ここにあるものはすべて残りますが、変更の送受信は行われなくなりました。自分だけで作業を続けるには、プロジェクトから抜けてください。"
   },
   "subprojects": {
-    "scopeBack": "{{projectName}}の全体"
+    "scopeBack": "{{projectName}}の全体",
+    "workstreamsOf": "{{projectName}}のワークストリーム",
+    "showWorkstreamsOf": "{{projectName}}のワークストリームを表示",
+    "hideWorkstreamsOf": "{{projectName}}のワークストリームを隠す",
+    "newWorkstream": "新しいワークストリーム",
+    "openWorkstream": "ワークストリームを開く",
+    "actionsFor": "ワークストリーム{{name}}の操作",
+    "rename": "名前を変更",
+    "editDetails": "詳細を編集",
+    "markOnHold": "保留にする",
+    "markActive": "進行中にする",
+    "markDone": "完了にする",
+    "archive": "アーカイブ",
+    "delete": "削除",
+    "deleteTitle": "ワークストリーム{{name}}を削除しますか？",
+    "deleteBody": "そのタスクとマイルストーンは、どのワークストリームにも属さない形でプロジェクトに移ります。",
+    "deleteConfirm": "ワークストリームを削除",
+    "statusOnHold": "保留中",
+    "statusDone": "完了",
+    "renameWorkstream": "ワークストリーム{{name}}の名前を変更",
+    "editDetailsOf": "ワークストリーム{{name}}を編集",
+    "cancel": "キャンセル",
+    "save": "保存",
+    "create": "作成",
+    "name": "名前",
+    "description": "説明",
+    "lead": "リード",
+    "members": "メンバー",
+    "couldntSave": "ワークストリームを保存できませんでした",
+    "couldntMove": "ワークストリームを移動できませんでした",
+    "couldntArchive": "ワークストリームをアーカイブできませんでした",
+    "couldntDelete": "ワークストリームを削除できませんでした"
   }
 }

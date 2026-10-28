@@ -1261,6 +1261,37 @@
     "removedHereBody": "另一位成员移除了这台电脑。这里已有的内容都会保留，但不再发送或接收更改。退出项目即可继续独自处理它。"
   },
   "subprojects": {
-    "scopeBack": "{{projectName}}的全部内容"
+    "scopeBack": "{{projectName}}的全部内容",
+    "workstreamsOf": "{{projectName}}的工作流",
+    "showWorkstreamsOf": "显示{{projectName}}的工作流",
+    "hideWorkstreamsOf": "隐藏{{projectName}}的工作流",
+    "newWorkstream": "新建工作流",
+    "openWorkstream": "打开工作流",
+    "actionsFor": "工作流{{name}}的操作",
+    "rename": "重命名",
+    "editDetails": "编辑详情",
+    "markOnHold": "标记为暂停",
+    "markActive": "标记为进行中",
+    "markDone": "标记为已完成",
+    "archive": "归档",
+    "delete": "删除",
+    "deleteTitle": "删除工作流{{name}}？",
+    "deleteBody": "它的任务和里程碑会移到项目中，不再属于任何工作流。",
+    "deleteConfirm": "删除工作流",
+    "statusOnHold": "暂停",
+    "statusDone": "已完成",
+    "renameWorkstream": "重命名工作流{{name}}",
+    "editDetailsOf": "编辑工作流{{name}}",
+    "cancel": "取消",
+    "save": "保存",
+    "create": "创建",
+    "name": "名称",
+    "description": "说明",
+    "lead": "负责人",
+    "members": "成员",
+    "couldntSave": "无法保存工作流",
+    "couldntMove": "无法移动工作流",
+    "couldntArchive": "无法归档工作流",
+    "couldntDelete": "无法删除工作流"
   }
 }

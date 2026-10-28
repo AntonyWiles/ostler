@@ -1367,6 +1367,37 @@
     "removedHereBody": "Un altro membro ha rimosso questo PC. Tutto ciò che è già qui resta, ma le modifiche non vengono più inviate né ricevute. Lascia il progetto per continuare a lavorarci da solo."
   },
   "subprojects": {
-    "scopeBack": "Tutto {{projectName}}"
+    "scopeBack": "Tutto {{projectName}}",
+    "workstreamsOf": "Filoni di {{projectName}}",
+    "showWorkstreamsOf": "Mostra i filoni di {{projectName}}",
+    "hideWorkstreamsOf": "Nascondi i filoni di {{projectName}}",
+    "newWorkstream": "Nuovo filone",
+    "openWorkstream": "Apri filone",
+    "actionsFor": "Azioni per il filone {{name}}",
+    "rename": "Rinomina",
+    "editDetails": "Modifica dettagli",
+    "markOnHold": "Segna in pausa",
+    "markActive": "Segna come attivo",
+    "markDone": "Segna come completato",
+    "archive": "Archivia",
+    "delete": "Elimina",
+    "deleteTitle": "Eliminare il filone {{name}}?",
+    "deleteBody": "Le sue attività e i suoi traguardi passano al progetto, fuori da ogni filone.",
+    "deleteConfirm": "Elimina filone",
+    "statusOnHold": "In pausa",
+    "statusDone": "Completato",
+    "renameWorkstream": "Rinomina il filone {{name}}",
+    "editDetailsOf": "Modifica il filone {{name}}",
+    "cancel": "Annulla",
+    "save": "Salva",
+    "create": "Crea",
+    "name": "Nome",
+    "description": "Descrizione",
+    "lead": "Responsabile",
+    "members": "Membri",
+    "couldntSave": "Impossibile salvare il filone",
+    "couldntMove": "Impossibile spostare il filone",
+    "couldntArchive": "Impossibile archiviare il filone",
+    "couldntDelete": "Impossibile eliminare il filone"
   }
 }

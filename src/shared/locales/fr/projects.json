@@ -1367,6 +1367,37 @@
     "removedHereBody": "Un autre membre a retiré ce PC. Tout ce qui est déjà ici reste, mais les modifications ne sont plus envoyées ni reçues. Quittez le projet pour continuer à y travailler seul."
   },
   "subprojects": {
-    "scopeBack": "Tout {{projectName}}"
+    "scopeBack": "Tout {{projectName}}",
+    "workstreamsOf": "Volets de {{projectName}}",
+    "showWorkstreamsOf": "Afficher les volets de {{projectName}}",
+    "hideWorkstreamsOf": "Masquer les volets de {{projectName}}",
+    "newWorkstream": "Nouveau volet",
+    "openWorkstream": "Ouvrir le volet",
+    "actionsFor": "Actions du volet {{name}}",
+    "rename": "Renommer",
+    "editDetails": "Modifier les détails",
+    "markOnHold": "Mettre en pause",
+    "markActive": "Marquer comme actif",
+    "markDone": "Marquer comme terminé",
+    "archive": "Archiver",
+    "delete": "Supprimer",
+    "deleteTitle": "Supprimer le volet {{name}} ?",
+    "deleteBody": "Ses tâches et ses jalons passent au projet, en dehors de tout volet.",
+    "deleteConfirm": "Supprimer le volet",
+    "statusOnHold": "En pause",
+    "statusDone": "Terminé",
+    "renameWorkstream": "Renommer le volet {{name}}",
+    "editDetailsOf": "Modifier le volet {{name}}",
+    "cancel": "Annuler",
+    "save": "Enregistrer",
+    "create": "Créer",
+    "name": "Nom",
+    "description": "Description",
+    "lead": "Responsable",
+    "members": "Membres",
+    "couldntSave": "Impossible d'enregistrer le volet",
+    "couldntMove": "Impossible de déplacer le volet",
+    "couldntArchive": "Impossible d'archiver le volet",
+    "couldntDelete": "Impossible de supprimer le volet"
   }
 }

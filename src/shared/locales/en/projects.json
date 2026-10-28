@@ -1314,6 +1314,37 @@
     "couldntRemove": "Couldn't remove the demo projects"
   },
   "subprojects": {
-    "scopeBack": "All of {{projectName}}"
+    "scopeBack": "All of {{projectName}}",
+    "workstreamsOf": "Workstreams of {{projectName}}",
+    "showWorkstreamsOf": "Show workstreams of {{projectName}}",
+    "hideWorkstreamsOf": "Hide workstreams of {{projectName}}",
+    "newWorkstream": "New workstream",
+    "openWorkstream": "Open workstream",
+    "actionsFor": "Actions for workstream {{name}}",
+    "rename": "Rename",
+    "editDetails": "Edit details",
+    "markOnHold": "Mark on hold",
+    "markActive": "Mark active",
+    "markDone": "Mark done",
+    "archive": "Archive",
+    "delete": "Delete",
+    "deleteTitle": "Delete workstream {{name}}?",
+    "deleteBody": "Its tasks and milestones move to the project, outside any workstream.",
+    "deleteConfirm": "Delete workstream",
+    "statusOnHold": "On hold",
+    "statusDone": "Done",
+    "renameWorkstream": "Rename workstream {{name}}",
+    "editDetailsOf": "Edit workstream {{name}}",
+    "cancel": "Cancel",
+    "save": "Save",
+    "create": "Create",
+    "name": "Name",
+    "description": "Description",
+    "lead": "Lead",
+    "members": "Members",
+    "couldntSave": "Couldn't save the workstream",
+    "couldntMove": "Couldn't move the workstream",
+    "couldntArchive": "Couldn't archive the workstream",
+    "couldntDelete": "Couldn't delete the workstream"
   }
 }

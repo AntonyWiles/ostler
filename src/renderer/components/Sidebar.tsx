@@ -7,13 +7,19 @@ import {
   type KeyboardEvent,
   type PointerEvent
 } from 'react'
-import { Link, useLocation } from 'react-router-dom'
-import type { RendererProject } from '@shared/ostler-api'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
+import type { PlanningSubproject, RendererProject } from '@shared/ostler-api'
 import { BRAND } from '@shared/brand'
 import { projectFolder } from '@shared/project-folder'
 import { useOstler } from '../context/OstlerContext'
 import { useFeatures, viewContext } from '../navigation/features'
-import { globalViews, SIDEBAR_PROJECTS_ORDER, type GlobalViewId } from '../navigation/registry'
+import {
+  globalViews,
+  isSubprojectScoped,
+  SIDEBAR_PROJECTS_ORDER,
+  type GlobalViewId,
+  type ProjectViewId
+} from '../navigation/registry'
 import {
   homePath,
   inboxPath,
@@ -28,7 +34,9 @@ import {
   timelineOverviewPath,
   contactsPath,
   goalsPath,
-  settingsPath
+  settingsPath,
+  subprojectPath,
+  SUBPROJECT_PARAM
 } from '../navigation/paths'
 import { shortcut } from '../navigation/shortcuts'
 import { useAgentActivity } from '../shell/AgentActivity'
@@ -42,6 +50,8 @@ import { projectStageName } from './project-stage-name'
 import { useProjectStageNames } from '../hooks/useProjectStageNames'
 import { PinnedSection } from '../pins/PinnedSection'
 import { useAreaActions } from './areas/useAreaActions'
+import { useSidebarSubprojects } from './useSidebarSubprojects'
+import { SubprojectDialog, type SubprojectDialogMode } from './SubprojectDialog'
 import { groupProjectsByArea, type ProjectArea, type ProjectAreaGroup } from '@shared/project-areas'
 import {
   Collapse,
@@ -51,21 +61,26 @@ import {
   Kbd,
   Menu,
   Tooltip,
+  useConfirm,
   VisuallyHidden,
   useToast,
   type MenuEntry
 } from '../ui'
 import {
+  Archive,
   ArrowDown,
   ArrowUp,
   chevronClass,
   ChevronRight,
+  CircleCheck,
   Hexagon,
   Icon,
   Layers,
   PanelLeftClose,
   PanelLeftOpen,
+  Pause,
   Pencil,
+  Play,
   Plus,
   Search,
   Trash2,
@@ -124,6 +139,10 @@ export function Sidebar({
   const unread = inbox.value?.unreadCount ?? 0
   const here = parseAppPath(location.pathname)
   const currentProjectId = here && 'projectId' in here ? here.projectId : null
+  // The workstream open now, and the view to keep when opening another one.
+  const currentSubprojectId =
+    here?.kind === 'project' ? new URLSearchParams(location.search).get(SUBPROJECT_PARAM) : null
+  const currentView = here?.kind === 'project' ? here.view : null
   const asideRef = useRef<HTMLElement>(null)
   // null: the stylesheet's 240 px, until the person drags the edge.
   const [width, setWidthState] = useState<number | null>(readWidth)
@@ -281,6 +300,8 @@ export function Sidebar({
           areas={areas ?? []}
           collapsed={collapsed}
           currentProjectId={currentProjectId}
+          currentSubprojectId={currentSubprojectId}
+          currentView={currentView}
           onNewProject={onNewProject}
           onReordered={() => void refreshProjects()}
         />
@@ -380,11 +401,25 @@ function readFolded(): Set<string> {
   }
 }
 
+/** Where the sidebar remembers which projects show their workstreams: a viewer convenience (D12). */
+export const OPEN_PROJECTS_KEY = 'ostler.sidebar.openProjects'
+
+function readOpenProjects(): Set<string> {
+  try {
+    const raw: unknown = JSON.parse(window.localStorage.getItem(OPEN_PROJECTS_KEY) ?? '[]')
+    return new Set(Array.isArray(raw) ? raw.filter((id) => typeof id === 'string') : [])
+  } catch {
+    return new Set()
+  }
+}
+
 function ProjectList({
   projects,
   areas,
   collapsed,
   currentProjectId,
+  currentSubprojectId,
+  currentView,
   onNewProject,
   onReordered
 }: {
@@ -392,10 +427,14 @@ function ProjectList({
   areas: ProjectArea[]
   collapsed: boolean
   currentProjectId: string | null
+  currentSubprojectId: string | null
+  currentView: ProjectViewId | null
   onNewProject: () => void
   onReordered: () => void
 }) {
   const { toast } = useToast()
+  const confirm = useConfirm()
+  const navigate = useNavigate()
   const actions = useProjectActions()
   const areaActions = useAreaActions(areas)
   const stageNames = useProjectStageNames()
@@ -409,9 +448,16 @@ function ProjectList({
   const [draggingArea, setDraggingArea] = useState<string | null>(null)
   const [focusId, setFocusId] = useState<string | null>(null)
   const [folded, setFolded] = useState<Set<string>>(readFolded)
+  const [openProjects, setOpenProjects] = useState<Set<string>>(readOpenProjects)
+  const [subDialog, setSubDialog] = useState<{
+    project: RendererProject
+    subproject: PlanningSubproject | null
+    mode: SubprojectDialogMode
+  } | null>(null)
   const linkRefs = useRef(new Map<string, HTMLAnchorElement>())
   const listRef = useRef<HTMLElement | null>(null)
   useReorderMotion(listRef)
+  const subprojects = useSidebarSubprojects(projects.map((project) => project.id))
 
   const savedIds = projects.map((project) => project.id)
   const savedKey = projects.map((project) => `${project.id}:${project.areaId ?? ''}`).join('\n')
@@ -587,6 +633,171 @@ function ProjectList({
     })
   }
 
+  const toggleOpen = (projectId: string) => {
+    setOpenProjects((current) => {
+      const next = new Set(current)
+      if (next.has(projectId)) next.delete(projectId)
+      else next.add(projectId)
+      try {
+        window.localStorage.setItem(OPEN_PROJECTS_KEY, JSON.stringify([...next]))
+      } catch {
+        // Storage full or off: it still opens for this session.
+      }
+      return next
+    })
+  }
+
+  /** Where a workstream opens: the view in use if a workstream can scope it, else the project's own. */
+  const subprojectTo = (sub: PlanningSubproject) =>
+    subprojectPath(
+      sub.projectId,
+      sub.id,
+      currentView && isSubprojectScoped(currentView) ? currentView : undefined
+    )
+
+  const subFailed = (title: string, error: string) => toast({ title, body: error, tone: 'danger' })
+
+  const markSubproject = async (sub: PlanningSubproject, status: PlanningSubproject['status']) => {
+    const result = await window.ostlerAPI.updateSubproject(sub.id, { status })
+    if (!result.ok) subFailed(t('projects:subprojects.couldntSave'), result.error)
+  }
+
+  const removeSubproject = async (sub: PlanningSubproject) => {
+    const result = await window.ostlerAPI.deleteSubproject(sub.id)
+    if (!result.ok) subFailed(t('projects:subprojects.couldntDelete'), result.error)
+    else if (currentSubprojectId === sub.id) navigate(projectPath(sub.projectId))
+  }
+
+  /** A project's menu entries for its workstreams: New workstream, and in the icon-only sidebar the list to open. */
+  const projectSubprojectItems = (
+    project: RendererProject,
+    subs: PlanningSubproject[]
+  ): MenuEntry[] => [
+    { type: 'separator' },
+    {
+      label: t('projects:subprojects.newWorkstream'),
+      icon: Plus,
+      onSelect: () => setSubDialog({ project, subproject: null, mode: 'new' })
+    },
+    ...(collapsed && subs.length > 0
+      ? ([
+          {
+            type: 'group',
+            label: t('projects:subprojects.openWorkstream'),
+            items: subs.map((sub) => ({
+              label: sub.name,
+              onSelect: () => navigate(subprojectTo(sub))
+            }))
+          }
+        ] satisfies MenuEntry[])
+      : [])
+  ]
+
+  const subprojectItems = (sub: PlanningSubproject, list: PlanningSubproject[]): MenuEntry[] => {
+    const index = list.findIndex((entry) => entry.id === sub.id)
+    const project = byId.get(sub.projectId)
+    const move = async (direction: -1 | 1) => {
+      const result = await window.ostlerAPI.moveSubproject(sub.id, direction)
+      if (!result.ok) subFailed(t('projects:subprojects.couldntMove'), result.error)
+    }
+    const edit = (mode: SubprojectDialogMode) => () => {
+      if (project) setSubDialog({ project, subproject: sub, mode })
+    }
+    return [
+      { label: t('projects:subprojects.rename'), icon: Pencil, onSelect: edit('rename') },
+      { label: t('projects:subprojects.editDetails'), icon: Pencil, onSelect: edit('details') },
+      { type: 'separator' },
+      {
+        label: t('navigation:sidebar.moveUp'),
+        icon: ArrowUp,
+        disabled: index <= 0,
+        onSelect: () => void move(-1)
+      },
+      {
+        label: t('navigation:sidebar.moveDown'),
+        icon: ArrowDown,
+        disabled: index === -1 || index >= list.length - 1,
+        onSelect: () => void move(1)
+      },
+      { type: 'separator' },
+      ...(sub.status === 'active'
+        ? ([
+            {
+              label: t('projects:subprojects.markOnHold'),
+              icon: Pause,
+              onSelect: () => void markSubproject(sub, 'on_hold')
+            }
+          ] satisfies MenuEntry[])
+        : ([
+            {
+              label: t('projects:subprojects.markActive'),
+              icon: Play,
+              onSelect: () => void markSubproject(sub, 'active')
+            }
+          ] satisfies MenuEntry[])),
+      ...(sub.status !== 'done'
+        ? ([
+            {
+              label: t('projects:subprojects.markDone'),
+              icon: CircleCheck,
+              onSelect: () => void markSubproject(sub, 'done')
+            }
+          ] satisfies MenuEntry[])
+        : []),
+      { type: 'separator' },
+      {
+        label: t('projects:subprojects.archive'),
+        icon: Archive,
+        onSelect: () =>
+          void window.ostlerAPI.archiveSubproject(sub.id, true).then((result) => {
+            if (!result.ok) subFailed(t('projects:subprojects.couldntArchive'), result.error)
+          })
+      },
+      {
+        label: t('projects:subprojects.delete'),
+        icon: Trash2,
+        tone: 'danger',
+        onSelect: () =>
+          void confirm({
+            title: t('projects:subprojects.deleteTitle', { name: sub.name }),
+            body: t('projects:subprojects.deleteBody'),
+            confirmLabel: t('projects:subprojects.deleteConfirm'),
+            tone: 'danger'
+          })
+            .then((yes) => (yes ? removeSubproject(sub) : undefined))
+            .catch(() => undefined)
+      }
+    ]
+  }
+
+  const renderSubproject = (sub: PlanningSubproject, list: PlanningSubproject[]) => {
+    const active = sub.projectId === currentProjectId && sub.id === currentSubprojectId
+    const resting = sub.status !== 'active'
+    const statusWord = resting
+      ? sub.status === 'done'
+        ? t('projects:subprojects.statusDone')
+        : t('projects:subprojects.statusOnHold')
+      : null
+    return (
+      <li key={sub.id} className="subproject-item" data-motion-key={`sub:${sub.id}`}>
+        <ContextMenu
+          label={t('projects:subprojects.actionsFor', { name: sub.name })}
+          items={() => subprojectItems(sub, list)}
+        >
+          <Link
+            to={subprojectTo(sub)}
+            className={`ostler-sidebar-link subproject-link${active ? ' active' : ''}${resting ? ' is-resting' : ''}`}
+            aria-current={active ? 'page' : undefined}
+          >
+            <ProjectMark project={sub} className="project-color" />
+            <span className="project-name">{sub.name}</span>
+            {statusWord && <span className="project-stage-mark">{statusWord}</span>}
+          </Link>
+        </ContextMenu>
+      </li>
+    )
+  }
+
   const areaItems = (area: ProjectArea): MenuEntry[] => {
     const index = areas.findIndex((entry) => entry.id === area.id)
     return [
@@ -623,7 +834,14 @@ function ProjectList({
   }
 
   const renderProject = (project: RendererProject) => {
-    const active = project.id === currentProjectId
+    const subs = subprojects.byProject.get(project.id) ?? []
+    const hasSubs = !collapsed && subs.length > 0
+    // The project of the workstream open now always shows its workstreams.
+    const holdsCurrent = subs.some(
+      (sub) => project.id === currentProjectId && sub.id === currentSubprojectId
+    )
+    const expanded = hasSubs && (openProjects.has(project.id) || holdsCurrent)
+    const active = project.id === currentProjectId && !holdsCurrent
     // On hold and Done (N5.3) are marked quietly; the order stays the person's.
     const resting = !isStageInPlay(project.stage)
     const stageWord = resting
@@ -642,35 +860,81 @@ function ProjectList({
         }}
         onDrop={(event) => onDrop(event, project.id)}
       >
-        <ContextMenu
-          label={t('navigation:sidebar.actions', { projectName: project.name })}
-          items={() => [...actions.items(project), ...orderItems(project.id)]}
-        >
-          <Link
-            ref={(node) => {
-              if (node) linkRefs.current.set(project.id, node)
-              else linkRefs.current.delete(project.id)
-            }}
-            to={projectPath(project.id)}
-            className={`ostler-sidebar-link project-link${active ? ' active' : ''}${resting ? ' is-resting' : ''}`}
-            aria-current={active ? 'page' : undefined}
-            aria-label={collapsed ? label : undefined}
-            title={collapsed ? label : undefined}
-            aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
-            draggable
-            onDragStart={(event) => {
-              event.dataTransfer.setData('text/x-ostler-project', project.id)
-              event.dataTransfer.effectAllowed = 'move'
-              setDragging(project.id)
-            }}
-            onDragEnd={() => setDragging(null)}
-            onKeyDown={(event) => onKeyDown(event, project.id)}
+        <div className={hasSubs ? 'project-row project-row--disclosable' : undefined}>
+          {hasSubs && (
+            <button
+              type="button"
+              className="project-disclosure"
+              aria-expanded={expanded}
+              aria-label={t(
+                expanded
+                  ? 'projects:subprojects.hideWorkstreamsOf'
+                  : 'projects:subprojects.showWorkstreamsOf',
+                { projectName: project.name }
+              )}
+              onClick={() => toggleOpen(project.id)}
+            >
+              <Icon icon={ChevronRight} className={chevronClass(expanded)} />
+            </button>
+          )}
+          <ContextMenu
+            label={t('navigation:sidebar.actions', { projectName: project.name })}
+            items={() => [
+              ...actions.items(project),
+              ...projectSubprojectItems(project, subs),
+              ...orderItems(project.id)
+            ]}
           >
-            <ProjectMark project={project} className="project-color" />
-            {!collapsed && <span className="project-name">{project.name}</span>}
-            {!collapsed && stageWord && <span className="project-stage-mark">{stageWord}</span>}
-          </Link>
-        </ContextMenu>
+            <Link
+              ref={(node) => {
+                if (node) linkRefs.current.set(project.id, node)
+                else linkRefs.current.delete(project.id)
+              }}
+              to={projectPath(project.id)}
+              className={`ostler-sidebar-link project-link${active ? ' active' : ''}${resting ? ' is-resting' : ''}`}
+              aria-current={active ? 'page' : undefined}
+              aria-label={collapsed ? label : undefined}
+              title={collapsed ? label : undefined}
+              aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
+              draggable
+              onDragStart={(event) => {
+                event.dataTransfer.setData('text/x-ostler-project', project.id)
+                event.dataTransfer.effectAllowed = 'move'
+                setDragging(project.id)
+              }}
+              onDragEnd={() => setDragging(null)}
+              onKeyDown={(event) => {
+                // Right opens a project's workstreams and Left closes them.
+                if (hasSubs && !event.altKey && !event.ctrlKey && !event.metaKey) {
+                  if (event.key === 'ArrowRight' && !expanded) {
+                    event.preventDefault()
+                    toggleOpen(project.id)
+                    return
+                  }
+                  if (event.key === 'ArrowLeft' && expanded && !holdsCurrent) {
+                    event.preventDefault()
+                    toggleOpen(project.id)
+                    return
+                  }
+                }
+                onKeyDown(event, project.id)
+              }}
+            >
+              <ProjectMark project={project} className="project-color" />
+              {!collapsed && <span className="project-name">{project.name}</span>}
+              {!collapsed && stageWord && <span className="project-stage-mark">{stageWord}</span>}
+            </Link>
+          </ContextMenu>
+        </div>
+        {expanded && (
+          <ul
+            className="subprojects-list"
+            role="group"
+            aria-label={t('projects:subprojects.workstreamsOf', { projectName: project.name })}
+          >
+            {subs.map((sub) => renderSubproject(sub, subs))}
+          </ul>
+        )}
       </li>
     )
   }
@@ -791,6 +1055,19 @@ function ProjectList({
       )}
       {actions.dialogs}
       {areaActions.dialogs}
+      {subDialog && (
+        <SubprojectDialog
+          project={subDialog.project}
+          subproject={subDialog.subproject}
+          mode={subDialog.mode}
+          onClose={() => setSubDialog(null)}
+          onSaved={(saved, created) => {
+            void subprojects.reload(saved.projectId)
+            // The project of the workstream open now shows its workstreams, so it is found at once.
+            if (created) navigate(subprojectTo(saved))
+          }}
+        />
+      )}
     </section>
   )
 }
