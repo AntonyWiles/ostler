@@ -3,7 +3,7 @@ import { capabilitiesOf, ROLE_CAPABILITIES, SHARE_ROLES } from '../../src/shared
 
 describe('share roles', () => {
   it('lists the roles most rights first', () => {
-    expect(SHARE_ROLES).toEqual(['owner', 'editor', 'viewer'])
+    expect(SHARE_ROLES).toEqual(['owner', 'editor', 'contributor', 'viewer'])
   })
 
   it('gives an Owner every right', () => {
@@ -40,6 +40,13 @@ describe('share roles', () => {
       deleteAnyComment: false,
       logOwnTime: true
     })
+  })
+
+  it('gives a Contributor their own tasks, comments and their own time', () => {
+    const allowed = Object.entries(ROLE_CAPABILITIES.contributor)
+      .filter(([, value]) => value)
+      .map(([key]) => key)
+    expect(allowed).toEqual(['editOwnTasks', 'comment', 'logOwnTime'])
   })
 
   it('gives a Viewer comments and nothing else', () => {

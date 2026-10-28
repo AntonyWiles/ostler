@@ -23,6 +23,7 @@ import { createHash, randomUUID } from 'node:crypto'
 import { initialsFromName } from '@shared/people'
 import { paletteColorFor } from '@shared/project-colors'
 import type Database from 'better-sqlite3'
+import type { ShareRole } from '@shared/ostler-api/sharing-types'
 import { newDeviceId } from '@shared/sync/clock'
 import { INVITE_PREFIX } from '@shared/deep-link'
 import { withSyncApplying } from './capture'
@@ -225,7 +226,7 @@ export async function shareProject(
 export function inviteFor(
   db: Database.Database,
   projectId: string,
-  role: 'editor' | 'viewer' = 'editor'
+  role: Exclude<ShareRole, 'owner'> = 'editor'
 ): string | null {
   const share = db
     .prepare('SELECT share_id, folder FROM sync_shares WHERE project_id = @projectId')

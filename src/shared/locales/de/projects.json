@@ -1255,6 +1255,7 @@
     "roleOwner": "Eigentümer",
     "roleEditor": "Bearbeiter",
     "roleViewer": "Betrachter",
+    "roleContributor": "Mitwirkender",
     "changeRole": "Rolle für {{name}}",
     "viewerNotice": "Sie können dieses Projekt ansehen. Bitten Sie einen Eigentümer, es zu bearbeiten.",
     "waitingToSend_one": "{{count}} Änderung wartet darauf, gesendet zu werden.",

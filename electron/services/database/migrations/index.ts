@@ -89,6 +89,7 @@ import { customColumns } from './0082-custom-columns'
 import { subprojects } from './0083-subprojects'
 import { roleFileSigner } from './0084-role-file-signer'
 import { memberCapabilities } from './0085-member-capabilities'
+import { contributorRole } from './0086-contributor-role'
 
 export type { Migration } from './types'
 export { backupTimestamp } from '../backup-timestamp'
@@ -179,7 +180,8 @@ export const MIGRATIONS: readonly Migration[] = [
   customColumns,
   subprojects,
   roleFileSigner,
-  memberCapabilities
+  memberCapabilities,
+  contributorRole
 ]
 
 /** The schema version this build writes. */

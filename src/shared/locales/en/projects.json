@@ -393,6 +393,7 @@
     "roleOwner": "Owner",
     "roleEditor": "Editor",
     "roleViewer": "Viewer",
+    "roleContributor": "Contributor",
     "changeRole": "Role for {{name}}",
     "viewerNotice": "You can view this project. Ask an owner to edit.",
     "waitingToSend_one": "{{count}} change waiting to be sent.",

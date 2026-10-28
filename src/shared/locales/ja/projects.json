@@ -1206,6 +1206,7 @@
     "roleOwner": "オーナー",
     "roleEditor": "編集者",
     "roleViewer": "閲覧者",
+    "roleContributor": "協力者",
     "changeRole": "{{name}}さんの役割",
     "viewerNotice": "このプロジェクトは閲覧できます。編集はオーナーに依頼してください。",
     "waitingToSend_other": "{{count}}件の変更が送信待ちです。",

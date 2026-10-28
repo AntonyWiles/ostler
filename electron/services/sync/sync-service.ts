@@ -26,6 +26,7 @@ import type {
   MembershipEvent,
   ShareStatus
 } from '@shared/ostler-api/sharing-types'
+import { Refusal } from '@shared/refusal'
 import { canWriteIn, FolderTransport, type SyncTransport } from './folder-transport'
 import { retryWaiting } from './apply'
 import { pullLibraryFiles, pushLibraryFiles, type LibraryFileStore } from './library-files'
@@ -310,14 +311,27 @@ export class SyncService {
    * default). Only an Owner may invite (D1). A secret: main puts it on the
    * clipboard; never log it.
    */
-  invite(projectId: string, role: 'editor' | 'viewer' = 'editor'): string | null {
+  invite(projectId: string, role: 'editor' | 'contributor' | 'viewer' = 'editor'): string | null {
     assertOwner(this.db, projectId)
+    this.assertEveryoneSupports(projectId, role)
     return inviteFor(this.db, projectId, role)
+  }
+
+  /**
+   * An older Ostler refuses a Contributor role file for good and gives a Contributor grant the
+   * Viewer role, so Contributor is offered only when every member's PC says it understands it.
+   */
+  private assertEveryoneSupports(projectId: string, role: ShareRole): void {
+    if (role !== 'contributor') return
+    if (!this.stateOf(projectId)?.sharedCapabilities.includes('contributor-role')) {
+      throw new Refusal('not-everyone-supports')
+    }
   }
 
   /** Changes a person's role in a shared project. Only an Owner may (D1, D7). */
   async setRole(projectId: string, personKey: string, role: ShareRole): Promise<void> {
     assertOwner(this.db, projectId)
+    this.assertEveryoneSupports(projectId, role)
     const running = this.running.get(projectId)
     if (!running) throw new Error('Project is not shared')
     let failure: unknown = null

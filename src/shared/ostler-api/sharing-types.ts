@@ -8,7 +8,7 @@
 export type ShareStatus = 'up-to-date' | 'catching-up' | 'cannot-reach-folder' | 'problems'
 
 /** What a person may do in a shared project (people and devices, D1). */
-export type ShareRole = 'owner' | 'editor' | 'viewer'
+export type ShareRole = 'owner' | 'editor' | 'contributor' | 'viewer'
 
 /** A person in a shared project: one or more devices (people and devices, D5). */
 export interface ShareMember {

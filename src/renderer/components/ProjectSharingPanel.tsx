@@ -44,6 +44,7 @@ const STATUS_TONE = {
 function roleLabel(role: ShareRole): string {
   if (role === 'owner') return t('projects:projectSharing.roleOwner')
   if (role === 'editor') return t('projects:projectSharing.roleEditor')
+  if (role === 'contributor') return t('projects:projectSharing.roleContributor')
   return t('projects:projectSharing.roleViewer')
 }
 

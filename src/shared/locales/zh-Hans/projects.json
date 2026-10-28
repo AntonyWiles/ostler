@@ -1206,6 +1206,7 @@
     "roleOwner": "所有者",
     "roleEditor": "编辑者",
     "roleViewer": "查看者",
+    "roleContributor": "贡献者",
     "changeRole": "{{name}} 的角色",
     "viewerNotice": "你可以查看此项目。如需编辑，请联系所有者。",
     "waitingToSend_other": "{{count}} 项更改等待发送。",

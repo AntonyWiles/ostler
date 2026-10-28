@@ -121,6 +121,9 @@ export function registerSharingHandlers({
     if (invite && folder) copyText(inviteMessage(projectName, invite, folder))
   }
 
+  const inviteRoleOf = (role: unknown): 'editor' | 'contributor' | 'viewer' =>
+    role === 'viewer' || role === 'contributor' ? role : 'editor'
+
   const refuse = (error: unknown): never => {
     if (error instanceof SharingError) throw new Error(t(`errors:sharing.${error.reason}`))
     if (error instanceof SyncServerError) {
@@ -134,6 +137,9 @@ export function registerSharingHandlers({
     }
     if (isRefusal(error) && error.message === 'not-an-owner') {
       throw new Error(t('errors:sharing.notAnOwner'))
+    }
+    if (isRefusal(error) && error.message === 'not-everyone-supports') {
+      throw new Error(t('errors:sharing.notEveryoneSupports'))
     }
     throw error
   }
@@ -201,7 +207,7 @@ export function registerSharingHandlers({
     const project = requireProject(projectId)
     let invite: string | null
     try {
-      invite = syncService.invite(projectId, role === 'viewer' ? 'viewer' : 'editor')
+      invite = syncService.invite(projectId, inviteRoleOf(role))
     } catch (error) {
       return refuse(error)
     }
@@ -216,7 +222,7 @@ export function registerSharingHandlers({
       const project = requireProject(projectId)
       let invite: string | null
       try {
-        invite = syncService.invite(projectId, role === 'viewer' ? 'viewer' : 'editor')
+        invite = syncService.invite(projectId, inviteRoleOf(role))
       } catch (error) {
         return refuse(error)
       }
@@ -324,7 +330,7 @@ export function registerSharingHandlers({
     async (_event, projectId: string, personKey: string, role: unknown) => {
       if (typeof personKey !== 'string')
         throw new Error(t('errors:sharing.removeMember.not-a-member'))
-      if (role !== 'owner' && role !== 'editor' && role !== 'viewer') {
+      if (role !== 'owner' && role !== 'editor' && role !== 'contributor' && role !== 'viewer') {
         throw new Error(t('errors:sharing.invalidRole'))
       }
       await syncService.setRole(projectId, personKey, role).catch(refuse)

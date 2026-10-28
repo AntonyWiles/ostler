@@ -24,7 +24,7 @@ export interface RoleCapabilities {
 }
 
 /** The roles in order of rights, most first. */
-export const SHARE_ROLES: readonly ShareRole[] = ['owner', 'editor', 'viewer']
+export const SHARE_ROLES: readonly ShareRole[] = ['owner', 'editor', 'contributor', 'viewer']
 
 const EVERYTHING: RoleCapabilities = {
   invite: true,
@@ -50,6 +50,21 @@ export const ROLE_CAPABILITIES: Readonly<Record<ShareRole, RoleCapabilities>> = 
     changeRoles: false,
     removePeople: false,
     deleteAnyComment: false
+  },
+  contributor: {
+    invite: false,
+    changeRoles: false,
+    removePeople: false,
+    editProjectSettings: false,
+    createTasks: false,
+    editAnyTask: false,
+    editOwnTasks: true,
+    deleteTasks: false,
+    editLibrary: false,
+    comment: true,
+    pinComments: false,
+    deleteAnyComment: false,
+    logOwnTime: true
   },
   viewer: {
     invite: false,

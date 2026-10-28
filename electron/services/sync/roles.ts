@@ -3,8 +3,8 @@
  *
  * An Owner invites, changes roles and removes people. An Editor changes the
  * project's content but cannot invite, change roles or remove. A Viewer reads
- * and may add, edit and delete only its own comments. Anyone with no known
- * role counts as a Viewer.
+ * and may add, edit and delete only its own comments. A Contributor works only the
+ * tasks assigned to them and comments. Anyone with no known role counts as a Viewer.
  *
  * A role change is `roles/<stamp>.ostlerrole`, a sealed envelope (envelope.ts)
  * signed by an Owner's device key. Its payload names the person, the role they
@@ -57,7 +57,7 @@ import {
   projectKeyring
 } from './sync-keys'
 
-export const ROLES: readonly ShareRole[] = ['owner', 'editor', 'viewer']
+export const ROLES: readonly ShareRole[] = ['owner', 'editor', 'contributor', 'viewer']
 const ROLE_FILE_PATTERN = /^roles\/([^/]+)\.ostlerrole$/
 const CHANGE_FILE_PATTERN = /^(\d{6,})\.ostlerchanges$/
 
@@ -414,7 +414,7 @@ function verifyGrantProof(
 /** The grant when it has the right shape and its signature verifies for this share; else null. */
 export function verifyGrant(value: unknown, shareId: string): Grant | null {
   const grant = grantOf(value)
-  // A grant gives an Editor or a Viewer only; Owners are made by role changes (D1, D8).
+  // A grant gives an Editor, Contributor or Viewer only; Owners are made by role changes (D1, D8).
   if (!grant || grant.role === 'owner') return null
   try {
     const valid = verify(
