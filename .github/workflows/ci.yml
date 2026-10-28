@@ -1,0 +1,44 @@
+name: CI
+
+# The quality gate on Windows, on every push, so the work is checked off the
+# owner's machine: typecheck, lint, format check, and the unit, component and
+# integration tests (`npm run verify`). Windows is what Ostler ships on, so it
+# runs the Windows-only tests too. It costs twice what Linux does against the
+# free minutes. The start-up test and the e2e run stay in the release workflow
+# and on the owner's machine.
+#
+# Push only, not pull_request: a branch with an open PR would run twice.
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A newer push to the same branch makes an older run pointless.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: windows-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      # Typecheck, lint, format, unit, component and integration tests.
+      - name: Verify
+        run: npm run verify
