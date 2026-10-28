@@ -1292,6 +1292,23 @@
     "couldntSave": "ワークストリームを保存できませんでした",
     "couldntMove": "ワークストリームを移動できませんでした",
     "couldntArchive": "ワークストリームをアーカイブできませんでした",
-    "couldntDelete": "ワークストリームを削除できませんでした"
+    "couldntDelete": "ワークストリームを削除できませんでした",
+    "workstreams": "ワークストリーム",
+    "notInWorkstream": "ワークストリームなし",
+    "statusActive": "進行中",
+    "openCount": "未完了 {{count}}",
+    "doneCount": "完了 {{count}}",
+    "progressLabel": "{{name}}の進捗",
+    "progressText": "{{total}}件中{{done}}件完了",
+    "leadName": "リード: {{name}}",
+    "membersNames": "メンバー: {{names}}",
+    "nextMilestone": "次: {{name}}",
+    "archivedCount": "アーカイブ済み ({{count}})",
+    "restore": "復元",
+    "restoreNamed": "ワークストリーム「{{name}}」を復元",
+    "deleteNamed": "ワークストリーム「{{name}}」を削除",
+    "couldntRestore": "ワークストリームを復元できませんでした",
+    "edit": "編集",
+    "editNamed": "ワークストリーム「{{name}}」を編集"
   }
 }

@@ -1398,6 +1398,23 @@
     "couldntSave": "No se pudo guardar el flujo de trabajo",
     "couldntMove": "No se pudo mover el flujo de trabajo",
     "couldntArchive": "No se pudo archivar el flujo de trabajo",
-    "couldntDelete": "No se pudo eliminar el flujo de trabajo"
+    "couldntDelete": "No se pudo eliminar el flujo de trabajo",
+    "workstreams": "Flujos de trabajo",
+    "notInWorkstream": "Sin flujo de trabajo",
+    "statusActive": "Activo",
+    "openCount": "Abiertas {{count}}",
+    "doneCount": "Hechas {{count}}",
+    "progressLabel": "Progreso de {{name}}",
+    "progressText": "{{done}} de {{total}} hechas",
+    "leadName": "Responsable: {{name}}",
+    "membersNames": "Miembros: {{names}}",
+    "nextMilestone": "Siguiente: {{name}}",
+    "archivedCount": "Archivadas ({{count}})",
+    "restore": "Restaurar",
+    "restoreNamed": "Restaurar el flujo de trabajo {{name}}",
+    "deleteNamed": "Eliminar el flujo de trabajo {{name}}",
+    "couldntRestore": "No se pudo restaurar el flujo de trabajo",
+    "edit": "Editar",
+    "editNamed": "Editar el flujo de trabajo {{name}}"
   }
 }

@@ -8,6 +8,7 @@ import { t } from '@shared/i18n'
  * work lists (P6.2), which replaced the "More numbers" popover.
  */
 export function OverviewStats({ ws }: { ws: PlanningWorkspace }) {
+  const scoped = ws.subprojectScope != null
   const stats = overviewStats(ws.workItems, ws.projectMetrics, Date.now(), toIsoDate(new Date()))
 
   return (
@@ -20,16 +21,21 @@ export function OverviewStats({ ws }: { ws: PlanningWorkspace }) {
     >
       <dl className="overview-stats__tiles">
         <StatTile label={t('tasks:overviewStats.open')} value={String(stats.open)} />
-        <StatTile label={t('tasks:overviewStats.doneWeek')} value={String(stats.doneThisWeek)} />
+        {/* Done this week and cycle time are the whole project's metrics, so a workstream omits them. */}
+        {!scoped && (
+          <StatTile label={t('tasks:overviewStats.doneWeek')} value={String(stats.doneThisWeek)} />
+        )}
         <StatTile
           label={t('tasks:overviewStats.overdue')}
           value={String(stats.overdue)}
           tone={stats.overdue > 0 ? 'danger' : undefined}
         />
-        <StatTile
-          label={t('tasks:overviewStats.averageCycleTime')}
-          value={formatDays(stats.averageCycleTimeMs)}
-        />
+        {!scoped && (
+          <StatTile
+            label={t('tasks:overviewStats.averageCycleTime')}
+            value={formatDays(stats.averageCycleTimeMs)}
+          />
+        )}
       </dl>
     </div>
   )

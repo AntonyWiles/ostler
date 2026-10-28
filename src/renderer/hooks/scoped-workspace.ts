@@ -23,9 +23,14 @@ const READS_WORKSPACE_DIRECTLY: ReadonlySet<ProjectViewId> = new Set([
 export function scopedWorkspace(ws: PlanningWorkspace, view: ProjectViewId): PlanningWorkspace {
   const scope = ws.subprojectScope
   if (!scope || !READS_WORKSPACE_DIRECTLY.has(view)) return ws
+  const inScope = (item: { subprojectId?: string | null }) => item.subprojectId === scope.id
   return {
     ...ws,
-    workItems: ws.workItems.filter((item) => item.subprojectId === scope.id),
-    milestones: ws.milestones.filter((milestone) => milestone.subprojectId === scope.id)
+    workItems: ws.workItems.filter(inScope),
+    // The Overview's work lists come from the whole project's tasks, so they follow the scope too.
+    readyNow: ws.readyNow.filter(inScope),
+    activeNow: ws.activeNow.filter(inScope),
+    blockedNow: ws.blockedNow.filter(inScope),
+    milestones: ws.milestones.filter(inScope)
   }
 }

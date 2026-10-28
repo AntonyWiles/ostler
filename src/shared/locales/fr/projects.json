@@ -1398,6 +1398,23 @@
     "couldntSave": "Impossible d'enregistrer le volet",
     "couldntMove": "Impossible de déplacer le volet",
     "couldntArchive": "Impossible d'archiver le volet",
-    "couldntDelete": "Impossible de supprimer le volet"
+    "couldntDelete": "Impossible de supprimer le volet",
+    "workstreams": "Volets",
+    "notInWorkstream": "Hors d’un volet",
+    "statusActive": "Actif",
+    "openCount": "Ouvertes {{count}}",
+    "doneCount": "Terminées {{count}}",
+    "progressLabel": "Avancement de {{name}}",
+    "progressText": "{{done}} sur {{total}} terminées",
+    "leadName": "Responsable : {{name}}",
+    "membersNames": "Membres : {{names}}",
+    "nextMilestone": "Prochaine : {{name}}",
+    "archivedCount": "Archivés ({{count}})",
+    "restore": "Restaurer",
+    "restoreNamed": "Restaurer le volet {{name}}",
+    "deleteNamed": "Supprimer le volet {{name}}",
+    "couldntRestore": "Impossible de restaurer le volet",
+    "edit": "Modifier",
+    "editNamed": "Modifier le volet {{name}}"
   }
 }

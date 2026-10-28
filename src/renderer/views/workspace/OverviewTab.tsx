@@ -17,6 +17,7 @@ import { AutomationPromptCard } from '../project-detail/AutomationPromptCard'
 import { useOstler } from '../../context/OstlerContext'
 import { InlineAlert, SegmentedControl, Section, Skeleton, Spinner } from '../../ui'
 import { lazyNamed } from '../../lib/lazy-named'
+import { NewWorkstreamButton, OverviewWorkstreams, WorkstreamHeader } from './OverviewWorkstreams'
 import { ProjectSettingsDialog } from '../../components/ProjectSettingsDialog'
 import '../planning/Overview.css'
 import { t } from '@shared/i18n'
@@ -127,6 +128,9 @@ export function OverviewTab({ project, ws, features }: ProjectViewProps) {
 
       {shownPane === 'summary' && (
         <>
+          {ws.subprojectScope && (
+            <WorkstreamHeader project={project} ws={ws} subproject={ws.subprojectScope} />
+          )}
           <OverviewShortcuts project={project} />
           <StatusUpdateSection project={project} />
           <OverviewStats ws={ws} />
@@ -165,10 +169,12 @@ export function OverviewTab({ project, ws, features }: ProjectViewProps) {
               <RecentActivity ws={ws} />
             </div>
             <div className="overview__column">
+              {!ws.subprojectScope && <OverviewWorkstreams project={project} ws={ws} />}
               <MilestonesGlance
                 ws={ws}
                 onOpenMilestones={() => navigate(projectPath(project.id, 'milestones'))}
               />
+              {!ws.subprojectScope && <NewWorkstreamButton project={project} ws={ws} />}
               <BudgetCard projectId={project.id} />
               <ProjectBriefCard projectId={project.id} />
               {features.ai && <AiSummarySection ws={ws} />}

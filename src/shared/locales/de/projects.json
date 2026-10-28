@@ -1345,6 +1345,23 @@
     "couldntSave": "Der Arbeitsstrang konnte nicht gespeichert werden",
     "couldntMove": "Der Arbeitsstrang konnte nicht verschoben werden",
     "couldntArchive": "Der Arbeitsstrang konnte nicht archiviert werden",
-    "couldntDelete": "Der Arbeitsstrang konnte nicht gelöscht werden"
+    "couldntDelete": "Der Arbeitsstrang konnte nicht gelöscht werden",
+    "workstreams": "Arbeitsstränge",
+    "notInWorkstream": "In keinem Arbeitsstrang",
+    "statusActive": "Aktiv",
+    "openCount": "Offen {{count}}",
+    "doneCount": "Erledigt {{count}}",
+    "progressLabel": "Fortschritt von {{name}}",
+    "progressText": "{{done}} von {{total}} erledigt",
+    "leadName": "Leitung: {{name}}",
+    "membersNames": "Mitglieder: {{names}}",
+    "nextMilestone": "Als Nächstes: {{name}}",
+    "archivedCount": "Archiviert ({{count}})",
+    "restore": "Wiederherstellen",
+    "restoreNamed": "Arbeitsstrang {{name}} wiederherstellen",
+    "deleteNamed": "Arbeitsstrang {{name}} löschen",
+    "couldntRestore": "Der Arbeitsstrang konnte nicht wiederhergestellt werden",
+    "edit": "Bearbeiten",
+    "editNamed": "Arbeitsstrang {{name}} bearbeiten"
   }
 }

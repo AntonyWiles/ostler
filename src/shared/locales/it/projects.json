@@ -1398,6 +1398,23 @@
     "couldntSave": "Impossibile salvare il filone",
     "couldntMove": "Impossibile spostare il filone",
     "couldntArchive": "Impossibile archiviare il filone",
-    "couldntDelete": "Impossibile eliminare il filone"
+    "couldntDelete": "Impossibile eliminare il filone",
+    "workstreams": "Filoni",
+    "notInWorkstream": "In nessun filone",
+    "statusActive": "Attivo",
+    "openCount": "Aperte {{count}}",
+    "doneCount": "Completate {{count}}",
+    "progressLabel": "Avanzamento di {{name}}",
+    "progressText": "{{done}} di {{total}} completate",
+    "leadName": "Responsabile: {{name}}",
+    "membersNames": "Membri: {{names}}",
+    "nextMilestone": "Prossima: {{name}}",
+    "archivedCount": "Archiviati ({{count}})",
+    "restore": "Ripristina",
+    "restoreNamed": "Ripristina il filone {{name}}",
+    "deleteNamed": "Elimina il filone {{name}}",
+    "couldntRestore": "Impossibile ripristinare il filone",
+    "edit": "Modifica",
+    "editNamed": "Modifica il filone {{name}}"
   }
 }

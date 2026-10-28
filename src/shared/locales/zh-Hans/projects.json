@@ -1292,6 +1292,23 @@
     "couldntSave": "无法保存工作流",
     "couldntMove": "无法移动工作流",
     "couldntArchive": "无法归档工作流",
-    "couldntDelete": "无法删除工作流"
+    "couldntDelete": "无法删除工作流",
+    "workstreams": "工作流",
+    "notInWorkstream": "不在任何工作流中",
+    "statusActive": "进行中",
+    "openCount": "未完成 {{count}}",
+    "doneCount": "已完成 {{count}}",
+    "progressLabel": "{{name}}的进度",
+    "progressText": "共 {{total}} 项，已完成 {{done}} 项",
+    "leadName": "负责人：{{name}}",
+    "membersNames": "成员：{{names}}",
+    "nextMilestone": "下一个：{{name}}",
+    "archivedCount": "已归档（{{count}}）",
+    "restore": "恢复",
+    "restoreNamed": "恢复工作流 {{name}}",
+    "deleteNamed": "删除工作流 {{name}}",
+    "couldntRestore": "无法恢复该工作流",
+    "edit": "编辑",
+    "editNamed": "编辑工作流 {{name}}"
   }
 }

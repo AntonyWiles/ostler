@@ -1398,6 +1398,23 @@
     "couldntSave": "Não foi possível salvar a frente de trabalho",
     "couldntMove": "Não foi possível mover a frente de trabalho",
     "couldntArchive": "Não foi possível arquivar a frente de trabalho",
-    "couldntDelete": "Não foi possível excluir a frente de trabalho"
+    "couldntDelete": "Não foi possível excluir a frente de trabalho",
+    "workstreams": "Frentes de trabalho",
+    "notInWorkstream": "Fora de uma frente de trabalho",
+    "statusActive": "Ativa",
+    "openCount": "Abertas {{count}}",
+    "doneCount": "Concluídas {{count}}",
+    "progressLabel": "Progresso de {{name}}",
+    "progressText": "{{done}} de {{total}} concluídas",
+    "leadName": "Responsável: {{name}}",
+    "membersNames": "Membros: {{names}}",
+    "nextMilestone": "Próximo: {{name}}",
+    "archivedCount": "Arquivadas ({{count}})",
+    "restore": "Restaurar",
+    "restoreNamed": "Restaurar a frente de trabalho {{name}}",
+    "deleteNamed": "Excluir a frente de trabalho {{name}}",
+    "couldntRestore": "Não foi possível restaurar a frente de trabalho",
+    "edit": "Editar",
+    "editNamed": "Editar a frente de trabalho {{name}}"
   }
 }

@@ -1345,6 +1345,23 @@
     "couldntSave": "Couldn't save the workstream",
     "couldntMove": "Couldn't move the workstream",
     "couldntArchive": "Couldn't archive the workstream",
-    "couldntDelete": "Couldn't delete the workstream"
+    "couldntDelete": "Couldn't delete the workstream",
+    "workstreams": "Workstreams",
+    "notInWorkstream": "Not in a workstream",
+    "statusActive": "Active",
+    "openCount": "Open {{count}}",
+    "doneCount": "Done {{count}}",
+    "progressLabel": "Progress of {{name}}",
+    "progressText": "{{done}} of {{total}} done",
+    "leadName": "Lead: {{name}}",
+    "membersNames": "Members: {{names}}",
+    "nextMilestone": "Next: {{name}}",
+    "archivedCount": "Archived ({{count}})",
+    "restore": "Restore",
+    "restoreNamed": "Restore workstream {{name}}",
+    "deleteNamed": "Delete workstream {{name}}",
+    "couldntRestore": "Couldn't restore the workstream",
+    "edit": "Edit",
+    "editNamed": "Edit workstream {{name}}"
   }
 }
