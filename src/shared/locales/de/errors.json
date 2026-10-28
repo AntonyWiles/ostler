@@ -1065,5 +1065,16 @@
       "fileFilter": "Whiteboard-Datei",
       "imageTooLarge": "Dieses Bild des Whiteboards ist größer als 200 MB und kann nicht gespeichert werden."
     }
+  },
+  "signOffs": {
+    "waiting": "{{name}} hat das noch nicht abgenommen.",
+    "notYours": "Nur die angefragte Person kann diese Abnahme beantworten.",
+    "alreadyAnswered": "Diese Abnahme wurde bereits beantwortet.",
+    "alreadyAsked": "Diese Person wurde bereits um Abnahme gebeten.",
+    "approverMissing": "Wähle eine Person, die dies abnehmen soll.",
+    "itemNotFound": "Dieser Eintrag ist nicht mehr vorhanden.",
+    "notFound": "Diese Abnahme ist nicht mehr vorhanden.",
+    "noteTooLong": "Diese Notiz ist zu lang.",
+    "notYoursToCancel": "Nur die anfragende Person oder ein Eigentümer kann eine Abnahmeanfrage zurückziehen."
   }
 }

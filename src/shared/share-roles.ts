@@ -21,6 +21,10 @@ export interface RoleCapabilities {
   pinComments: boolean
   deleteAnyComment: boolean
   logOwnTime: boolean
+  /** Asks a named person to sign off a task, decision or milestone (a Contributor: their own tasks). */
+  requestSignOff: boolean
+  /** Approves or sends back a sign-off addressed to them, whatever their role (D9). */
+  answerSignOffs: boolean
 }
 
 /** The roles in order of rights, most first. */
@@ -39,7 +43,9 @@ const EVERYTHING: RoleCapabilities = {
   comment: true,
   pinComments: true,
   deleteAnyComment: true,
-  logOwnTime: true
+  logOwnTime: true,
+  requestSignOff: true,
+  answerSignOffs: true
 }
 
 export const ROLE_CAPABILITIES: Readonly<Record<ShareRole, RoleCapabilities>> = {
@@ -63,7 +69,9 @@ export const ROLE_CAPABILITIES: Readonly<Record<ShareRole, RoleCapabilities>> = 
     comment: true,
     pinComments: false,
     deleteAnyComment: false,
-    logOwnTime: true
+    logOwnTime: true,
+    requestSignOff: true,
+    answerSignOffs: true
   },
   viewer: {
     invite: false,
@@ -78,7 +86,9 @@ export const ROLE_CAPABILITIES: Readonly<Record<ShareRole, RoleCapabilities>> = 
     comment: true,
     pinComments: false,
     deleteAnyComment: false,
-    logOwnTime: false
+    logOwnTime: false,
+    requestSignOff: false,
+    answerSignOffs: true
   }
 }
 

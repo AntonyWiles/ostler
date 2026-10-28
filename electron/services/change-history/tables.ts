@@ -35,6 +35,7 @@ export const TRACKED_TABLES: Readonly<Record<string, TrackedTable>> = {
   planning_milestones: { kind: 'milestone', nameColumn: 'name' },
   planning_goals: { kind: 'goal', nameColumn: 'title' },
   planning_decisions: { kind: 'decision', nameColumn: 'title' },
+  planning_sign_offs: { kind: 'signOff' },
   planning_iterations: { kind: 'iteration', nameColumn: 'name' },
   planning_labels: { kind: 'label', idColumn: 'name', nameColumn: 'name' },
   planning_fields: { kind: 'field', nameColumn: 'name' },

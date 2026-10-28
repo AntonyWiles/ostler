@@ -1530,7 +1530,8 @@
       "weeklyReview": "每周回顾",
       "baseline": "基线",
       "whiteboard": "白板",
-      "team": "团队"
+      "team": "团队",
+      "signOff": "签核"
     },
     "fields": {
       "title": "标题",

@@ -20,7 +20,9 @@ describe('share roles', () => {
       comment: true,
       pinComments: true,
       deleteAnyComment: true,
-      logOwnTime: true
+      logOwnTime: true,
+      requestSignOff: true,
+      answerSignOffs: true
     })
   })
 
@@ -38,7 +40,9 @@ describe('share roles', () => {
       comment: true,
       pinComments: true,
       deleteAnyComment: false,
-      logOwnTime: true
+      logOwnTime: true,
+      requestSignOff: true,
+      answerSignOffs: true
     })
   })
 
@@ -46,14 +50,20 @@ describe('share roles', () => {
     const allowed = Object.entries(ROLE_CAPABILITIES.contributor)
       .filter(([, value]) => value)
       .map(([key]) => key)
-    expect(allowed).toEqual(['editOwnTasks', 'comment', 'logOwnTime'])
+    expect(allowed).toEqual([
+      'editOwnTasks',
+      'comment',
+      'logOwnTime',
+      'requestSignOff',
+      'answerSignOffs'
+    ])
   })
 
-  it('gives a Viewer comments and nothing else', () => {
+  it('gives a Viewer comments and answering sign-offs addressed to them', () => {
     const allowed = Object.entries(ROLE_CAPABILITIES.viewer)
       .filter(([, value]) => value)
       .map(([key]) => key)
-    expect(allowed).toEqual(['comment'])
+    expect(allowed).toEqual(['comment', 'answerSignOffs'])
   })
 
   it('treats a project that is not shared as an Owner', () => {

@@ -1057,5 +1057,16 @@
       "fileFilter": "白板文件",
       "imageTooLarge": "此白板图片大于 200 MB，无法保存。"
     }
+  },
+  "signOffs": {
+    "waiting": "{{name}}还没有签核。",
+    "notYours": "只有被请求的人才能回复这个签核请求。",
+    "alreadyAnswered": "这个签核请求已经回复过了。",
+    "alreadyAsked": "已经请该人员签核了。",
+    "approverMissing": "请选择一个人来签核。",
+    "itemNotFound": "该项目已不在这里。",
+    "notFound": "该签核请求已不在这里。",
+    "noteTooLong": "备注太长了。",
+    "notYoursToCancel": "只有发起请求的人或所有者才能撤回签核请求。"
   }
 }

@@ -1,4 +1,5 @@
 import type { TryRun } from '../try-it'
+import type { RequestSignOffInput, SignOff, SignOffItem } from './sign-off-types'
 import type { PersonalSpaceState, SyncPlaceView } from './personal-space-types'
 import type {
   ChangeDetail,
@@ -780,6 +781,12 @@ export const IPC_CHANNELS = {
   GET_SHARED_AWAY: 'ostler:get-shared-away',
   GET_TASK_FOLLOW: 'ostler:get-task-follow',
   SET_TASK_FOLLOW: 'ostler:set-task-follow',
+  LIST_SIGN_OFFS_FOR_ITEM: 'ostler:list-sign-offs-for-item',
+  REQUEST_SIGN_OFF: 'ostler:request-sign-off',
+  APPROVE_SIGN_OFF: 'ostler:approve-sign-off',
+  SEND_BACK_SIGN_OFF: 'ostler:send-back-sign-off',
+  CANCEL_SIGN_OFF: 'ostler:cancel-sign-off',
+  LIST_SIGN_OFFS_WAITING_FOR_ME: 'ostler:list-sign-offs-waiting-for-me',
   LIST_TEAMS: 'ostler:list-teams',
   CREATE_TEAM: 'ostler:create-team',
   UPDATE_TEAM: 'ostler:update-team',
@@ -2127,6 +2134,18 @@ export interface OstlerAPI {
   getTaskFollow(taskId: string): Promise<Result<boolean>>
   /** Follows or unfollows the task; returns the new state. */
   setTaskFollow(projectId: string, taskId: string, following: boolean): Promise<Result<boolean>>
+  /** Sign-offs asked of a task, decision or milestone, newest first (prompt 16). */
+  listSignOffsForItem(item: SignOffItem): Promise<Result<SignOff[]>>
+  /** Asks a named person to sign the item off. */
+  requestSignOff(input: RequestSignOffInput): Promise<Result<SignOff>>
+  /** Approves a sign-off addressed to Me. */
+  approveSignOff(id: string): Promise<Result<SignOff>>
+  /** Sends a sign-off addressed to Me back, with a note. */
+  sendBackSignOff(id: string, note: string): Promise<Result<SignOff>>
+  /** Withdraws a sign-off that is still waiting (the requester or an Owner). */
+  cancelSignOff(id: string): Promise<Result<void>>
+  /** The sign-offs waiting for Me, across projects. */
+  listSignOffsWaitingForMe(): Promise<Result<SignOff[]>>
   /** Teams (D1): the person's own groups of people. Archived ones only with `includeArchived`. */
   listTeams(options?: { includeArchived?: boolean }): Promise<Result<Team[]>>
   createTeam(input: CreateTeamInput): Promise<Result<Team>>

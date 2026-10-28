@@ -575,6 +575,12 @@ const api: OstlerAPI = {
   getTaskFollow: (taskId) => ipcRenderer.invoke(IPC_CHANNELS.GET_TASK_FOLLOW, taskId),
   setTaskFollow: (projectId, taskId, following) =>
     ipcRenderer.invoke(IPC_CHANNELS.SET_TASK_FOLLOW, projectId, taskId, following),
+  listSignOffsForItem: (item) => ipcRenderer.invoke(IPC_CHANNELS.LIST_SIGN_OFFS_FOR_ITEM, item),
+  requestSignOff: (input) => ipcRenderer.invoke(IPC_CHANNELS.REQUEST_SIGN_OFF, input),
+  approveSignOff: (id) => ipcRenderer.invoke(IPC_CHANNELS.APPROVE_SIGN_OFF, id),
+  sendBackSignOff: (id, note) => ipcRenderer.invoke(IPC_CHANNELS.SEND_BACK_SIGN_OFF, id, note),
+  cancelSignOff: (id) => ipcRenderer.invoke(IPC_CHANNELS.CANCEL_SIGN_OFF, id),
+  listSignOffsWaitingForMe: () => ipcRenderer.invoke(IPC_CHANNELS.LIST_SIGN_OFFS_WAITING_FOR_ME),
   listTeams: (options) => ipcRenderer.invoke(IPC_CHANNELS.LIST_TEAMS, options),
   createTeam: (input) => ipcRenderer.invoke(IPC_CHANNELS.CREATE_TEAM, input),
   updateTeam: (teamId, updates) => ipcRenderer.invoke(IPC_CHANNELS.UPDATE_TEAM, teamId, updates),

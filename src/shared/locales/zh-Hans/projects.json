@@ -1271,7 +1271,9 @@
       "comment": "发表评论",
       "pinComments": "置顶评论",
       "deleteAnyComment": "删除任何人的评论",
-      "logOwnTime": "记录自己的时间"
+      "logOwnTime": "记录自己的时间",
+      "requestSignOff": "请求签核",
+      "answerSignOffs": "回复发给他们的签核请求"
     },
     "devices_other": "{{count}} 台设备",
     "thisPc": "这台电脑",

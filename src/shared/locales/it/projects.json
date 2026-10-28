@@ -1375,7 +1375,9 @@
       "comment": "Commentare",
       "pinComments": "Fissare i commenti",
       "deleteAnyComment": "Eliminare i commenti di chiunque",
-      "logOwnTime": "Registrare il proprio tempo"
+      "logOwnTime": "Registrare il proprio tempo",
+      "requestSignOff": "Chiedere un'approvazione",
+      "answerSignOffs": "Rispondere alle approvazioni che vengono loro chieste"
     },
     "devices_one": "{{count}} dispositivo",
     "devices_other": "{{count}} dispositivi",

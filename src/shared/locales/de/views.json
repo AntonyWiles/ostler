@@ -1651,7 +1651,8 @@
       "weeklyReview": "Wochenrückblick",
       "baseline": "Basislinie",
       "whiteboard": "Whiteboard",
-      "team": "Team"
+      "team": "Team",
+      "signOff": "Abnahme"
     },
     "fields": {
       "title": "Titel",

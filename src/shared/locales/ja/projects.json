@@ -1271,7 +1271,9 @@
       "comment": "コメントする",
       "pinComments": "コメントをピン留めする",
       "deleteAnyComment": "他の人のコメントを削除する",
-      "logOwnTime": "自分の作業時間を記録する"
+      "logOwnTime": "自分の作業時間を記録する",
+      "requestSignOff": "承認を依頼する",
+      "answerSignOffs": "自分宛ての承認依頼に回答する"
     },
     "devices_other": "{{count}}台のデバイス",
     "thisPc": "このPC",

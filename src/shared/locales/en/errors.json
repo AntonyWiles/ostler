@@ -1066,5 +1066,16 @@
       "fileFilter": "Whiteboard file",
       "imageTooLarge": "This picture of the whiteboard is larger than 200 MB, so it can't be saved."
     }
+  },
+  "signOffs": {
+    "waiting": "{{name}} hasn't signed this off yet.",
+    "notYours": "Only the person who was asked can answer this sign-off.",
+    "alreadyAnswered": "This sign-off has already been answered.",
+    "alreadyAsked": "That person has already been asked to sign this off.",
+    "approverMissing": "Choose a person to sign this off.",
+    "itemNotFound": "That item is no longer here.",
+    "notFound": "That sign-off is no longer here.",
+    "noteTooLong": "That note is too long.",
+    "notYoursToCancel": "Only the person who asked, or an Owner, can take back a sign-off request."
   }
 }

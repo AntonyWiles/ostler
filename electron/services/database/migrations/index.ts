@@ -94,6 +94,7 @@ import { invitesReset } from './0087-invites-reset'
 import { sharedAway } from './0088-shared-away'
 import { teams } from './0089-teams'
 import { taskFollows } from './0090-task-follows'
+import { signOffs } from './0091-sign-offs'
 
 export type { Migration } from './types'
 export { backupTimestamp } from '../backup-timestamp'
@@ -189,7 +190,8 @@ export const MIGRATIONS: readonly Migration[] = [
   invitesReset,
   sharedAway,
   teams,
-  taskFollows
+  taskFollows,
+  signOffs
 ]
 
 /** The schema version this build writes. */

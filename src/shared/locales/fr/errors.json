@@ -1073,5 +1073,16 @@
       "fileFilter": "Fichier de tableau blanc",
       "imageTooLarge": "Cette image du tableau blanc dépasse 200 Mo et ne peut pas être enregistrée."
     }
+  },
+  "signOffs": {
+    "waiting": "{{name}} ne l'a pas encore validé.",
+    "notYours": "Seule la personne sollicitée peut répondre à cette validation.",
+    "alreadyAnswered": "Cette validation a déjà reçu une réponse.",
+    "alreadyAsked": "Cette personne a déjà été invitée à valider cet élément.",
+    "approverMissing": "Choisissez une personne pour valider cet élément.",
+    "itemNotFound": "Cet élément n'est plus là.",
+    "notFound": "Cette validation n'est plus là.",
+    "noteTooLong": "Cette note est trop longue.",
+    "notYoursToCancel": "Seule la personne qui l'a demandée, ou un propriétaire, peut retirer une demande de validation."
   }
 }

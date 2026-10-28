@@ -25,6 +25,8 @@ export const SYNCED_TABLES: Readonly<Record<string, SyncedTable>> = {
   planning_milestones: { project: P },
   planning_goals: { project: P },
   planning_decisions: { project: P },
+  // Sign-off requests on tasks, decisions and milestones; only the approver answers (D9).
+  planning_sign_offs: { project: P },
   planning_iterations: { project: P },
   planning_labels: { project: P },
   planning_fields: { project: P },

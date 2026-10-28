@@ -1323,7 +1323,9 @@
       "comment": "Kommentieren",
       "pinComments": "Kommentare anheften",
       "deleteAnyComment": "Kommentare anderer löschen",
-      "logOwnTime": "Eigene Zeit erfassen"
+      "logOwnTime": "Eigene Zeit erfassen",
+      "requestSignOff": "Um Abnahme bitten",
+      "answerSignOffs": "Abnahmen beantworten, um die sie gebeten wurden"
     },
     "devices_one": "{{count}} Gerät",
     "devices_other": "{{count}} Geräte",

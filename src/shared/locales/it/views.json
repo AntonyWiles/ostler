@@ -1772,7 +1772,8 @@
       "weeklyReview": "revisione settimanale",
       "baseline": "baseline",
       "whiteboard": "lavagna",
-      "team": "team"
+      "team": "team",
+      "signOff": "approvazione"
     },
     "fields": {
       "title": "titolo",

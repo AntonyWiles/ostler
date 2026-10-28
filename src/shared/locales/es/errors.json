@@ -1073,5 +1073,16 @@
       "fileFilter": "Archivo de pizarra",
       "imageTooLarge": "Esta imagen de la pizarra ocupa más de 200 MB, así que no se puede guardar."
     }
+  },
+  "signOffs": {
+    "waiting": "{{name}} aún no lo ha aprobado.",
+    "notYours": "Solo la persona a la que se lo pidieron puede responder a esta aprobación.",
+    "alreadyAnswered": "Esta aprobación ya se ha respondido.",
+    "alreadyAsked": "Ya se le ha pedido a esa persona que lo apruebe.",
+    "approverMissing": "Elige a una persona que lo apruebe.",
+    "itemNotFound": "Ese elemento ya no está aquí.",
+    "notFound": "Esa aprobación ya no está aquí.",
+    "noteTooLong": "Esa nota es demasiado larga.",
+    "notYoursToCancel": "Solo quien la pidió, o un propietario, puede retirar una solicitud de aprobación."
   }
 }

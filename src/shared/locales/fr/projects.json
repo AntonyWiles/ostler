@@ -1375,7 +1375,9 @@
       "comment": "Commenter",
       "pinComments": "Épingler des commentaires",
       "deleteAnyComment": "Supprimer les commentaires de n’importe qui",
-      "logOwnTime": "Saisir leur propre temps"
+      "logOwnTime": "Saisir leur propre temps",
+      "requestSignOff": "Demander une validation",
+      "answerSignOffs": "Répondre aux validations qui leur sont demandées"
     },
     "devices_one": "{{count}} appareil",
     "devices_other": "{{count}} appareils",

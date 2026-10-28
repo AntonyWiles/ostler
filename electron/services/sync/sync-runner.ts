@@ -259,6 +259,8 @@ export async function pullChanges(
             : 'viewer'
       const senderId = sender?.personId ?? null
       // Shared away days are written only by the person they belong to, whatever the role.
+      // A sign-off is answered only by its approver, whatever the role (D9), so a Viewer or
+      // Contributor may send that and nothing else of it; a Contributor may also ask for one.
       const byRole =
         role === 'owner' || role === 'editor'
           ? batch.changes
@@ -267,13 +269,19 @@ export async function pullChanges(
                 (change) =>
                   isOwnComment(db, change, senderId) ||
                   isContributorChange(db, change, senderId) ||
+                  isSignOffAnswer(db, change, senderId) ||
                   change.table === 'shared_away'
               )
             : batch.changes.filter(
-                (change) => isOwnComment(db, change, senderId) || change.table === 'shared_away'
+                (change) =>
+                  isOwnComment(db, change, senderId) ||
+                  isSignOffAnswer(db, change, senderId) ||
+                  change.table === 'shared_away'
               )
       const allowed = byRole.filter(
-        (change) => change.table !== 'shared_away' || isOwnAway(db, change, senderId)
+        (change) =>
+          (change.table !== 'shared_away' || isOwnAway(db, change, senderId)) &&
+          isAllowedSignOffChange(db, change, senderId, batch.changes)
       )
       if (allowed.length < batch.changes.length) {
         result.skipped += batch.changes.length - allowed.length
@@ -381,6 +389,81 @@ function isOwnAway(db: Database.Database, change: SyncChange, personId: string |
   return stored !== undefined || owner === personId
 }
 
+const SIGN_OFF_ANSWER_COLUMNS = new Set(['state', 'note', 'answered_at', 'updated_at'])
+
+interface StoredSignOff {
+  approver_person_id: string
+  requested_by_person_id: string | null
+  state: string
+  note: string
+  answered_at: number | null
+}
+
+function storedSignOff(db: Database.Database, rowKey: string): StoredSignOff | undefined {
+  const id = commentId(rowKey)
+  if (id === null) return undefined
+  return db
+    .prepare(
+      `SELECT approver_person_id, requested_by_person_id, state, note, answered_at
+       FROM planning_sign_offs WHERE id = @id`
+    )
+    .get({ id }) as StoredSignOff | undefined
+}
+
+/**
+ * Whether a change is a Viewer's or Contributor's answer to a sign-off addressed to them
+ * (D9): an update of a stored row whose approver is the sender, touching only the answer
+ * (`state`, `note`, `answered_at`, `updated_at`).
+ */
+function isSignOffAnswer(
+  db: Database.Database,
+  change: SyncChange,
+  personId: string | null
+): boolean {
+  if (change.table !== 'planning_sign_offs' || personId === null || change.op !== 'upsert')
+    return false
+  const stored = storedSignOff(db, change.rowKey)
+  if (!stored || stored.approver_person_id !== personId) return false
+  return Object.keys(change.columns).every((column) => SIGN_OFF_ANSWER_COLUMNS.has(column))
+}
+
+/**
+ * The rule for every role, Owners included (D9): a change that answers a sign-off (sets
+ * `state` away from `waiting`, or changes `note` or `answered_at`) is kept only when the
+ * sender is the row's approver, the stored one or, for a new row, the incoming one. `batch`
+ * is the whole file, for a row asked and answered in it.
+ */
+function isAllowedSignOffChange(
+  db: Database.Database,
+  change: SyncChange,
+  personId: string | null,
+  batch: readonly SyncChange[]
+): boolean {
+  if (change.table !== 'planning_sign_offs' || change.op !== 'upsert') return true
+  const stored = storedSignOff(db, change.rowKey)
+  const { columns } = change
+  const answers = stored
+    ? (columns.state !== undefined && columns.state !== 'waiting') ||
+      (columns.note !== undefined && columns.note !== stored.note) ||
+      (columns.answered_at !== undefined && columns.answered_at !== stored.answered_at)
+    : (columns.state !== undefined && columns.state !== 'waiting') ||
+      (columns.note !== undefined && columns.note !== '') ||
+      (columns.answered_at !== undefined && columns.answered_at !== null)
+  if (!answers) return true
+  if (personId === null) return false
+  let approver: unknown = stored?.approver_person_id ?? columns.approver_person_id
+  if (approver === undefined) {
+    const asked = batch.find(
+      (earlier) =>
+        earlier.table === 'planning_sign_offs' &&
+        earlier.rowKey === change.rowKey &&
+        earlier.columns.approver_person_id !== undefined
+    )
+    approver = asked?.columns.approver_person_id
+  }
+  return approver === personId
+}
+
 /** The id of the person a stored task is assigned to, or null (no such task, or nobody). */
 function storedAssignee(db: Database.Database, workItemId: unknown): string | null {
   if (typeof workItemId !== 'string') return null
@@ -434,6 +517,23 @@ function isContributorChange(
       if (op === 'delete') return stored !== undefined
       if (columns.person_id !== undefined && columns.person_id !== personId) return false
       return stored !== undefined || columns.person_id === personId
+    }
+    case 'planning_sign_offs': {
+      // A request for sign-off on a task assigned to them, or taking their own waiting one back.
+      const stored = storedSignOff(db, change.rowKey)
+      if (op === 'delete')
+        return (
+          stored !== undefined &&
+          stored.requested_by_person_id === personId &&
+          stored.state === 'waiting'
+        )
+      if (stored) return false
+      return (
+        columns.state === 'waiting' &&
+        columns.item_kind === 'task' &&
+        columns.requested_by_person_id === personId &&
+        storedAssignee(db, columns.item_id) === personId
+      )
     }
     default:
       return false

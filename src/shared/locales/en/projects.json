@@ -461,7 +461,9 @@
       "comment": "Comment",
       "pinComments": "Pin comments",
       "deleteAnyComment": "Delete anyone's comments",
-      "logOwnTime": "Log their own time"
+      "logOwnTime": "Log their own time",
+      "requestSignOff": "Ask for a sign-off",
+      "answerSignOffs": "Answer sign-offs asked of them"
     },
     "devices_one": "{{count}} device",
     "devices_other": "{{count}} devices",

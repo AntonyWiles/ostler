@@ -1057,5 +1057,16 @@
       "fileFilter": "ホワイトボードファイル",
       "imageTooLarge": "このホワイトボードの画像は 200 MB を超えているため、保存できません。"
     }
+  },
+  "signOffs": {
+    "waiting": "{{name}}さんはまだ承認していません。",
+    "notYours": "この承認依頼に答えられるのは、依頼された本人だけです。",
+    "alreadyAnswered": "この承認依頼にはすでに回答があります。",
+    "alreadyAsked": "その人にはすでに承認が依頼されています。",
+    "approverMissing": "承認する人を選んでください。",
+    "itemNotFound": "その項目はもうありません。",
+    "notFound": "その承認依頼はもうありません。",
+    "noteTooLong": "メモが長すぎます。",
+    "notYoursToCancel": "承認依頼を取り下げられるのは、依頼した本人かオーナーだけです。"
   }
 }

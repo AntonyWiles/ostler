@@ -1073,5 +1073,16 @@
       "fileFilter": "File di lavagna",
       "imageTooLarge": "Questa immagine della lavagna supera i 200 MB, quindi non può essere salvata."
     }
+  },
+  "signOffs": {
+    "waiting": "{{name}} non l'ha ancora approvato.",
+    "notYours": "Solo la persona a cui è stato chiesto può rispondere a questa approvazione.",
+    "alreadyAnswered": "Questa approvazione ha già avuto risposta.",
+    "alreadyAsked": "A quella persona è già stata chiesta l'approvazione.",
+    "approverMissing": "Scegli una persona che lo approvi.",
+    "itemNotFound": "Quell'elemento non c'è più.",
+    "notFound": "Quell'approvazione non c'è più.",
+    "noteTooLong": "Quella nota è troppo lunga.",
+    "notYoursToCancel": "Solo chi l'ha chiesta, o un proprietario, può ritirare una richiesta di approvazione."
   }
 }

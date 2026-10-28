@@ -639,6 +639,33 @@ export class PlanningService {
     }
   }
 
+  /**
+   * Refuses while the item has a sign-off waiting (D9). Applies to this PC's own edits only: a
+   * change received from another PC is never gated.
+   */
+  private requireNoWaitingSignOff(kind: 'task' | 'milestone', itemId: string): void {
+    const waiting = this.db
+      .prepare(
+        `SELECT person.name AS name FROM planning_sign_offs AS sign_off
+         LEFT JOIN people AS person ON person.id = sign_off.approver_person_id
+         WHERE sign_off.item_kind = ? AND sign_off.item_id = ? AND sign_off.state = 'waiting'
+         ORDER BY sign_off.requested_at LIMIT 1`
+      )
+      .get(kind, itemId) as { name: string | null } | undefined
+    if (waiting) throw new Refusal(t('errors:signOffs.waiting', { name: waiting.name ?? '?' }))
+  }
+
+  /** A deleted item takes its sign-offs with it (there is no foreign key: three tables hold items). */
+  private deleteSignOffs(
+    kind: 'task' | 'decision' | 'milestone',
+    itemIds: readonly string[]
+  ): void {
+    const remove = this.db.prepare(
+      'DELETE FROM planning_sign_offs WHERE item_kind = ? AND item_id = ?'
+    )
+    for (const itemId of itemIds) remove.run(kind, itemId)
+  }
+
   private readonly teamListeners = new Set<(event: TeamEvent) => void>()
 
   /**
@@ -1202,6 +1229,7 @@ export class PlanningService {
       updatedAt: Date.now()
     }
     const finished = current.status !== 'complete' && milestone.status === 'complete'
+    if (finished) this.requireNoWaitingSignOff('milestone', milestone.id)
     const saved = this.withIndex('milestone', () => {
       this.db
         .prepare(
@@ -1263,6 +1291,7 @@ export class PlanningService {
         )
         .run(Date.now(), milestoneId)
       this.search.removeEntity('milestone', milestoneId)
+      this.deleteSignOffs('milestone', [milestoneId])
       // A later round made from it starts its own series (N5.7a).
       this.db
         .prepare(
@@ -1949,6 +1978,9 @@ export class PlanningService {
       })
     )
     item.checklistDetails = detailsInOrder(item.acceptanceCriteria, movedDetails)
+    // A task waiting for someone's sign-off is not finished yet (D9); local edits only.
+    if (item.status === 'done' && current.status !== 'done')
+      this.requireNoWaitingSignOff('task', item.id)
     const update = this.db.transaction(() => {
       this.db
         .prepare(
@@ -2108,6 +2140,7 @@ export class PlanningService {
     }
     this.db.transaction(() => {
       this.search.removeEntity('task', workItemId)
+      this.deleteSignOffs('task', [workItemId])
       this.db.prepare('DELETE FROM planning_work_items WHERE id = ?').run(workItemId)
     })()
     this.changed(current.projectId)
@@ -2338,6 +2371,10 @@ export class PlanningService {
         )
         .all(projectId, cutoff) as { id: string }[]
       for (const { id } of expired) this.search.removeEntity('task', id)
+      this.deleteSignOffs(
+        'task',
+        expired.map((row) => row.id)
+      )
       return this.db
         .prepare(
           'DELETE FROM planning_work_items WHERE project_id = ? AND deleted_at IS NOT NULL AND deleted_at <= ?'
@@ -2677,6 +2714,7 @@ export class PlanningService {
     this.requireProject(current.projectId)
     this.db.transaction(() => {
       this.search.removeEntity('decision', decisionId)
+      this.deleteSignOffs('decision', [decisionId])
       this.db.prepare('DELETE FROM planning_decisions WHERE id = ?').run(decisionId)
     })()
   }

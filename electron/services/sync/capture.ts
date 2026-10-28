@@ -230,6 +230,49 @@ function guardTriggersFor(shape: TableShape, entry: SyncedTable): string {
       return both((prefix) => `${prefix}${quote('person_id')} = ${me}`)
     return '0'
   }
+  // Sign-offs (D9): a Viewer or Contributor answers only a sign-off addressed to them, changing
+  // nothing but the answer; a Contributor may also ask for one on a task assigned to them, and
+  // take their own waiting request back. Everything else is refused.
+  if (table === 'planning_sign_offs') {
+    const answerOnly = `OLD.approver_person_id IS ${me}
+      AND NEW.id IS OLD.id AND NEW.project_id IS OLD.project_id
+      AND NEW.item_kind IS OLD.item_kind AND NEW.item_id IS OLD.item_id
+      AND NEW.approver_person_id IS OLD.approver_person_id
+      AND NEW.requested_by_person_id IS OLD.requested_by_person_id
+      AND NEW.requested_at IS OLD.requested_at`
+    const ownTaskRequest = `NEW.state = 'waiting' AND NEW.item_kind = 'task'
+      AND NEW.requested_by_person_id IS ${me}
+      AND NEW.item_id IN (SELECT id FROM planning_work_items WHERE assignee_id = ${me})`
+    const ownWaiting = `OLD.requested_by_person_id IS ${me} AND OLD.state = 'waiting'`
+    const either = (test: (prefix: 'OLD.' | 'NEW.') => string) =>
+      `(${test('OLD.')} OR ${test('NEW.')})`
+    return [
+      refuse('insert', viewer('NEW.'), 'BEFORE', 'INSERT'),
+      refuse('update', `${either(viewer)} AND NOT (${answerOnly})`, 'BEFORE', 'UPDATE'),
+      refuse('delete', viewer('OLD.'), 'BEFORE', 'DELETE'),
+      refuse(
+        'contributor_insert',
+        `${contributor('NEW.')} AND NOT (${ownTaskRequest})`,
+        'BEFORE',
+        'INSERT',
+        'ostler:contributor-only'
+      ),
+      refuse(
+        'contributor_update',
+        `${either(contributor)} AND NOT (${answerOnly})`,
+        'BEFORE',
+        'UPDATE',
+        'ostler:contributor-only'
+      ),
+      refuse(
+        'contributor_delete',
+        `${contributor('OLD.')} AND NOT (${ownWaiting})`,
+        'BEFORE',
+        'DELETE',
+        'ostler:contributor-only'
+      )
+    ].join('\n')
+  }
   const refuseContributor = (op: 'insert' | 'update' | 'delete') => {
     const when =
       op === 'insert'

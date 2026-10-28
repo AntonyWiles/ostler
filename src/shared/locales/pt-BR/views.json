@@ -1772,7 +1772,8 @@
       "weeklyReview": "revisão semanal",
       "baseline": "linha de base",
       "whiteboard": "quadro branco",
-      "team": "equipe"
+      "team": "equipe",
+      "signOff": "aprovação"
     },
     "fields": {
       "title": "título",

@@ -1530,7 +1530,8 @@
       "weeklyReview": "週次レビュー",
       "baseline": "ベースライン",
       "whiteboard": "ホワイトボード",
-      "team": "チーム"
+      "team": "チーム",
+      "signOff": "承認"
     },
     "fields": {
       "title": "タイトル",

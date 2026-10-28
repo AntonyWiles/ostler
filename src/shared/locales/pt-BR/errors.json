@@ -1073,5 +1073,16 @@
       "fileFilter": "Arquivo de quadro branco",
       "imageTooLarge": "Esta imagem do quadro branco tem mais de 200 MB, por isso não pode ser salva."
     }
+  },
+  "signOffs": {
+    "waiting": "{{name}} ainda não aprovou isto.",
+    "notYours": "Somente a pessoa que foi consultada pode responder a esta aprovação.",
+    "alreadyAnswered": "Esta aprovação já foi respondida.",
+    "alreadyAsked": "Essa pessoa já foi consultada para aprovar isto.",
+    "approverMissing": "Escolha uma pessoa para aprovar isto.",
+    "itemNotFound": "Esse item não está mais aqui.",
+    "notFound": "Essa aprovação não está mais aqui.",
+    "noteTooLong": "Essa nota é longa demais.",
+    "notYoursToCancel": "Somente quem pediu, ou um proprietário, pode retirar um pedido de aprovação."
   }
 }

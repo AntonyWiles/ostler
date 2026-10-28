@@ -119,6 +119,8 @@ import { registerPeopleHandlers } from '../ipc/people-handlers'
 import { registerTeamHandlers } from '../ipc/team-handlers'
 import { registerFollowHandlers } from '../ipc/follow-handlers'
 import { FollowService } from '../services/follow-service'
+import { registerSignOffHandlers } from '../ipc/sign-off-handlers'
+import { SignOffService } from '../services/sign-off-service'
 import { TeamService } from '../services/team-service'
 import { registerTasksFromTextHandlers } from '../ipc/tasks-from-text-handlers'
 import { registerFilterFromWordsHandlers } from '../ipc/filter-from-words-handlers'
@@ -259,6 +261,7 @@ let planningService!: PlanningService
 let peopleService!: PeopleService
 let teamService!: TeamService
 let followService!: FollowService
+let signOffService!: SignOffService
 let changeHistory!: ChangeHistoryService
 let daysOffService!: DaysOffService
 let awaySharingService!: AwaySharingService
@@ -977,6 +980,7 @@ async function stopServices(): Promise<void> {
   peopleService.close()
   teamService?.close()
   followService?.close()
+  signOffService?.close()
   changeHistory.close()
   if (awaySharingTimer) clearInterval(awaySharingTimer)
   awaySharingService?.close()
@@ -1198,6 +1202,15 @@ function registerHandlers(): void {
   })
   registerTeamHandlers({ teamService, notifyTeamsChanged })
   registerFollowHandlers({ followService })
+  registerSignOffHandlers({
+    signOffService,
+    notifyPlanningChanged: (projectId) =>
+      sendToRenderer(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
+        projectId,
+        field: 'planning',
+        data: null
+      })
+  })
   registerTimeBlockHandlers({ timeBlockService, blockMoveService, notifyHomeChanged })
   registerDaysOffHandlers({
     daysOffService,
@@ -2041,6 +2054,14 @@ export async function createAppServices(dir: string): Promise<AppServices> {
   })
   teamService = new TeamService(databasePath)
   followService = new FollowService(databasePath)
+  signOffService = new SignOffService(databasePath, {
+    projectIds: () => configStore.getProjects().map((project) => project.id),
+    // Sent back: out of Done and out of Complete, through the same write paths as an edit.
+    reopenTask: (taskId) =>
+      planningService.updateWorkItem(taskId, { status: 'active' }, planningService.humanActor()),
+    reopenMilestone: (milestoneId) =>
+      planningService.updateMilestone(milestoneId, { status: 'active' })
+  })
   planningService.setAutoFollowListener((projectId, taskId) =>
     followService.autoFollow(projectId, taskId)
   )

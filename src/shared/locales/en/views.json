@@ -1656,7 +1656,8 @@
       "weeklyReview": "weekly review",
       "baseline": "baseline",
       "whiteboard": "whiteboard",
-      "team": "team"
+      "team": "team",
+      "signOff": "sign-off"
     },
     "fields": {
       "title": "title",

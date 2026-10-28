@@ -1772,7 +1772,8 @@
       "weeklyReview": "revue hebdomadaire",
       "baseline": "référence",
       "whiteboard": "tableau blanc",
-      "team": "équipe"
+      "team": "équipe",
+      "signOff": "validation"
     },
     "fields": {
       "title": "titre",

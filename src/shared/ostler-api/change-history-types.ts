@@ -34,7 +34,8 @@ export const CHANGE_SUBJECT_KINDS = [
   'weeklyReview',
   'baseline',
   'whiteboard',
-  'team'
+  'team',
+  'signOff'
 ] as const
 
 export type ChangeSubjectKind = (typeof CHANGE_SUBJECT_KINDS)[number]
