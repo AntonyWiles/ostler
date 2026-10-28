@@ -253,7 +253,8 @@
     "backupCopy": "Sicherungen",
     "weeklyReview": "Wochenrückblick",
     "statusUpdate": "Statusaktualisierung",
-    "triage": "Zu sortieren"
+    "triage": "Zu sortieren",
+    "mention": "Erwähnung"
   },
   "calendarEvents": {
     "event": "Termin",

@@ -122,7 +122,9 @@
     "agentFinished": "Agent fertig",
     "agentFinishedState": "{{title}} · {{state}} — {{projectName}}",
     "filesChanged_one": "{{count}} Datei in „{{message}}“ geändert — {{projectName}}",
-    "filesChanged_other": "{{count}} Dateien in „{{message}}“ geändert — {{projectName}}"
+    "filesChanged_other": "{{count}} Dateien in „{{message}}“ geändert — {{projectName}}",
+    "mentionedByPerson": "{{name}} hat Sie erwähnt",
+    "mentionedYou": "Sie wurden in einem Kommentar erwähnt"
   },
   "inboxSources": {
     "roundStarted": "{{name}} wurde gestartet",
@@ -158,7 +160,9 @@
     "scheduledAgentsOff": "Nicht in der Warteschlange: Agenten sind aus",
     "scheduledNoFolder": "Nicht in der Warteschlange: Das Projekt hat keinen verknüpften Ordner",
     "scheduledAlreadyQueued": "Nicht in der Warteschlange: Sie ist bereits eingereiht oder läuft",
-    "scheduledRefused": "Nicht in der Warteschlange: {{reason}}"
+    "scheduledRefused": "Nicht in der Warteschlange: {{reason}}",
+    "mentionedBy": "{{name}} hat Sie erwähnt · {{projectName}}",
+    "mentioned": "Sie wurden erwähnt · {{projectName}}"
   },
   "reminderService": {
     "openInboxSeeThem": "Öffnen Sie den Posteingang, um sie zu sehen.",

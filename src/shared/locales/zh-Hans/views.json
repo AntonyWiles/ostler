@@ -241,7 +241,8 @@
     "backupCopy": "备份",
     "weeklyReview": "每周回顾",
     "statusUpdate": "状态更新",
-    "triage": "待分拣"
+    "triage": "待分拣",
+    "mention": "提及"
   },
   "calendarEvents": {
     "event": "事件",

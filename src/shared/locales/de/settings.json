@@ -331,7 +331,8 @@
     "inAppLong": "20 Sekunden",
     "inAppUntilClosed": "Bis ich sie schließe",
     "inAppUndo": "Rückgängig-Hinweise anzeigen",
-    "inAppUndoHint": "Aus: Eine Änderung, die Sie zurücknehmen können, etwa „In den Papierkorb verschoben“, erscheint nicht mehr. Sie bleibt mit ihrem Rückgängig unter der Glocke."
+    "inAppUndoHint": "Aus: Eine Änderung, die Sie zurücknehmen können, etwa „In den Papierkorb verschoben“, erscheint nicht mehr. Sie bleibt mit ihrem Rückgängig unter der Glocke.",
+    "whenMentioned": "Wenn mich jemand in einem Kommentar erwähnt"
   },
   "calendars": {
     "title": "Kalender",

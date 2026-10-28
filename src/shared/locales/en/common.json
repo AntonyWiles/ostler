@@ -365,5 +365,9 @@
     "remove": "Remove \"{{title}}\"",
     "undone": "Undone",
     "done": "Done"
+  },
+  "mentions": {
+    "noLongerHere": "Someone no longer here",
+    "picker": "Mention someone"
   }
 }

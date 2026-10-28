@@ -118,7 +118,9 @@
     "sharedProjectLeftBody": "{{name}}はこのPCに残っていますが、共有はされなくなりました。",
     "agentFinished": "エージェントが完了しました",
     "agentFinishedState": "{{title}} · {{state}} — {{projectName}}",
-    "filesChanged_other": "「{{message}}」で{{count}}個のファイルが変更されました — {{projectName}}"
+    "filesChanged_other": "「{{message}}」で{{count}}個のファイルが変更されました — {{projectName}}",
+    "mentionedByPerson": "{{name}} さんがあなたをメンションしました",
+    "mentionedYou": "コメントでメンションされました"
   },
   "inboxSources": {
     "roundStarted": "{{name}}を開始しました",
@@ -152,7 +154,9 @@
     "scheduledAgentsOff": "キューに登録されていません: エージェントはオフです",
     "scheduledNoFolder": "キューに登録されていません: プロジェクトにリンクされたフォルダーがありません",
     "scheduledAlreadyQueued": "キューに登録されていません: すでにキューに登録済みか、実行中です",
-    "scheduledRefused": "キューに登録されていません: {{reason}}"
+    "scheduledRefused": "キューに登録されていません: {{reason}}",
+    "mentionedBy": "{{name}} さんがあなたをメンションしました · {{projectName}}",
+    "mentioned": "メンションされました · {{projectName}}"
   },
   "reminderService": {
     "openInboxSeeThem": "受信トレイを開いて確認してください。",

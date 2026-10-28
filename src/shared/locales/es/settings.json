@@ -336,7 +336,8 @@
     "inAppLong": "20 segundos",
     "inAppUntilClosed": "Hasta que las cierre",
     "inAppUndo": "Mostrar avisos de Deshacer",
-    "inAppUndoHint": "Desactivado: un cambio que puedes deshacer, como «Movido a la papelera», ya no aparece. Sigue guardado bajo la campana, con su Deshacer."
+    "inAppUndoHint": "Desactivado: un cambio que puedes deshacer, como «Movido a la papelera», ya no aparece. Sigue guardado bajo la campana, con su Deshacer.",
+    "whenMentioned": "Cuando alguien me menciona en un comentario"
   },
   "calendars": {
     "title": "Calendarios",

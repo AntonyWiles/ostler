@@ -340,6 +340,14 @@ function DesktopGroup() {
           void saveConfig({ notifications: { onBlocker: event.target.checked } })
         }
       />
+      <Switch
+        label={t('settings:notificationsSection.whenMentioned')}
+        checked={notifications.onMentioned}
+        disabled={off}
+        onChange={(event) =>
+          void saveConfig({ notifications: { onMentioned: event.target.checked } })
+        }
+      />
       {features.agents && (
         <Switch
           label={t('settings:notificationsSection.whenAgentStartsFinishes')}

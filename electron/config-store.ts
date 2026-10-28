@@ -856,6 +856,18 @@ export const CONFIG_MIGRATIONS: readonly ConfigMigration[] = [
         delete project.parentProjectId
       }
     }
+  },
+  {
+    // A comment that mentions you raises a notice: on (prompt 14).
+    version: 50,
+    name: 'mentioned-notice',
+    up: (config) => {
+      const notifications: Record<string, unknown> = isRecord(config.notifications)
+        ? config.notifications
+        : {}
+      if (typeof notifications.onMentioned !== 'boolean') notifications.onMentioned = true
+      config.notifications = notifications
+    }
   }
 ]
 

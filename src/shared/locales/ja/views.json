@@ -241,7 +241,8 @@
     "backupCopy": "バックアップ",
     "weeklyReview": "週次レビュー",
     "statusUpdate": "ステータス更新",
-    "triage": "仕分け"
+    "triage": "仕分け",
+    "mention": "メンション"
   },
   "calendarEvents": {
     "event": "予定",

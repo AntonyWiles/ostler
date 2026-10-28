@@ -254,7 +254,8 @@
     "backupCopy": "Backups",
     "weeklyReview": "Weekly review",
     "statusUpdate": "Status update",
-    "triage": "To triage"
+    "triage": "To triage",
+    "mention": "Mention"
   },
   "calendarEvents": {
     "event": "event",

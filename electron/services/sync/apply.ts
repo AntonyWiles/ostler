@@ -22,6 +22,8 @@
  */
 import type Database from 'better-sqlite3'
 import { compareStamps, parseStamp } from '@shared/sync/clock'
+import { BRAND } from '@shared/brand'
+import { mentionsIn } from '@shared/mentions'
 import { quote, tableShape, type TableShape } from '../change-history/recorder'
 import { sealSecret } from '../../safe-storage'
 import { localStamp, observeRemoteStamp, withSyncApplying } from './capture'
@@ -43,6 +45,17 @@ export interface AssignedTask {
   byPersonId: string | null
 }
 
+/** A comment that arrived (was inserted, not edited) and mentions people. */
+export interface MentionedComment {
+  projectId: string
+  taskId: string
+  commentId: string
+  /** The person who wrote it; null when the change carried none. */
+  byPersonId: string | null
+  /** The people its body mentions, once each. */
+  personIds: string[]
+}
+
 export interface ApplyResult {
   /** Changes that wrote at least one field (or deleted a row). */
   applied: number
@@ -52,6 +65,8 @@ export interface ApplyResult {
   pending: number
   /** Tasks whose assignee this call changed, in the order they were applied. */
   assigned: AssignedTask[]
+  /** Comments this call inserted that mention someone, in the order they were applied. */
+  mentioned: MentionedComment[]
 }
 
 /**
@@ -71,8 +86,11 @@ interface Context {
   personal: boolean
   shapes: Map<string, TableShape | null>
   assigned: AssignedTask[]
+  mentioned: MentionedComment[]
   /** The assignee change of the savepoint being applied; kept only if that savepoint commits. */
   inFlight: AssignedTask | null
+  /** The mention of the savepoint being applied; kept only if that savepoint commits. */
+  inFlightMention: MentionedComment | null
 }
 
 /** The existing row for a change's key: its rowid, and the value of the column that links it to its project. */
@@ -125,7 +143,13 @@ export function applyChanges(
     })()
   )
 
-  return { applied, skipped, pending: countPending(ctx), assigned: ctx.assigned }
+  return {
+    applied,
+    skipped,
+    pending: countPending(ctx),
+    assigned: ctx.assigned,
+    mentioned: ctx.mentioned
+  }
 }
 
 function shareRow(
@@ -143,7 +167,17 @@ function newContext(
   projectId: string,
   personal: boolean
 ): Context {
-  return { db, shareId, projectId, personal, shapes: new Map(), assigned: [], inFlight: null }
+  return {
+    db,
+    shareId,
+    projectId,
+    personal,
+    shapes: new Map(),
+    assigned: [],
+    mentioned: [],
+    inFlight: null,
+    inFlightMention: null
+  }
 }
 
 /**
@@ -193,15 +227,17 @@ export function retryWaiting(db: Database.Database, shareId: string): ApplyResul
       return retried
     })()
   )
-  return { ...counts, pending: countPending(ctx), assigned: ctx.assigned }
+  return { ...counts, pending: countPending(ctx), assigned: ctx.assigned, mentioned: ctx.mentioned }
 }
 
 /** Applies one change in its own savepoint. A constraint error leaves the change to wait instead of failing the batch. */
 function attempt(ctx: Context, change: Change): Outcome {
   ctx.inFlight = null
+  ctx.inFlightMention = null
   try {
     const outcome = ctx.db.transaction(() => applyOne(ctx, change))()
     if (outcome === 'applied' && ctx.inFlight) ctx.assigned.push(ctx.inFlight)
+    if (outcome === 'applied' && ctx.inFlightMention) ctx.mentioned.push(ctx.inFlightMention)
     return outcome
   } catch (error) {
     const code = errorCode(error)
@@ -399,6 +435,8 @@ function applyUpsert(
   }
 
   if (isTask) recordTaskChange(ctx, change, before, winners, !found)
+  // Only a comment that is new here can mention anyone; an edit adding a mention later says nothing.
+  if (shape.table === COMMENTS && !found) noteMentions(ctx, change)
   for (const column of winners) writeStamp(ctx, change, column, change.stamp)
   return 'applied'
 }
@@ -565,6 +603,25 @@ function writeStamp(ctx: Context, change: Change, column: string, stamp: string)
 }
 
 const WORK_ITEMS = 'planning_work_items'
+const COMMENTS = 'planning_comments'
+
+/** Notes the people a newly received comment mentions, for `applyChanges` to report. */
+function noteMentions(ctx: Context, change: Change): void {
+  const body = change.columns.body
+  if (typeof body !== 'string') return
+  const personIds = mentionsIn(body, BRAND.urlScheme)
+  if (personIds.length === 0) return
+  const taskId = change.columns.work_item_id
+  if (typeof taskId !== 'string') return
+  const author = change.columns.author_person_id
+  ctx.inFlightMention = {
+    projectId: ctx.projectId,
+    taskId,
+    commentId: (JSON.parse(change.rowKey) as unknown[])[0] as string,
+    byPersonId: change.actor?.personId ?? (typeof author === 'string' ? author : null),
+    personIds
+  }
+}
 
 /**
  * Settles a task-number clash (decision 1): the task whose number was set later

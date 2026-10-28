@@ -44,6 +44,14 @@ export interface AssignedToMe {
   byPersonId: string | null
 }
 
+/** A comment another PC wrote that mentions this PC's Me (prompt 14): the notice's facts. */
+export interface MentionedMe {
+  projectId: string
+  taskId: string
+  commentId: string
+  byPersonId: string | null
+}
+
 export interface PullResult {
   files: number
   applied: number
@@ -51,6 +59,8 @@ export interface PullResult {
   pending: number
   /** Tasks another PC assigned to this PC's Me in this pull. */
   assignedToMe: AssignedToMe[]
+  /** Comments another PC wrote in this pull that mention this PC's Me. */
+  mentionedMe: MentionedMe[]
   /** Files that could not be read yet; that device is retried from this file next time. */
   problems: PullProblem[]
 }
@@ -154,6 +164,7 @@ export async function pullChanges(
     skipped: 0,
     pending: 0,
     assignedToMe: [],
+    mentionedMe: [],
     problems: []
   }
   // This PC's Me, read once per pull: the assignments that concern it are the ones it reports.
@@ -269,6 +280,17 @@ export async function pullChanges(
             projectId: task.projectId,
             taskId: task.taskId,
             byPersonId: task.byPersonId
+          })
+        }
+      }
+      for (const comment of counts.mentioned) {
+        // Not when Me wrote it, on another of this person's devices.
+        if (me && comment.personIds.includes(me.id) && comment.byPersonId !== me.id) {
+          result.mentionedMe.push({
+            projectId: comment.projectId,
+            taskId: comment.taskId,
+            commentId: comment.commentId,
+            byPersonId: comment.byPersonId
           })
         }
       }

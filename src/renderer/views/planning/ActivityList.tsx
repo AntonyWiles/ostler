@@ -1,6 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Markdown } from '../../ui/Markdown'
 import { useItemLinkPicker } from '../../hooks/useItemLinkPicker'
+import { useMentionPicker } from '../../hooks/useMentionPicker'
 import type { ActivityEntry, PlanningComment, ShareRole } from '@shared/ostler-api'
 import { usePeople } from '../../context/PeopleContext'
 import { useConfig } from '../../hooks/useConfig'
@@ -121,6 +122,7 @@ export function CommentComposer({
   const [busy, setBusy] = useState(false)
   const textRef = useRef<HTMLTextAreaElement>(null)
   const links = useItemLinkPicker({ projectId, value: body, onChange: setBody, textRef })
+  const mentions = useMentionPicker({ projectId, value: body, onChange: setBody, textRef })
   const lastQuote = useRef(0)
   useEffect(() => {
     if (!quote || quote.nonce === lastQuote.current) return
@@ -152,8 +154,15 @@ export function CommentComposer({
         }
         onChange={(event) => setBody(event.target.value)}
         {...links.inputProps}
+        {...(mentions.open ? mentions.inputProps : {})}
+        onSelect={(event) => {
+          links.inputProps.onSelect(event)
+          mentions.inputProps.onSelect(event)
+        }}
         ref={textRef}
         onKeyDown={(event) => {
+          mentions.inputProps.onKeyDown(event)
+          if (event.defaultPrevented) return
           links.inputProps.onKeyDown(event)
           if (event.defaultPrevented) return
           if (event.key === 'Escape' && onCancel) {
@@ -169,6 +178,7 @@ export function CommentComposer({
         }}
       />
       {links.picker}
+      {mentions.picker}
       <div className="comment-composer__actions">
         {onCancel && (
           <Button size="sm" variant="ghost" onClick={onCancel}>

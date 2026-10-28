@@ -20,7 +20,8 @@ const UNLIMITED: readonly NotificationType[] = [
   'rule',
   'weekly_review',
   'focus',
-  'assigned_by_someone'
+  'assigned_by_someone',
+  'mentioned'
 ]
 
 /** How many unclicked notifications are held so their clicks still arrive. */
@@ -156,6 +157,8 @@ export class NotificationService {
         return settings.onBlocker
       case 'assigned_by_someone':
         return settings.onAssignedToMe
+      case 'mentioned':
+        return settings.onMentioned
       case 'info':
       case 'rule':
       case 'focus':

@@ -123,7 +123,9 @@
     "agentFinished": "Agent finished",
     "agentFinishedState": "{{title}} · {{state}} — {{projectName}}",
     "filesChanged_one": "{{count}} file changed in \"{{message}}\" — {{projectName}}",
-    "filesChanged_other": "{{count}} files changed in \"{{message}}\" — {{projectName}}"
+    "filesChanged_other": "{{count}} files changed in \"{{message}}\" — {{projectName}}",
+    "mentionedByPerson": "{{name}} mentioned you",
+    "mentionedYou": "You were mentioned in a comment"
   },
   "inboxSources": {
     "roundStarted": "{{name}} was started",
@@ -160,7 +162,9 @@
     "scheduledAgentsOff": "Not queued: agents are off",
     "scheduledNoFolder": "Not queued: the project has no linked folder",
     "scheduledAlreadyQueued": "Not queued: it is already queued or running",
-    "scheduledRefused": "Not queued: {{reason}}"
+    "scheduledRefused": "Not queued: {{reason}}",
+    "mentionedBy": "{{name}} mentioned you · {{projectName}}",
+    "mentioned": "You were mentioned · {{projectName}}"
   },
   "reminderService": {
     "openInboxSeeThem": "Open the Inbox to see them.",

@@ -48,6 +48,7 @@ import {
   Mail,
   MailOpen,
   Megaphone,
+  MessageSquare,
   Play,
   Repeat,
   Undo2,
@@ -61,6 +62,12 @@ import { ProjectMark } from '../../components/ProjectMark'
 import { PlanDialog } from '../planning/PlanDialog'
 
 const KINDS: Record<InboxItemKind, { label: string; icon: LucideIcon }> = {
+  mention: {
+    get label() {
+      return t('views:inboxView.mention')
+    },
+    icon: MessageSquare
+  },
   triage: {
     get label() {
       return t('views:inboxView.triage')

@@ -265,6 +265,8 @@ export type InboxItemKind =
   | 'commit'
   /** Tasks wait in a project's To triage (N4.3a): one item per project. */
   | 'triage'
+  /** Another person mentioned you in a comment (prompt 14). */
+  | 'mention'
   /** A repeating task's occurrence was queued for agents by its schedule, or could not be (N9.7). */
   | 'scheduled'
 

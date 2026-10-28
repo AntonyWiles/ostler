@@ -74,7 +74,7 @@ import {
   projectKeyFor,
   projectKeyring
 } from './sync-keys'
-import { pullChanges, pushChanges, type AssignedToMe } from './sync-runner'
+import { pullChanges, pushChanges, type AssignedToMe, type MentionedMe } from './sync-runner'
 import { pullSettings, pushSettings, type SettingsStore } from './settings-sync'
 import { PERSONAL_PROJECT_ID } from './synced-tables'
 import {
@@ -129,6 +129,8 @@ export interface SyncServiceOptions {
   onStateChanged(projectId: string): void
   /** Another PC assigned a task to this PC's Me: the person is told once per assignment (D11). */
   onAssigned?(event: AssignedToMe): void
+  /** Another PC wrote a comment that mentions this PC's Me: the person is told once per comment. */
+  onMentioned?(event: MentionedMe): void
   /** A device asked to join this PC's personal share: the notice says its name and code. */
   onPairingRequest?(request: PendingRequest): void
   /** Every project this PC has, by id: each one that has no share yet is shared into the personal space (D17). */
@@ -1023,6 +1025,7 @@ export class SyncService {
     if (records.people > 0) retryWaiting(this.db, running.shareId)
     const pulled = await pullChanges(this.db, running.transport, running.projectId, keys)
     for (const event of pulled.assignedToMe) this.options.onAssigned?.(event)
+    for (const event of pulled.mentionedMe) this.options.onMentioned?.(event)
     const files = await pullLibraryFiles(
       this.db,
       running.transport,

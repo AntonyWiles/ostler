@@ -163,6 +163,7 @@ import {
   triageSource,
   importSource,
   agentLimitSource,
+  mentionSource,
   reminderSource,
   ruleNoticeSource,
   roundSource,
@@ -1879,6 +1880,10 @@ export async function createAppServices(dir: string): Promise<AppServices> {
     'reminders',
     reminderSource(planningService.database, () => configStore.getProjects())
   )
+  inboxService.registerSource(
+    'mentions',
+    mentionSource(planningService.database, () => configStore.getProjects())
+  )
   inboxService.registerSource('questions', agentInbox.questions)
   inboxService.registerSource('reviews', agentInbox.reviews)
   inboxService.registerSource('plans', agentInbox.plans)
@@ -2250,6 +2255,27 @@ export async function createAppServices(dir: string): Promise<AppServices> {
         sender
           ? t('desktop:services.assignedByPerson', { name: sender.name })
           : t('desktop:services.assignedToYou'),
+        title,
+        projectId,
+        { kind: 'task', projectId, taskId }
+      )
+    },
+    // Another PC wrote a comment that mentions this PC's Me (prompt 14): a notice that opens the task.
+    onMentioned: ({ projectId, taskId, byPersonId }) => {
+      let title: string
+      try {
+        title = planningService.getWorkItem(taskId).title
+      } catch {
+        return // Deleted again before the notice: nothing to say.
+      }
+      const sender = byPersonId
+        ? peopleService.list({ includeArchived: true }).find((person) => person.id === byPersonId)
+        : undefined
+      notificationService?.notify(
+        'mentioned',
+        sender
+          ? t('desktop:services.mentionedByPerson', { name: sender.name })
+          : t('desktop:services.mentionedYou'),
         title,
         projectId,
         { kind: 'task', projectId, taskId }

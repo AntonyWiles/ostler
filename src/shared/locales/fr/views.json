@@ -265,7 +265,8 @@
     "backupCopy": "Sauvegardes",
     "weeklyReview": "Revue hebdomadaire",
     "statusUpdate": "Point d’étape",
-    "triage": "À trier"
+    "triage": "À trier",
+    "mention": "Mention"
   },
   "calendarEvents": {
     "event": "événement",

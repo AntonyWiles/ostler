@@ -333,5 +333,9 @@
     "remove": "「{{title}}」を削除",
     "undone": "元に戻しました",
     "done": "完了"
+  },
+  "mentions": {
+    "noLongerHere": "すでにいない人",
+    "picker": "メンションする相手"
   }
 }

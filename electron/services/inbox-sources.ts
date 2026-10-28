@@ -18,6 +18,8 @@ import { isProjectInPlay } from '@shared/project-stages'
 import { agentRunStateLabel } from '@shared/agent-run-state'
 import { agentLimitMessage, limitPeriods, reachedLimit } from '@shared/agent-run-history'
 import { taskKey } from '@shared/task-key'
+import { BRAND } from '@shared/brand'
+import { mentionsIn } from '@shared/mentions'
 import type { CommitLinkService } from './commit-link-service'
 
 /**
@@ -91,6 +93,75 @@ export function reminderSource(
         ...(nudging ? { nudging: true } : {})
       }
     })
+  }
+}
+
+/** How far back a mention stays in the Inbox until it is read. */
+const MENTION_DAYS = 30
+
+/**
+ * Mentions (prompt 14): comments that mention Me, written by someone else, in
+ * enabled projects, newest first, within the last 30 days. They stay until
+ * the item is marked read (the Inbox's own read state); each is keyed by its
+ * comment. Their desktop notice comes from the sync path, not from here.
+ */
+export function mentionSource(
+  db: Database.Database,
+  getProjects: () => WatchedProject[],
+  now: () => number = Date.now
+): InboxSource {
+  return () => {
+    const projects = getProjects().filter((project) => project.enabled)
+    if (projects.length === 0) return []
+    const me = db.prepare('SELECT id FROM people WHERE is_me = 1').get() as
+      { id: string } | undefined
+    if (!me) return []
+    const names = new Map(projects.map((project) => [project.id, project.name]))
+    const rows = db
+      .prepare(
+        `SELECT comment.id, comment.project_id, comment.work_item_id, comment.body,
+                comment.created_at, author.name AS author_name, item.title
+         FROM planning_comments comment
+         JOIN planning_work_items item ON item.id = comment.work_item_id
+         LEFT JOIN people author ON author.id = comment.author_person_id
+         WHERE comment.deleted_at IS NULL AND item.archived_at IS NULL AND item.deleted_at IS NULL
+           AND comment.created_at >= ?
+           AND comment.body LIKE ?
+           AND COALESCE(comment.author_person_id, '') <> ?
+           AND comment.project_id IN (${placeholders(projects)})
+         ORDER BY comment.created_at DESC, comment.id
+         LIMIT 200`
+      )
+      .all(
+        now() - MENTION_DAYS * 24 * 60 * 60 * 1000,
+        `%://person/${me.id}%`,
+        me.id,
+        ...projects.map((project) => project.id)
+      ) as {
+      id: string
+      project_id: string
+      work_item_id: string
+      body: string
+      created_at: number
+      author_name: string | null
+      title: string
+    }[]
+    return rows
+      .filter((row) => mentionsIn(row.body, BRAND.urlScheme).includes(me.id))
+      .map((row): InboxItem => {
+        const projectName = names.get(row.project_id) ?? ''
+        return {
+          key: `mention:${row.id}`,
+          kind: 'mention',
+          title: row.title,
+          body: row.author_name
+            ? t('desktop:inboxSources.mentionedBy', { name: row.author_name, projectName })
+            : t('desktop:inboxSources.mentioned', { projectName }),
+          projectId: row.project_id,
+          taskId: row.work_item_id,
+          createdAt: row.created_at
+        }
+      })
   }
 }
 

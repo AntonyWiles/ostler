@@ -126,7 +126,9 @@
     "agentFinishedState": "{{title}} · {{state}} — {{projectName}}",
     "filesChanged_one": "{{count}} fichier modifié dans « {{message}} » — {{projectName}}",
     "filesChanged_many": "{{count}} fichiers modifiés dans « {{message}} » — {{projectName}}",
-    "filesChanged_other": "{{count}} fichiers modifiés dans « {{message}} » — {{projectName}}"
+    "filesChanged_other": "{{count}} fichiers modifiés dans « {{message}} » — {{projectName}}",
+    "mentionedByPerson": "{{name}} vous a mentionné",
+    "mentionedYou": "Vous avez été mentionné dans un commentaire"
   },
   "inboxSources": {
     "roundStarted": "{{name}} a été lancé",
@@ -164,7 +166,9 @@
     "scheduledAgentsOff": "Non mise en file : les agents sont désactivés",
     "scheduledNoFolder": "Non mise en file : le projet n’a pas de dossier lié",
     "scheduledAlreadyQueued": "Non mise en file : elle est déjà en file ou en cours",
-    "scheduledRefused": "Non mise en file : {{reason}}"
+    "scheduledRefused": "Non mise en file : {{reason}}",
+    "mentionedBy": "{{name}} vous a mentionné · {{projectName}}",
+    "mentioned": "Vous avez été mentionné · {{projectName}}"
   },
   "reminderService": {
     "openInboxSeeThem": "Ouvrez la Boîte de réception pour les voir.",

@@ -118,7 +118,9 @@
     "sharedProjectLeftBody": "{{name}} 仍在这台电脑上，但已不再共享。",
     "agentFinished": "智能体已完成",
     "agentFinishedState": "{{title}} · {{state}} — {{projectName}}",
-    "filesChanged_other": "“{{message}}”中更改了 {{count}} 个文件 — {{projectName}}"
+    "filesChanged_other": "“{{message}}”中更改了 {{count}} 个文件 — {{projectName}}",
+    "mentionedByPerson": "{{name}} 提及了你",
+    "mentionedYou": "你在评论中被提及"
   },
   "inboxSources": {
     "roundStarted": "{{name}} 已开始",
@@ -152,7 +154,9 @@
     "scheduledAgentsOff": "未加入队列：智能体已关闭",
     "scheduledNoFolder": "未加入队列：该项目未关联文件夹",
     "scheduledAlreadyQueued": "未加入队列：已在队列中或正在运行",
-    "scheduledRefused": "未加入队列：{{reason}}"
+    "scheduledRefused": "未加入队列：{{reason}}",
+    "mentionedBy": "{{name}} 提及了你 · {{projectName}}",
+    "mentioned": "你被提及 · {{projectName}}"
   },
   "reminderService": {
     "openInboxSeeThem": "打开收件箱即可查看。",
