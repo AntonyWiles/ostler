@@ -62,6 +62,7 @@ import {
 } from './roles'
 import { membershipHistory } from './membership-history'
 import { latestSnapshot, writeSnapshot } from './snapshots'
+import { refreshCapabilities, sharedCapabilities, writeMyCapabilities } from './capabilities'
 import { refreshLeft, writeLeftNote } from './leaving'
 import { identityKeys, keyGenerationOf, projectKeyFor, projectKeyring } from './sync-keys'
 import { pullChanges, pushChanges, type AssignedToMe } from './sync-runner'
@@ -174,6 +175,8 @@ interface Running {
   settingsPulled: boolean
   /** The personal share has been pulled once in full on this run: a joining PC's welcome waits for it. */
   pulledOnce: boolean
+  /** This PC's capabilities note for the current version is in the folder. */
+  capabilitiesWritten?: boolean
 }
 
 export class SyncService {
@@ -270,7 +273,8 @@ export class SyncService {
       problems: running?.problems ?? [],
       removed: running?.removed ?? false,
       myRole: myRoleOf(this.db, projectId) ?? 'owner',
-      inPersonalSpace: this.personalSpaceFolder() !== null
+      inPersonalSpace: this.personalSpaceFolder() !== null,
+      sharedCapabilities: sharedCapabilities(this.db, share.share_id)
     }
   }
 
@@ -919,6 +923,23 @@ export class SyncService {
       this.options.onMemberLeft?.({ projectId: running.projectId, name: person.name })
     }
     if (left.newlyLeft.length > 0) this.options.onStateChanged(running.projectId)
+    // What each PC understands: this PC's note goes out once per version, then everyone's is read.
+    const myKeys = this.keysFor(running.projectId)
+    if (myKeys && !running.capabilitiesWritten) {
+      try {
+        await writeMyCapabilities(this.db, running.transport, running.shareId, myKeys)
+        running.capabilitiesWritten = true
+      } catch (error) {
+        this.options.logError("Could not write this PC's capabilities:", error)
+      }
+    }
+    const capabilities = await refreshCapabilities(
+      this.db,
+      running.transport,
+      running.shareId,
+      keys.projectKey
+    )
+    if (capabilities.read > 0) this.options.onStateChanged(running.projectId)
     // A share from before roles: the first Owner to pull writes its role files (roles.ts).
     await ensureRoleFiles(this.db, running.transport, running.projectId)
     const records = await pullRecords(this.db, running.transport, running.projectId, keys)
@@ -937,6 +958,10 @@ export class SyncService {
       ...keyChanges.problems.map((problem) => ({ kind: 'key' as const, reason: problem.reason })),
       ...members.problems.map((problem) => ({ kind: 'member' as const, reason: problem.reason })),
       ...left.problems.map((problem) => ({ kind: 'member' as const, reason: problem.reason })),
+      ...capabilities.problems.map((problem) => ({
+        kind: 'member' as const,
+        reason: problem.reason
+      })),
       ...roles.problems.map((problem) => ({ kind: 'role' as const, reason: problem.reason })),
       ...records.problems.map((problem) => ({ kind: 'record' as const, reason: problem.reason })),
       ...pulled.problems.map((problem) => ({ kind: 'change' as const, reason: problem.reason })),

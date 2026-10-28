@@ -59,7 +59,8 @@ function renderDialog(ai: boolean, myRole: 'owner' | 'editor' | 'viewer' | null 
             problems: [],
             removed: false,
             myRole,
-            inPersonalSpace: false
+            inPersonalSpace: false,
+            sharedCapabilities: []
           }
         : null
     }),

@@ -70,6 +70,8 @@ export interface ShareState {
   myRole: ShareRole
   /** The personal space is on, so this share is listed in it: "Invite people…" rather than "Share this project…" (D17). */
   inPersonalSpace: boolean
+  /** Newer sharing features every member's PC understands; an older PC in the share empties it. */
+  sharedCapabilities: string[]
 }
 
 export interface ShareProblem {

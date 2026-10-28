@@ -48,7 +48,8 @@ const shared: ShareState = {
   problems: [{ kind: 'change', reason: 'bad-signature' }],
   removed: false,
   myRole: 'owner',
-  inPersonalSpace: false
+  inPersonalSpace: false,
+  sharedCapabilities: []
 }
 
 const renderPanel = () =>
@@ -372,6 +373,7 @@ describe('Project settings › Sharing', () => {
       ...shared,
       myRole: 'editor',
       inPersonalSpace: false,
+      sharedCapabilities: [],
       members: shared.members.map((member) => ({
         ...member,
         role: member.isMe ? 'editor' : 'viewer'
@@ -392,6 +394,7 @@ describe('Project settings › Sharing', () => {
       ...shared,
       myRole: 'owner',
       inPersonalSpace: false,
+      sharedCapabilities: [],
       members: shared.members.map((member) => ({ ...member, role: 'editor' as const }))
     }
     installOstlerApi({
@@ -412,7 +415,8 @@ describe('Project settings › Sharing', () => {
         value: {
           ...shared,
           folder: 'C:\\Users\\ann\\Google Drive\\My Drive\\Ostler\\Garden',
-          inPersonalSpace: true
+          inPersonalSpace: true,
+          sharedCapabilities: []
         }
       }),
       openShareFolder
