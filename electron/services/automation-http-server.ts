@@ -1,14 +1,8 @@
 import { openFindings } from '@shared/reviewer-runs'
 import { commentAnswerAlerts } from '@shared/comment-answers'
 import type { ProjectArea } from '@shared/project-areas'
-import { isProjectIcon, PROJECT_ICONS } from '@shared/project-icons'
-import {
-  isProjectStage,
-  normalizeProjectStage,
-  PROJECT_STAGES,
-  type ProjectStage
-} from '@shared/project-stages'
-import { normalizeUpdateReminder, type UpdateReminder } from '@shared/status-updates'
+import { normalizeProjectStage, type ProjectStage } from '@shared/project-stages'
+import type { UpdateReminder } from '@shared/status-updates'
 import { isProgressWeekStart } from '@shared/planning/progress'
 import type { ProgressService } from './progress-service'
 import { createServer, IncomingMessage, Server, ServerResponse } from 'http'
@@ -19,9 +13,7 @@ import { join } from 'path'
 import type {
   OstlerConfig,
   BriefingProject,
-  UpdatePlanningColumnSettingsInput,
   CreateLibraryItemInput,
-  CreatePlanningGoalInput,
   LibraryAiAccess,
   LibraryItem,
   LibraryItemKind,
@@ -29,29 +21,9 @@ import type {
   UpdateLibraryItemInput,
   WorkItemAttachment,
   WorkItemSource,
-  CreatePersonInput,
-  Person,
-  UpdatePersonInput,
-  CreatePlanningMilestoneInput,
-  CreatePlanningIterationInput,
-  CreatePlanningSubprojectInput,
-  CreatePlanningTaskTypeInput,
-  PlanningTaskTypeDeletion,
-  UpdatePlanningSubprojectInput,
-  UpdatePlanningTaskTypeInput,
-  CreatePlanningRuleInput,
-  PlanningRuleDeletion,
-  UpdatePlanningRuleInput,
   TaskTemplateOverrides,
-  PlanningIterationCarryOver,
-  UpdatePlanningIterationInput,
-  PlanningLabelDeletion,
-  TimeEntry,
   PlanningRecurrenceInput,
-  CreatePlanningFieldInput,
   CreatePlanningWorkItemInput,
-  PlanningFieldDeletion,
-  UpdatePlanningFieldInput,
   PlanningPriority,
   PlanningReadinessReport,
   PlanningWorkItem,
@@ -59,8 +31,6 @@ import type {
   ProjectAutoDispatchConfig,
   TaskPlanRecord,
   PlanningWorkItemStatus,
-  UpdatePlanningGoalInput,
-  UpdatePlanningMilestoneInput,
   UpdatePlanningWorkItemInput,
   HarnessGuidance,
   PlanningWorkItemPlacement,
@@ -70,60 +40,32 @@ import type {
   WatchedProject,
   ProjectLesson,
   ActivityQuery,
-  PlanningActor,
   ProjectReport
 } from '@shared/ostler-api'
 import {
   LIBRARY_MAX_FILE_BYTES,
   LIBRARY_MAX_TASK_ATTACHMENTS,
-  MAX_RESOLUTION_REASON_LENGTH,
-  PERSONAL_PIN_PROJECT
+  MAX_RESOLUTION_REASON_LENGTH
 } from '@shared/ostler-api'
 import type { AgentSetupSetting } from '@shared/workspace-setup'
 import type { PlanningService } from './planning-service'
 import type { PeopleService } from './people-service'
 import type { DaysOffService } from './days-off-service'
-import { MAX_CALENDAR_BYTES, MAX_ICS_BYTES } from '@shared/import/ics-read'
 import type { OutsideCalendarService } from './outside-calendar-service'
 import type { LibraryService } from './library-service'
 import type { HarnessService } from './harness-service'
 import type { ProjectPackageService } from './project-package-service'
 import type { ImportService } from './import-service'
 import type { GithubLinkService } from './github/github-link-service'
-import type { GithubLink } from '@shared/ostler-api'
 import {
   buildProjectCalendarFile,
   buildProjectTimelineSlides,
   buildProjectShareReport,
-  buildCostsCsv,
-  buildTimeReportCsv,
-  buildTasksCsv,
-  buildTimeEntriesCsv
+  buildTasksCsv
 } from './export-service'
-import { COST_STATES, type CostQuery, type CostState } from '@shared/money'
-import { parseDuration } from '@shared/time/duration'
 import { latestReviewComments } from '@shared/review-comments'
-import { isIsoDate, todayIsoDate } from '@shared/dates'
-import { planChanges } from '@shared/planning/reschedule'
-import { RescheduleService, rescheduleOptions } from './reschedule-service'
-import {
-  FindReplaceService,
-  MAX_FIND_REPLACE_MATCHES,
-  findReplaceQuery
-} from './find-replace-service'
-import { MyDayService, myDayPlacement } from './my-day-service'
-import { TimeBlockService } from './time-block-service'
+import { RescheduleService } from './reschedule-service'
 import type { FocusService } from './focus-service'
-import { BlockMoveService } from './block-move-service'
-import { DEFAULT_WORKING_HOURS } from '@shared/planning/time-blocks'
-import { lastWeeklyReview } from './weekly-review-service'
-import {
-  MATRIX_BOXES,
-  URGENT_WITHIN_DAYS,
-  matrixCandidates,
-  sortIntoMatrix
-} from '@shared/planning/matrix'
-import { dayRange } from '@shared/time/timesheet'
 import { ARCHIVE_LIMITS } from './project-archive'
 import type { CsvField, CsvImportOptions } from '@shared/ostler-api'
 import { CSV_FIELDS, detectDelimiter, parseCsv } from '@shared/import/csv-import'
@@ -137,13 +79,7 @@ import {
   deleteWorkItemForever,
   wontDoOptions
 } from './planning-deletion'
-import {
-  acceptAllFromTriage,
-  acceptFromTriage,
-  moveFromTriage,
-  readAcceptFields,
-  triageOn
-} from './triage-service'
+import { acceptFromTriage, moveFromTriage, readAcceptFields } from './triage-service'
 import { projectWorkItemStatus } from '@shared/work-item-status'
 import { dependencyConflicts } from '@shared/planning/timeline'
 import { criticalPath } from '@shared/planning/critical-path'
@@ -153,7 +89,6 @@ import { checkTemplateBodyAgent, runPlaybook, validatePlaybookAgent } from './pl
 import { validateAgentRunChoice, validateRunAgainChoice } from './agent-run-model'
 import type { AgentRunChoice } from '@shared/agent-model'
 import { syncAgentWorkItemStatus } from './agent-status-sync'
-import { splitGoal } from './goal-split'
 import { batchRowsFrom, checkWorkItemBatch, createWorkItemBatch } from './planning-batch'
 import {
   bearerToken,
@@ -172,41 +107,41 @@ import {
 } from './mcp/mcp-endpoint'
 import { Refusal } from '@shared/refusal'
 import { parseTaskKey } from '@shared/task-key'
-import { projectLessons } from '@shared/project-lessons'
 import { MAX_PLAN_CHANGES_NOTE_LENGTH } from '@shared/plan-first'
 import type { LinkedFromEntry, LinkTargetKind } from '@shared/ostler-api'
-import { DEFAULT_RELEASE_NOTES_OPTIONS, type ReleaseNotes } from '@shared/release-notes'
-import { checkReleaseNotesOptions, releaseNotesFor } from './release-notes-service'
 import { PPTX_CONTENT_TYPE } from '@shared/export/timeline-pptx'
 import { normalizeAgentLimits } from '@shared/agent-run-history'
-import { agentColumnsLocked } from '@shared/board-columns'
 import { isFolderRequiredError, projectFolder, requireProjectFolder } from '@shared/project-folder'
 import { matchesFilter, parseTaskFilter } from '@shared/task-filter'
 import { SEARCH_ENTITY_TYPES } from '@shared/ostler-api'
 import type { SavedViewType, SearchEntityType } from '@shared/ostler-api'
 import type { ReportService } from './report-service'
-import { isRoundMeasure, roundComparisonCsv } from '@shared/export/rounds-csv'
 import type { ProjectAiSettingsService } from './project-ai-settings'
 import { EventWaitLimitError, parseEventQuery, type AgentEventStream } from './agent-events'
 import { GuidanceRefusal } from './harness/guidance'
 import { reminderOptions } from './planning-reminders'
-
-/**
- * One route of the automation API. This table is the API's one description:
- * GET /help returns it, and the MCP server (D39) makes a tool of every route in
- * it except agent work and the routes marked `mcp.excluded`
- * (`electron/services/mcp/mcp-tools.ts`).
- */
-export interface AutomationRoute {
-  method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
-  path: string
-  description: string
-  request?: string
-  response: string
-  exampleBody?: unknown
-  /** Not an MCP tool, and why: a route MCP must not reach, or one a tool cannot carry. */
-  mcp?: { excluded: string }
-}
+import { AUTOMATION_ACTOR, queryFlag } from './automation/common'
+import { PROJECT_SETTINGS_ROUTES } from './automation/project-settings'
+import { SETUP_ROUTES } from './automation/setup'
+import { MY_DAY_ROUTES } from './automation/my-day'
+import { PROJECT_TOOLS_ROUTES } from './automation/project-tools'
+import { MILESTONES_ROUTES } from './automation/milestones'
+import { GOALS_ROUTES } from './automation/goals'
+import { GITHUB_ROUTES } from './automation/github'
+import { PINS_ROUTES } from './automation/pins'
+import { TIME_ROUTES } from './automation/time'
+import { MONEY_ROUTES } from './automation/money'
+import { CALENDARS_ROUTES } from './automation/calendars'
+import { PEOPLE_ROUTES } from './automation/people'
+import { DAYS_OFF_ROUTES } from './automation/days-off'
+import { CONTACTS_ROUTES } from './automation/contacts'
+import {
+  helpRoute,
+  matchRoute,
+  routeOwns,
+  type AutomationRoute,
+  type AutomationRouteDef
+} from './automation/route-table'
 
 export interface AutomationStatus {
   project: {
@@ -244,30 +179,6 @@ export interface AutomationAuditEntry {
 const RUN_CHOICE_RULE =
   "model and effort choose the built-in agent's model for this run: model is one the app offers for the provider in effect (Settings › Agents, or the project's override), effort is minimal, low, medium, high, xhigh or max and is checked with the model's provider as Settings checks it; \"\" or left out is the default (the project's, else Settings'). A refused choice is HTTP 400. External agents choose their own model; a model on a task applies only if the built-in agent runs it."
 
-/** The settings PATCH /auto-dispatch takes; typed so a removed setting cannot linger here. */
-const AUTO_DISPATCH_FIELDS = [
-  'enabled',
-  'maxConcurrentEmbeddedSessions',
-  'aiOverrideEnabled',
-  'defaultProvider',
-  'defaultModel',
-  'defaultEffort',
-  'autoArchiveDoneAfterDays',
-  'agentsPlanFirst',
-  'reviewBeforeMe'
-] as const satisfies readonly (keyof ProjectAutoDispatchConfig)[]
-
-/** Every planning write made over this API is by `automation` (P5.2). */
-const AUTOMATION_ACTOR: PlanningActor = { kind: 'automation' }
-
-/** A true/false query option: `1`/`true` or `0`/`false`, else its default. */
-function queryFlag(query: URLSearchParams, name: string, fallback: boolean): boolean {
-  const value = query.get(name)
-  if (value === '1' || value === 'true') return true
-  if (value === '0' || value === 'false') return false
-  return fallback
-}
-
 /** A protected project file's header and tag, on top of the plain file's limit (N45). */
 const PROTECTED_OVERHEAD_BYTES = 65
 
@@ -290,7 +201,8 @@ function safeDecode(segment: string): string {
   }
 }
 
-export const HELP_ROUTES: AutomationRoute[] = [
+/** Every route: its help and its handler (routes not moved yet are answered by `handle()` itself). */
+const ROUTES: AutomationRouteDef[] = [
   {
     method: 'GET',
     path: '/projects',
@@ -329,86 +241,7 @@ export const HELP_ROUTES: AutomationRoute[] = [
       'Return report-backed harness counts, planning status counts and metrics, and deterministic readiness reports when available.',
     response: '{ ok: true, value: AutomationStatus }'
   },
-  {
-    method: 'GET',
-    path: '/auto-dispatch',
-    description:
-      'Read the project automation settings: auto-dispatch on/off, concurrent embedded sessions, the project\'s own model for the built-in agent (aiOverrideEnabled, defaultProvider, defaultModel, defaultEffort: the project default a run uses unless it chose its own), auto-archive days, agentsPlanFirst: true makes every task whose own planFirst is "default" ask its agent for a plan before it changes anything, set when the task is queued; off by default, and reviewBeforeMe: true starts a review (POST /sessions/:sessionId/review) of each session that enters review with changes, a second run that counts towards usage limits; off by default.',
-    response: '{ ok: true, value: ProjectAutoDispatchConfig }'
-  },
-  {
-    method: 'PATCH',
-    path: '/auto-dispatch',
-    description:
-      'Change any of those settings, as Settings does; dispatch is re-evaluated immediately. Note: maxConcurrentEmbeddedSessions 0 means no embedded sessions start, so set it to 1 or more when enabling.',
-    request: `JSON body with any of { ${AUTO_DISPATCH_FIELDS.join(', ')} }. defaultEffort is "" (the provider default) or an effort level.`,
-    response: '{ ok: true, value: ProjectAutoDispatchConfig }',
-    exampleBody: { enabled: true, maxConcurrentEmbeddedSessions: 1 }
-  },
-  {
-    method: 'GET',
-    path: '/triage',
-    description:
-      "Read this project's Triage new captures setting, as Project settings shows it, and how many tasks wait in To triage. With it on, quick captures (the app's quick add, Snip to task, tasks from text, and POST /work-items with triage: true) wait in To triage instead of the Backlog. A task in To triage (inTriage: true) counts nowhere: not the Board, List, Calendar, Timeline, Home's Today and Upcoming, My work, Workload, reports, milestone progress or the agents' queue (queueing it is refused, \"Accept it from To triage first\"), and it gets no due reminder until it is accepted. Search still finds it. Off by default.",
-    response: '{ ok: true, value: { enabled: boolean, waiting: number } }'
-  },
-  {
-    method: 'PUT',
-    path: '/triage',
-    description:
-      'Turn Triage new captures on or off, as Project settings does. Turning it off while tasks wait in To triage is refused (HTTP 400) unless acceptWaiting: true, which first accepts every waiting task into the Backlog, as the app offers.',
-    request: 'JSON body { enabled: boolean, acceptWaiting?: boolean }',
-    response: '{ ok: true, value: { enabled: boolean, waiting: number, accepted: number } }',
-    exampleBody: { enabled: true }
-  },
-  {
-    method: 'GET',
-    path: '/stage',
-    description:
-      "Read this project's stage on Home's board of projects: planning, active, on-hold or done. On hold and Done projects leave Home's Today and Upcoming, My work and the Inbox's blocker nudges; reminders, agents and auto-dispatch are not affected.",
-    response: '{ ok: true, value: { stage } }'
-  },
-  {
-    method: 'PUT',
-    path: '/stage',
-    description:
-      "Set this project's stage, as dragging its card on Home's board does. Moving it back to planning or active brings its tasks back into Today at once. An unknown stage is HTTP 400. Archiving a project is not a stage.",
-    request: `JSON body { stage: ${PROJECT_STAGES.map((stage) => `"${stage}"`).join(' | ')} }`,
-    response: '{ ok: true, value: { stage } }',
-    exampleBody: { stage: 'on-hold' }
-  },
-  {
-    method: 'GET',
-    path: '/task-prefix',
-    description:
-      "Read the prefix of this project's task IDs: two to five capital letters, so a task with number 12 has the ID PREFIX-12 (each work item's key).",
-    response: '{ ok: true, value: { taskPrefix } }'
-  },
-  {
-    method: 'PUT',
-    path: '/task-prefix',
-    description:
-      "Change the prefix of this project's task IDs, as Project settings does: two to five letters A to Z, made capital. Every task's ID changes at once, and old IDs in commits and notes no longer match. A prefix another project uses, or one that is not two to five letters, is HTTP 400.",
-    request: 'JSON body { taskPrefix: string }',
-    response: '{ ok: true, value: { taskPrefix } }',
-    exampleBody: { taskPrefix: 'SHOP' }
-  },
-  {
-    method: 'GET',
-    path: '/appearance',
-    description:
-      'Read the area and icon of this project: areaId (an id from GET /areas, or null for "No area") and icon (an id from the curated set, or null for none).',
-    response: '{ ok: true, value: { areaId, icon } }'
-  },
-  {
-    method: 'PATCH',
-    path: '/appearance',
-    description:
-      'Put this project in an area and give it an icon, as Project settings does. A field left out keeps its value. An unknown area or icon is HTTP 400.',
-    request: `JSON body with any of { areaId: string | null, icon: string | null }. icon is one of: ${PROJECT_ICONS.join(', ')}.`,
-    response: '{ ok: true, value: { areaId, icon } }',
-    exampleBody: { areaId: null, icon: 'house' }
-  },
+  ...PROJECT_SETTINGS_ROUTES,
   {
     method: 'GET',
     path: '/report',
@@ -630,465 +463,9 @@ export const HELP_ROUTES: AutomationRoute[] = [
     response:
       '{ ok: true, value: { events: Array<{ cursor, type, at, projectId, sessionId?, taskId?, questionId?, guidanceId?, blockerId?, workItemId?, text? }>, cursor, resync?: true } }'
   },
-  {
-    method: 'GET',
-    path: '/goals',
-    description: 'List goals for the project.',
-    response: '{ ok: true, value: PlanningGoal[] }'
-  },
-  {
-    method: 'POST',
-    path: '/goals',
-    description:
-      'Create a goal. Goals describe an outcome; target dates and success criteria belong to milestones.',
-    request:
-      'JSON body: { title: string, outcome?: string, measure?: GoalMeasure }. GoalMeasure gives the goal a number: { unit?: string (at most 20 characters, such as "members", "£" or "km"), startValue: number, targetValue: number, startDate: "YYYY-MM-DD", targetDate: "YYYY-MM-DD" (after startDate), direction?: "up" | "down" }. direction says whether higher or lower is better; it defaults to the way the target lies from the start, and one that disagrees with it is refused.',
-    response:
-      '{ ok: true, value: PlanningGoal } (PlanningGoal: { id, projectId, title, outcome, status, measure: GoalMeasure | null, createdAt, updatedAt })',
-    exampleBody: {
-      title: 'Launch the fishing-boat beta',
-      outcome: 'A user can complete the first trip workflow.'
-    }
-  },
-  {
-    method: 'PATCH',
-    path: '/goals/:goalId',
-    description:
-      "Update a goal title/outcome, lifecycle status or measure. Reaching a measure's target never changes the status: set status achieved yourself.",
-    request:
-      'JSON body with any of { title, outcome, status: "active" | "achieved" | "archived", measure: GoalMeasure | null } (GoalMeasure as for POST /goals; null takes the measure away and keeps its check-ins).',
-    response: '{ ok: true, value: PlanningGoal }',
-    exampleBody: { status: 'achieved' }
-  },
-  {
-    method: 'DELETE',
-    path: '/goals/:goalId',
-    description:
-      'Permanently delete a goal. Refused while any milestone still belongs to it; delete or reassign those first. To keep the record, PATCH status to "archived" instead.',
-    response: '{ ok: true, value: { id, deleted: true } }'
-  },
-  {
-    method: 'GET',
-    path: '/goals/:goalId/check-ins',
-    description:
-      "List a goal's check-ins, oldest first: the readings of its measure, one per day at most. The app works out progress from these and the measure: the latest value (the start value without check-ins), and whether it is ahead of, behind or within 5% of the straight line from start to target.",
-    response:
-      '{ ok: true, value: GoalCheckIn[] } (GoalCheckIn: { goalId, projectId, date: "YYYY-MM-DD", value: number, note, recordedAt })'
-  },
-  {
-    method: 'POST',
-    path: '/goals/:goalId/check-ins',
-    description:
-      'Record a check-in, as Check in does in the app; it is recorded by the automation API and shows in the project activity. A goal has one check-in a day: a second for the same date replaces the first, and replaced returns the one it replaced. The goal need not have a measure yet. The note is trimmed, at most 500 characters.',
-    request: 'JSON body: { date: "YYYY-MM-DD", value: number, note?: string }',
-    response: '{ ok: true, value: { checkIn: GoalCheckIn, replaced: GoalCheckIn | null } }',
-    exampleBody: { date: '2026-10-17', value: 142, note: 'After the open day' }
-  },
-  {
-    method: 'DELETE',
-    path: '/goals/:goalId/check-ins/:date',
-    description: "Remove a goal's check-in for that date (YYYY-MM-DD); returns it as it was.",
-    response: '{ ok: true, value: GoalCheckIn }'
-  },
-  {
-    method: 'PUT',
-    path: '/goals/:goalId/counts-towards',
-    description:
-      "Make one of this project's goals count towards a goal of your own (see GET /personal-goals), or towards none with null. A goal counts towards at most one; sending another moves it. Both goals need a measure with the same unit (case aside) and the same direction, or it is refused in words. The goal of your own then takes its value as the sum of the latest values of the goals that count towards it. Neither goal's check-ins change, and the link never goes in a project file.",
-    request: 'JSON body: { personalGoalId: string | null }',
-    response:
-      '{ ok: true, value: { goalId, personalGoalId: string | null, previous: string | null } }',
-    exampleBody: { personalGoalId: '00000000-0000-4000-8000-000000000000' }
-  },
-  {
-    method: 'GET',
-    path: '/personal-goals',
-    description:
-      'List goals of your own: goals outside any project, such as "Save £5,000", shared by every project\'s token, as people are. Active first, then achieved, then dropped. Each has the same optional measure as a project goal, its own check-ins, and links: the project goals that count towards it, with their projectId, measure, latest value and mismatch (null while it counts; "unit", "direction" or "no-measure" when its measure changed since and it no longer counts). With links that count, fromLinks is true and readings are the summed latest values of the linked goals on each day any was checked in; without, readings are its own check-ins. progress is { latest, latestDate, share, expected, gap, pace: "ahead" | "on-pace" | "behind" | "reached" }, as for a project goal, or null without a measure. They never go in a project file.',
-    response:
-      '{ ok: true, value: Array<{ id, title, outcome, status: "active" | "achieved" | "dropped", measure: GoalMeasure | null, checkIns: PersonalGoalCheckIn[], links: Array<{ goalId, projectId, title, measure, latest, mismatch, createdAt }>, fromLinks: boolean, readings: Array<{ date, value }>, progress: GoalProgress | null, createdAt, updatedAt }> }'
-  },
-  {
-    method: 'GET',
-    path: '/personal-goals/:personalGoalId',
-    description: 'One goal of your own, as GET /personal-goals lists it.',
-    response: '{ ok: true, value: PersonalGoalView }'
-  },
-  {
-    method: 'POST',
-    path: '/personal-goals',
-    description: 'Add a goal of your own. It starts active.',
-    request:
-      'JSON body: { title: string (up to 160 characters), outcome?: string (up to 4,000), measure?: GoalMeasure } (GoalMeasure as for POST /goals).',
-    response: '{ ok: true, value: PersonalGoalView }',
-    exampleBody: {
-      title: 'Save £5,000',
-      measure: {
-        unit: '£',
-        startValue: 0,
-        targetValue: 5000,
-        startDate: '2026-01-01',
-        targetDate: '2026-12-31'
-      }
-    }
-  },
-  {
-    method: 'PATCH',
-    path: '/personal-goals/:personalGoalId',
-    description:
-      'Change a goal of your own: its title, outcome, status or measure. null takes the measure away and keeps its check-ins. Reaching the target never changes the status: set achieved yourself.',
-    request:
-      'JSON body with any of { title, outcome, status: "active" | "achieved" | "dropped", measure: GoalMeasure | null }.',
-    response: '{ ok: true, value: PersonalGoalView }',
-    exampleBody: { status: 'achieved' }
-  },
-  {
-    method: 'DELETE',
-    path: '/personal-goals/:personalGoalId',
-    description:
-      'Delete a goal of your own with its check-ins and links. The project goals that counted towards it, and their check-ins, stay as they are.',
-    response: '{ ok: true, value: { id, deleted: true } }'
-  },
-  {
-    method: 'GET',
-    path: '/personal-goals/:personalGoalId/check-ins',
-    description:
-      "A goal of your own's check-ins, oldest first, one a day at most. They count only while no project goal counts towards it.",
-    response:
-      '{ ok: true, value: PersonalGoalCheckIn[] } (PersonalGoalCheckIn: { personalGoalId, date: "YYYY-MM-DD", value: number, note, recordedAt })'
-  },
-  {
-    method: 'POST',
-    path: '/personal-goals/:personalGoalId/check-ins',
-    description:
-      'Check in on a goal of your own. A second check-in for the same date replaces the first, and replaced returns the one it replaced. The note is trimmed, at most 500 characters.',
-    request: 'JSON body: { date: "YYYY-MM-DD", value: number, note?: string }',
-    response:
-      '{ ok: true, value: { checkIn: PersonalGoalCheckIn, replaced: PersonalGoalCheckIn | null } }',
-    exampleBody: { date: '2026-10-17', value: 6, note: 'Finished Middlemarch' }
-  },
-  {
-    method: 'DELETE',
-    path: '/personal-goals/:personalGoalId/check-ins/:date',
-    description:
-      "Remove a goal of your own's check-in for that date (YYYY-MM-DD); returns it as it was.",
-    response: '{ ok: true, value: PersonalGoalCheckIn }'
-  },
-  {
-    method: 'POST',
-    path: '/goals/:goalId/split',
-    description:
-      'Create milestones and work items linked to a goal; returns one result per input item. Without refs each item succeeds or fails on its own. With refs the batch is one transaction: any error answers 400 and creates nothing.',
-    request:
-      'JSON body: { items: Array<{ type: "milestone" | "work-item", ref?, ...definition }> }. Work items link to a milestone with milestoneId, or to a milestone in the same batch with milestoneRef. A work item may also name parentRef (its parent work item in the batch) and dependencyRefs (work items in the batch it depends on). Refs are letters, digits, - or _, unique in the batch; unknown refs and dependency or subtask loops are refused.',
-    response:
-      '{ ok: true, value: Array<{ index, ok: true, value } | { index, ok: false, error }> }',
-    exampleBody: {
-      items: [
-        {
-          type: 'milestone',
-          ref: 'hull',
-          name: 'Prepare the hull',
-          outcome: 'The boat is ready for sea trials.',
-          targetDate: '2026-09-15',
-          successCriteria: ['Inspection checklist passes']
-        },
-        {
-          type: 'work-item',
-          ref: 'inspect',
-          milestoneRef: 'hull',
-          title: 'Inspect the hull',
-          status: 'ready',
-          priority: 'high',
-          labels: ['boat'],
-          acceptanceCriteria: ['All inspection results are recorded']
-        },
-        {
-          type: 'work-item',
-          ref: 'patch',
-          title: 'Patch the hull',
-          milestoneRef: 'hull',
-          dependencyRefs: ['inspect']
-        }
-      ]
-    }
-  },
-  {
-    method: 'GET',
-    path: '/milestones',
-    description:
-      'List milestones for the project. A repeating milestone has repeat: { rule, lengthDays, nextStart, on } and roundStart; a round made from an earlier one has previousRoundId (both left out otherwise). ?include=linkedFrom adds linkedFrom to each: the texts of this project that link to it, as in GET /links.',
-    response:
-      '{ ok: true, value: PlanningMilestone[] }; with ?include=linkedFrom, each also has linkedFrom: LinkedFromEntry[]'
-  },
-  {
-    method: 'POST',
-    path: '/milestones',
-    description: 'Create a milestone, optionally linked to a goal.',
-    request:
-      'JSON body: { name: string, outcome?: string, goalId?: string | null, subprojectId?: string | null (one of this project’s workstreams, see GET /subprojects; one of another project is refused), targetDate?: "YYYY-MM-DD" | null, successCriteria?: string[] }.',
-    response: '{ ok: true, value: PlanningMilestone }',
-    exampleBody: {
-      name: 'Sea trials',
-      goalId: '<goal-id>',
-      targetDate: '2026-09-30',
-      successCriteria: ['The first trial completes without critical findings']
-    }
-  },
-  {
-    method: 'PATCH',
-    path: '/milestones/:milestoneId',
-    description: 'Update milestone fields or lifecycle status.',
-    request:
-      'JSON body with any of { name, outcome, goalId, subprojectId, targetDate, successCriteria, status: "planned" | "active" | "complete" | "archived" }.',
-    response: '{ ok: true, value: PlanningMilestone }',
-    exampleBody: { status: 'complete' }
-  },
-  {
-    method: 'DELETE',
-    path: '/milestones/:milestoneId',
-    description:
-      'Permanently delete a milestone. Refused while any work item still belongs to it; delete or reassign those first. To keep the record, PATCH status to "archived" instead.',
-    response: '{ ok: true, value: { id, deleted: true } }'
-  },
-  {
-    method: 'PUT',
-    path: '/milestones/:milestoneId/repeat',
-    description:
-      "Repeat this round, as the app's Repeat this round does: the milestone becomes a round of work that comes round again. rule is a repeat rule as a task's repeat takes it ({ every: day | week | month | year, interval?: 1-99, weekdays?: [0-6] for weekly rules, monthDay?: 1-31 for monthly and yearly rules }), anchored on the rounds' start days; lengthDays (1-366) is how many days a round lasts, its first and last day included; nextStart (YYYY-MM-DD) is when the next round starts, after this round started. On that day (checked when Ostler starts and every hour while it runs), or at once with POST /milestones/:milestoneId/next-round, Ostler makes the next round in one step: a milestone named after the series and the round (Accounts · May 2027: the month, Q2 2027 for every 3 months, the year, or the date for daily and weekly rounds) with the same outcome, success criteria and goal, its targetDate the round's last day, and a fresh copy of every task of the round that is not in the recycle bin and does not repeat by itself: in Backlog, checklists clear, dates moved on (by whole months for monthly and yearly rounds, the 31st landing on a shorter month's last day; by days otherwise), subtasks under their copied parents and waits-on links between the copies, each with roundSourceId naming the task it came from. Comments, time entries and the earlier tasks stay with the earlier round. The schedule then moves to the new round. If Ostler was closed through several start dates, only the latest round is made. Refused on a milestone that already has a later round. Setting it again changes the schedule and turns it on.",
-    request:
-      'JSON body: { rule: { every, interval?, weekdays?, monthDay? }, lengthDays: number, nextStart: "YYYY-MM-DD" }',
-    response:
-      '{ ok: true, value: PlanningMilestone } with repeat: { rule, lengthDays, nextStart, on: true } and roundStart (the first day of this round)',
-    exampleBody: {
-      rule: { every: 'month', interval: 1, monthDay: 1 },
-      lengthDays: 10,
-      nextStart: '2027-05-01'
-    }
-  },
-  {
-    method: 'DELETE',
-    path: '/milestones/:milestoneId/repeat',
-    description:
-      'Stop repeating: the schedule turns off (repeat.on false) and stays; every earlier round stays as it is.',
-    response: '{ ok: true, value: PlanningMilestone }'
-  },
-  {
-    method: 'POST',
-    path: '/milestones/:milestoneId/next-round',
-    description:
-      'Start next round now: makes the next round at once, starting on repeat.nextStart even when that is still to come, exactly as the scheduled check does (see PUT /milestones/:milestoneId/repeat), and moves the schedule to it. Refused when the milestone does not repeat. The new round has previousRoundId set to this milestone; GET /milestones lists every round, so a series can be followed through previousRoundId.',
-    response: '{ ok: true, value: PlanningMilestone } (the new round)'
-  },
-  {
-    method: 'GET',
-    path: '/milestones/:milestoneId/rounds',
-    description:
-      "Compare rounds, as the app's Compare rounds shows it: the series of rounds this milestone belongs to (followed through previousRoundId; a milestone that is no round is a series of one), counted exactly as GET /reports?range=milestone:<id> counts each round. rounds, oldest first, each { milestoneId, name, start (YYYY-MM-DD, the round's first day), targetDate, plannedDays (start to targetDate, both included; null without a target date), firstStartedAt (epoch ms: the first move of any of its tasks into active, else ready, else its first finish), lastFinishedAt (its last finish, once nothing is open), tookDays (local days from the first start to the last finish, both included; to today while tasks are open; null while nothing started), finished, done, wontDo, open, timeTrackedSeconds, summary }. tasks: one row per task followed across rounds through each copy's roundSourceId, so a task renamed between rounds is one row; a copy whose source is missing starts a row of its own. Each row is { title (its latest), cells, slowestCycleRound, slowestTimeRound }: cells line up with rounds, null where the task is not in that round, else { workItemId, title, outcome: done | wont-do | open, cycleTimeMs (as the reports count it: first active, else ready, to its last move into done; null unless done), timeTrackedSeconds }; slowestCycleRound and slowestTimeRound are the index of the round with the longest cycle time or the most time tracked, when two or more rounds have one (else null). hasTimeTracked says whether any task of the series has time entries. ?format=csv returns the CSV the app's Export CSV writes (Content-Type text/csv): Task, then a column per round, oldest first, with ?measure=cycle (the default: days, one decimal) or ?measure=time (hours); a cell without a number says why (not in this round, won’t do, open, not started). Read only.",
-    response: '{ ok: true, value: RoundComparison } (format=csv: text/csv)'
-  },
-  {
-    method: 'GET',
-    path: '/milestones/:milestoneId/release-notes',
-    description:
-      "A draft of release notes for the milestone, as the app's Write release notes writes it: a Markdown title (\"Release notes: <name>\"), the day the milestone was completed (or today), a count of finished tasks, then a bullet per finished task. Done tasks count, archived ones included; open, won't-do and recycle-bin tasks do not. ?groupBy=type (the default: sections per task type in the project's order, then Other), label (by each task's first label, then Other) or none. ?descriptions=true adds each task's first sentence after its title. ?subtasks=true lists finished subtasks under their parent (left out by default). Characters that mean something in Markdown are escaped in titles. Nothing is saved: to keep the draft, POST /library with kind note, the title, the markdown as body and tags [\"release-notes\"].",
-    response: '{ ok: true, value: { title, markdown, taskTitles: string[] } }'
-  },
-  {
-    method: 'GET',
-    path: '/iterations',
-    description:
-      "List the project's iterations (sprints or cycles), oldest first. Each has a name, startDate and endDate (YYYY-MM-DD, local days, the end day included), an optional goal sentence and a status: planned, active or finished. A finished one keeps its summary: doneCount and doneEstimate, carriedCount and carriedEstimate, carryOver and carriedToIterationId. A project's iterations never overlap and at most one is active. Tasks name theirs in iterationId; filter them with ?filter= on GET /work-items (field iteration). The active iteration's burn-down is iterationBurndown in GET /reports.",
-    response: '{ ok: true, value: PlanningIteration[] }'
-  },
-  {
-    method: 'POST',
-    path: '/iterations',
-    description:
-      'Create an iteration, planned. Refused when its dates overlap another iteration of the project, or it ends before it starts.',
-    request:
-      'JSON body: { name: string (up to 80 characters), startDate: "YYYY-MM-DD", endDate: "YYYY-MM-DD", goal?: string (up to 300) }',
-    response: '{ ok: true, value: PlanningIteration }',
-    exampleBody: { name: 'Sprint 1', startDate: '2026-10-19', endDate: '2026-11-01' }
-  },
-  {
-    method: 'PATCH',
-    path: '/iterations/:iterationId',
-    description: 'Rename an iteration, change its dates or its goal. Overlaps are refused.',
-    request: 'JSON body with any of { name, startDate, endDate, goal }.',
-    response: '{ ok: true, value: PlanningIteration }',
-    exampleBody: { endDate: '2026-11-03' }
-  },
-  {
-    method: 'POST',
-    path: '/iterations/:iterationId/start',
-    description:
-      'Make a planned iteration the active one. Refused while another iteration is active, or when it is finished.',
-    response: '{ ok: true, value: PlanningIteration }'
-  },
-  {
-    method: 'POST',
-    path: '/iterations/:iterationId/finish',
-    description:
-      'Finish the active iteration. Its unfinished tasks (live and not Done) move to the next planned iteration (carryOver "next": the earliest that starts after this one ends; refused when there is none) or out of any iteration (carryOver "none"). Done and archived tasks stay in it. The iteration keeps its summary.',
-    request: 'JSON body: { carryOver: "next" | "none" }',
-    response: '{ ok: true, value: { iteration: PlanningIteration, movedTaskIds: string[] } }',
-    exampleBody: { carryOver: 'next' }
-  },
-  {
-    method: 'DELETE',
-    path: '/iterations/:iterationId',
-    description:
-      "Delete an iteration. Its tasks keep everything but the iteration. The answer holds what was deleted and the tasks that were in it, as the app's Undo uses.",
-    response: '{ ok: true, value: { iteration: PlanningIteration, taskIds: string[] } }'
-  },
-  {
-    method: 'GET',
-    path: '/iterations/:iterationId/release-notes',
-    description:
-      'A draft of release notes for the iteration, built from its finished tasks exactly as GET /milestones/:milestoneId/release-notes builds them (the same ?groupBy=type|label|none, ?descriptions= and ?subtasks=). The day is when the iteration was finished, or today.',
-    response: '{ ok: true, value: { title, markdown, taskTitles: string[] } }'
-  },
-  {
-    method: 'GET',
-    path: '/subprojects',
-    description:
-      "List the project's workstreams (sub-projects: named parts of one project), archived ones included, in the project's order. Each has a name, description, color, icon, leadId (a person id or null), memberIds, status, archivedAt (null unless archived) and position. Tasks and milestones say which one they are in with subprojectId (null for the top level of the project).",
-    response: '{ ok: true, value: PlanningSubproject[] }'
-  },
-  {
-    method: 'POST',
-    path: '/subprojects',
-    description:
-      'Create a workstream at the end of the project’s order. The name is required (up to 80 characters).',
-    request:
-      'JSON body: { name: string, description?: string, color?: "#rrggbb" (default the project\'s colour), icon?: string, leadId?: string | null (a person id from GET /people), memberIds?: string[] (person ids), status?: "planned" | "active" | "paused" | "done" }',
-    response: '{ ok: true, value: PlanningSubproject }',
-    exampleBody: { name: 'Hull', description: 'Everything about the hull', status: 'active' }
-  },
-  {
-    method: 'PATCH',
-    path: '/subprojects/:subprojectId',
-    description:
-      'Change a workstream: any of its fields, and archived to archive it (true) or bring it back (false). An archived workstream keeps its tasks and milestones.',
-    request:
-      'JSON body with any of { name, description, color, icon, leadId, memberIds, status, archived: boolean }.',
-    response: '{ ok: true, value: PlanningSubproject }',
-    exampleBody: { archived: true }
-  },
-  {
-    method: 'POST',
-    path: '/subprojects/:subprojectId/move',
-    description:
-      "Move a workstream one place earlier (-1) or later (1) in the project's order. At either end it stays put.",
-    request: 'JSON body: { direction: -1 | 1 }',
-    response:
-      '{ ok: true, value: PlanningSubproject[] } (the project’s workstreams, in the new order)',
-    exampleBody: { direction: 1 }
-  },
-  {
-    method: 'DELETE',
-    path: '/subprojects/:subprojectId',
-    description:
-      'Delete a workstream. Its tasks and milestones are kept and move to the top level of the project (subprojectId null).',
-    response: '{ ok: true, value: PlanningSubproject } (the one that was deleted)'
-  },
-  {
-    method: 'GET',
-    path: '/task-types',
-    description:
-      "List the project's task types, in its order: the kinds of task it has, such as Bug, Feature and Chore, or Errand and Repair. Each has a name (unique in the project, ignoring case), an icon (a lucide icon name from the curated set the app offers: circle-dot, bug, sparkles, wrench, hammer, clipboard-list, list-checks, lightbulb, rocket, flag, star, heart, zap, flame, shield, lock, search, gauge, test-tube, code, terminal, server, file-text, book-open, pen-tool, paintbrush, palette, phone, mail, message-square, calendar, shopping-cart, wallet, house, car, truck, plane, package, leaf, graduation-cap), a colour (#rrggbb), a position, fieldIds (the custom fields its tasks show, by id from GET /fields in the project's field order, or null for every field; hidden fields keep their values, and deleting a field takes it off every type) and templateId (a task template from GET /task-templates, of this project or every project, that new tasks of this type start from in the app's New task and quick add, or null; deleting the template clears it). A task has at most one type, in typeId (null for none); a type is not a label. Filter tasks by it with ?filter= on GET /work-items (field type: type ids or \"none\"). Agents see a task's type name in their task text.",
-    response: '{ ok: true, value: PlanningTaskType[] }'
-  },
-  {
-    method: 'POST',
-    path: '/task-types',
-    description:
-      'Create a task type at the end of the project’s order. Refused when the project has 20 already, or one with the same name (ignoring case), or the icon is not one of the curated set.',
-    request:
-      'JSON body: { name: string (up to 40 characters), icon?: string (default circle-dot), color?: "#rrggbb" (default a palette colour), fieldIds?: string[] | null (default null, every field; an id that is not one of the project\'s fields is refused), templateId?: string | null (a task template this project can use) }',
-    response: '{ ok: true, value: PlanningTaskType }',
-    exampleBody: { name: 'Bug', icon: 'bug', color: '#ef4444' }
-  },
-  {
-    method: 'POST',
-    path: '/task-types/reorder',
-    description:
-      "Put the project's task types in this order. typeIds must name every one of them, once each.",
-    request: 'JSON body: { typeIds: string[] }',
-    response: '{ ok: true, value: PlanningTaskType[] }'
-  },
-  {
-    method: 'PATCH',
-    path: '/task-types/:typeId',
-    description:
-      "Rename a task type, change its icon or colour, choose the custom fields its tasks show (fieldIds, null for every field) or the task template new tasks of this type start from (templateId, null for none). Its tasks keep it. Changing a task's type later never applies a template, and hiding a field never deletes its values.",
-    request: 'JSON body with any of { name, icon, color, fieldIds, templateId }.',
-    response: '{ ok: true, value: PlanningTaskType }',
-    exampleBody: { name: 'Defect' }
-  },
-  {
-    method: 'DELETE',
-    path: '/task-types/:typeId',
-    description:
-      "Delete a task type. Its tasks keep everything but the type. The answer holds what was deleted and the tasks that had it, as the app's Undo uses: POST it to /task-types/restore to put both back.",
-    response: '{ ok: true, value: { taskType: PlanningTaskType, taskIds: string[] } }'
-  },
-  {
-    method: 'POST',
-    path: '/task-types/restore',
-    description:
-      'Undo a DELETE /task-types/:typeId: the type comes back as it was, and the tasks that had it get it back where they have no type now.',
-    request: 'JSON body: the value DELETE /task-types/:typeId returned, { taskType, taskIds }.',
-    response: '{ ok: true, value: PlanningTaskType }'
-  },
-  {
-    method: 'GET',
-    path: '/rules',
-    description:
-      'List the project’s rules, oldest first, the order they run in: "when this happens, if these hold, then do that". Each has a name, enabled (its on and off switch), one trigger, conditions (every one must hold) and actions, with lastRunAt and runCount. Triggers: { kind: "taskCreated" }, { kind: "statusChanged", to: status, from?: status }, { kind: "assigneeChanged" }, { kind: "subtasksDone" } (acts on the parent once its last subtask is done), { kind: "checklistComplete" }, { kind: "dueDateReached" } (checked hourly while Ostler runs, once per task per due date, for due dates on or after the day the rule was made). Conditions, each with op "is" or "isNot": { kind: "label", label }, { kind: "priority", priority }, { kind: "assignee", personId | null }, { kind: "milestone", milestoneId | null }, { kind: "status", status }, { kind: "field", fieldId, value } (a custom field: an option id, text, a number or true/false). Actions: setStatus, setPriority, setAssignee (personId or null), setMilestone (milestoneId or null), addLabel, removeLabel (label), addChecklistItems (items: up to 10), addComment (text), notifyMe (message, may be empty: an Inbox item and a desktop notification on this PC) and archive (only a Done task). There are no others: a rule never queues work for agents, starts or stops runs, deletes, touches the Library, calls Ostler AI or sends anything off the PC. A task with agent work keeps the status its run gives it. Rules run on every change from the app and from this API (POST and PATCH /work-items, /move, /checklist), in the same transaction; a change a rule makes sets off no rules; imports, project files and templates set off none. A rule that fails refuses the whole change with a message naming it.',
-    response: '{ ok: true, value: PlanningRule[] }'
-  },
-  {
-    method: 'POST',
-    path: '/rules',
-    description: 'Create a rule. A project has at most 50.',
-    request:
-      'JSON body: { name: string (up to 80 characters), enabled?: boolean (default true), trigger, conditions?: Condition[] (up to 10), actions: Action[] (1 to 10) }, shaped as GET /rules says.',
-    response: '{ ok: true, value: PlanningRule }',
-    exampleBody: {
-      name: 'Escalate urgent bugs',
-      trigger: { kind: 'statusChanged', to: 'blocked' },
-      conditions: [{ kind: 'label', op: 'is', label: 'urgent' }],
-      actions: [
-        { kind: 'setPriority', priority: 'critical' },
-        { kind: 'notifyMe', message: 'An urgent task is blocked' }
-      ]
-    }
-  },
-  {
-    method: 'PATCH',
-    path: '/rules/:ruleId',
-    description:
-      'Change a rule: rename it, switch it on or off (enabled), or replace its trigger, conditions or actions.',
-    request: 'JSON body with any of { name, enabled, trigger, conditions, actions }.',
-    response: '{ ok: true, value: PlanningRule }',
-    exampleBody: { enabled: false }
-  },
-  {
-    method: 'DELETE',
-    path: '/rules/:ruleId',
-    description:
-      'Delete a rule. What it already did stays. The answer is what POST /rules/restore takes to put it back, as the app’s Undo does.',
-    response: '{ ok: true, value: { rule: PlanningRule } }'
-  },
-  {
-    method: 'POST',
-    path: '/rules/restore',
-    description: 'Put back a rule DELETE /rules/:ruleId removed.',
-    request: 'JSON body: the value DELETE /rules/:ruleId returned, { rule: PlanningRule }.',
-    response: '{ ok: true, value: PlanningRule }'
-  },
+  ...GOALS_ROUTES,
+  ...MILESTONES_ROUTES,
+  ...SETUP_ROUTES,
   {
     method: 'GET',
     path: '/task-templates',
@@ -1153,20 +530,6 @@ export const HELP_ROUTES: AutomationRoute[] = [
     response:
       '{ ok: true, value: { workItem: PlanningWorkItem, subtasks: PlanningWorkItem[], dropped: { assignee: boolean, fieldCount: number }, task: HarnessTask, modelNotOffered?: string } }',
     exampleBody: { overrides: { title: 'Update the dependencies for November' } }
-  },
-  {
-    method: 'POST',
-    path: '/rules/preview',
-    description:
-      'Try a rule on a task without changing anything, as the app’s "Try it on a task…" does: whether each condition holds for the task now, whether all do, and what each action would do (outcome "change", "none" when the task is already that way, "agentWork" when its agent run keeps the status, "notDone" when archive meets a task that is not Done). The trigger is not checked.',
-    request: 'JSON body: { workItemId: string, conditions?: Condition[], actions: Action[] }',
-    response:
-      '{ ok: true, value: { conditions: boolean[], matches: boolean, effects: { action, outcome }[] } }',
-    exampleBody: {
-      workItemId: '<work item id>',
-      conditions: [{ kind: 'label', op: 'is', label: 'urgent' }],
-      actions: [{ kind: 'setPriority', priority: 'critical' }]
-    }
   },
   {
     method: 'GET',
@@ -1241,319 +604,8 @@ export const HELP_ROUTES: AutomationRoute[] = [
       'Delete a saved view. The tasks it showed are not changed. The default view cannot be deleted.',
     response: '{ ok: true, value: SavedView } (what was deleted)'
   },
-  {
-    method: 'GET',
-    path: '/pins',
-    description:
-      'List this project\'s pins: its Overview\'s shortcuts (place: overview) and the person\'s sidebar pins that point at this project\'s items (place: sidebar), each in its own order. A pin is a pointer: title is the target\'s current title, read now; a pin whose target is gone (deleted or binned) is left out, and comes back if the target is restored; archived: true means the target is archived. A project view\'s title is null (the app names it from targetId). Countdowns: countdown is true while the pin shows as a countdown on Home, in the tray menu and in the jump list; a task or milestone pin also carries date (the due or target date, or null), done, and countdownText, the countdown in the app\'s own words for today\'s local date ("12 days to Launch", "Launch is tomorrow", "Launch is today", "Launch was 2 days ago", "Launch: done", with "(9 working days)" after a gap of more than a week whose working days differ; the working days are your own: the working days of Me, less the days off of Me and of everyone, or Monday to Friday less the days off of everyone with nobody as Me), null while it is not a countdown. personal lists the sidebar pins of goals of your own (kind personal-goal, projectId ""), which belong to no project: their date is the measure\'s target date and done is true once the goal is achieved or dropped.',
-    response:
-      '{ ok: true, value: { overview: PinView[], sidebar: PinView[], personal: PinView[] } } (PinView: { id, place, projectId, kind, targetId, orderKey, createdAt, countdown, exists, title, archived, status?, libraryKind?, url?, viewType?, date?, done?, countdownText? }; date, done and countdownText only on task, milestone and personal-goal pins)'
-  },
-  {
-    method: 'POST',
-    path: '/pins',
-    description:
-      "Pin one of this project's items, as Pin to sidebar and Pin to Overview do in the app. kind is task, milestone, decision, library (a Library item), saved-view or project-view (targetId is the view's id: overview, board, list, calendar, timeline, milestones, library, decisions…), or personal-goal (a goal of your own from GET /personal-goals, sidebar only). Pinning what is already pinned in that place returns the pin that is there. The sidebar holds at most 20 pins; a 21st is refused. New pins go at the end.",
-    request:
-      'JSON body: { place: "sidebar" | "overview", kind: "task" | "milestone" | "decision" | "library" | "saved-view" | "project-view" | "personal-goal", targetId: string }',
-    response: '{ ok: true, value: PinView }',
-    exampleBody: { place: 'overview', kind: 'library', targetId: '<library-item-id>' }
-  },
-  {
-    method: 'DELETE',
-    path: '/pins/:pinId',
-    description: 'Unpin. The item the pin pointed at is not changed.',
-    response: '{ ok: true, value: Pin } (what was unpinned)'
-  },
-  {
-    method: 'PATCH',
-    path: '/pins/:pinId',
-    description:
-      "Turn a pin's countdown on or off, as Show as countdown and Stop the countdown do in the app. Only a pin of a milestone with a target date, a task with a due date or a goal of your own whose measure has a target date can count down. At most 3 items count down at once, across every project: turning on a fourth is refused unless replacePinId names one of the three to turn off in the same change. Turning a countdown off turns it off for the item in both places it may be pinned.",
-    request: 'JSON body: { countdown: boolean, replacePinId?: string }',
-    response: '{ ok: true, value: PinView } (with countdownText while it counts down)',
-    exampleBody: { countdown: true }
-  },
-  {
-    method: 'POST',
-    path: '/pins/:pinId/move',
-    description:
-      "Move a pin before or after another pin of the same place (the sidebar, or this project's Overview). With neither, it moves to the end.",
-    request: 'JSON body: { beforeId?: string, afterId?: string } (not both)',
-    response: '{ ok: true, value: PinView }',
-    exampleBody: { beforeId: '<pin-id>' }
-  },
-  {
-    method: 'GET',
-    path: '/updates',
-    description:
-      "List this project's status updates, newest first: the person's own word on how the project is going (health on-track, at-risk or off-track) with a Markdown note. The first is the latest, which the Overview and Home show. authorKind is human (authorPersonId names the person) or automation; authorName is already named. Health is never computed by Ostler.",
-    response:
-      '{ ok: true, value: StatusUpdate[] } (StatusUpdate: { id, projectId, health, note, authorKind, authorPersonId, authorName, postedAt, editedAt })'
-  },
-  {
-    method: 'POST',
-    path: '/updates',
-    description:
-      'Post a status update, as Post an update does in the app; it is posted by the automation API, shows on the Overview and Home at once, and records an activity entry. The note is Markdown, trimmed, at most 2000 characters (longer is HTTP 400); it may be empty.',
-    request: 'JSON body: { health: "on-track" | "at-risk" | "off-track", note: string }',
-    response: '{ ok: true, value: StatusUpdate }',
-    exampleBody: {
-      health: 'at-risk',
-      note: 'Design review slipped a week; launch date holds for now.'
-    }
-  },
-  {
-    method: 'PATCH',
-    path: '/updates/:updateId',
-    description:
-      "Change a status update's health and note. It keeps its author and posting time; editedAt is set.",
-    request: 'JSON body: { health, note } (both, as for POST)',
-    response: '{ ok: true, value: StatusUpdate }',
-    exampleBody: { health: 'on-track', note: 'Back on track after the review.' }
-  },
-  {
-    method: 'DELETE',
-    path: '/updates/:updateId',
-    description:
-      "Delete a status update. The app's Undo can bring it back; through the API it is gone from every list.",
-    response: '{ ok: true, value: StatusUpdate } (what was deleted)'
-  },
-  {
-    method: 'GET',
-    path: '/update-reminder',
-    description:
-      "Read this project's status update reminder: cadence off, weekly or fortnightly, weekday 0 (Sunday) to 6 (Saturday), and since, the day it was set (YYYY-MM-DD, or null while off). On its day, unless an update was posted since that day began, the Inbox shows Time for a status update and a desktop notification follows the reminders' notification setting. On hold and Done projects get no reminder.",
-    response: '{ ok: true, value: { cadence, weekday, since } }'
-  },
-  {
-    method: 'PUT',
-    path: '/update-reminder',
-    description:
-      'Set the reminder, as Project settings › Status update reminder does. A field left out keeps its value. Turning it on, or changing it, starts it today (since); fortnights count from the first chosen weekday on or after that day. A bad cadence or weekday is HTTP 400.',
-    request: 'JSON body: { cadence?: "off" | "weekly" | "fortnightly", weekday?: 0-6 }',
-    response: '{ ok: true, value: { cadence, weekday, since } }',
-    exampleBody: { cadence: 'weekly', weekday: 5 }
-  },
-  {
-    method: 'GET',
-    path: '/budget',
-    description:
-      "Read this project's budget: amount in whole minor units of its currency (pence, cents; a JPY amount has no decimals and a KWD one three), or null when no budget is set, and currency, an ISO 4217 code (the person's region's currency until one is chosen). summary carries what the Overview's Budget card shows: paid, planned, total (paid plus planned), left (budget minus total, null without a budget; negative is over budget), over, byCategory [{ category, paid, planned, total }] ('' is no category) and byMilestone { milestoneId: { paid, planned, total } }. Every amount is in the project's currency: Ostler never converts.",
-    response:
-      '{ ok: true, value: { projectId, amount: number | null, currency, summary: MoneySummary } }'
-  },
-  {
-    method: 'PUT',
-    path: '/budget',
-    description:
-      'Set the budget, as Set a budget does in the app. A field left out keeps its value; amount null removes the budget (costs stay). Changing the currency relabels every amount; nothing is converted. A bad amount or currency is HTTP 400.',
-    request: 'JSON body: { amount?: number | null (minor units), currency?: "GBP" | "EUR" | … }',
-    response: '{ ok: true, value: { projectId, amount, currency, summary } }',
-    exampleBody: { amount: 500000, currency: 'GBP' }
-  },
-  {
-    method: 'GET',
-    path: '/costs',
-    description:
-      "List this project's costs, by date (then the order they were made). A cost is { id, projectId, date (YYYY-MM-DD), amount (minor units), description, category, workItemId, milestoneId, state: planned | paid, createdAt, updatedAt }. Filters: ?category= (exact; empty for no category), ?state=planned|paid, ?workItemId=, ?milestoneId=. ?format=csv returns the CSV the app's Export costs to CSV writes (UTF-8 with a BOM, RFC 4180 quoting, Content-Type text/csv): Date, Description, Category, Task, Milestone, State, Amount (a plain number with a dot), Currency, with the same filters.",
-    response: '{ ok: true, value: Cost[] } (format=csv: text/csv)'
-  },
-  {
-    method: 'POST',
-    path: '/costs',
-    description:
-      "Add a cost, as the Costs view does. description is required (trimmed, at most 200 characters); category is free text (at most 60); workItemId and milestoneId, when given, must be this project's; state defaults to planned. A deleted task or milestone keeps its costs and clears the link.",
-    request:
-      'JSON body: { date: "YYYY-MM-DD", amount: number (minor units), description: string, category?: string, workItemId?: string | null, milestoneId?: string | null, state?: "planned" | "paid" }',
-    response: '{ ok: true, value: Cost }',
-    exampleBody: {
-      date: '2026-11-02',
-      amount: 12000,
-      description: 'Venue deposit',
-      category: 'Venue',
-      state: 'planned'
-    }
-  },
-  {
-    method: 'GET',
-    path: '/costs/:costId',
-    description: "One cost of this project. An unknown id, or another project's, is HTTP 400.",
-    response: '{ ok: true, value: Cost }'
-  },
-  {
-    method: 'PATCH',
-    path: '/costs/:costId',
-    description:
-      'Change a cost: only the fields given. Mark as paid is { state: "paid" }, with the paid date and amount when they differ from the plan.',
-    request: 'JSON body: any of the POST fields',
-    response: '{ ok: true, value: Cost }',
-    exampleBody: { state: 'paid', date: '2026-11-04', amount: 11500 }
-  },
-  {
-    method: 'DELETE',
-    path: '/costs/:costId',
-    description:
-      "Delete a cost. The app's Undo can bring it back; through the API it is gone from every list.",
-    response: '{ ok: true, value: Cost } (what was deleted)'
-  },
-  {
-    method: 'GET',
-    path: '/shopping',
-    description:
-      "List this project's shopping list in its order, bought items too. An item is { id, projectId, name, quantity (more than 0, may have decimals), unit ('' for none), estimate (minor units for the whole line, or null), contactId (the supplier, a contact; see GET /contacts) and supplierName, workItemId, orderKey, costId (the paid cost buying it made, or null while it is still to buy), boughtOn and pricePaid (that cost's date and amount, or null), createdAt, updatedAt }. The paid cost is the one record of the purchase: GET /budget's summary counts it, and its summary.stillToBuy is the unbought items' estimates, kept apart from planned costs.",
-    response: '{ ok: true, value: ShoppingItem[] }'
-  },
-  {
-    method: 'POST',
-    path: '/shopping',
-    description:
-      "Add an item, as the Shopping list's Add item does, at the end unless afterId (null for first) or beforeId places it. name is required (trimmed, at most 200 characters); quantity defaults to 1; unit is free text (at most 20); contactId must be a contact and workItemId this project's task. A deleted task or contact clears the link and keeps the item.",
-    request:
-      'JSON body: { name: string, quantity?: number, unit?: string, estimate?: number | null (minor units), contactId?: string | null, workItemId?: string | null, afterId?: string | null, beforeId?: string }',
-    response: '{ ok: true, value: ShoppingItem }',
-    exampleBody: { name: 'Wall plugs', quantity: 3, unit: 'packs', estimate: 450 }
-  },
-  {
-    method: 'PATCH',
-    path: '/shopping/:itemId',
-    description:
-      'Change an item: only the fields given. afterId (null for first) or beforeId moves it. Renaming a bought item leaves its cost as it is; change the price paid on the cost (PATCH /costs/:costId).',
-    request: 'JSON body: any of the POST fields',
-    response: '{ ok: true, value: ShoppingItem }',
-    exampleBody: { quantity: 4, afterId: null }
-  },
-  {
-    method: 'DELETE',
-    path: '/shopping/:itemId',
-    description:
-      "Delete an item. A bought item's paid cost stays: it is the record of what was spent.",
-    response: '{ ok: true, value: ShoppingItem } (what was deleted)'
-  },
-  {
-    method: 'POST',
-    path: '/shopping/:itemId/bought',
-    description:
-      "Tick an item as bought, as ticking it in the app does: in one transaction, a paid cost (POST /costs) with pricePaid and date, the item's name as its description, the category Shopping and the item's task, and the item pointing at it. An item already bought is HTTP 400.",
-    request: 'JSON body: { pricePaid: number (minor units), date: "YYYY-MM-DD" }',
-    response: '{ ok: true, value: { item: ShoppingItem, cost: Cost } }',
-    exampleBody: { pricePaid: 425, date: '2026-10-18' }
-  },
-  {
-    method: 'DELETE',
-    path: '/shopping/:itemId/bought',
-    description:
-      'Untick an item: deletes the paid cost buying it made, so it is still to buy again. Deleting that cost through DELETE /costs/:costId unticks it too.',
-    response: '{ ok: true, value: { item: ShoppingItem, cost: Cost } } (the cost deleted)'
-  },
-  {
-    method: 'GET',
-    path: '/baselines',
-    description:
-      "List this project's baselines, newest first: named, dated snapshots of every live task's and milestone's dates, at most 10 per project. A baseline is { id, projectId, name (1 to 80 characters), savedAt (epoch ms), taskCount, milestoneCount }. A baseline is history: nothing later changes it, moving a task never changes it, and deleting a task or milestone keeps its entry.",
-    response: '{ ok: true, value: Baseline[] }'
-  },
-  {
-    method: 'POST',
-    path: '/baselines',
-    description:
-      "Save a baseline, as the Timeline's Save a baseline does: in one transaction, every task's start and due date and every milestone's target date, archived and binned items left out. With 10 already, the save is HTTP 400 unless replaceId names the baseline to delete to make room.",
-    request: 'JSON body: { name: string, replaceId?: string }',
-    response: '{ ok: true, value: Baseline }',
-    exampleBody: { name: 'Plan agreed 3 October' }
-  },
-  {
-    method: 'GET',
-    path: '/baselines/:baselineId',
-    description:
-      "A baseline with its entries: [{ kind: 'task' | 'milestone', itemId, start (YYYY-MM-DD or null; always null for a milestone), due (the due or target date, or null) }], the dates as they were when it was saved.",
-    response: '{ ok: true, value: Baseline & { entries: BaselineEntry[] } }'
-  },
-  {
-    method: 'PATCH',
-    path: '/baselines/:baselineId',
-    description: 'Rename a baseline. Its dates never change.',
-    request: 'JSON body: { name: string }',
-    response: '{ ok: true, value: Baseline }',
-    exampleBody: { name: 'Plan agreed with the client' }
-  },
-  {
-    method: 'DELETE',
-    path: '/baselines/:baselineId',
-    description: "Delete a baseline and its entries. The app's Undo can bring it back.",
-    response: '{ ok: true, value: Baseline & { entries: BaselineEntry[] } } (what was deleted)'
-  },
-  {
-    method: 'GET',
-    path: '/baselines/:baselineId/compare',
-    description:
-      "How today's live plan compares with a baseline, by the same rule the Timeline and milestone cards use. changes: [{ kind, itemId, baseline: { start, due }, current: { start, due }, startDays, dueDays }] for items in both, in calendar days, positive later, null when either side has no such date; added: items new since the baseline; gone: items in the baseline no longer in the plan (deleted, archived or binned); summary: { later, earlier, unchanged, added }, counting tasks only (a task moved by its due date, or its start when either side has no due date).",
-    response:
-      '{ ok: true, value: { baselineId, name, savedAt, changes: BaselineItemChange[], added: { kind, itemId }[], gone: { kind, itemId }[], summary: { later, earlier, unchanged, added } } }'
-  },
-  {
-    method: 'GET',
-    path: '/billing-settings',
-    description:
-      "Read this project's billing settings: hourlyRate in whole minor units of the project's currency per hour (see GET /budget), or null for no rate, and newTimeBillable, whether new time entries (timer or by hand) start billable.",
-    response:
-      '{ ok: true, value: { projectId, hourlyRate: number | null, newTimeBillable, currency } }'
-  },
-  {
-    method: 'PUT',
-    path: '/billing-settings',
-    description:
-      'Set the hourly rate and the default, as Project settings does. A field left out keeps its value; hourlyRate null removes the rate. Changing newTimeBillable changes no existing entry; changing the rate changes unbilled amounts only (billings keep the totals they were marked with).',
-    request:
-      'JSON body: { hourlyRate?: number | null (minor units per hour), newTimeBillable?: boolean }',
-    response: '{ ok: true, value: { projectId, hourlyRate, newTimeBillable, currency } }',
-    exampleBody: { hourlyRate: 6500, newTimeBillable: true }
-  },
-  {
-    method: 'GET',
-    path: '/time-report',
-    description:
-      "The Time report for local days from to to (inclusive, YYYY-MM-DD, both required); an entry counts on the day it started, as on the Timesheet. totals, unbilled and billed are { seconds, billableSeconds, amount } (amount in minor units: billable hours times the rate, rounded once at the end of each total, or null without a rate); unbilled and billed also have tasks [{ workItemId, title, seconds, billableSeconds, amount, entries: TimeEntry[] }]. Billed time is charged at its billing's rate. running lists a running timer's entry, never counted. billings lists every billing of the project, newest first. ?format=csv returns the report's CSV (UTF-8 with a BOM, Content-Type text/csv): Date, Task, Person, Note, Hours (a plain number), Billable (yes or no), Amount (a plain decimal with a dot), Billed (the day its billing was marked, or empty).",
-    response: '{ ok: true, value: TimeReport } (format=csv: text/csv)'
-  },
-  {
-    method: 'GET',
-    path: '/billings',
-    description:
-      "List this project's billings, newest first. A billing is { id, projectId, from, to (YYYY-MM-DD), markedAt (epoch ms), entryCount, billableSeconds, hourlyRate, amount (minor units or null), currency }: the totals when it was marked.",
-    response: '{ ok: true, value: Billing[] }'
-  },
-  {
-    method: 'POST',
-    path: '/billings',
-    description:
-      "Mark as billed: the range's finished, billable, unbilled entries join a new billing, which keeps their hours and amount at today's rate, and they are locked until it is unmarked. A running timer is not billed. No such time in the range is HTTP 400.",
-    request: 'JSON body: { from: "YYYY-MM-DD", to: "YYYY-MM-DD" }',
-    response: '{ ok: true, value: Billing }',
-    exampleBody: { from: '2026-10-01', to: '2026-10-31' }
-  },
-  {
-    method: 'GET',
-    path: '/billings/:billingId',
-    description:
-      "One billing of this project, with the totals it kept when it was marked. An unknown id, or another project's, is HTTP 400.",
-    response: '{ ok: true, value: Billing }'
-  },
-  {
-    method: 'DELETE',
-    path: '/billings/:billingId',
-    description:
-      'Unmark a billing: it goes, and its entries are unlocked. The response is { billing, entryIds }; POST it to /billings/restore to undo.',
-    response: '{ ok: true, value: { billing: Billing, entryIds: string[] } }'
-  },
-  {
-    method: 'POST',
-    path: '/billings/restore',
-    description:
-      'Undo an unmark: the same billing with its kept totals, and those of its entries that are still unbilled and billable.',
-    request: 'JSON body: the value DELETE /billings/:billingId returned.',
-    response: '{ ok: true, value: Billing }'
-  },
+  ...PINS_ROUTES,
+  ...MONEY_ROUTES,
   {
     method: 'POST',
     path: '/work-items',
@@ -1639,154 +691,8 @@ export const HELP_ROUTES: AutomationRoute[] = [
       '{ ok: true, value: PlanningWorkItem }; with projectId, { ok: true, value: { workItem: PlanningWorkItem (the new task), movedFromId, copiedItemIds } }',
     exampleBody: { beforeId: '<work-item-id>', status: 'ready' }
   },
-  {
-    method: 'POST',
-    path: '/reschedule/preview',
-    description: `Plan new due dates for overdue tasks without changing anything, as the app's Reschedule… does. By default the plan covers this project's overdue tasks assigned to Me or to nobody (as Home's Today counts them); workItemIds names live, unfinished tasks with a due date instead. mode "today", "tomorrow" or "date" (with date) puts every due date on that day; "spread" fills the next working days from tomorrow (days, 1 to 30, default 5), highest priority first, then the oldest due date, each day up to Me's daily hours (weekly capacity over working days, from GET /people) counting the work already due that day; a task with no hour estimate, or in a points project, counts as one hour; without a capacity a day takes three tasks; what does not fit goes on the last day. A start date moves with its due date, keeping the gap. Each entry lists warnings: a task that would now start before something it waits on is due (the other task is not moved). A repeating task's occurrence moves; its repeat rule does not change. today (YYYY-MM-DD) defaults to the computer's local date.`,
-    request:
-      'JSON body: { mode: "today" | "tomorrow" | "date" | "spread", date?: "YYYY-MM-DD", days?: number, workItemIds?: string[], today?: "YYYY-MM-DD" }',
-    response:
-      '{ ok: true, value: { mode, days: string[] (the days spread over), entries: Array<{ id, projectId, title, fromDue, toDue, fromStart, toStart, recurring, warnings: Array<{ taskId, taskTitle, dependencyId, dependencyTitle, start, dependencyDue }> }> } }',
-    exampleBody: { mode: 'spread', days: 5 }
-  },
-  {
-    method: 'POST',
-    path: '/reschedule/apply',
-    description:
-      'Plan as POST /reschedule/preview does with the same body, and apply the plan in one transaction, each task through the same update as PATCH /work-items/:workItemId (activity, reminders, search, repeats and rules see every change). A task whose dates changed while the plan was made is skipped and reported, never overwritten. To undo, PATCH each changed task back to its fromDue and fromStart.',
-    request: 'JSON body: the same as POST /reschedule/preview.',
-    response:
-      '{ ok: true, value: { changed: Array<{ id, fromDue, toDue, fromStart, toStart }>, skipped: Array<{ id, title, reason: "changed" | "missing" }> } }',
-    exampleBody: { mode: 'tomorrow' }
-  },
-  {
-    method: 'GET',
-    path: '/reviews/last',
-    description:
-      "When the person last finished a weekly review, and what each step showed and changed, or null when there has been none. A weekly review is personal and spans every project, so this is the same for every project's token. The review's lists are task filters on GET /work-items (see the weekly review section of the automation API docs); there are no separate list routes.",
-    response:
-      '{ ok: true, value: null | { id, finishedAt (ms), steps: { [step in "inbox" | "overdue" | "blocked" | "stale" | "someday" | "upcoming" | "milestones"]?: { shown, changed } } } }'
-  },
-  {
-    method: 'GET',
-    path: '/my-day',
-    description:
-      "List this project's tasks in the person's My day for a date, in their order: the short list they picked to work on that day with Plan my day. My day is personal and spans projects; this token sees only this project's entries. Done tasks stay in the list until the day ends; archived, deleted (in the bin), Won't do and hidden (Someday, or shown from a later date) tasks are left out. date (YYYY-MM-DD, the person's local date) defaults to the computer's local date.",
-    request: 'Query: date?: YYYY-MM-DD',
-    response:
-      '{ ok: true, value: Array<{ id, projectId, projectName, projectColor, title, status, priority, targetDate, assigneeId, linked, estimate, estimateUnit }> }'
-  },
-  {
-    method: 'POST',
-    path: '/my-day',
-    description:
-      "Add a task of this project to My day for a date, as Add to My day does in the app: at the end, or before or after another of this project's tasks already in that day's list. A task is in a day's list at most once: adding it again changes nothing (already: true). To move a task already there, send beforeId or afterId with move: true. A hidden task (in Someday, or shown from a later date) is brought back first, through the same update as PATCH /work-items/:workItemId, and broughtBack says which. Moving a task in My day never changes its place in the project's manual order. date defaults to the computer's local date.",
-    request:
-      'JSON body: { workItemId: string, date?: "YYYY-MM-DD", beforeId?: string, afterId?: string (not both), move?: boolean }',
-    response:
-      '{ ok: true, value: { workItemId, date, broughtBack: "someday" | "later" | null, already: boolean } }',
-    exampleBody: { workItemId: '<work-item-id>', date: '2026-10-16' }
-  },
-  {
-    method: 'DELETE',
-    path: '/my-day/:workItemId',
-    description:
-      "Take a task of this project out of My day for a date. The task itself does not change. removed is false when it was not in that day's list. date defaults to the computer's local date.",
-    request: 'Query: date?: YYYY-MM-DD',
-    response: '{ ok: true, value: { removed: boolean } }'
-  },
-  {
-    method: 'GET',
-    path: '/time-blocks',
-    description:
-      "List this project's time blocks from one date to another (inclusive, at most 400 days), in time order. A time block is time the person put aside for a task in the Calendar's Week: a local date, a start in minutes after local midnight and a length in minutes, so a 09:00 block stays at 09:00 across a clock change. A block is a plan, never a time entry. Blocks of tasks in the bin or archived are left out. workItemId keeps one task's blocks.",
-    request: 'Query: from: YYYY-MM-DD, to: YYYY-MM-DD, workItemId?: string',
-    response:
-      '{ ok: true, value: Array<{ id, projectId, workItemId, date, startMinute, lengthMinutes, createdAt, title, status }> }'
-  },
-  {
-    method: 'POST',
-    path: '/time-blocks',
-    description:
-      "Block time for a task of this project, as dragging it onto an hour does in the app. startMinute is minutes after local midnight on a quarter hour (0 to 1425). Without lengthMinutes, the block is as long as the task's estimate in hours (an hour in a points project or with no estimate), cut at midnight. A task can have several blocks, at most 200. Blocking time never changes the task's dates and never adds it to My day.",
-    request:
-      'JSON body: { workItemId: string, date: "YYYY-MM-DD", startMinute: number, lengthMinutes?: number (whole quarter hours, ending by midnight) }',
-    response:
-      '{ ok: true, value: { id, projectId, workItemId, date, startMinute, lengthMinutes, createdAt, title, status } }',
-    exampleBody: { workItemId: '<work-item-id>', date: '2026-10-20', startMinute: 540 }
-  },
-  {
-    method: 'GET',
-    path: '/time-blocks/:blockId',
-    description:
-      "One time block of this project. An unknown id, or another project's, is HTTP 400.",
-    response: '{ ok: true, value: TimeBlock }'
-  },
-  {
-    method: 'PATCH',
-    path: '/time-blocks/:blockId',
-    description:
-      'Move a time block of this project or change its length. A move without lengthMinutes keeps the length, cut at midnight.',
-    request: 'JSON body: { date?: "YYYY-MM-DD", startMinute?: number, lengthMinutes?: number }',
-    response: '{ ok: true, value: TimeBlock }',
-    exampleBody: { startMinute: 600, lengthMinutes: 90 }
-  },
-  {
-    method: 'DELETE',
-    path: '/time-blocks/:blockId',
-    description:
-      'Remove a time block of this project. The task does not change. Returns the removed block.',
-    response: '{ ok: true, value: TimeBlock }'
-  },
-  {
-    method: 'POST',
-    path: '/time-blocks/:blockId/move-to-free',
-    description:
-      "Move a time block of this project to the next free time, as the block card's Move to the next free time does in the app: the first stretch from now (rounded up to the next quarter hour), within Working hours on Me's working days and not on a day off, at most 14 days ahead, that is as long as the block and not taken by another block (any project's) or a timed event of a shown outside calendar (all-day events take no time). The block keeps its length. With ?dryRun=1 nothing moves and to is where it would go. to is null when nothing is free in 14 days (then nothing moves). The answer gives block times only, never the events avoided. Nothing ever moves a block by itself.",
-    request: 'Query: dryRun?: 1',
-    response:
-      '{ ok: true, value: { moved: boolean, from: { date, startMinute, lengthMinutes }, to: { date, startMinute, lengthMinutes } | null, block: TimeBlock | null } }'
-  },
-  {
-    method: 'POST',
-    path: '/time-blocks/fill',
-    description:
-      "Fill my day for this project's My day entries on date (default the computer's local date), as the app's Fill my day does: the unfinished tasks in My day's order, each for its estimate in hours less what is already blocked for it that day (an hour with no hour estimate, or in a points project), placed into that day's free time from now (rounded up to the next quarter hour) or the start of Working hours. Free time is Working hours not taken by blocks (any project's) or timed events of shown outside calendars. A task that no free stretch holds whole is split into pieces of at least 30 minutes; one that cannot fit is in notPlaced. On a day off or a non-working day closed says why and nothing is placed. dryRun: true (or ?dryRun=1) returns the plan and makes nothing; otherwise the plan's blocks are made in one transaction (remove them with DELETE /time-blocks/:blockId). The answer gives block times only, never the events avoided.",
-    request: 'JSON body: { date?: "YYYY-MM-DD", dryRun?: boolean }',
-    response:
-      "{ ok: true, value: { placed: boolean, plan: { date, now: { date, minute }, closed: { kind: 'dayOff', name } | { kind: 'notWorking' } | null, pieces: Array<{ workItemId, projectId, title, date, startMinute, lengthMinutes, part, parts }>, notPlaced: Array<{ workItemId, projectId, title, minutes }>, alreadyBlocked: string[] }, blocks: TimeBlock[] } }",
-    exampleBody: { date: '2026-10-20', dryRun: true }
-  },
-  {
-    method: 'GET',
-    path: '/matrix',
-    description:
-      "The project's priority matrix, as the app's Matrix view sorts it: the open tasks the Board shows (live, not done or Won't do, not in Someday or shown from a later date) in four boxes. Important is priority high or critical; urgent is overdue or due within three days of date (today plus three), and a task with no due date is never urgent. Each box lists task ids in the view's order: due date (undated last), then priority, then title. To move a task between the important and the other boxes, change its priority with PATCH /work-items/:workItemId (the app sets high when a card goes up and medium when it goes down); to move it between urgent and not urgent, change its due date (targetDate). date (YYYY-MM-DD, the person's local date) defaults to the computer's local date.",
-    request: 'Query: date?: YYYY-MM-DD',
-    response:
-      '{ ok: true, value: { date, urgentWithinDays: 3, boxes: { urgentImportant: string[], important: string[], urgent: string[], neither: string[] } } }'
-  },
-  {
-    method: 'POST',
-    path: '/find-replace/preview',
-    description:
-      "Find a plain text (never a pattern) in this project's task titles, descriptions and checklist items without changing anything, as the app's Find and replace does. Comments, the Library, decisions, milestones and goals are never searched. matchCase and wholeWords default to false; includeArchived adds archived tasks. Each match has an id for POST /find-replace/apply, the field it is in (title, description or checklist, with itemIndex), where it starts, the text it matched and the text around it. A match whose replacement would break a rule has a problem (titleEmpty, titleTooLong, descriptionTooLong, checklistEmpty, checklistTooLong, or checklistDuplicate: two checklist items alike would merge, as ticks are keyed by an item's text) and cannot be applied. At most 5000 matches come back; truncated says there were more.",
-    request:
-      'JSON body: { find: string, replace: string, matchCase?: boolean, wholeWords?: boolean, includeArchived?: boolean }',
-    response:
-      '{ ok: true, value: { matches: Array<{ id, taskId, taskTitle, archived, field: "title" | "description" | "checklist", itemIndex: number | null, start, text, before, after, cutBefore, cutAfter, problem: string | null }>, taskCount, truncated } }',
-    exampleBody: { find: 'Acme', replace: 'Apex', wholeWords: true }
-  },
-  {
-    method: 'POST',
-    path: '/find-replace/apply',
-    description:
-      "Find as POST /find-replace/preview does with the same body, and replace the matches matchIds names in one transaction, each task through the same update as PATCH /work-items/:workItemId (activity, search, reminders and rules see every change). A renamed checklist item keeps its tick. A match id no longer found (the task changed since the preview), or a task whose new text would break a rule, is skipped and reported, never overwritten. To undo, PATCH each changed task's title, description and acceptanceCriteria back to its from values.",
-    request: 'JSON body: the same as POST /find-replace/preview, plus matchIds: string[].',
-    response:
-      '{ ok: true, value: { changed: Array<{ id, from: { title, description, acceptanceCriteria }, to: { title, description, acceptanceCriteria }, renamed: Array<[string, string]> }>, skipped: Array<{ id, title, reason: "changed" | "missing" | "invalid" }> } }',
-    exampleBody: { find: 'Acme', replace: 'Apex', wholeWords: true, matchIds: ['<match-id>'] }
-  },
+  ...PROJECT_TOOLS_ROUTES,
+  ...MY_DAY_ROUTES,
   {
     method: 'POST',
     path: '/work-items/:workItemId/checklist',
@@ -1801,242 +707,8 @@ export const HELP_ROUTES: AutomationRoute[] = [
       checked: false
     }
   },
-  {
-    method: 'GET',
-    path: '/labels',
-    description:
-      'List every label used on the live and archived work items in this project, with its colour (a chosen one, or a stable default when hasColor is false) and how many tasks carry it.',
-    response: '{ ok: true, value: Array<{ name, color, hasColor, taskCount }> }'
-  },
-  {
-    method: 'PATCH',
-    path: '/labels/:name',
-    description:
-      'Rename a label on every task in the project at once (name), set its colour (color, #rrggbb), or both. URL-encode the name.',
-    request: 'JSON body: { name?: string, color?: string }.',
-    response: '{ ok: true, value: { name, color, hasColor, taskCount } }',
-    exampleBody: { name: 'design', color: '#ec4899' }
-  },
-  {
-    method: 'DELETE',
-    path: '/labels/:name',
-    description:
-      'Remove a label from every task in the project. The response says what was removed; POST it to /labels/restore to undo.',
-    response: '{ ok: true, value: { name, color, workItemIds } }'
-  },
-  {
-    method: 'POST',
-    path: '/labels/restore',
-    description: 'Undo a label delete: put the label back on those tasks, with its colour.',
-    request: 'JSON body: the value DELETE /labels/:name returned.',
-    response: '{ ok: true, value: Array<{ name, color, hasColor, taskCount }> }'
-  },
-  {
-    method: 'GET',
-    path: '/fields',
-    description:
-      "List the project's custom fields, in their order: id, name, type (text | number | date | choice | choices | checkbox) and, for choice and choices, options [{ id, name, color }], and aiInstruction: an AI field's instruction for Ostler AI, or null for an ordinary field (only text and choice fields have one). A task's values are in its fieldValues, by field id: text and date (YYYY-MM-DD) are strings, a number is a number, a checkbox is true, a choice is an option id, choices are a list of option ids. A field with no value has no key. Who filled each value is in the task's fieldFills, by field id: { filledBy: \"person\" | \"ostler-ai\", sourceHash } (sourceHash is a hash of the task's title, description and checklist that Ostler AI filled the value from, null for the person's). A value written through this API is the person's. Filling with Ostler AI is in the app only, never in this API.",
-    response: '{ ok: true, value: PlanningFieldDefinition[] }'
-  },
-  {
-    method: 'POST',
-    path: '/fields',
-    description:
-      "Add a custom field (at most 20 per project, 50 options per field, names up to 80 characters and unique in the project). A field's type cannot change after it is made.",
-    request:
-      'JSON body: { name: string, type: "text" | "number" | "date" | "choice" | "choices" | "checkbox", options?: [{ name, color? }], aiInstruction?: string | null (text and choice only, up to 500 characters) }',
-    response: '{ ok: true, value: PlanningFieldDefinition }',
-    exampleBody: {
-      name: 'Size',
-      type: 'choice',
-      options: [{ name: 'Small' }, { name: 'Large', color: '#ef4444' }]
-    }
-  },
-  {
-    method: 'PATCH',
-    path: '/fields/:fieldId',
-    description:
-      'Rename a field, change its options, or give it an AI instruction (aiInstruction; null or "" makes it an ordinary field again, and its values stay). options is the whole new list in order: keep an option by sending its id (renaming it never touches values); an option left out is removed and comes off every task.',
-    request:
-      'JSON body: { name?: string, options?: [{ id?, name, color? }], aiInstruction?: string | null }',
-    response: '{ ok: true, value: PlanningFieldDefinition }',
-    exampleBody: { name: 'T-shirt size' }
-  },
-  {
-    method: 'POST',
-    path: '/fields/reorder',
-    description: "Put the project's fields in this order (every field id, once).",
-    request: 'JSON body: { fieldIds: string[] }',
-    response: '{ ok: true, value: PlanningFieldDefinition[] }'
-  },
-  {
-    method: 'DELETE',
-    path: '/fields/:fieldId',
-    description:
-      'Delete a field and its values on every task. The response holds the field and its values; POST it to /fields/restore to undo.',
-    response: '{ ok: true, value: { field, values } }'
-  },
-  {
-    method: 'POST',
-    path: '/fields/restore',
-    description: 'Undo a field delete: the field comes back with every value it had.',
-    request: 'JSON body: the value DELETE /fields/:fieldId returned.',
-    response: '{ ok: true, value: PlanningFieldDefinition }'
-  },
-  {
-    method: 'GET',
-    path: '/columns',
-    description:
-      "The project's Board columns: names (a display name by status id; a status not listed shows its standard word), hidden (statuses the app hides: only ready, blocked and review) and custom, the project's own columns in Board order (left out when it has none). Each custom column has an id, a name, hidden, and countsAs: the status it counts as. It shows on the Board after that status's column, and a task in it has that status: its columnId names the column. Names are for display only: every status value in this API, in task prompts and in the harness stays the status id (backlog, ready, active, blocked, review, done), so a task in a custom column counting as active is status active to agents, reports and filters by status.",
-    response:
-      '{ ok: true, value: { names: { [status]: string }, hidden: Array<"ready" | "blocked" | "review">, custom?: Array<{ id: string, name: string, countsAs: status, hidden: boolean }> } }'
-  },
-  {
-    method: 'PATCH',
-    path: '/columns',
-    description:
-      'Rename or hide columns, and add, change, move or delete the project\'s own. names sets display names by status id (up to 40 characters; "" or null restores the standard word); only the statuses you send change. hidden is the whole new list of hidden statuses: only ready, blocked and review can hide. Refused (HTTP 400) while a column to hide holds live tasks (the message says how many), and, while agents are on and the project has a folder, for ready and review. custom is the whole new list of the project\'s own columns (up to 20), in Board order within each status: an entry with a known id keeps that column (renamed, hidden or moved as given); one without an id is a new column; a column left out is deleted, and its tasks go back to the column of the status it counted as. Each needs a name (up to 40 characters, not a standard status word, no two alike, ignoring case) and countsAs, a status id. A custom column holding live tasks cannot hide or change its countsAs.',
-    request:
-      'JSON body: { names?: { [status]: string | null }, hidden?: Array<"ready" | "blocked" | "review">, custom?: Array<{ id?: string, name: string, countsAs: status, hidden?: boolean }> }',
-    response: '{ ok: true, value: { names, hidden, custom? } }',
-    exampleBody: { names: { backlog: 'To do', active: 'Doing' }, hidden: ['blocked'] }
-  },
-  {
-    method: 'GET',
-    path: '/work-items/:workItemId/github-links',
-    description:
-      'A task\'s GitHub issues and pull requests, as cached: nothing is fetched. A link is { id, projectId, workItemId, owner, repo, number, kind: "issue" | "pull", url, title, state: "open" | "closed" | "merged" | "draft" | null, fetchedAt (epoch ms or null), createdAt }. title and state are what GitHub said at fetchedAt; null before the first fetch. A task in GET /work-items carries the same list as githubLinks when it has any.',
-    response: '{ ok: true, value: GithubLink[] }'
-  },
-  {
-    method: 'GET',
-    path: '/work-items/:workItemId/commits',
-    description:
-      'The commits whose messages name this task\'s ID, newest first, from the project\'s Git history as Ostler has read it: { hash, abbreviatedHash, subject, author, date (ISO), fixes }. An ID is the project\'s prefix, a dash or a space, and the number, in any case, as a whole word ("SHOP-12", "shop 12", a branch name such as shop-12-fix-the-login). fixes is true when the ID followed fix, fixes, fixed, close, closes, closed, resolve, resolves or resolved (an optional colon). Links are made as commits arrive and are kept when the prefix changes; nothing here changes the task.',
-    response: '{ ok: true, value: TaskCommit[] }'
-  },
-  {
-    method: 'POST',
-    path: '/work-items/:workItemId/github-links',
-    description:
-      "Link a task to a GitHub issue or pull request, then fetch its title and state from api.github.com (read only: nothing is written to GitHub). reference is a github.com issue or pull request URL, owner/repo#123, or #123 when the project has a GitHub repository (Project settings). github.com only; other hosts are refused. A task links an issue once, and at most 20. The link stays when the fetch fails; problem says why (not found, GitHub's rate limit, a token without access). Ostler's saved GitHub token is used when there is one, and is never returned.",
-    request: 'JSON body: { reference: string }',
-    response: '{ ok: true, value: { link: GithubLink, problem: string | null } }',
-    exampleBody: { reference: 'https://github.com/octo-org/octo-repo/issues/12' }
-  },
-  {
-    method: 'POST',
-    path: '/work-items/:workItemId/github-links/refresh',
-    description:
-      "Fetch the task's links again from api.github.com, as Refresh in the app does, and keep their title, state and the time. problems names, by link id, any link that could not be fetched (it keeps its cached title and state). Reaching GitHub's rate limit stops the rest, which get the same message.",
-    response: '{ ok: true, value: { links: GithubLink[], problems: { [linkId]: string } } }'
-  },
-  {
-    method: 'DELETE',
-    path: '/work-items/:workItemId/github-links/:linkId',
-    description: 'Remove a link from a task. Nothing changes on GitHub.',
-    response: '{ ok: true, value: GithubLink }'
-  },
-  {
-    method: 'GET',
-    path: '/time-entries',
-    description:
-      'List the project\'s time entries, in start order. An entry is { id, projectId, workItemId, workItemTitle, personId, startedAt (epoch ms), durationSeconds (null while its timer runs), note, source: "timer" | "manual", billable (whether it is charged for), billingId (the billing it was marked billed in, or null), createdAt, updatedAt }. An entry belongs to the local day it started on. ?from=YYYY-MM-DD&to=YYYY-MM-DD keeps entries that started on those local days (inclusive); ?workItemId= keeps one task\'s; ?personId= keeps one person\'s ("nobody" for entries without one). ?format=csv returns the Timesheet\'s CSV instead (Content-Type text/csv): Date, Project, Task, Person, Duration (hours) as a plain number, Note.',
-    response: '{ ok: true, value: TimeEntry[] } (format=csv: text/csv)'
-  },
-  {
-    method: 'GET',
-    path: '/time-entries/:entryId',
-    description: 'One time entry of this project.',
-    response: '{ ok: true, value: TimeEntry }'
-  },
-  {
-    method: 'POST',
-    path: '/time-entries',
-    description:
-      'Log time on a task by hand (source "manual"). The task must be in this project and not archived or in the recycle bin. personId defaults to Me (see GET /people); null logs it to nobody. billable defaults to the project\'s newTimeBillable (GET /billing-settings), as a timer\'s entry does. A duration is at most a week; a note at most 500 characters.',
-    request:
-      'JSON body: { workItemId: string, startedAt: epoch ms or "YYYY-MM-DDTHH:mm" (local time), durationSeconds?: number, duration?: "1h 30m" | "1.5h" | "90m", note?: string, personId?: string | null, billable?: boolean }. Send durationSeconds or duration.',
-    response: '{ ok: true, value: TimeEntry }',
-    exampleBody: {
-      workItemId: '<work item id>',
-      startedAt: '2026-10-14T09:30',
-      duration: '1h 30m',
-      note: 'Client call'
-    }
-  },
-  {
-    method: 'PATCH',
-    path: '/time-entries/:entryId',
-    description:
-      'Change an entry\'s start, duration, note, person or billable. A running timer\'s duration cannot be set: stop it first (POST /timer/stop). A billed entry (billingId set) is locked: HTTP 400 "This time was billed on 3 March; unmark the billing to change it" until DELETE /billings/:billingId unmarks it.',
-    request:
-      'JSON body: { startedAt?, durationSeconds?, duration?, note?, personId?, billable? }, as POST /time-entries.',
-    response: '{ ok: true, value: TimeEntry }'
-  },
-  {
-    method: 'DELETE',
-    path: '/time-entries/:entryId',
-    description:
-      'Delete an entry (a running timer stops with it). The response is the entry; POST it to /time-entries/restore to undo. A billed entry cannot be deleted until its billing is unmarked (HTTP 400, the same words as PATCH).',
-    response: '{ ok: true, value: TimeEntry }'
-  },
-  {
-    method: 'POST',
-    path: '/time-entries/restore',
-    description: 'Undo an entry delete.',
-    request: 'JSON body: the value DELETE /time-entries/:entryId returned.',
-    response: '{ ok: true, value: TimeEntry }'
-  },
-  {
-    method: 'GET',
-    path: '/timer',
-    description:
-      'The one timer that runs across Ostler. running is its entry (durationSeconds null; elapsed time is now minus startedAt), which may belong to another project, or null. interrupted is set when Ostler started and found a timer running from before it closed and the person has not yet chosen to keep it or stop it at closedAt.',
-    response:
-      '{ ok: true, value: { running: TimeEntry | null, interrupted: { entryId, closedAt } | null } }'
-  },
-  {
-    method: 'POST',
-    path: '/timer/start',
-    description:
-      "Start a timer on a task of this project, for Me. A timer already running (in any project) stops now; the response's stopped is that entry, or null.",
-    request: 'JSON body: { workItemId: string }',
-    response: '{ ok: true, value: { started: TimeEntry, stopped: TimeEntry | null } }',
-    exampleBody: { workItemId: '<work item id>' }
-  },
-  {
-    method: 'POST',
-    path: '/timer/stop',
-    description:
-      'Stop the running timer now, whichever project it is in. Returns its entry, or null when no timer runs. A timer stopped within its first second keeps no entry.',
-    response: '{ ok: true, value: TimeEntry | null }'
-  },
-  {
-    method: 'GET',
-    path: '/focus',
-    description:
-      "The focus: a countdown on the one timer, held in memory (closing Ostler ends it), which may be on another project's task, or null. phase is focus while it counts down (desktop notifications are held; Inbox items still arrive), ended once it reached endsAt and the person has not chosen (the timer keeps running), or break while the break counts down to breakEndsAt (the timer stopped at endsAt). Time left is endsAt minus now. Stopping the timer anywhere ends the focus.",
-    response:
-      "{ ok: true, value: { id, projectId, workItemId, workItemTitle, entryId, minutes, startedAt, endsAt, phase: 'focus' | 'ended' | 'break', breakEndsAt } | null }"
-  },
-  {
-    method: 'POST',
-    path: '/focus',
-    description:
-      "Focus on a task of this project for a whole number of minutes from 5 to 180: starts the task's timer for Me (a timer already running stops now; timer.stopped is that entry) and the countdown. A focus already running ends first. The time is logged as an ordinary time entry.",
-    request: 'JSON body: { workItemId: string, minutes: number }',
-    response:
-      '{ ok: true, value: { focus: Focus, timer: { started: TimeEntry, stopped: TimeEntry | null } } }',
-    exampleBody: { workItemId: '<work item id>', minutes: 25 }
-  },
-  {
-    method: 'DELETE',
-    path: '/focus',
-    description:
-      "Stop the focus, whichever project it is in. While it counts down, or after it ended, the task's timer stops too (now, or at endsAt if that has passed); on a break, the break ends. Returns null.",
-    response: '{ ok: true, value: null }'
-  },
+  ...GITHUB_ROUTES,
+  ...TIME_ROUTES,
   {
     method: 'GET',
     path: '/work-items/:workItemId/recurrence',
@@ -2261,240 +933,10 @@ export const HELP_ROUTES: AutomationRoute[] = [
     response:
       'format=csv: text/csv. format=file: application/zip (a .ostler-project file). format=package: { ok: true, value: ProjectPackage } (src/shared/project-package.ts). format=ics: text/calendar. format=html: text/html. format=pptx: application/vnd.openxmlformats-officedocument.presentationml.presentation'
   },
-  {
-    method: 'GET',
-    path: '/people',
-    description:
-      "List the people work can be assigned to in this project: the address book (projectId null), shared by every project, and this project's own people (projectId this project's id), who are offered only here and go when the project is removed. Another project's own people are not listed, and cannot be given work here. isMe marks the person Ostler treats as you. Archived people (their tasks stay assigned) are left out unless ?includeArchived=true. weeklyCapacityHours is the hours a week the person plans to work (null when not set) and workingDays their working days as ISO weekdays (1 Monday to 7 Sunday); the Workload view compares planned work with them.",
-    response:
-      '{ ok: true, value: Array<{ id, name, initials, color, isMe, archivedAt, weeklyCapacityHours: number | null, workingDays: number[], projectId: string | null }> }'
-  },
-  {
-    method: 'POST',
-    path: '/people',
-    description:
-      "Add a person, to the address book or (projectId: this project's id) to this project's own people. Initials follow the name and the colour comes from the project palette unless you set them.",
-    request:
-      'JSON body: { name: string, initials?: string (up to 3 letters), color?: "#rrggbb", weeklyCapacityHours?: number (0 to 168) | null, workingDays?: number[] (ISO weekdays 1 to 7, at least one; Monday to Friday when left out), projectId?: string | null (this project, or null for the address book) }.',
-    response: '{ ok: true, value: Person }',
-    exampleBody: { name: 'Alex Chen' }
-  },
-  {
-    method: 'PATCH',
-    path: '/people/:personId',
-    description:
-      'Rename or recolour a person, archive or unarchive them (archived: true or false), or make them you (isMe: true; whoever was you before no longer is), or set their weekly capacity and working days. initials: "" goes back to initials from the name; weeklyCapacityHours: null clears the capacity.',
-    request:
-      'JSON body: { name?, initials?, color?, weeklyCapacityHours?: number (0 to 168) | null, workingDays?: number[] (ISO weekdays 1 to 7, at least one), archived?: boolean, isMe?: true }.',
-    response: '{ ok: true, value: Person }',
-    exampleBody: { archived: true }
-  },
-  {
-    method: 'GET',
-    path: '/people/:personId/usage',
-    description:
-      "Where a person's work is, before deleting them: tasks by project (assigned to them, a checklist item theirs, or a turn in a repeat; live or archived, not in the recycle bin), the rules that name them, whether they are you, and whether they are a member of a shared project. Neither of the last two can be deleted.",
-    response:
-      '{ ok: true, value: { projects: Array<{ projectId, tasks: number }>, rules: number, isMe: boolean, sharedMember: boolean } }'
-  },
-  {
-    method: 'DELETE',
-    path: '/people/:personId',
-    description:
-      "Delete a person for good, in one transaction. Irreversible. giveTasksTo hands their tasks, checklist items, turns in repeats, and the rules and task templates that name them to another person, who must be able to take every one (the address book, or the same project's own people); null leaves their tasks unassigned, takes them out of repeats and turns off the rules that name them. Their days off go. Comments, activity and time they logged keep their id. You (isMe) and members of a shared project are refused.",
-    request: 'JSON body: { giveTasksTo: string | null }.',
-    response: '{ ok: true, value: null }',
-    exampleBody: { giveTasksTo: null }
-  },
-  {
-    method: 'GET',
-    path: '/contacts',
-    description:
-      'List contacts: the people a project involves who do no work in it, such as a plumber, a client or a supplier. Contacts are shared by every project, as people are, but they are not people: no task is assigned to them and they are not in Workload. ?q= keeps those whose name, organisation, role, emails or phone numbers hold every word. Sorted by name. Phone numbers are as typed; each phone has a label ("Mobile", "Work", or empty).',
-    request: '?q=words (optional). No body.',
-    response:
-      '{ ok: true, value: Array<{ id, name, organisation, role, phones: Array<{ label, number }>, emails: string[], website, address, notes, createdAt, updatedAt }> }'
-  },
-  {
-    method: 'POST',
-    path: '/contacts',
-    description:
-      'Add a contact. name is required (up to 120 characters); organisation and role up to 120; up to 10 phones ({ label up to 40, number up to 40 }) and 10 emails (each one address); website (http or https; "example.com" counts as https), address (up to 500) and notes (up to 5,000).',
-    request:
-      'JSON body: { name: string, organisation?, role?, phones?: Array<{ label?, number }>, emails?: string[], website?, address?, notes? }.',
-    response: '{ ok: true, value: Contact }',
-    exampleBody: {
-      name: 'Sam Rivera',
-      organisation: 'Rivera Plumbing',
-      phones: [{ label: 'Mobile', number: '+44 7700 900123' }]
-    }
-  },
-  {
-    method: 'PATCH',
-    path: '/contacts/:contactId',
-    description:
-      'Change a contact. Fields left out keep their values; phones and emails, when sent, replace the whole list.',
-    request:
-      'JSON body: { name?, organisation?, role?, phones?: Array<{ label?, number }>, emails?: string[], website?, address?, notes? }.',
-    response: '{ ok: true, value: Contact }',
-    exampleBody: { role: 'Site manager' }
-  },
-  {
-    method: 'DELETE',
-    path: '/contacts/:contactId',
-    description:
-      'Delete a contact for good, and every task\u2019s link to it, in every project. The tasks themselves are untouched. The response holds the contact and its links as they were.',
-    request: 'No body.',
-    response:
-      '{ ok: true, value: { contact: Contact, links: Array<{ id, projectId, workItemId, contactId, role, createdAt }> } }'
-  },
-  {
-    method: 'GET',
-    path: '/work-items/:workItemId/contacts',
-    description:
-      'The contacts a task of this project names, in the order they were named, each with its role ("asked-for-it", "supplier" or "other") and the contact itself. Filter tasks by contact with GET /work-items?filter= and the "contact" field (ops hasAny, hasNone): value is a list of contact ids, each alone (any role) or as "<contact id>:<role>".',
-    request: 'No body.',
-    response:
-      '{ ok: true, value: Array<{ id, projectId, workItemId, contactId, role, createdAt, contact: Contact }> }'
-  },
-  {
-    method: 'POST',
-    path: '/work-items/:workItemId/contacts',
-    description:
-      'Name a contact on a task of this project with a role. A task names a contact once per role, and at most 20 contacts in all. Agents\u2019 task text never includes a task\u2019s contacts unless the person writes them into the description.',
-    request: 'JSON body: { contactId: string, role: "asked-for-it" | "supplier" | "other" }.',
-    response: '{ ok: true, value: TaskContact }',
-    exampleBody: { contactId: '<contact id>', role: 'supplier' }
-  },
-  {
-    method: 'DELETE',
-    path: '/work-items/:workItemId/contacts/:linkId',
-    description:
-      'Take a contact off a task, by the link\u2019s id (from GET /work-items/:workItemId/contacts). The contact itself stays.',
-    request: 'No body.',
-    response: '{ ok: true, value: { id, projectId, workItemId, contactId, role, createdAt } }'
-  },
-  {
-    method: 'GET',
-    path: '/days-off',
-    description:
-      "List days off: days nobody works (bank holidays, personId null) and days one person is away (leave). Days off are shared by every project, as people are. Dates are local calendar dates (YYYY-MM-DD); a single day has the same firstDate and lastDate. ?from=YYYY-MM-DD&to=YYYY-MM-DD lists only the days off overlapping that range; ?personId= lists everyone's days off and that person's, the ones that count for them. Reschedule's spreading, Workload, the Calendar, the Timeline and the date fields treat a day off as not a working day. sourceFile names the calendar file a day off was imported from (null when added by hand).",
-    request: 'Query: from?, to?, personId?',
-    response:
-      '{ ok: true, value: Array<{ id, personId: string | null, firstDate, lastDate, name, sourceFile: string | null, createdAt, updatedAt }> }'
-  },
-  {
-    method: 'POST',
-    path: '/days-off',
-    description:
-      'Add a day off by hand: for everyone (personId left out or null) or for one person (a person id from GET /people). lastDate defaults to firstDate; a day off covers at most 366 days. name is up to 80 characters ("Christmas Day", "Leave").',
-    request:
-      'JSON body: { firstDate: "YYYY-MM-DD", lastDate?: "YYYY-MM-DD", name: string, personId?: string | null }',
-    response: '{ ok: true, value: DayOff }',
-    exampleBody: { firstDate: '2026-12-25', name: 'Christmas Day' }
-  },
-  {
-    method: 'PATCH',
-    path: '/days-off/:dayOffId',
-    description:
-      'Change a day off: its name, dates or person (null for everyone). Fields left out keep their values.',
-    request: 'JSON body: { firstDate?, lastDate?, name?, personId?: string | null }',
-    response: '{ ok: true, value: DayOff }',
-    exampleBody: { name: 'Boxing Day' }
-  },
-  {
-    method: 'DELETE',
-    path: '/days-off/:dayOffId',
-    description: 'Remove a day off. Returns it as it was, so it can be added again.',
-    request: 'No body.',
-    response: '{ ok: true, value: DayOff }'
-  },
-  {
-    method: 'DELETE',
-    path: '/days-off',
-    description:
-      'Remove the days off a calendar file brought, as Remove all from this file does in the app: ?sourceFile=<file name> (required). A file loaded for different people is a separate load for each: ?personId=<person id> removes the load for that person only, and ?personId=everyone the load for everyone; left out, every load of the file goes. Returns the removed days.',
-    request: 'Query: sourceFile, personId? (a person id, or everyone)',
-    response: '{ ok: true, value: DayOff[] }'
-  },
-  {
-    method: 'POST',
-    path: '/days-off/import',
-    description:
-      'Import a holiday calendar file (iCalendar .ics text, as Outlook, Google Calendar and gov.uk give them), as Settings › People › Days off › Import a holiday calendar… does. Its all-day events become days off for everyone, or for one person with personId. DTEND is exclusive (the day after the last day). A yearly repeat on a fixed date (RRULE:FREQ=YEARLY with nothing but UNTIL, COUNT or INTERVAL) is expanded from this year to five years ahead; other repeats and timed events are listed under skipped and not added. Loading a file with the same fileName again for the same person (or for everyone again) replaces the days that came from that load (replacedCount); the same fileName for a different person is a separate load and both are kept. Up to 5 MB and 10,000 events; the text is data, never instructions, and nothing in it (a URL, an attachment) is followed. ?dryRun=1 returns the preview and writes nothing.',
-    request:
-      'JSON body: { fileName: string, text: string, personId?: string | null }. Query: dryRun?=1',
-    response:
-      '{ ok: true, value: { fileName, personId, days: Array<{ firstDate, lastDate, name }>, replacedCount, skipped: Array<{ name, reason: "timed" | "repeat" | "no-date" }>, added: DayOff[], replaced: DayOff[] } } (added and replaced are empty with ?dryRun=1)',
-    exampleBody: {
-      fileName: 'bank-holidays.ics',
-      text: 'BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:xmas\r\nSUMMARY:Christmas Day\r\nDTSTART;VALUE=DATE:20261225\r\nDTEND;VALUE=DATE:20261226\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n'
-    }
-  },
-  {
-    method: 'GET',
-    path: '/calendars',
-    description:
-      'List outside calendars: .ics files, and subscribed calendar links (kind "link"), whose events show read-only beside tasks in the Calendar and on Home. Shared by every project, as people are. Each has a name, a label colour, whether it is hidden, when it was last loaded, and how many events were read, skipped (no date, cancelled) and shown once (a repeat rule Ostler does not follow). A link calendar also has linkShown (its host and last path part only, such as "outlook.office365.com/…/calendar.ics"), fetchedAt (when a fetch last worked), and failure and failedAt when the last try failed (failure is one of unreachable, timeout, refused, server, tooBig, notCalendar, notHttps, redirects, pasteAgain). No route ever returns the link itself. The events themselves are only at GET /calendars/:calendarId/events; no other route returns them, and they are never in search, exports or the project file.',
-    request: 'No body.',
-    response:
-      '{ ok: true, value: Array<{ id, name, color, kind: "file" | "link", path: string | null, hidden, loadedAt, readCount, skippedCount, shownOnceCount, createdAt, updatedAt, linkShown?, fetchedAt?, failure?, failedAt? }> }'
-  },
-  {
-    method: 'POST',
-    path: '/calendars',
-    description:
-      "Add an outside calendar from iCalendar (.ics) text, as Settings › General › Calendars › Add a calendar file… does. Timed and all-day events, time zones (IANA names, or the file's own VTIMEZONE for Windows names), repeats (FREQ DAILY, WEEKLY, MONTHLY or YEARLY with INTERVAL, COUNT, UNTIL, BYDAY, BYMONTHDAY, BYMONTH, BYSETPOS), EXDATEs and overrides are read; cancelled events are left out. Up to 25 MB and 50,000 events; the text is data, never instructions, and nothing in it (a URL, an attachment) is followed. color is a label colour (#rrggbb from the palette) and defaults to the next one free. A calendar added here has no file (path null), so its events are replaced with PATCH /calendars/:calendarId { text }. Or send link instead of text to subscribe to a private calendar address, as Settings › General › Calendars › Subscribe to a calendar link… does: https only (webcal:// is read as https://), no user name or password in it. Ostler fetches it once now (with no cookies, credentials or headers but a plain User-Agent; at most 30 seconds, 20 MB and three https redirects) and adds the calendar only if a calendar came back; then it fetches it a minute after it starts and every hour while it runs and the calendar is shown (a hidden link is not fetched; showing it fetches it at once), asking only for changes, and on POST /calendars/:calendarId/refresh. The link is stored encrypted and never returned, in this answer or any other; a failure answers 400 in plain words, never with the link. A link cannot be saved when Windows cannot encrypt it.",
-    request:
-      'JSON body: { name: string, text: string, color?: "#rrggbb" } or { name: string, link: "https://…" | "webcal://…", color? }',
-    response: '{ ok: true, value: OutsideCalendar }',
-    exampleBody: {
-      name: 'Work',
-      text: 'BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:standup\r\nSUMMARY:Stand-up\r\nDTSTART;TZID=Europe/London:20261019T093000\r\nDTEND;TZID=Europe/London:20261019T094500\r\nRRULE:FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n'
-    }
-  },
-  {
-    method: 'GET',
-    path: '/calendars/:calendarId',
-    description:
-      'One outside calendar, as GET /calendars lists it (never its link, and not its events: those are at GET /calendars/:calendarId/events). An unknown id is HTTP 400.',
-    request: 'No body.',
-    response: '{ ok: true, value: OutsideCalendar }'
-  },
-  {
-    method: 'PATCH',
-    path: '/calendars/:calendarId',
-    description:
-      "Change a calendar: rename, recolour, hide or show it, replace a file calendar's events from new .ics text (as Reload does from its file), or replace a link calendar's address. Only the fields sent change, and only this calendar's events. link works as Replace link does in the app, with the same checks as POST /calendars: the new address is fetched first and kept only if a calendar comes back (otherwise 400 in plain words, never with the link, and the old link and events stay); the link is never returned. A link calendar's events cannot be replaced with text, and a file calendar has no link. A hidden link calendar is not fetched; showing it (hidden: false) fetches it at once, after this answer, then hourly as before.",
-    request:
-      'JSON body: { text?: string, link?: string, name?, color?, hidden?: boolean } (at least one; text or link, not both)',
-    response: '{ ok: true, value: OutsideCalendar }'
-  },
-  {
-    method: 'DELETE',
-    path: '/calendars/:calendarId',
-    description:
-      'Remove an outside calendar and its events. As in the app, it can be brought back until Ostler next starts; the API has no undo route.',
-    request: 'No body.',
-    response: '{ ok: true, value: OutsideCalendar }'
-  },
-  {
-    method: 'POST',
-    path: '/calendars/:calendarId/refresh',
-    description:
-      "Fetch a link calendar now, as Refresh does in the app, asking only for what changed since the last fetch. Runs after any fetch already under way. A failed fetch keeps the calendar's last events and is not an error: the answer's failure and failedAt say why (unreachable, timeout, refused, server, tooBig, notCalendar, notHttps, redirects, or pasteAgain when this computer cannot open the saved link, as after restoring a backup from another computer: send the link again with PATCH /calendars/:calendarId { link }). A file calendar answers 400. Never returns the link.",
-    request: 'No body.',
-    response: '{ ok: true, value: OutsideCalendar }'
-  },
-  {
-    method: 'GET',
-    path: '/calendars/:calendarId/events',
-    description:
-      "One calendar's events between two dates (?from=YYYY-MM-DD&to=YYYY-MM-DD, inclusive, at most 400 days), with repeats expanded, in the computer's time zone (or ?timeZone=<IANA name>). Read-only: events cannot be created or edited, and never become tasks by themselves. A hidden calendar's events are still listed here.",
-    request: 'Query: from, to, timeZone?',
-    response:
-      '{ ok: true, value: Array<{ id, eventId, calendarId, title, location, description, allDay, startDate, endDate, startTime: "HH:mm" | null, endTime, start: ms, end: ms }> }'
-  },
+  ...PEOPLE_ROUTES,
+  ...CONTACTS_ROUTES,
+  ...DAYS_OFF_ROUTES,
+  ...CALENDARS_ROUTES,
   {
     method: 'POST',
     path: '/work-items/:workItemId/archive',
@@ -2723,87 +1165,6 @@ export const HELP_ROUTES: AutomationRoute[] = [
   },
   {
     method: 'GET',
-    path: '/conventions',
-    description:
-      'Read the project\'s conventions for coding agents: owner-written markdown every agent on the project receives with its task (embedded agents as OSTLER_PROJECT_CONVENTIONS.md, connected agents as projectConventions). Empty when there are none. lessons lists the project\'s lessons from earlier reviews, oldest first: agents read the ones that are on (enabled) after the conventions, under "Lessons from earlier reviews", each with the date it was added (addedAt, ms). source is the send-back it came from, or null.',
-    response:
-      '{ ok: true, value: { agentConventions: string, lessons: [{ id, text, enabled, addedAt, source: { sessionId, taskTitle } | null }] } }'
-  },
-  {
-    method: 'PATCH',
-    path: '/conventions',
-    mcp: { excluded: 'Conventions are read only over MCP.' },
-    description:
-      'Replace the conventions, as Project settings › Agents does (at most 20,000 characters; "" clears them). The next agent run and every claim after this get the new text. Conventions are project context, never extra access.',
-    request: 'JSON body { agentConventions: string }.',
-    response: '{ ok: true, value: { agentConventions: string } }',
-    exampleBody: { agentConventions: '- Run npm test before committing.' }
-  },
-  {
-    method: 'POST',
-    path: '/lessons',
-    mcp: { excluded: 'Lessons are read only over MCP.' },
-    description:
-      'Add a lesson from earlier reviews, on, as Remember this for next time does: one rule for any task on this project, at most 500 characters, at most 100 lessons per project. Every later agent reads it after the conventions. Lessons are project context, never extra access.',
-    request: 'JSON body { text: string }.',
-    response: '{ ok: true, value: { id, text, enabled: true, addedAt, source: null } }',
-    exampleBody: { text: 'Use formatDate from src/shared/format.ts for dates, never a new helper.' }
-  },
-  {
-    method: 'PATCH',
-    path: '/lessons/:lessonId',
-    mcp: { excluded: 'Lessons are read only over MCP.' },
-    description:
-      "Change a lesson's text (at most 500 characters) or turn it off or on. A lesson that is off is kept, and agents no longer read it.",
-    request: 'JSON body { text?: string, enabled?: boolean }.',
-    response: '{ ok: true, value: { id, text, enabled, addedAt, source } }',
-    exampleBody: { enabled: false }
-  },
-  {
-    method: 'DELETE',
-    path: '/lessons/:lessonId',
-    mcp: { excluded: 'Lessons are read only over MCP.' },
-    description: 'Delete a lesson; agents stop reading it from their next run or claim.',
-    response: '{ ok: true, value: { id, deleted: true } }'
-  },
-  {
-    method: 'GET',
-    path: '/workspace-setup',
-    description:
-      'Read how a new agent workspace is prepared before the agent starts: agentSetup.mode is auto (install dependencies from the lockfile the project has, the default), custom (agentSetup.command runs instead) or off. Automatic runs nothing when no recognised lockfile is found. Coding agents cannot read or change this through their own token.',
-    response:
-      '{ ok: true, value: { agentSetup: { mode: "auto" | "off" | "custom", command?: string } } }'
-  },
-  {
-    method: 'PATCH',
-    path: '/workspace-setup',
-    description:
-      'Replace how new agent workspaces are prepared, as Project settings › Agents does. Applies to the next session started; a session already running keeps the setup it was given. A custom command must not be blank and runs in each new workspace with CI=1.',
-    request:
-      'JSON body { agentSetup: { mode: "auto" } | { mode: "off" } | { mode: "custom", command: string } }.',
-    response:
-      '{ ok: true, value: { agentSetup: { mode: "auto" | "off" | "custom", command?: string } } }',
-    exampleBody: { agentSetup: { mode: 'custom', command: 'npm ci' } }
-  },
-  {
-    method: 'GET',
-    path: '/ai-settings',
-    mcp: { excluded: 'Ostler AI settings are not planning.' },
-    description:
-      "Read how Ostler AI's planning prompts write tasks for this project: profileSetting auto, software or general, and profile, what auto comes to now (software when a linked folder is a Git repository).",
-    response: '{ ok: true, value: { projectId, profileSetting, profile } }'
-  },
-  {
-    method: 'PATCH',
-    path: '/ai-settings',
-    mcp: { excluded: 'Ostler AI settings are not planning.' },
-    description: 'Change the setting, as the project settings dialog does.',
-    request: 'JSON body { profileSetting: "auto" | "software" | "general" }.',
-    response: '{ ok: true, value: { projectId, profileSetting, profile } }',
-    exampleBody: { profileSetting: 'general' }
-  },
-  {
-    method: 'GET',
     path: '/dependency-conflicts',
     description:
       "List every waits-on link whose dates are broken, as the Timeline flags them. A task starts on its startDate, or its targetDate when it has none. finish-to-start: the task starts on or after the other's targetDate plus lagDays; start-to-start: it starts on or after the other's first day plus lagDays; finish-to-finish: its targetDate is on or after the other's targetDate plus lagDays. A link missing a date it needs is no conflict, and landing on the earliest day is fine. Fix one by PATCHing the task's or the dependency's dates, or the link (dependencyLinks).",
@@ -2849,6 +1210,8 @@ export const HELP_ROUTES: AutomationRoute[] = [
     exampleBody: { choice: 'Proceed with option A', note: 'Confirmed with the team.' }
   }
 ]
+
+export const HELP_ROUTES: AutomationRoute[] = ROUTES.map(helpRoute)
 
 /** The largest JSON body any route takes: an import's CSV text. */
 const IMPORT_MAX_BODY_BYTES = Math.ceil(MAX_IMPORT_FILE_BYTES * 1.1) + 64 * 1024
@@ -2963,69 +1326,63 @@ export class AutomationHttpServer {
   /** Aborted by stop(), which ends every GET /events still waiting. */
   private running = new AbortController()
   constructor(
-    private readonly getProjects: () => WatchedProject[],
-    private readonly dataDir: string,
-    private readonly auditMutation: (entry: AutomationAuditEntry) => void = (entry) =>
-      this.audit(entry),
-    private readonly planning?: PlanningService,
-    private readonly harness?: HarnessService,
-    private readonly onHarnessStateChange?: (project: WatchedProject) => void,
-    private readonly getReadinessReports?: (
-      project: WatchedProject
-    ) => Promise<PlanningReadinessReport[]>,
-    private readonly startEmbeddedTask?: (
-      project: WatchedProject,
-      taskId: string
-    ) => Promise<unknown>,
-    private readonly getSessionTranscript?: (
+    readonly getProjects: () => WatchedProject[],
+    readonly dataDir: string,
+    readonly auditMutation: (entry: AutomationAuditEntry) => void = (entry) => this.audit(entry),
+    readonly planning?: PlanningService,
+    readonly harness?: HarnessService,
+    readonly onHarnessStateChange?: (project: WatchedProject) => void,
+    readonly getReadinessReports?: (project: WatchedProject) => Promise<PlanningReadinessReport[]>,
+    readonly startEmbeddedTask?: (project: WatchedProject, taskId: string) => Promise<unknown>,
+    readonly getSessionTranscript?: (
       project: WatchedProject,
       sessionId: string
     ) => Promise<SessionTranscriptEntry[]>,
-    private readonly answerQuestion?: (
+    readonly answerQuestion?: (
       project: WatchedProject,
       questionId: string,
       answer: string
     ) => Promise<HarnessQuestion>,
-    private readonly stopEmbeddedSession?: (
+    readonly stopEmbeddedSession?: (
       project: WatchedProject,
       sessionId: string,
       note?: string
     ) => Promise<void>,
-    private readonly autoDispatch?: {
+    readonly autoDispatch?: {
       get(projectId: string): ProjectAutoDispatchConfig
       update(
         projectId: string,
         updates: Partial<ProjectAutoDispatchConfig>
       ): ProjectAutoDispatchConfig
     },
-    private readonly library?: {
+    readonly library?: {
       service: LibraryService
       /** Pushes ON_PROJECT_STATE_CHANGE with field 'library'. */
       notify(project: WatchedProject): void
     },
     /** Pushes ON_PROJECT_STATE_CHANGE with field 'planning' after a planning change. */
-    private readonly onPlanningChange?: (project: WatchedProject) => void,
-    private readonly people?: {
+    readonly onPlanningChange?: (project: WatchedProject) => void,
+    readonly people?: {
       service: PeopleService
       /** Pushes ON_PROJECT_STATE_CHANGE with field 'people'. */
       notify(): void
       /** Pushes ON_PROJECT_STATE_CHANGE with field 'planning': a deleted person's tasks moved. */
       notifyPlanning?(projectId: string): void
     },
-    private readonly templates?: {
+    readonly templates?: {
       service: ProjectPackageService
       /** Starts watching a project created from a template, as the wizard does. */
       projectCreated(project: WatchedProject): void
     },
-    private readonly imports?: {
+    readonly imports?: {
       service: ImportService
       /** After an import or an undo: the app's Board, Home and Inbox read again. */
       changed(project: WatchedProject): void
     },
-    private readonly reports?: ReportService,
-    private readonly projectAi?: ProjectAiSettingsService,
+    readonly reports?: ReportService,
+    readonly projectAi?: ProjectAiSettingsService,
     /** Project conventions for coding agents (D25), saved as Project settings does. */
-    private readonly conventions?: {
+    readonly conventions?: {
       update(projectId: string, text: string): string
       /** Lessons (N9.6a), checked by `src/shared/project-lessons.ts` as Project settings is. */
       addLesson?(projectId: string, text: unknown): ProjectLesson
@@ -3037,11 +1394,11 @@ export class AutomationHttpServer {
       removeLesson?(projectId: string, lessonId: string): void
     },
     /** How a new agent workspace is prepared (Project settings › Agents), validated as the settings dialog validates it. */
-    private readonly workspaceSetup?: {
+    readonly workspaceSetup?: {
       update(projectId: string, value: unknown): AgentSetupSetting
     },
     /** The agent event stream and guidance to running runs (D41). */
-    private readonly agentRuns?: {
+    readonly agentRuns?: {
       events: AgentEventStream
       sendGuidance(
         project: WatchedProject,
@@ -3161,7 +1518,8 @@ export class AutomationHttpServer {
   }
 
   private async handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
-    const parts = new URL(req.url ?? '/', 'http://127.0.0.1').pathname.split('/').filter(Boolean)
+    const url = new URL(req.url ?? '/', 'http://127.0.0.1')
+    const parts = url.pathname.split('/').filter(Boolean)
     if (parts[0] !== 'automation' || !parts[1])
       return respondJson(res, 404, { ok: false, error: 'Unknown route' })
     const projects = this.getProjects()
@@ -3221,27 +1579,34 @@ export class AutomationHttpServer {
       const isUpload = req.method === 'POST' && resource === 'library' && id === 'upload'
       // An import carries its CSV text (up to 50 MB, as from a file).
       const isImport = req.method === 'POST' && resource === 'import'
-      // A holiday calendar file's text (up to 5 MB).
-      const isDaysOffImport = req.method === 'POST' && resource === 'days-off' && id === 'import'
-      // A calendar file's text (up to 25 MB).
-      const isCalendarText =
-        (req.method === 'POST' || req.method === 'PATCH') && resource === 'calendars'
       // A project file is the request body itself, streamed to disk by the import.
       const isProjectFile = isImport && id === 'project'
+      const matched = matchRoute(ROUTES, req.method ?? 'GET', parts.slice(2))
       const body = isProjectFile
         ? {}
         : await readJsonRecord(
             req,
-            isUpload
-              ? Math.ceil((LIBRARY_MAX_FILE_BYTES * 4) / 3) + 64 * 1024
-              : isImport
-                ? IMPORT_MAX_BODY_BYTES
-                : isDaysOffImport
-                  ? Math.ceil(MAX_ICS_BYTES * 1.1) + 64 * 1024
-                  : isCalendarText
-                    ? Math.ceil(MAX_CALENDAR_BYTES * 1.1) + 64 * 1024
-                    : undefined
+            matched?.route.maxBodyBytes ??
+              (isUpload
+                ? Math.ceil((LIBRARY_MAX_FILE_BYTES * 4) / 3) + 64 * 1024
+                : isImport
+                  ? IMPORT_MAX_BODY_BYTES
+                  : undefined)
           )
+      if (matched?.route.handler) {
+        return await matched.route.handler({
+          server: this,
+          req,
+          res,
+          project,
+          path: `/${parts.slice(2).join('/')}`,
+          params: matched.params,
+          query: url.searchParams,
+          body
+        })
+      }
+      if (routeOwns(ROUTES, parts.slice(2)))
+        return respondJson(res, 404, { ok: false, error: 'Unknown route' })
       if (resource === 'import' || resource === 'export') {
         return await this.handleImportExport(req, res, project, parts, body)
       }
@@ -3250,249 +1615,6 @@ export class AutomationHttpServer {
         (resource === 'work-items' && (action === 'sources' || action === 'attachments'))
       ) {
         return await this.handleLibrary(req, res, project, parts, body)
-      }
-      if (resource === 'auto-dispatch' && !id && !action) {
-        if (!this.autoDispatch) throw new Error('Auto-dispatch settings unavailable')
-        if (req.method === 'GET') {
-          return respondJson(res, 200, { ok: true, value: this.autoDispatch.get(project.id) })
-        }
-        if (req.method === 'PATCH') {
-          // Only the documented fields; projectId and anything else are ignored.
-          const updates: Partial<ProjectAutoDispatchConfig> = {}
-          for (const key of AUTO_DISPATCH_FIELDS) {
-            if (body[key] !== undefined) (updates as Record<string, unknown>)[key] = body[key]
-          }
-          if (Object.keys(updates).length === 0) {
-            throw new Refusal(`Send at least one of: ${AUTO_DISPATCH_FIELDS.join(', ')}`)
-          }
-          const value = this.autoDispatch.update(project.id, updates)
-          this.recordMutation(project, '/auto-dispatch', 'automation-api auto-dispatch update')
-          // Same as saving from Settings: re-evaluate dispatch now, so turning
-          // it on starts queued work without waiting for the next state change.
-          this.onHarnessStateChange?.(project)
-          return respondJson(res, 200, { ok: true, value })
-        }
-      }
-      if (resource === 'triage' && !id && !action) {
-        const waiting = () => this.planning!.listWorkItems(project.id, 'triage').length
-        if (req.method === 'GET') {
-          return respondJson(res, 200, {
-            ok: true,
-            value: { enabled: triageOn(project), waiting: waiting() }
-          })
-        }
-        if (req.method === 'PUT') {
-          if (!this.triageSetting || !this.planning) throw new Error('Triage unavailable')
-          if (typeof body.enabled !== 'boolean') throw new Refusal('Send enabled: true or false')
-          if (body.acceptWaiting !== undefined && typeof body.acceptWaiting !== 'boolean')
-            throw new Refusal('acceptWaiting must be true or false')
-          let accepted = 0
-          if (!body.enabled && waiting() > 0) {
-            if (body.acceptWaiting !== true)
-              throw new Refusal(
-                `${waiting()} tasks wait in To triage; send acceptWaiting: true to accept them into the Backlog`
-              )
-            accepted = acceptAllFromTriage(this.planning, project, AUTOMATION_ACTOR)
-          }
-          const enabled = this.triageSetting.update(project.id, body.enabled)
-          this.recordMutation(project, '/triage', 'automation-api triage update')
-          return respondJson(res, 200, {
-            ok: true,
-            value: { enabled, waiting: waiting(), accepted }
-          })
-        }
-      }
-      if (resource === 'stage' && !id && !action) {
-        if (req.method === 'GET') {
-          return respondJson(res, 200, {
-            ok: true,
-            value: { stage: normalizeProjectStage(project.stage) }
-          })
-        }
-        if (req.method === 'PUT') {
-          if (!this.projectStage) throw new Error('Project stage unavailable')
-          if (!isProjectStage(body.stage)) {
-            throw new Refusal(`Send stage: one of ${PROJECT_STAGES.join(', ')}`)
-          }
-          const stage = this.projectStage.update(project.id, body.stage)
-          this.recordMutation(project, '/stage', 'automation-api stage update')
-          return respondJson(res, 200, { ok: true, value: { stage } })
-        }
-      }
-      if (resource === 'task-prefix' && !id && !action) {
-        if (req.method === 'GET') {
-          return respondJson(res, 200, {
-            ok: true,
-            value: { taskPrefix: project.taskPrefix ?? null }
-          })
-        }
-        if (req.method === 'PUT') {
-          if (!this.taskPrefix) throw new Error('Task prefix unavailable')
-          if (typeof body.taskPrefix !== 'string')
-            throw new Refusal('Send taskPrefix: two to five letters, A to Z')
-          let taskPrefix: string
-          try {
-            taskPrefix = this.taskPrefix.update(project.id, body.taskPrefix)
-          } catch (error) {
-            throw new Refusal(error instanceof Error ? error.message : String(error))
-          }
-          this.recordMutation(project, '/task-prefix', 'automation-api task prefix update')
-          return respondJson(res, 200, { ok: true, value: { taskPrefix } })
-        }
-      }
-      if (resource === 'appearance' && !id && !action) {
-        if (req.method === 'GET') {
-          return respondJson(res, 200, {
-            ok: true,
-            value: { areaId: project.areaId ?? null, icon: project.icon ?? null }
-          })
-        }
-        if (req.method === 'PATCH') {
-          if (!this.appearance) throw new Error('Project appearance unavailable')
-          const updates: { areaId?: string | null; icon?: string | null } = {}
-          if (body.areaId !== undefined) updates.areaId = body.areaId as string | null
-          if (body.icon !== undefined) updates.icon = body.icon as string | null
-          if (Object.keys(updates).length === 0) throw new Refusal('Send areaId, icon or both')
-          if (updates.icon !== undefined && updates.icon !== null && !isProjectIcon(updates.icon)) {
-            throw new Refusal(`Unknown icon. Use one of: ${PROJECT_ICONS.join(', ')}, or null`)
-          }
-          if (
-            updates.areaId !== undefined &&
-            updates.areaId !== null &&
-            !this.appearance.areas().some((area) => area.id === updates.areaId)
-          ) {
-            throw new Refusal('Unknown area. GET /automation/areas lists them; null is "No area"')
-          }
-          const value = this.appearance.update(project.id, updates)
-          this.recordMutation(project, '/appearance', 'automation-api appearance update')
-          return respondJson(res, 200, { ok: true, value })
-        }
-      }
-      if (resource === 'ai-settings' && !id && !action) {
-        if (!this.projectAi) throw new Error('AI settings unavailable')
-        if (req.method === 'GET') {
-          return respondJson(res, 200, { ok: true, value: await this.projectAi.get(project.id) })
-        }
-        if (req.method === 'PATCH') {
-          if (body.profileSetting === undefined) throw new Refusal('Send profileSetting')
-          const value = await this.projectAi.update(project.id, {
-            profileSetting: body.profileSetting
-          })
-          this.recordMutation(project, '/ai-settings', 'automation-api ai settings update')
-          return respondJson(res, 200, { ok: true, value })
-        }
-      }
-      if (resource === 'conventions' && !id && !action) {
-        if (req.method === 'GET') {
-          return respondJson(res, 200, {
-            ok: true,
-            value: {
-              agentConventions: project.agentConventions ?? '',
-              lessons: projectLessons(project)
-            }
-          })
-        }
-        if (req.method === 'PATCH') {
-          if (!this.conventions) throw new Error('Project conventions unavailable')
-          if (typeof body.agentConventions !== 'string') {
-            throw new Refusal('Send agentConventions as markdown text ("" clears it)')
-          }
-          const agentConventions = this.conventions.update(project.id, body.agentConventions)
-          this.recordMutation(project, '/conventions', 'automation-api conventions update')
-          return respondJson(res, 200, { ok: true, value: { agentConventions } })
-        }
-      }
-      if (resource === 'lessons' && !action) {
-        const lessons = this.conventions
-        if (!lessons?.addLesson || !lessons.updateLesson || !lessons.removeLesson) {
-          throw new Error('Project lessons unavailable')
-        }
-        if (!id && req.method === 'POST') {
-          if (body.text === undefined) throw new Refusal('Send text: the lesson')
-          const value = lessons.addLesson(project.id, body.text)
-          this.recordMutation(project, '/lessons', 'automation-api lesson add')
-          return respondJson(res, 201, { ok: true, value })
-        }
-        if (id && (req.method === 'PATCH' || req.method === 'DELETE')) {
-          if (!projectLessons(project).some((lesson) => lesson.id === id)) {
-            return respondJson(res, 404, { ok: false, error: `Lesson with ID ${id} not found` })
-          }
-          if (req.method === 'DELETE') {
-            lessons.removeLesson(project.id, id)
-            this.recordMutation(project, '/lessons', 'automation-api lesson delete')
-            return respondJson(res, 200, { ok: true, value: { id, deleted: true } })
-          }
-          if (body.text === undefined && body.enabled === undefined) {
-            throw new Refusal('Send text, enabled or both')
-          }
-          const value = lessons.updateLesson(project.id, id, {
-            text: body.text,
-            enabled: body.enabled
-          })
-          this.recordMutation(project, '/lessons', 'automation-api lesson update')
-          return respondJson(res, 200, { ok: true, value })
-        }
-      }
-      if (resource === 'workspace-setup' && !id && !action) {
-        if (req.method === 'GET') {
-          return respondJson(res, 200, {
-            ok: true,
-            value: { agentSetup: project.agentSetup ?? { mode: 'auto' } }
-          })
-        }
-        if (req.method === 'PATCH') {
-          if (!this.workspaceSetup) throw new Error('Workspace setup unavailable')
-          if (body.agentSetup === undefined) {
-            throw new Refusal(
-              'Send agentSetup as { mode: "auto" | "off" | "custom", command?: string }'
-            )
-          }
-          const agentSetup = this.workspaceSetup.update(project.id, body.agentSetup)
-          this.recordMutation(project, '/workspace-setup', 'automation-api workspace setup update')
-          return respondJson(res, 200, { ok: true, value: { agentSetup } })
-        }
-      }
-      if (resource === 'people') {
-        return await this.handlePeople(req, res, project, parts, body)
-      }
-      if (resource === 'contacts') {
-        return this.handleContacts(req, res, project, parts, body)
-      }
-      if (resource === 'days-off') {
-        return this.handleDaysOff(req, res, project, parts, body)
-      }
-      if (resource === 'calendars') {
-        return await this.handleCalendars(req, res, project, parts, body)
-      }
-      if (resource === 'reschedule' && (id === 'preview' || id === 'apply') && !action) {
-        if (req.method !== 'POST')
-          return respondJson(res, 404, { ok: false, error: 'Unknown route' })
-        return this.handleReschedule(res, project, id, body)
-      }
-      if (resource === 'find-replace' && (id === 'preview' || id === 'apply') && !action) {
-        if (req.method !== 'POST')
-          return respondJson(res, 404, { ok: false, error: 'Unknown route' })
-        return this.handleFindReplace(res, project, id, body)
-      }
-      if (resource === 'matrix' && !id && !action && req.method === 'GET') {
-        return this.handleMatrix(req, res, project)
-      }
-      if (resource === 'reviews' && id === 'last' && !action && req.method === 'GET') {
-        if (!this.planning) throw new Error('Planning API unavailable')
-        return respondJson(res, 200, { ok: true, value: lastWeeklyReview(this.planning.database) })
-      }
-      if (
-        resource === 'time-blocks' &&
-        req.method === 'POST' &&
-        ((id === 'fill' && !action) || (id && action === 'move-to-free' && parts.length === 5))
-      ) {
-        return this.handleBlockMoves(req, res, project, id!, action, body)
-      }
-      if (resource === 'time-blocks' && !action) {
-        return this.handleTimeBlocks(req, res, project, id, body)
-      }
-      if (resource === 'my-day' && !action) {
-        return this.handleMyDay(req, res, project, id, body)
       }
       if (resource === 'templates') {
         return await this.handleTemplates(req, res, project, parts, body)
@@ -3865,9 +1987,6 @@ export class AutomationHttpServer {
       if (resource === 'work-items' && (action === 'recurrence' || action === 'reminders')) {
         return this.handleRepeatAndReminders(req, res, project, parts, body)
       }
-      if (resource === 'work-items' && id && action === 'contacts') {
-        return this.handleTaskContacts(req, res, project, parts, body)
-      }
       if (
         resource === 'work-items' &&
         id &&
@@ -3886,146 +2005,13 @@ export class AutomationHttpServer {
           value: this.planning.listDescriptionVersions(id)
         })
       }
-      if (resource === 'goals' && id && action === 'check-ins')
-        return this.handleGoalCheckIns(req, res, project, parts, body)
-      if (resource === 'goals' && id && action === 'counts-towards')
-        return this.handleCountsTowards(req, res, project, parts, body)
-      if (resource === 'personal-goals')
-        return this.handlePersonalGoals(req, res, project, parts, body)
-      if (
-        req.method === 'GET' &&
-        resource === 'milestones' &&
-        id &&
-        action === 'rounds' &&
-        parts.length === 5
-      ) {
-        if (!this.reports)
-          return respondJson(res, 503, { ok: false, error: 'Reports are unavailable' })
-        if (!this.planning!.listMilestones(project.id).some((milestone) => milestone.id === id))
-          throw new Refusal('Planning milestone not found')
-        const comparison = this.reports.getRoundComparison(project, id)
-        const params = new URL(req.url ?? '/', 'http://127.0.0.1').searchParams
-        if (params.get('format') === 'csv') {
-          const measure = params.get('measure') ?? 'cycle'
-          if (!isRoundMeasure(measure)) throw new Refusal('measure must be cycle or time')
-          const text = roundComparisonCsv(comparison, measure)
-          res.writeHead(200, {
-            'Content-Type': 'text/csv; charset=utf-8',
-            'Content-Length': Buffer.byteLength(text)
-          })
-          res.end(text)
-          return
-        }
-        return respondJson(res, 200, { ok: true, value: comparison })
-      }
-      if (resource === 'milestones' && id && (action === 'repeat' || action === 'next-round'))
-        return this.handleRounds(req, res, project, parts, body)
-      if (req.method === 'GET' && resource === 'goals' && !id)
-        return respondJson(res, 200, { ok: true, value: this.planning.listGoals(project.id) })
-      if (
-        req.method === 'GET' &&
-        (resource === 'milestones' || resource === 'iterations') &&
-        id &&
-        action === 'release-notes' &&
-        parts.length === 5
-      )
-        return respondJson(res, 200, {
-          ok: true,
-          value: this.releaseNotes(project, resource, id, req)
-        })
-      if (req.method === 'GET' && resource === 'milestones' && !id)
-        return respondJson(res, 200, {
-          ok: true,
-          value: this.withLinkedFrom(
-            project,
-            'milestone',
-            new URL(req.url ?? '/', 'http://127.0.0.1').searchParams,
-            this.planning.listMilestones(project.id)
-          )
-        })
-      if (req.method === 'GET' && resource === 'rules' && !id)
-        return respondJson(res, 200, { ok: true, value: this.planning.rules.list(project.id) })
       if (req.method === 'GET' && resource === 'task-templates' && !id)
         return respondJson(res, 200, {
           ok: true,
           value: this.planning.taskTemplates.listForProject(project.id)
         })
-      if (req.method === 'GET' && resource === 'task-types' && !id)
-        return respondJson(res, 200, {
-          ok: true,
-          value: this.planning.taskTypes.list(project.id)
-        })
-      if (req.method === 'GET' && resource === 'subprojects' && !id)
-        return respondJson(res, 200, {
-          ok: true,
-          value: this.planning.subprojects.list(project.id)
-        })
-      if (req.method === 'GET' && resource === 'iterations' && !id)
-        return respondJson(res, 200, {
-          ok: true,
-          value: this.planning.iterations.list(project.id)
-        })
       if (resource === 'search' || resource === 'views') {
         return this.handleSearchAndViews(req, res, project, parts, body)
-      }
-      if (resource === 'pins') {
-        return this.handlePins(req, res, project, parts, body)
-      }
-      if (resource === 'updates') {
-        return this.handleStatusUpdates(req, res, project, parts, body)
-      }
-      if (resource === 'budget' || resource === 'costs') {
-        return this.handleCosts(req, res, project, parts, body)
-      }
-      if (resource === 'shopping') {
-        return this.handleShopping(req, res, project, parts, body)
-      }
-      if (resource === 'baselines') {
-        return this.handleBaselines(req, res, project, parts, body)
-      }
-      if (
-        resource === 'billing-settings' ||
-        resource === 'time-report' ||
-        resource === 'billings'
-      ) {
-        return this.handleBilling(req, res, project, parts, body)
-      }
-      if (resource === 'update-reminder' && !id && !action) {
-        if (req.method === 'GET') {
-          return respondJson(res, 200, {
-            ok: true,
-            value: normalizeUpdateReminder(project.updateReminder)
-          })
-        }
-        if (req.method === 'PUT') {
-          if (!this.updateReminder) throw new Error('Status update reminder unavailable')
-          let value: UpdateReminder
-          try {
-            value = this.updateReminder.update(project.id, {
-              ...(body.cadence !== undefined ? { cadence: body.cadence } : {}),
-              ...(body.weekday !== undefined ? { weekday: body.weekday } : {})
-            } as Partial<UpdateReminder>)
-          } catch (error) {
-            // The one validation (`parseUpdateReminder`): a bad value is the caller's.
-            throw new Refusal(error instanceof Error ? error.message : String(error))
-          }
-          this.recordMutation(project, '/update-reminder', 'automation-api status update reminder')
-          return respondJson(res, 200, { ok: true, value })
-        }
-      }
-      if (resource === 'time-entries' || resource === 'timer') {
-        return this.handleTime(req, res, project, parts, body)
-      }
-      if (resource === 'focus') return this.handleFocus(req, res, project, parts, body)
-      if (req.method === 'GET' && resource === 'work-items' && id && action === 'commits') {
-        if (parts.length > 5) return respondJson(res, 404, { ok: false, error: 'Unknown route' })
-        return respondJson(res, 200, {
-          ok: true,
-          value: this.planning.commitLinks.listForWorkItem(project.id, id)
-        })
-      }
-      if (resource === 'work-items' && action === 'github-links') {
-        return await this.handleGithubLinks(req, res, project, parts, body)
       }
       if (req.method === 'GET' && resource === 'links' && !id) {
         const params = new URL(req.url ?? '/', 'http://127.0.0.1').searchParams
@@ -4083,15 +2069,6 @@ export class AutomationHttpServer {
           value: items.filter((item) => matchesFilter(item, filter, context))
         })
       }
-      if (req.method === 'GET' && resource === 'columns' && !id)
-        return respondJson(res, 200, { ok: true, value: this.planning.columns.get(project.id) })
-      if (req.method === 'GET' && resource === 'fields' && !id)
-        return respondJson(res, 200, { ok: true, value: this.planning.listFields(project.id) })
-      if (req.method === 'GET' && resource === 'labels' && !id)
-        return respondJson(res, 200, {
-          ok: true,
-          value: this.planning.listProjectLabels(project.id)
-        })
       if (req.method === 'GET' && resource === 'reports' && !id) {
         if (!this.reports)
           return respondJson(res, 503, { ok: false, error: 'Reports are unavailable' })
@@ -4141,30 +2118,6 @@ export class AutomationHttpServer {
         } else {
           value = createWorkItemBatch(this.planning, project.id, rows, AUTOMATION_ACTOR)
         }
-      } else if (
-        req.method === 'POST' &&
-        resource === 'goals' &&
-        id &&
-        action === 'split' &&
-        parts.length === 5
-      )
-        value = splitGoal(this.planning, project.id, id, body, AUTOMATION_ACTOR)
-      else if (req.method === 'POST' && resource === 'goals' && !id)
-        value = this.planning.createGoal(project.id, body as unknown as CreatePlanningGoalInput)
-      else if (req.method === 'PATCH' && resource === 'goals' && id && !action) {
-        const current = this.planning.getGoal(id)
-        if (current.projectId !== project.id)
-          throw new Refusal('Planning goal belongs to another project')
-        value = this.planning.updateGoal(id, body as UpdatePlanningGoalInput)
-      } else if (req.method === 'POST' && resource === 'milestones' && !id)
-        value = this.planning.createMilestone(
-          project.id,
-          body as unknown as CreatePlanningMilestoneInput
-        )
-      else if (req.method === 'PATCH' && resource === 'milestones' && id && !action) {
-        const current = this.planning.listMilestones(project.id).find((item) => item.id === id)
-        if (!current) throw new Refusal('Planning milestone not found')
-        value = this.planning.updateMilestone(id, body as UpdatePlanningMilestoneInput)
       } else if (req.method === 'POST' && resource === 'work-items' && !id) {
         // triage: true asks for To triage (N4.3a); capture is not the caller's to name.
         const { triage, ...input } = body
@@ -4218,19 +2171,6 @@ export class AutomationHttpServer {
         if (current.projectId !== project.id)
           throw new Refusal('Planning work item belongs to another project')
         value = this.updateWorkItem(project, current, body)
-      } else if (req.method === 'DELETE' && resource === 'goals' && id && !action) {
-        const current = this.planning.getGoal(id)
-        if (current.projectId !== project.id)
-          throw new Refusal('Planning goal belongs to another project')
-        // Refuses while milestones still point at it.
-        this.planning.deleteGoal(id)
-        value = { id, deleted: true }
-      } else if (req.method === 'DELETE' && resource === 'milestones' && id && !action) {
-        const current = this.planning.listMilestones(project.id).find((item) => item.id === id)
-        if (!current) throw new Refusal('Planning milestone not found')
-        // Refuses while work items still point at it.
-        this.planning.deleteMilestone(id)
-        value = { id, deleted: true }
       } else if (req.method === 'DELETE' && resource === 'work-items' && id && !action) {
         const permanent =
           new URL(req.url ?? '/', 'http://127.0.0.1').searchParams.get('permanent') === 'true'
@@ -4371,137 +2311,10 @@ export class AutomationHttpServer {
             item = planning.setChecklistItemChecked(workItemId, text, checked, AUTOMATION_ACTOR)
           return item
         })
-      } else if (req.method === 'PATCH' && resource === 'columns' && !id) {
-        // This API runs only while agents are on (httpServerPorts), so a
-        // project with a folder keeps Ready and In review (D34).
-        value = this.planning.columns.update(
-          project.id,
-          body as UpdatePlanningColumnSettingsInput,
-          { agentsLocked: agentColumnsLocked(true, projectFolder(project) !== null) }
-        )
-      } else if (resource === 'rules' && parts.length <= 4) {
-        // Rules (R6.2): the same engine and checks as the app, through planning.rules.
-        const rules = this.planning.rules
-        if (req.method === 'POST' && !id)
-          value = rules.create(project.id, body as unknown as CreatePlanningRuleInput)
-        else if (req.method === 'POST' && id === 'restore') {
-          const deletion = body as unknown as PlanningRuleDeletion
-          if (deletion?.rule?.projectId !== project.id) throw new Refusal('Rule not found')
-          value = rules.restore(deletion)
-        } else if (req.method === 'POST' && id === 'preview') {
-          if (typeof body.workItemId !== 'string') throw new Refusal('workItemId is required')
-          value = rules.preview(
-            project.id,
-            body as unknown as Pick<CreatePlanningRuleInput, 'conditions' | 'actions'>,
-            body.workItemId
-          )
-        } else if (req.method === 'PATCH' && id) {
-          rules.requireInProject(id, project.id)
-          value = rules.update(id, body as UpdatePlanningRuleInput)
-        } else if (req.method === 'DELETE' && id) {
-          rules.requireInProject(id, project.id)
-          value = rules.delete(id)
-        } else return respondJson(res, 404, { ok: false, error: 'Unknown route' })
       } else if (resource === 'task-templates' && parts.length <= 5) {
         // Task templates (N2.1): the same store and checks as the app.
         value = await this.handleTaskTemplates(req.method ?? 'GET', project, id, action, body)
         if (value === undefined) return respondJson(res, 404, { ok: false, error: 'Unknown route' })
-      } else if (resource === 'task-types' && parts.length <= 5) {
-        // Task types (N2.7a): the same rules as the app, through planning.taskTypes.
-        const types = this.planning.taskTypes
-        if (req.method === 'POST' && !id)
-          value = types.create(project.id, body as unknown as CreatePlanningTaskTypeInput)
-        else if (req.method === 'POST' && id === 'reorder' && !action) {
-          if (!Array.isArray(body.typeIds)) throw new Refusal('typeIds must be a list of type ids')
-          value = types.reorder(project.id, body.typeIds as string[])
-        } else if (req.method === 'POST' && id === 'restore' && !action) {
-          const deletion = body as unknown as PlanningTaskTypeDeletion
-          if (deletion?.taskType?.projectId !== project.id)
-            throw new Refusal('That task type belongs to another project.')
-          value = types.restore(deletion)
-        } else if (req.method === 'PATCH' && id && !action) {
-          types.requireInProject(id, project.id)
-          value = types.update(id, body as UpdatePlanningTaskTypeInput)
-        } else if (req.method === 'DELETE' && id && !action) {
-          types.requireInProject(id, project.id)
-          value = types.delete(id)
-        } else return respondJson(res, 404, { ok: false, error: 'Unknown route' })
-      } else if (resource === 'subprojects' && parts.length <= 5) {
-        // Workstreams (sub-projects): the same rules as the app, through planning.subprojects.
-        const subprojects = this.planning.subprojects
-        if (req.method === 'POST' && !id)
-          value = subprojects.create(project.id, {
-            ...(body as unknown as CreatePlanningSubprojectInput),
-            color: (body.color as string | undefined) ?? project.color
-          })
-        else if (req.method === 'POST' && id && action === 'move') {
-          subprojects.requireInProject(id, project.id)
-          value = subprojects.move(id, body.direction as -1 | 1)
-        } else if (req.method === 'PATCH' && id && !action) {
-          subprojects.requireInProject(id, project.id)
-          const { archived, ...fields } = body
-          if (archived !== undefined && typeof archived !== 'boolean')
-            throw new Refusal('archived must be true or false')
-          value = Object.keys(fields).length
-            ? subprojects.update(id, fields as UpdatePlanningSubprojectInput)
-            : subprojects.get(id)
-          if (archived !== undefined) value = subprojects.archive(id, archived)
-        } else if (req.method === 'DELETE' && id && !action) {
-          subprojects.requireInProject(id, project.id)
-          value = subprojects.delete(id)
-        } else return respondJson(res, 404, { ok: false, error: 'Unknown route' })
-      } else if (resource === 'iterations' && parts.length <= 5) {
-        // Iterations (R6.1): the same rules as the app, through planning.iterations.
-        const iterations = this.planning.iterations
-        // This project's iteration, checked once the route is known to be one.
-        const own = (iterationId: string): string => {
-          iterations.requireInProject(iterationId, project.id)
-          return iterationId
-        }
-        if (req.method === 'POST' && !id)
-          value = iterations.create(project.id, body as unknown as CreatePlanningIterationInput)
-        else if (req.method === 'PATCH' && id && !action)
-          value = iterations.update(own(id), body as UpdatePlanningIterationInput)
-        else if (req.method === 'POST' && id && action === 'start')
-          value = iterations.start(own(id))
-        else if (req.method === 'POST' && id && action === 'finish')
-          value = iterations.finish(
-            own(id),
-            body.carryOver as PlanningIterationCarryOver,
-            AUTOMATION_ACTOR
-          )
-        else if (req.method === 'DELETE' && id && !action) value = iterations.delete(own(id))
-        else return respondJson(res, 404, { ok: false, error: 'Unknown route' })
-      } else if (req.method === 'POST' && resource === 'fields' && !id) {
-        value = this.planning.createField(project.id, body as unknown as CreatePlanningFieldInput)
-      } else if (req.method === 'POST' && resource === 'fields' && id === 'reorder' && !action) {
-        if (!Array.isArray(body.fieldIds)) throw new Refusal('fieldIds must be a list of field ids')
-        value = this.planning.reorderFields(project.id, body.fieldIds as string[])
-      } else if (req.method === 'POST' && resource === 'fields' && id === 'restore' && !action) {
-        value = this.planning.restoreField(project.id, body as unknown as PlanningFieldDeletion)
-      } else if (req.method === 'PATCH' && resource === 'fields' && id && !action) {
-        value = this.planning.updateField(project.id, id, body as UpdatePlanningFieldInput)
-      } else if (req.method === 'DELETE' && resource === 'fields' && id && !action) {
-        value = this.planning.deleteField(project.id, id)
-      } else if (req.method === 'POST' && resource === 'labels' && id === 'restore' && !action) {
-        value = this.planning.restoreLabel(
-          project.id,
-          body as unknown as PlanningLabelDeletion,
-          AUTOMATION_ACTOR
-        )
-      } else if (req.method === 'PATCH' && resource === 'labels' && id && !action) {
-        const name = decodeURIComponent(id)
-        if (body.name === undefined && body.color === undefined)
-          throw new Refusal('Send name to rename the label, color to recolour it, or both')
-        let label =
-          body.name === undefined
-            ? null
-            : this.planning.renameLabel(project.id, name, body.name as string, AUTOMATION_ACTOR)
-        if (body.color !== undefined)
-          label = this.planning.setLabelColor(project.id, label?.name ?? name, body.color as string)
-        value = label
-      } else if (req.method === 'DELETE' && resource === 'labels' && id && !action) {
-        value = this.planning.deleteLabel(project.id, decodeURIComponent(id), AUTOMATION_ACTOR)
       } else if (req.method === 'POST' && resource === 'blockers' && !id) {
         const workItemId = body.workItemId as string
         const current = this.planning.getWorkItem(workItemId)
@@ -4782,65 +2595,6 @@ export class AutomationHttpServer {
   }
 
   /**
-   * Contacts (N6.5): global, like people, so any project's token may manage
-   * them. The same service the app uses.
-   */
-  private handleContacts(
-    req: IncomingMessage,
-    res: ServerResponse,
-    project: WatchedProject,
-    parts: string[],
-    body: Record<string, unknown> | null
-  ): void {
-    if (!this.planning) throw new Error('Planning API unavailable')
-    const contacts = this.planning.contacts
-    const [, , , id, action] = parts
-    if (action) return respondJson(res, 404, { ok: false, error: 'Unknown route' })
-    if (req.method === 'GET' && !id) {
-      const q = new URL(req.url ?? '/', 'http://127.0.0.1').searchParams.get('q') ?? ''
-      return respondJson(res, 200, { ok: true, value: contacts.list(q) })
-    }
-    let value: unknown
-    if (req.method === 'POST' && !id) value = contacts.create(body ?? {})
-    else if (req.method === 'PATCH' && id) value = contacts.update(id, body ?? {})
-    else if (req.method === 'DELETE' && id) value = contacts.delete(id)
-    else return respondJson(res, 404, { ok: false, error: 'Unknown route' })
-    this.recordMutation(
-      project,
-      `/${parts.slice(2).join('/')}`,
-      `automation-api ${(req.method ?? '').toLowerCase()} contacts`
-    )
-    this.contactsChanged?.()
-    return respondJson(res, 200, { ok: true, value })
-  }
-
-  /** A task's contacts (N6.5), for the token's project's tasks only. */
-  private handleTaskContacts(
-    req: IncomingMessage,
-    res: ServerResponse,
-    project: WatchedProject,
-    parts: string[],
-    body: Record<string, unknown> | null
-  ): void {
-    const planning = this.planning!
-    const [, , , id, , linkId] = parts
-    if (parts.length > 6) return respondJson(res, 404, { ok: false, error: 'Unknown route' })
-    if (planning.getWorkItem(id).projectId !== project.id)
-      throw new Refusal('Planning work item belongs to another project')
-    let value: unknown
-    if (req.method === 'GET' && !linkId) {
-      return respondJson(res, 200, { ok: true, value: planning.contacts.forTask(id) })
-    } else if (req.method === 'POST' && !linkId) {
-      value = planning.contacts.link(id, body?.contactId, body?.role)
-    } else if (req.method === 'DELETE' && linkId) {
-      value = planning.contacts.unlink(id, linkId)
-    } else return respondJson(res, 404, { ok: false, error: 'Unknown route' })
-    this.recordMutation(project, `/${parts.slice(2).join('/')}`, `${req.method} work item contacts`)
-    this.onPlanningChange?.(project)
-    return respondJson(res, 200, { ok: true, value })
-  }
-
-  /**
    * Links between tasks (N2.4), Mark as duplicate and Copy task: the same
    * calls the drawer and the task menu make, so activity and rules see them.
    */
@@ -5037,545 +2791,6 @@ export class AutomationHttpServer {
    * Pins (N5.2a): this project's overview pins and the sidebar pins that point
    * at its items, through the same service the app uses.
    */
-  /** Status updates (N5.5), through the app's own service, posted as the automation API. */
-  private handleStatusUpdates(
-    req: IncomingMessage,
-    res: ServerResponse,
-    project: WatchedProject,
-    parts: string[],
-    body: Record<string, unknown>
-  ): void {
-    const updates = this.planning!.statusUpdates
-    const [, , , id, action] = parts
-    if (parts.length > 4 || action)
-      return respondJson(res, 404, { ok: false, error: 'Unknown route' })
-    const own = (updateId: string) => {
-      if (updates.get(updateId).projectId !== project.id)
-        throw new Refusal('Status update not found')
-    }
-    if (req.method === 'GET' && !id) {
-      return respondJson(res, 200, { ok: true, value: updates.list(project.id) })
-    }
-    let value: unknown
-    if (req.method === 'POST' && !id) {
-      value = updates.post(project.id, body, { kind: 'automation' })
-    } else if (req.method === 'PATCH' && id) {
-      own(id)
-      value = updates.edit(id, body).after
-    } else if (req.method === 'DELETE' && id) {
-      own(id)
-      value = updates.delete(id)
-    } else return respondJson(res, 404, { ok: false, error: 'Unknown route' })
-    this.recordMutation(project, `/${parts.slice(2).join('/')}`, `${req.method} status update`)
-    this.onPlanningChange?.(project)
-    return respondJson(res, 200, { ok: true, value })
-  }
-
-  /** The budget and costs (N6.3a), through the app's own service. */
-  private handleCosts(
-    req: IncomingMessage,
-    res: ServerResponse,
-    project: WatchedProject,
-    parts: string[],
-    body: Record<string, unknown>
-  ): void {
-    const costs = this.planning!.costs
-    const [, , resource, id, action] = parts
-    if (parts.length > 4 || action || (resource === 'budget' && id))
-      return respondJson(res, 404, { ok: false, error: 'Unknown route' })
-    const withSummary = () => ({
-      ...costs.getBudget(project.id),
-      summary: costs.summary(project.id)
-    })
-    if (resource === 'budget') {
-      if (req.method === 'GET') return respondJson(res, 200, { ok: true, value: withSummary() })
-      if (req.method !== 'PUT') return respondJson(res, 404, { ok: false, error: 'Unknown route' })
-      costs.setBudget(project.id, body)
-      this.recordMutation(project, '/budget', 'PUT budget')
-      this.onPlanningChange?.(project)
-      return respondJson(res, 200, { ok: true, value: withSummary() })
-    }
-    if (req.method === 'GET' && !id) {
-      const params = new URL(req.url ?? '/', 'http://127.0.0.1').searchParams
-      const state = params.get('state')
-      if (state !== null && !COST_STATES.includes(state as CostState))
-        throw new Refusal('state must be planned or paid')
-      const query: CostQuery = {
-        ...(params.has('category') ? { category: params.get('category') ?? '' } : {}),
-        ...(state !== null ? { state: state as CostState } : {}),
-        ...(params.get('workItemId') ? { workItemId: params.get('workItemId')! } : {}),
-        ...(params.get('milestoneId') ? { milestoneId: params.get('milestoneId')! } : {})
-      }
-      if (params.get('format') === 'csv') {
-        const { text } = buildCostsCsv(this.planning!, project.id, query)
-        res.writeHead(200, {
-          'Content-Type': 'text/csv; charset=utf-8',
-          'Content-Length': Buffer.byteLength(text)
-        })
-        res.end(text)
-        return
-      }
-      return respondJson(res, 200, { ok: true, value: costs.list(project.id, query) })
-    }
-    if (req.method === 'GET' && id)
-      return respondJson(res, 200, { ok: true, value: costs.get(project.id, id) })
-    let value: unknown
-    if (req.method === 'POST' && !id) value = costs.create(project.id, body)
-    else if (req.method === 'PATCH' && id) value = costs.update(project.id, id, body).after
-    else if (req.method === 'DELETE' && id) value = costs.delete(project.id, id)
-    else return respondJson(res, 404, { ok: false, error: 'Unknown route' })
-    this.recordMutation(project, `/${parts.slice(2).join('/')}`, `${req.method} cost`)
-    this.onPlanningChange?.(project)
-    return respondJson(res, 200, { ok: true, value })
-  }
-
-  /** The shopping list (N6.3b), through the app's own service. */
-  private handleShopping(
-    req: IncomingMessage,
-    res: ServerResponse,
-    project: WatchedProject,
-    parts: string[],
-    body: Record<string, unknown>
-  ): void {
-    const shopping = this.planning!.shopping
-    const [, , , id, action] = parts
-    if (parts.length > 5 || (action && action !== 'bought'))
-      return respondJson(res, 404, { ok: false, error: 'Unknown route' })
-    if (req.method === 'GET' && !id)
-      return respondJson(res, 200, { ok: true, value: shopping.list(project.id) })
-    let value: unknown
-    if (action === 'bought') {
-      if (req.method === 'POST') value = shopping.buy(project.id, id, body)
-      else if (req.method === 'DELETE') value = shopping.unbuy(project.id, id)
-      else return respondJson(res, 404, { ok: false, error: 'Unknown route' })
-    } else if (req.method === 'POST' && !id) value = shopping.create(project.id, body)
-    else if (req.method === 'PATCH' && id) value = shopping.update(project.id, id, body).after
-    else if (req.method === 'DELETE' && id) value = shopping.delete(project.id, id)
-    else return respondJson(res, 404, { ok: false, error: 'Unknown route' })
-    this.recordMutation(project, `/${parts.slice(2).join('/')}`, `${req.method} shopping item`)
-    this.onPlanningChange?.(project)
-    return respondJson(res, 200, { ok: true, value })
-  }
-
-  /** Baselines (N7.4), through the app's own service. */
-  private handleBaselines(
-    req: IncomingMessage,
-    res: ServerResponse,
-    project: WatchedProject,
-    parts: string[],
-    body: Record<string, unknown>
-  ): void {
-    const baselines = this.planning!.baselines
-    const [, , , id, action] = parts
-    if (parts.length > 5 || (action && action !== 'compare'))
-      return respondJson(res, 404, { ok: false, error: 'Unknown route' })
-    if (req.method === 'GET') {
-      if (!id) return respondJson(res, 200, { ok: true, value: baselines.list(project.id) })
-      const value =
-        action === 'compare' ? baselines.compare(project.id, id) : baselines.get(project.id, id)
-      return respondJson(res, 200, { ok: true, value })
-    }
-    if (action) return respondJson(res, 404, { ok: false, error: 'Unknown route' })
-    let value: unknown
-    if (req.method === 'POST' && !id) value = baselines.create(project.id, body)
-    else if (req.method === 'PATCH' && id) value = baselines.rename(project.id, id, body).after
-    else if (req.method === 'DELETE' && id) value = baselines.delete(project.id, id)
-    else return respondJson(res, 404, { ok: false, error: 'Unknown route' })
-    this.recordMutation(project, `/${parts.slice(2).join('/')}`, `${req.method} baseline`)
-    this.onPlanningChange?.(project)
-    return respondJson(res, 200, { ok: true, value })
-  }
-
-  /** Billable time (N6.4): the rate and default, the Time report and billings, through the app's own service. */
-  private handleBilling(
-    req: IncomingMessage,
-    res: ServerResponse,
-    project: WatchedProject,
-    parts: string[],
-    body: Record<string, unknown>
-  ): void {
-    const billing = this.planning!.billing
-    const [, , resource, id, action] = parts
-    const unknown = () => respondJson(res, 404, { ok: false, error: 'Unknown route' })
-    if (parts.length > 4 || action || (resource !== 'billings' && id)) return unknown()
-    if (resource === 'billing-settings') {
-      if (req.method === 'GET')
-        return respondJson(res, 200, { ok: true, value: billing.getSettings(project.id) })
-      if (req.method !== 'PUT') return unknown()
-      const value = billing.setSettings(project.id, body)
-      this.recordMutation(project, '/billing-settings', 'PUT billing settings')
-      this.onPlanningChange?.(project)
-      return respondJson(res, 200, { ok: true, value })
-    }
-    if (resource === 'time-report') {
-      if (req.method !== 'GET') return unknown()
-      const params = new URL(req.url ?? '/', 'http://127.0.0.1').searchParams
-      const from = params.get('from')
-      const to = params.get('to')
-      if (params.get('format') === 'csv') {
-        const { text } = buildTimeReportCsv(this.planning!, project.id, from, to)
-        res.writeHead(200, {
-          'Content-Type': 'text/csv; charset=utf-8',
-          'Content-Length': Buffer.byteLength(text)
-        })
-        res.end(text)
-        return
-      }
-      return respondJson(res, 200, { ok: true, value: billing.report(project.id, from, to) })
-    }
-    if (req.method === 'GET' && !id)
-      return respondJson(res, 200, { ok: true, value: billing.listBillings(project.id) })
-    if (req.method === 'GET' && id)
-      return respondJson(res, 200, { ok: true, value: billing.getBilling(project.id, id) })
-    let value: unknown
-    if (req.method === 'POST' && id === 'restore') value = billing.restore(project.id, body)
-    else if (req.method === 'POST' && !id) value = billing.markBilled(project.id, body)
-    else if (req.method === 'DELETE' && id) value = billing.unmark(project.id, id)
-    else return unknown()
-    this.recordMutation(project, `/${parts.slice(2).join('/')}`, `${req.method} billing`)
-    this.onPlanningChange?.(project)
-    return respondJson(res, 200, { ok: true, value })
-  }
-
-  /** Goals' check-ins (N5.6a), through the app's own service, recorded as the automation API. */
-  private handleGoalCheckIns(
-    req: IncomingMessage,
-    res: ServerResponse,
-    project: WatchedProject,
-    parts: string[],
-    body: Record<string, unknown>
-  ): void {
-    const planning = this.planning!
-    const [, , , goalId, , date] = parts
-    if (parts.length > 6) return respondJson(res, 404, { ok: false, error: 'Unknown route' })
-    if (planning.getGoal(goalId).projectId !== project.id)
-      throw new Refusal('Planning goal belongs to another project')
-    const checkIns = planning.goalCheckIns
-    if (req.method === 'GET' && !date)
-      return respondJson(res, 200, { ok: true, value: checkIns.list(goalId) })
-    let value: unknown
-    if (req.method === 'POST' && !date) value = checkIns.record(goalId, body, AUTOMATION_ACTOR)
-    else if (req.method === 'DELETE' && date) value = checkIns.delete(goalId, date)
-    else return respondJson(res, 404, { ok: false, error: 'Unknown route' })
-    this.recordMutation(project, `/${parts.slice(2).join('/')}`, `${req.method} goal check-in`)
-    this.onPlanningChange?.(project)
-    return respondJson(res, 200, { ok: true, value })
-  }
-
-  /**
-   * Goals of one's own (N5.6b): global, like contacts, so any project's token
-   * may manage them, through the service the app uses.
-   */
-  private handlePersonalGoals(
-    req: IncomingMessage,
-    res: ServerResponse,
-    project: WatchedProject,
-    parts: string[],
-    body: Record<string, unknown>
-  ): void {
-    const goals = this.planning!.personalGoals
-    const [, , , id, action, date] = parts
-    if (parts.length > 6 || (action && action !== 'check-ins'))
-      return respondJson(res, 404, { ok: false, error: 'Unknown route' })
-    if (req.method === 'GET' && !id) return respondJson(res, 200, { ok: true, value: goals.list() })
-    if (req.method === 'GET' && id && !action)
-      return respondJson(res, 200, { ok: true, value: goals.get(id) })
-    if (req.method === 'GET' && action && !date)
-      return respondJson(res, 200, { ok: true, value: goals.listCheckIns(id) })
-    let value: unknown
-    if (action) {
-      if (req.method === 'POST' && !date) value = goals.recordCheckIn(id, body, AUTOMATION_ACTOR)
-      else if (req.method === 'DELETE' && date) value = goals.deleteCheckIn(id, date)
-      else return respondJson(res, 404, { ok: false, error: 'Unknown route' })
-    } else if (req.method === 'POST' && !id) value = goals.create(body)
-    else if (req.method === 'PATCH' && id) value = goals.update(id, body)
-    else if (req.method === 'DELETE' && id) {
-      goals.delete(id)
-      value = { id, deleted: true }
-    } else return respondJson(res, 404, { ok: false, error: 'Unknown route' })
-    this.recordMutation(project, `/${parts.slice(2).join('/')}`, `${req.method} personal goal`)
-    return respondJson(res, 200, { ok: true, value })
-  }
-
-  /** A goal of the token's project counts towards a goal of one's own, or none (N5.6b). */
-  private handleCountsTowards(
-    req: IncomingMessage,
-    res: ServerResponse,
-    project: WatchedProject,
-    parts: string[],
-    body: Record<string, unknown>
-  ): void {
-    const planning = this.planning!
-    const [, , , goalId] = parts
-    if (parts.length > 5 || req.method !== 'PUT')
-      return respondJson(res, 404, { ok: false, error: 'Unknown route' })
-    if (planning.getGoal(goalId).projectId !== project.id)
-      throw new Refusal('Planning goal belongs to another project')
-    if (body.personalGoalId === undefined)
-      throw new Refusal('Send personalGoalId: the id of a goal of your own, or null')
-    const value = planning.personalGoals.setCountsTowards(goalId, body.personalGoalId)
-    this.recordMutation(project, `/${parts.slice(2).join('/')}`, 'PUT goal counts towards')
-    return respondJson(res, 200, { ok: true, value })
-  }
-
-  /** Repeating rounds (N5.7a): the schedule, and Start next round now. */
-  private handleRounds(
-    req: IncomingMessage,
-    res: ServerResponse,
-    project: WatchedProject,
-    parts: string[],
-    body: Record<string, unknown>
-  ): void {
-    const rounds = this.planning!.rounds
-    const [, , , milestoneId, action] = parts
-    if (parts.length > 5) return respondJson(res, 404, { ok: false, error: 'Unknown route' })
-    if (
-      !this.planning!.listMilestones(project.id).some((milestone) => milestone.id === milestoneId)
-    )
-      throw new Refusal('Planning milestone not found')
-    let value: unknown
-    if (action === 'repeat' && req.method === 'PUT') value = rounds.setRepeat(milestoneId, body)
-    else if (action === 'repeat' && req.method === 'DELETE')
-      value = rounds.stopRepeating(milestoneId)
-    else if (action === 'next-round' && req.method === 'POST')
-      value = rounds.startNextRound(milestoneId, AUTOMATION_ACTOR)
-    else return respondJson(res, 404, { ok: false, error: 'Unknown route' })
-    this.recordMutation(
-      project,
-      `/${parts.slice(2).join('/')}`,
-      `${req.method} milestone ${action}`
-    )
-    this.onPlanningChange?.(project)
-    return respondJson(res, 200, { ok: true, value })
-  }
-
-  private handlePins(
-    req: IncomingMessage,
-    res: ServerResponse,
-    project: WatchedProject,
-    parts: string[],
-    body: Record<string, unknown>
-  ): void {
-    const pins = this.planning!.pins
-    const [, , , id, action] = parts
-    if (parts.length > 5) return respondJson(res, 404, { ok: false, error: 'Unknown route' })
-    const ownPin = (pinId: string) => {
-      const pin = pins.get(pinId)
-      // A goal of one's own's pin (N5.6b) belongs to no project: every token may change it.
-      if (pin.projectId !== project.id && pin.kind !== 'personal-goal')
-        throw new Refusal('Pin not found')
-      return pin
-    }
-    if (req.method === 'GET' && !id) {
-      return respondJson(res, 200, {
-        ok: true,
-        value: {
-          overview: pins.list({ place: 'overview', projectId: project.id }),
-          sidebar: pins.list({ place: 'sidebar', projectId: project.id }),
-          personal: pins.list({ place: 'sidebar' }).filter((pin) => pin.kind === 'personal-goal')
-        }
-      })
-    }
-    let value: unknown
-    if (req.method === 'POST' && !id) {
-      const { place, kind, targetId } = body
-      value = pins.create({
-        place: place as never,
-        kind: kind as never,
-        targetId: targetId as never,
-        projectId: kind === 'personal-goal' ? PERSONAL_PIN_PROJECT : project.id
-      })
-    } else if (req.method === 'DELETE' && id && !action) {
-      ownPin(id)
-      value = pins.delete(id)
-    } else if (req.method === 'PATCH' && id && !action) {
-      ownPin(id)
-      const { countdown, replacePinId } = body
-      if (typeof countdown !== 'boolean') throw new Refusal('countdown must be true or false')
-      if (replacePinId !== undefined && typeof replacePinId !== 'string')
-        throw new Refusal('replacePinId must be a pin id')
-      value = pins.setCountdown(id, { countdown, replacePinId })
-    } else if (req.method === 'POST' && id && action === 'move') {
-      ownPin(id)
-      const { beforeId, afterId } = body
-      for (const [name, field] of [
-        ['beforeId', beforeId],
-        ['afterId', afterId]
-      ] as const) {
-        if (field !== undefined && typeof field !== 'string')
-          throw new Refusal(`${name} must be a pin id`)
-      }
-      value = pins.move(id, {
-        beforeId: beforeId as string | undefined,
-        afterId: afterId as string | undefined
-      })
-    } else return respondJson(res, 404, { ok: false, error: 'Unknown route' })
-    this.recordMutation(project, `/${parts.slice(2).join('/')}`, `${req.method} pin`)
-    this.onPlanningChange?.(project)
-    return respondJson(res, 200, { ok: true, value })
-  }
-
-  /**
-   * GitHub links on a task (R4.4, D40), through the app's own service: read
-   * the cached links, add one (which fetches it), fetch them again, remove
-   * one. Only these calls reach GitHub, and only api.github.com.
-   */
-  private async handleGithubLinks(
-    req: IncomingMessage,
-    res: ServerResponse,
-    project: WatchedProject,
-    parts: string[],
-    body: Record<string, unknown>
-  ): Promise<void> {
-    if (!this.github) return respondJson(res, 503, { ok: false, error: 'GitHub is unavailable' })
-    const [, , , workItemId, , linkId, extra] = parts
-    if (extra) return respondJson(res, 404, { ok: false, error: 'Unknown route' })
-    const route = `/${parts.slice(2).join('/')}`
-    if (req.method === 'GET' && !linkId)
-      return respondJson(res, 200, { ok: true, value: this.github.list(project.id, workItemId) })
-    let value: unknown
-    if (req.method === 'POST' && !linkId) {
-      value = await this.github.add(project.id, workItemId, body.reference)
-      this.recordMutation(project, route, 'automation-api add GitHub link')
-    } else if (req.method === 'POST' && linkId === 'refresh') {
-      value = await this.github.refresh(project.id, workItemId)
-    } else if (req.method === 'DELETE' && linkId) {
-      const link: GithubLink | undefined = this.github
-        .list(project.id, workItemId)
-        .find((entry) => entry.id === linkId)
-      if (!link) return respondJson(res, 404, { ok: false, error: 'Link not found' })
-      value = this.github.remove(project.id, link.id)
-      this.recordMutation(project, route, 'automation-api remove GitHub link')
-    } else return respondJson(res, 404, { ok: false, error: 'Unknown route' })
-    return respondJson(res, 200, { ok: true, value })
-  }
-
-  /**
-   * Focus (N3.5): the same `FocusService` as the app, so the timer, the tray
-   * and held notifications follow. A focus is global, like the timer, so
-   * `GET /focus` may name another project's task; starting one takes a task
-   * of this token's project.
-   */
-  private handleFocus(
-    req: IncomingMessage,
-    res: ServerResponse,
-    project: WatchedProject,
-    parts: string[],
-    body: Record<string, unknown>
-  ): void {
-    if (!this.focus) throw new Error('Focus unavailable')
-    if (parts.length > 3) return respondJson(res, 404, { ok: false, error: 'Unknown route' })
-    if (req.method === 'GET') return respondJson(res, 200, { ok: true, value: this.focus.get() })
-    if (req.method === 'POST') {
-      if (typeof body.workItemId !== 'string') throw new Refusal('workItemId is required')
-      const value = this.focus.start(project.id, body.workItemId, body.minutes)
-      this.recordMutation(project, '/focus', 'automation-api focus start')
-      return respondJson(res, 200, { ok: true, value })
-    }
-    if (req.method === 'DELETE') {
-      const value = this.focus.stop()
-      this.recordMutation(project, '/focus', 'automation-api focus stop')
-      return respondJson(res, 200, { ok: true, value })
-    }
-    return respondJson(res, 404, { ok: false, error: 'Unknown route' })
-  }
-
-  /**
-   * Time tracking (R2.3): a project's time entries and the one timer, through
-   * `planning.time`, the same rules the app uses. The timer is shared by
-   * every project, so `GET /timer` may name another project's task.
-   */
-  private handleTime(
-    req: IncomingMessage,
-    res: ServerResponse,
-    project: WatchedProject,
-    parts: string[],
-    body: Record<string, unknown>
-  ): void {
-    const time = this.planning!.time
-    const [, , resource, id, action] = parts
-    if (parts.length > 4 || action)
-      return respondJson(res, 404, { ok: false, error: 'Unknown route' })
-    const params = new URL(req.url ?? '/', 'http://127.0.0.1').searchParams
-    if (resource === 'timer') {
-      if (req.method === 'GET' && !id)
-        return respondJson(res, 200, { ok: true, value: time.timerState() })
-      let value: unknown
-      if (req.method === 'POST' && id === 'start') {
-        value = time.startTimer(project.id, body.workItemId as string)
-      } else if (req.method === 'POST' && id === 'stop') {
-        value = time.stopTimer()
-      } else return respondJson(res, 404, { ok: false, error: 'Unknown route' })
-      this.recordMutation(project, `/timer/${id}`, `automation-api timer ${id}`)
-      return respondJson(res, 200, { ok: true, value })
-    }
-    if (req.method === 'GET' && !id) {
-      const day = (name: string) => {
-        const text = params.get(name)
-        if (text === null) return null
-        if (!isIsoDate(text)) throw new Refusal(`${name} must be a date, YYYY-MM-DD`)
-        return text
-      }
-      const from = day('from')
-      const to = day('to')
-      const range =
-        from === null && to === null
-          ? { from: 0, to: Number.MAX_SAFE_INTEGER }
-          : dayRange(from ?? '1970-01-01', to ?? '9999-12-31')
-      const personText = params.get('personId')
-      const query = {
-        ...range,
-        projectIds: [project.id],
-        ...(personText === null ? {} : { personId: personText === 'nobody' ? null : personText })
-      }
-      const workItemId = params.get('workItemId')
-      if (params.get('format') === 'csv') {
-        const { text } = buildTimeEntriesCsv(this.planning!, [project], query)
-        res.writeHead(200, {
-          'Content-Type': 'text/csv; charset=utf-8',
-          'Content-Length': Buffer.byteLength(text)
-        })
-        res.end(text)
-        return
-      }
-      const entries = time.list(query, [project.id])
-      return respondJson(res, 200, {
-        ok: true,
-        value:
-          workItemId === null ? entries : entries.filter((entry) => entry.workItemId === workItemId)
-      })
-    }
-    if (req.method === 'GET' && id)
-      return respondJson(res, 200, { ok: true, value: time.getForProject(project.id, id) })
-    let value: unknown
-    if (req.method === 'POST' && id === 'restore') {
-      value = time.restore(project.id, body as unknown as TimeEntry)
-    } else if (req.method === 'POST' && !id) {
-      value = time.create(project.id, {
-        workItemId: body.workItemId as string,
-        startedAt: apiMoment(body.startedAt),
-        durationSeconds: apiDuration(body),
-        ...(body.note === undefined ? {} : { note: body.note as string }),
-        ...(body.personId === undefined ? {} : { personId: body.personId as string | null }),
-        ...(body.billable === undefined ? {} : { billable: body.billable as boolean })
-      })
-    } else if (req.method === 'PATCH' && id) {
-      value = time.update(project.id, id, {
-        ...(body.startedAt === undefined ? {} : { startedAt: apiMoment(body.startedAt) }),
-        ...(body.durationSeconds === undefined && body.duration === undefined
-          ? {}
-          : { durationSeconds: apiDuration(body) }),
-        ...(body.note === undefined ? {} : { note: body.note as string }),
-        ...(body.personId === undefined ? {} : { personId: body.personId as string | null }),
-        ...(body.billable === undefined ? {} : { billable: body.billable as boolean })
-      })
-    } else if (req.method === 'DELETE' && id) {
-      value = time.delete(project.id, id)
-    } else return respondJson(res, 404, { ok: false, error: 'Unknown route' })
-    this.recordMutation(project, `/${parts.slice(2).join('/')}`, `${req.method} time entry`)
-    return respondJson(res, 200, { ok: true, value })
-  }
-
   /**
    * Templates (P5.8): shared by every project, like people, so any project's
    * token may list and change them. Saving reads this project; creating from
@@ -5870,245 +3085,6 @@ export class AutomationHttpServer {
     return respondJson(res, 404, { ok: false, error: 'Unknown route' })
   }
 
-  /**
-   * People (P5.1): records you assign work to, in the address book (every
-   * project) or one project's own (migration 78). Any project's token may
-   * read and change the address book, since the token acts for the human,
-   * who owns it; of the projects' own people it sees only its project's.
-   */
-  private async handlePeople(
-    req: IncomingMessage,
-    res: ServerResponse,
-    project: WatchedProject,
-    parts: string[],
-    body: Record<string, unknown>
-  ): Promise<void> {
-    if (!this.people) throw new Error('People API unavailable')
-    const people = this.people.service
-    const [, , , id, action] = parts
-    const ours = (person: Person) => person.projectId === null || person.projectId === project.id
-    // Another project's own person is not this token's to see: as if there were no such person.
-    if (id && !ours(people.get(id))) throw new Refusal('Person not found')
-    if (req.method === 'GET' && id && action === 'usage' && parts.length === 5) {
-      return respondJson(res, 200, { ok: true, value: people.usage(id) })
-    }
-    if (action) return respondJson(res, 404, { ok: false, error: 'Unknown route' })
-    if (req.method === 'GET' && !id) {
-      const includeArchived =
-        new URL(req.url ?? '/', 'http://127.0.0.1').searchParams.get('includeArchived') === 'true'
-      return respondJson(res, 200, {
-        ok: true,
-        value: people.list({ includeArchived }).filter(ours)
-      })
-    }
-    let value: unknown
-    if (req.method === 'POST' && !id) {
-      if (body.projectId !== undefined && body.projectId !== null && body.projectId !== project.id)
-        throw new Refusal('projectId can only be this project, or null for the address book')
-      value = people.create(body as unknown as CreatePersonInput)
-    } else if (req.method === 'DELETE' && id) {
-      const giveTasksTo = body.giveTasksTo ?? null
-      if (giveTasksTo !== null && typeof giveTasksTo !== 'string')
-        throw new Refusal(
-          'giveTasksTo must be a person id, or null to leave their tasks unassigned'
-        )
-      const touched = people.usage(id).projects.map((entry) => entry.projectId)
-      people.delete(id, { giveTasksTo })
-      for (const projectId of touched) this.people.notifyPlanning?.(projectId)
-      value = null
-    } else if (req.method === 'PATCH' && id) {
-      const { name, initials, color, weeklyCapacityHours, workingDays, archived, isMe } = body
-      const edits = { name, initials, color, weeklyCapacityHours, workingDays }
-      if ([...Object.values(edits), archived, isMe].every((field) => field === undefined))
-        throw new Refusal(
-          'Send at least one of: name, initials, color, weeklyCapacityHours, workingDays, archived, isMe'
-        )
-      if (archived !== undefined && typeof archived !== 'boolean')
-        throw new Refusal('archived must be true or false')
-      if (isMe !== undefined && isMe !== true)
-        throw new Refusal('isMe can only be true: make someone else you to change it')
-      const edited = Object.values(edits).some((field) => field !== undefined)
-      value = people.change(id, edited ? (edits as UpdatePersonInput) : null, { archived, isMe })
-    } else {
-      return respondJson(res, 404, { ok: false, error: 'Unknown route' })
-    }
-    this.recordMutation(
-      project,
-      `/${parts.slice(2).join('/')}`,
-      `automation-api ${(req.method ?? '').toLowerCase()} people`
-    )
-    this.people.notify()
-    return respondJson(res, 200, { ok: true, value })
-  }
-
-  /**
-   * Days off (N3.2): global, like people, so any project's token may read and
-   * change them; every change goes through `DaysOffService`, as the app's do.
-   */
-  private handleDaysOff(
-    req: IncomingMessage,
-    res: ServerResponse,
-    project: WatchedProject,
-    parts: string[],
-    body: Record<string, unknown>
-  ): void {
-    if (!this.daysOff) throw new Error('Days off API unavailable')
-    const service = this.daysOff.service
-    const [, , , id, action] = parts
-    if (action) return respondJson(res, 404, { ok: false, error: 'Unknown route' })
-    const query = new URL(req.url ?? '/', 'http://127.0.0.1').searchParams
-    const text = (key: string) => query.get(key) ?? undefined
-    if (req.method === 'GET' && !id) {
-      return respondJson(res, 200, {
-        ok: true,
-        value: service.list({ from: text('from'), to: text('to'), personId: text('personId') })
-      })
-    }
-    let value: unknown
-    if (req.method === 'POST' && id === 'import') {
-      const dryRun = query.get('dryRun') === '1' || query.get('dryRun') === 'true'
-      if (typeof body.text !== 'string') throw new Refusal('Send the calendar file as text')
-      value = service.importFile(
-        {
-          fileName: body.fileName as string,
-          text: body.text,
-          personId: body.personId as string | null | undefined
-        },
-        { dryRun }
-      )
-      if (dryRun) return respondJson(res, 200, { ok: true, value })
-    } else if (req.method === 'POST' && !id) {
-      value = service.create({
-        firstDate: body.firstDate as string,
-        lastDate: body.lastDate as string | undefined,
-        name: body.name as string,
-        personId: body.personId as string | null | undefined
-      })
-    } else if (req.method === 'PATCH' && id) {
-      const { firstDate, lastDate, name, personId } = body
-      if ([firstDate, lastDate, name, personId].every((field) => field === undefined))
-        throw new Refusal('Send at least one of: firstDate, lastDate, name, personId')
-      value = service.update(id, {
-        firstDate: firstDate as string | undefined,
-        lastDate: lastDate as string | undefined,
-        name: name as string | undefined,
-        personId: personId as string | null | undefined
-      })
-    } else if (req.method === 'DELETE' && id) {
-      value = service.remove(id)
-    } else if (req.method === 'DELETE' && !id) {
-      const sourceFile = query.get('sourceFile')
-      if (!sourceFile)
-        throw new Refusal('Send ?sourceFile=<file name>, or DELETE /days-off/:dayOffId')
-      const personText = query.get('personId')
-      value = service.removeFile(
-        sourceFile,
-        personText === null ? undefined : personText === 'everyone' ? null : personText
-      )
-    } else {
-      return respondJson(res, 404, { ok: false, error: 'Unknown route' })
-    }
-    this.recordMutation(
-      project,
-      `/${parts.slice(2).join('/')}`,
-      `automation-api ${(req.method ?? '').toLowerCase()} days off`
-    )
-    this.daysOff.notify()
-    return respondJson(res, 200, { ok: true, value })
-  }
-
-  /**
-   * Outside calendars (N3.3a): global, like days off, so any project's token
-   * may read and change them; every change goes through
-   * `OutsideCalendarService`, as the app's do. Only
-   * GET /calendars/:id/events returns events. No answer ever carries a
-   * calendar link (N3.3b), and a failed fetch's error text never does either.
-   */
-  private async handleCalendars(
-    req: IncomingMessage,
-    res: ServerResponse,
-    project: WatchedProject,
-    parts: string[],
-    body: Record<string, unknown>
-  ): Promise<void> {
-    if (!this.calendars) throw new Error('Calendars API unavailable')
-    const service = this.calendars.service
-    const [, , , id, action] = parts
-    const query = new URL(req.url ?? '/', 'http://127.0.0.1').searchParams
-    if (req.method === 'GET' && !id)
-      return respondJson(res, 200, { ok: true, value: service.list() })
-    if (req.method === 'GET' && id && !action)
-      return respondJson(res, 200, { ok: true, value: service.get(id) })
-    if (req.method === 'GET' && id && action === 'events' && !parts[5]) {
-      return respondJson(res, 200, {
-        ok: true,
-        value: service.events({
-          calendarId: id,
-          from: query.get('from') ?? '',
-          to: query.get('to') ?? '',
-          timeZone: query.get('timeZone') ?? undefined
-        })
-      })
-    }
-    let value: unknown
-    if (req.method === 'POST' && id && action === 'refresh' && !parts[5]) {
-      value = await service.refresh(id)
-    } else if (action) {
-      return respondJson(res, 404, { ok: false, error: 'Unknown route' })
-    } else if (req.method === 'POST' && !id) {
-      if (body.link !== undefined) {
-        if (body.text !== undefined) throw new Refusal('Send text or link, not both')
-        if (typeof body.link !== 'string') throw new Refusal('Send the calendar link as text')
-        const link = body.link
-        value = await service.addLink({
-          name: body.name as string,
-          link,
-          color: body.color as string | undefined
-        })
-      } else {
-        if (typeof body.text !== 'string') throw new Refusal('Send the calendar file as text')
-        value = service.addText({
-          name: body.name as string,
-          text: body.text,
-          color: body.color as string | undefined
-        })
-      }
-    } else if (req.method === 'PATCH' && id) {
-      const { text, link, name, color, hidden } = body
-      if ([text, link, name, color, hidden].every((field) => field === undefined))
-        throw new Refusal('Send at least one of: text, link, name, color, hidden')
-      if (text !== undefined && link !== undefined) throw new Refusal('Send text or link, not both')
-      if (text !== undefined && typeof text !== 'string')
-        throw new Refusal('Send the calendar file as text')
-      if (link !== undefined && typeof link !== 'string')
-        throw new Refusal('Send the calendar link as text')
-      if (hidden !== undefined && typeof hidden !== 'boolean')
-        throw new Refusal('hidden is true or false')
-      service.get(id)
-      if (typeof text === 'string') service.replaceText(id, text)
-      if (typeof link === 'string') await service.replaceLink(id, link)
-      value =
-        name !== undefined || color !== undefined || hidden !== undefined
-          ? service.update(id, {
-              name: name as string | undefined,
-              color: color as string | undefined,
-              hidden: hidden as boolean | undefined
-            })
-          : service.get(id)
-    } else if (req.method === 'DELETE' && id) {
-      value = service.remove(id)
-    } else {
-      return respondJson(res, 404, { ok: false, error: 'Unknown route' })
-    }
-    this.recordMutation(
-      project,
-      `/${parts.slice(2).join('/')}`,
-      `automation-api ${(req.method ?? '').toLowerCase()} calendars`
-    )
-    this.calendars.notify()
-    return respondJson(res, 200, { ok: true, value })
-  }
-
   /** A work item's agent-visible attachments for its task text; queueing reports any bad id itself. */
   private requireConfig(): OstlerConfig {
     if (!this.getConfig) throw new Error('Agent settings unavailable')
@@ -6334,35 +3310,10 @@ export class AutomationHttpServer {
   }
 
   /**
-   * Release notes (N9.9): the same draft the app's Write release notes dialog
-   * builds, from the milestone's or iteration's finished tasks, archived ones
-   * included. Saving it is the ordinary Library routes.
-   */
-  private releaseNotes(
-    project: WatchedProject,
-    resource: 'milestones' | 'iterations',
-    id: string,
-    req: IncomingMessage
-  ): ReleaseNotes {
-    const query = new URL(req.url ?? '/', 'http://127.0.0.1').searchParams
-    const options = checkReleaseNotesOptions({
-      groupBy: query.get('groupBy') ?? DEFAULT_RELEASE_NOTES_OPTIONS.groupBy,
-      descriptions: queryFlag(query, 'descriptions', DEFAULT_RELEASE_NOTES_OPTIONS.descriptions),
-      subtasks: queryFlag(query, 'subtasks', DEFAULT_RELEASE_NOTES_OPTIONS.subtasks)
-    })
-    return releaseNotesFor(
-      this.planning!,
-      project.id,
-      { kind: resource === 'milestones' ? 'milestone' : 'iteration', id },
-      options
-    )
-  }
-
-  /**
    * `?include=linkedFrom` (N4.4a): each item with the texts that link to it,
    * read for the whole list in one query. Without it the items are as they were.
    */
-  private withLinkedFrom<T extends { id: string }>(
+  withLinkedFrom<T extends { id: string }>(
     project: WatchedProject,
     kind: LinkTargetKind,
     params: URLSearchParams,
@@ -6375,7 +3326,7 @@ export class AutomationHttpServer {
   }
 
   /** Work items with `status` set to the Board column, the same projection the UI uses. */
-  private projectedWorkItems(
+  projectedWorkItems(
     project: WatchedProject,
     scope: PlanningWorkItemScope = 'live'
   ): PlanningWorkItem[] {
@@ -6427,7 +3378,7 @@ export class AutomationHttpServer {
    * `RescheduleService`, for this token's project only.
    */
   /** The same service the app's Reschedule and Move what waits on it use. */
-  private rescheduleService(): RescheduleService {
+  rescheduleService(): RescheduleService {
     if (!this.planning || !this.people) throw new Error('Planning API unavailable')
     const people = this.people.service
     return new RescheduleService({
@@ -6541,262 +3492,6 @@ export class AutomationHttpServer {
         project.id
       )
       return { workItem, dependents }
-    })
-  }
-
-  private handleReschedule(
-    res: ServerResponse,
-    project: WatchedProject,
-    step: 'preview' | 'apply',
-    body: Record<string, unknown>
-  ): void {
-    const reschedule = this.rescheduleService()
-    if (body.today !== undefined && !isIsoDate(body.today))
-      throw new Refusal('today must use YYYY-MM-DD')
-    if (body.workItemIds !== undefined && !Array.isArray(body.workItemIds))
-      throw new Refusal('workItemIds must be a list of task ids')
-    const plan = reschedule.preview({
-      ...rescheduleOptions(body),
-      today: (body.today as string | undefined) ?? todayIsoDate(),
-      projectId: project.id,
-      ...(body.workItemIds !== undefined ? { workItemIds: body.workItemIds as string[] } : {})
-    })
-    if (step === 'preview') return respondJson(res, 200, { ok: true, value: plan })
-    const value = reschedule.apply(planChanges(plan.entries), AUTOMATION_ACTOR, project.id)
-    this.recordMutation(
-      project,
-      '/reschedule/apply',
-      `automation-api reschedule ${value.changed.length} tasks`
-    )
-    this.onPlanningChange?.(project)
-    return respondJson(res, 200, { ok: true, value })
-  }
-
-  /** Find and replace (N2.5): the same service as the app's, for this token's project only. */
-  private handleFindReplace(
-    res: ServerResponse,
-    project: WatchedProject,
-    step: 'preview' | 'apply',
-    body: Record<string, unknown>
-  ): void {
-    if (!this.planning) throw new Error('Planning API unavailable')
-    const service = new FindReplaceService(this.planning)
-    const query = findReplaceQuery(project.id, body)
-    if (step === 'preview')
-      return respondJson(res, 200, { ok: true, value: service.preview(query) })
-    const ids = body.matchIds
-    if (
-      !Array.isArray(ids) ||
-      ids.length === 0 ||
-      ids.length > MAX_FIND_REPLACE_MATCHES ||
-      !ids.every((matchId) => typeof matchId === 'string' && matchId.length <= 300)
-    )
-      throw new Refusal(`matchIds must list 1 to ${MAX_FIND_REPLACE_MATCHES} match ids`)
-    const value = service.applyIds(query, ids as string[], AUTOMATION_ACTOR)
-    this.recordMutation(
-      project,
-      '/find-replace/apply',
-      `automation-api find and replace in ${value.changed.length} tasks`
-    )
-    this.onPlanningChange?.(project)
-    return respondJson(res, 200, { ok: true, value })
-  }
-
-  /** The priority matrix (N7.5): the same rule as the app's Matrix view. */
-  private handleMatrix(req: IncomingMessage, res: ServerResponse, project: WatchedProject): void {
-    if (!this.planning) throw new Error('Planning API unavailable')
-    const params = new URL(req.url ?? '/', 'http://127.0.0.1').searchParams
-    const date = params.get('date') ?? todayIsoDate()
-    if (!isIsoDate(date)) throw new Refusal('date must be a calendar date, YYYY-MM-DD')
-    const boxes = sortIntoMatrix(matrixCandidates(this.projectedWorkItems(project), date), date)
-    return respondJson(res, 200, {
-      ok: true,
-      value: {
-        date,
-        urgentWithinDays: URGENT_WITHIN_DAYS,
-        boxes: Object.fromEntries(
-          MATRIX_BOXES.map((box) => [box, boxes[box].map((item) => item.id)])
-        )
-      }
-    })
-  }
-
-  /**
-   * My day (N1.4): the same service the app's Plan my day and Add to My day
-   * use, kept to this token's project.
-   */
-  private handleMyDay(
-    req: IncomingMessage,
-    res: ServerResponse,
-    project: WatchedProject,
-    workItemId: string | undefined,
-    body: Record<string, unknown>
-  ): void {
-    if (!this.planning) throw new Error('Planning API unavailable')
-    const myDay = new MyDayService({
-      db: this.planning.database,
-      planning: this.planning,
-      getProjects: this.getProjects
-    })
-    const params = new URL(req.url ?? '/', 'http://127.0.0.1').searchParams
-    const queryDate = params.get('date') ?? todayIsoDate()
-    if (req.method === 'GET' && !workItemId) {
-      return respondJson(res, 200, { ok: true, value: myDay.list(queryDate, project.id) })
-    }
-    if (req.method === 'POST' && !workItemId) {
-      if (typeof body.workItemId !== 'string' || !body.workItemId)
-        throw new Refusal('Send workItemId')
-      if (body.move !== undefined && typeof body.move !== 'boolean')
-        throw new Refusal('move must be true or false')
-      const placement = myDayPlacement({ ...body, date: body.date ?? todayIsoDate() })
-      if (body.move === true) {
-        myDay.move(body.workItemId, placement, project.id)
-        this.recordMutation(project, '/my-day', 'automation-api my day move')
-        return respondJson(res, 200, {
-          ok: true,
-          value: {
-            workItemId: body.workItemId,
-            date: placement.date,
-            broughtBack: null,
-            already: true
-          }
-        })
-      }
-      const value = myDay.add(body.workItemId, placement, AUTOMATION_ACTOR, project.id)
-      this.recordMutation(project, '/my-day', 'automation-api my day add')
-      return respondJson(res, 200, { ok: true, value })
-    }
-    if (req.method === 'DELETE' && workItemId) {
-      const removed = myDay.remove(workItemId, queryDate, project.id)
-      this.recordMutation(project, '/my-day', 'automation-api my day remove')
-      return respondJson(res, 200, { ok: true, value: { removed } })
-    }
-    return respondJson(res, 404, { ok: false, error: 'Unknown route' })
-  }
-
-  /**
-   * Time blocks (N3.4a): the same service the app's Calendar uses, kept to
-   * this token's project.
-   */
-  private handleTimeBlocks(
-    req: IncomingMessage,
-    res: ServerResponse,
-    project: WatchedProject,
-    blockId: string | undefined,
-    body: Record<string, unknown>
-  ): void {
-    if (!this.planning) throw new Error('Planning API unavailable')
-    const blocks = new TimeBlockService({
-      db: this.planning.database,
-      planning: this.planning,
-      getProjects: this.getProjects
-    })
-    const params = new URL(req.url ?? '/', 'http://127.0.0.1').searchParams
-    if (req.method === 'GET' && !blockId) {
-      const from = params.get('from')
-      const to = params.get('to')
-      if (!from || !to) throw new Refusal('Send from and to (YYYY-MM-DD)')
-      const workItemId = params.get('workItemId') ?? undefined
-      return respondJson(res, 200, {
-        ok: true,
-        value: blocks.list({ from, to, projectId: project.id, workItemId })
-      })
-    }
-    if (req.method === 'GET' && blockId) {
-      return respondJson(res, 200, { ok: true, value: blocks.get(blockId, project.id) })
-    }
-    if (req.method === 'POST' && !blockId) {
-      const value = blocks.create(
-        {
-          workItemId: body.workItemId as string,
-          date: body.date as string,
-          startMinute: body.startMinute as number,
-          lengthMinutes: body.lengthMinutes as number | undefined
-        },
-        project.id
-      )
-      this.recordMutation(project, '/time-blocks', 'automation-api time block create')
-      return respondJson(res, 201, { ok: true, value })
-    }
-    if (req.method === 'PATCH' && blockId) {
-      const value = blocks.update(
-        blockId,
-        {
-          date: body.date as string | undefined,
-          startMinute: body.startMinute as number | undefined,
-          lengthMinutes: body.lengthMinutes as number | undefined
-        },
-        project.id
-      )
-      this.recordMutation(project, '/time-blocks', 'automation-api time block update')
-      return respondJson(res, 200, { ok: true, value })
-    }
-    if (req.method === 'DELETE' && blockId) {
-      const value = blocks.remove(blockId, project.id)
-      this.recordMutation(project, '/time-blocks', 'automation-api time block remove')
-      return respondJson(res, 200, { ok: true, value })
-    }
-    return respondJson(res, 404, { ok: false, error: 'Unknown route' })
-  }
-
-  /**
-   * Blocks that move (N3.4b): the same `BlockMoveService` as the app's Move
-   * to the next free time and Fill my day, kept to this token's project.
-   * Results carry block times only, never the outside events avoided.
-   */
-  private handleBlockMoves(
-    req: IncomingMessage,
-    res: ServerResponse,
-    project: WatchedProject,
-    id: string,
-    action: string | undefined,
-    body: Record<string, unknown>
-  ): void {
-    if (!this.planning) throw new Error('Planning API unavailable')
-    const db = this.planning.database
-    const timeBlocks = new TimeBlockService({
-      db,
-      planning: this.planning,
-      getProjects: this.getProjects
-    })
-    const myDay = new MyDayService({ db, planning: this.planning, getProjects: this.getProjects })
-    const moves = new BlockMoveService({
-      db,
-      timeBlocks,
-      myDay,
-      getWorkingHours: () => this.getConfig?.().ui.workingHours ?? DEFAULT_WORKING_HOURS,
-      getMe: () => this.people?.service.getMe() ?? null,
-      getDaysOff: () => this.daysOff?.service.list() ?? [],
-      getEvents: (from, to) => this.calendars?.service.events({ from, to }) ?? []
-    })
-    const params = new URL(req.url ?? '/', 'http://127.0.0.1').searchParams
-    const dryRun =
-      params.get('dryRun') === '1' || params.get('dryRun') === 'true' || body.dryRun === true
-    if (action === 'move-to-free') {
-      const plan = moves.planMoves([id], project.id)
-      const move = plan.moves[0]
-      if (dryRun || !move.to) {
-        return respondJson(res, 200, {
-          ok: true,
-          value: { moved: false, from: move.from, to: move.to, block: null }
-        })
-      }
-      const applied = moves.applyMoves(plan, project.id)
-      this.recordMutation(project, '/time-blocks/move-to-free', 'automation-api time block move')
-      return respondJson(res, 200, {
-        ok: true,
-        value: { moved: true, from: move.from, to: move.to, block: applied.blocks[0] }
-      })
-    }
-    const date = body.date === undefined ? todayIsoDate() : body.date
-    const plan = moves.planFill(date, project.id)
-    if (dryRun)
-      return respondJson(res, 200, { ok: true, value: { placed: false, plan, blocks: [] } })
-    const applied = moves.applyFill(plan, project.id)
-    this.recordMutation(project, '/time-blocks/fill', 'automation-api fill my day')
-    return respondJson(res, 200, {
-      ok: true,
-      value: { placed: applied.blocks.length > 0, plan, blocks: applied.blocks }
     })
   }
 
@@ -6915,29 +3610,6 @@ function csvOptionsFrom(mapping: unknown, csv: string): CsvImportOptions {
     options.columns = columns
   }
   return options
-}
-
-/** A moment from the API: epoch milliseconds, or an ISO 8601 date and time. */
-function apiMoment(value: unknown): number {
-  if (typeof value === 'number') return value
-  if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(value)) {
-    const at = Date.parse(value)
-    if (Number.isFinite(at)) return at
-  }
-  throw new Refusal(
-    'startedAt must be epoch milliseconds or an ISO date and time, such as 2026-10-14T09:30'
-  )
-}
-
-/** durationSeconds, or duration as "1h 30m", "1.5h" or "90m". */
-function apiDuration(body: Record<string, unknown>): number {
-  if (body.durationSeconds !== undefined) return body.durationSeconds as number
-  const seconds = typeof body.duration === 'string' ? parseDuration(body.duration, '.') : null
-  if (seconds === null)
-    throw new Refusal(
-      'Send durationSeconds, or duration as "1h 30m", "1.5h" or "90m" (at most a week)'
-    )
-  return seconds
 }
 
 /** GET /reports?splitBy=type (N2.7b): the split, empty for a project with no task types. */

@@ -1,5 +1,3 @@
-import fs from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { AutomationHttpServer, HELP_ROUTES } from '../../electron/services/automation-http-server'
@@ -12,39 +10,28 @@ import type {
 } from '../../src/shared/ostler-api'
 import { createMigratedDatabase } from '../helpers/database'
 import { startOnFreePort } from '../helpers/http-port'
+import { makeWatchedProject } from '../helpers/projects'
+import { useTempDir } from '../helpers/temp-dir'
 
 let PORT = 0
 
 function watched(id: string, token: string): WatchedProject {
-  return {
-    id,
-    name: id,
-    path: null,
-    color: '#3b82f6',
-    enabled: true,
-    customIgnorePatterns: [],
-    notes: '',
-    tags: [],
-    addedAt: Date.now(),
-    lastActivity: null,
-    automationToken: token
-  }
+  return makeWatchedProject({ id, name: id, addedAt: Date.now(), automationToken: token })
 }
 
 describe('automation-http-server.ts task types (N2.7a)', () => {
-  let root: string
+  const root = useTempDir('ostler-automation-task-types-')
   let projects: WatchedProject[]
   let planning: PlanningService
   let server: AutomationHttpServer
 
   beforeEach(async () => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-automation-task-types-'))
     projects = [watched('home', 'token-home'), watched('other', 'token-other')]
-    const databasePath = await createMigratedDatabase(root)
+    const databasePath = await createMigratedDatabase(root())
     planning = new PlanningService(databasePath, () => projects.map((project) => project.id))
     server = new AutomationHttpServer(
       () => projects,
-      path.join(root, 'runtime'),
+      path.join(root(), 'runtime'),
       undefined,
       planning
     )
@@ -54,7 +41,6 @@ describe('automation-http-server.ts task types (N2.7a)', () => {
   afterEach(() => {
     server?.stop()
     planning?.close()
-    fs.rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
   })
 
   async function call<T = unknown>(

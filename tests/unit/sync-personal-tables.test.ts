@@ -1,6 +1,5 @@
 import Database from 'better-sqlite3'
 import fs from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { attachChangeRecorder } from '../../electron/services/change-history/recorder'
@@ -19,6 +18,7 @@ import { pullChanges, pushChanges } from '../../electron/services/sync/sync-runn
 import { deleteProjectRows } from '../../electron/services/project-removal-service'
 import { openSecret, sealSecret } from '../../electron/safe-storage'
 import { createMigratedDatabase } from '../helpers/database'
+import { useTempDir } from '../helpers/temp-dir'
 
 // Sealing needs Electron's safeStorage; a reversible stand-in lets the test seal and open for real.
 vi.mock('electron', () => ({
@@ -34,7 +34,7 @@ const PERSONAL_SHARE = 'share-personal'
 const PROJECT_SHARE = 'share-project'
 
 describe('personal tables travel in the personal share', () => {
-  let tempDir: string
+  const tempDir = useTempDir('ostler-sync-personal-')
   let personalFolder: string
   let projectFolder: string
   let dbA: Database.Database
@@ -54,7 +54,7 @@ describe('personal tables travel in the personal share', () => {
     device: string,
     { personal = true }: { personal?: boolean } = {}
   ) => {
-    const dir = fs.mkdtempSync(path.join(tempDir, `${name}-`))
+    const dir = fs.mkdtempSync(path.join(tempDir(), `${name}-`))
     const db = new Database(await createMigratedDatabase(dir))
     db.prepare(
       `INSERT INTO sync_shares (project_id, share_id, folder, member_id, device_id, format_version, created_at)
@@ -122,9 +122,8 @@ describe('personal tables travel in the personal share', () => {
     })
 
   beforeEach(async () => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-sync-personal-'))
-    personalFolder = path.join(tempDir, 'personal')
-    projectFolder = path.join(tempDir, 'project')
+    personalFolder = path.join(tempDir(), 'personal')
+    projectFolder = path.join(tempDir(), 'project')
     fs.mkdirSync(personalFolder)
     fs.mkdirSync(projectFolder)
     personalKey = newProjectKey()
@@ -138,7 +137,6 @@ describe('personal tables travel in the personal share', () => {
   afterEach(() => {
     dbA.close()
     dbB.close()
-    fs.rmSync(tempDir, { recursive: true, force: true })
   })
 
   it('carries a My Day entry, a reminder, a contact, a goal and a day off from A to B, with edits and deletes', async () => {

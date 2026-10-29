@@ -1,8 +1,7 @@
 import { execFileSync, spawn } from 'child_process'
 import * as fs from 'fs'
-import * as os from 'os'
 import * as path from 'path'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type {
   HarnessWorkspace,
   WatchedProject,
@@ -15,6 +14,7 @@ import {
   runWorkspaceSetup,
   planWorkspaceSetup
 } from '../../electron/services/harness/workspace-setup'
+import { useTempDir } from '../helpers/temp-dir'
 
 // Labelling a folder Low runs icacls against real ACLs; the runner's logic does not depend on it.
 vi.mock('../../electron/services/sandbox-service', () => ({
@@ -25,7 +25,7 @@ vi.mock('../../electron/services/sandbox-service', () => ({
 const SESSION = 'session-1'
 const project = { id: 'project-1', name: 'Test', path: null } as unknown as WatchedProject
 
-let root: string
+const root = useTempDir('ostler-setup-')
 let worktree: string
 
 /** A committed repository standing in for the session's worktree. */
@@ -65,7 +65,7 @@ function harnessContext() {
     tasks: []
   }
   const ctx = {
-    projectDir: () => root,
+    projectDir: () => root(),
     loadState: () => state,
     mutate: (_project: WatchedProject, mutation: (value: typeof state) => void) => mutation(state),
     notifyWorkspaceSetup: vi.fn(),
@@ -121,8 +121,7 @@ function isAlive(pid: number): boolean {
 const nodeScript = (script: string) => `node -e "${script}"`
 
 beforeEach(() => {
-  root = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-setup-'))
-  worktree = path.join(root, 'slots', 'slot-1')
+  worktree = path.join(root(), 'slots', 'slot-1')
   fs.mkdirSync(worktree, { recursive: true })
   git('init', '-q')
   git('config', 'user.email', 'setup@example.test')
@@ -131,10 +130,6 @@ beforeEach(() => {
   fs.writeFileSync(path.join(worktree, '.gitignore'), 'node_modules/\n')
   git('add', '-A')
   git('commit', '-q', '-m', 'baseline')
-})
-
-afterEach(() => {
-  fs.rmSync(root, { recursive: true, force: true })
 })
 
 describe('runWorkspaceSetup', () => {
@@ -184,7 +179,7 @@ describe('runWorkspaceSetup', () => {
   }, 30_000)
 
   it('kills the whole process tree when it times out', async () => {
-    const pidFile = path.join(root, 'child.pid')
+    const pidFile = path.join(root(), 'child.pid')
     const command = nodeScript(
       `require('fs').writeFileSync('${pidFile.replace(/\\/g, '/')}', String(process.pid)); setTimeout(()=>{}, 60000)`
     )
@@ -196,7 +191,7 @@ describe('runWorkspaceSetup', () => {
   }, 30_000)
 
   it('is cancelled by its abort signal and leaves no process running', async () => {
-    const pidFile = path.join(root, 'abort.pid')
+    const pidFile = path.join(root(), 'abort.pid')
     const command = nodeScript(
       `require('fs').writeFileSync('${pidFile.replace(/\\/g, '/')}', String(process.pid)); setTimeout(()=>{}, 60000)`
     )
@@ -211,7 +206,7 @@ describe('runWorkspaceSetup', () => {
   }, 30_000)
 
   it('runs with CI=1, the slot temp folder, and no embedded-server password', async () => {
-    const seen = path.join(root, 'env.json')
+    const seen = path.join(root(), 'env.json')
     const script = `require('fs').writeFileSync('${seen.replace(/\\/g, '/')}', JSON.stringify({CI: process.env.CI, TEMP: process.env.TEMP, password: process.env.OPENCODE_SERVER_PASSWORD ?? null, git: process.env.GIT_DIR ?? null}))`
     const previousPassword = process.env.OPENCODE_SERVER_PASSWORD
     process.env.OPENCODE_SERVER_PASSWORD = 'must-not-reach-setup'
@@ -273,7 +268,7 @@ describe('a real install', () => {
 describe('stopping a setup', () => {
   it("Stop aborts a copy's install, which records cancelled and leaves no process behind", async () => {
     const { ctx, workspace } = harnessContext()
-    const pidFile = path.join(root, 'force.pid')
+    const pidFile = path.join(root(), 'force.pid')
     const command = nodeScript(
       `require('fs').writeFileSync('${pidFile.replace(/\\/g, '/')}', String(process.pid)); setTimeout(()=>{}, 60000)`
     )

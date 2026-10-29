@@ -1,7 +1,4 @@
 import Database from 'better-sqlite3'
-import fs from 'node:fs'
-import os from 'node:os'
-import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_CONFIG, type OstlerConfig } from '../../src/shared/ostler-api'
 import { lastWeeklyReviewDue, nextWeeklyReviewDue } from '../../src/shared/reminder-settings'
@@ -10,6 +7,7 @@ import {
   weeklyReviewSource
 } from '../../electron/services/weekly-review-reminder'
 import { createMigratedDatabase } from '../helpers/database'
+import { useTempDir } from '../helpers/temp-dir'
 
 type Settings = OstlerConfig['notifications']
 
@@ -17,7 +15,7 @@ type Settings = OstlerConfig['notifications']
 const at = (day: number, hour: number, minute = 0) => new Date(2026, 9, day, hour, minute).getTime()
 
 describe('weekly review reminder (N1.5)', () => {
-  let tempDir: string
+  const tempDir = useTempDir('ostler-weekly-reminder-')
   let db: Database.Database
   let settings: Settings
   let quiet: boolean
@@ -26,8 +24,7 @@ describe('weekly review reminder (N1.5)', () => {
 
   beforeEach(async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-weekly-reminder-'))
-    db = new Database(await createMigratedDatabase(tempDir))
+    db = new Database(await createMigratedDatabase(tempDir()))
     // Fridays at 16:00.
     settings = { ...DEFAULT_CONFIG.notifications, weeklyReviewDay: 5, weeklyReviewTime: '16:00' }
     quiet = false
@@ -38,7 +35,6 @@ describe('weekly review reminder (N1.5)', () => {
   afterEach(() => {
     db.close()
     vi.useRealTimers()
-    fs.rmSync(tempDir, { recursive: true, force: true })
   })
 
   const reminder = () =>

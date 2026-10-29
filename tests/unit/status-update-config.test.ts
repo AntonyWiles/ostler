@@ -1,7 +1,6 @@
 import * as fs from 'fs'
-import * as os from 'os'
 import * as path from 'path'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('../../electron/safe-storage', () => ({
   isEncryptionAvailable: () => true,
@@ -13,19 +12,17 @@ vi.mock('../../electron/safe-storage', () => ({
 }))
 
 import { CONFIG_MIGRATIONS, ConfigStore } from '../../electron/config-store'
+import { useTempDir } from '../helpers/temp-dir'
 
 const OFF = { cadence: 'off', weekday: 1, since: null }
 
 describe('config migration 29 status-update-reminder (N5.5)', () => {
-  let tempDir: string
+  const tempDir = useTempDir('ostler-status-reminder-')
   let configPath: string
 
   beforeEach(() => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-status-reminder-'))
-    configPath = path.join(tempDir, 'config.json')
+    configPath = path.join(tempDir(), 'config.json')
   })
-
-  afterEach(() => fs.rmSync(tempDir, { recursive: true, force: true }))
 
   const migration = () => CONFIG_MIGRATIONS.find((entry) => entry.version === 29)!
 

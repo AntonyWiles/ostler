@@ -1,5 +1,3 @@
-import fs from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_CONFIG, type OstlerConfig } from '../../src/shared/ostler-api'
@@ -26,6 +24,8 @@ import {
 import { buildAiFieldFillUserPrompt } from '../../src/shared/ostler-ai-prompts'
 import { validateProjectPackage } from '../../src/shared/project-package'
 import { createMigratedDatabase } from '../helpers/database'
+import { makeWatchedProject } from '../helpers/projects'
+import { useTempDir } from '../helpers/temp-dir'
 
 /** AI fields (N8.4, N58 choice A): Ostler AI suggests, and the person's Fill with AI saves. */
 
@@ -40,26 +40,12 @@ function configured(apiKey = 'key-in-memory'): OstlerConfig {
   config.ai.provider = 'openai'
   config.ai.apiKey = apiKey
   config.ai.model = 'test-model'
-  config.projects = [
-    {
-      id: 'p1',
-      name: 'House',
-      path: null,
-      color: '#3b82f6',
-      enabled: true,
-      customIgnorePatterns: [],
-      notes: '',
-      tags: [],
-      addedAt: 0,
-      lastActivity: null,
-      aiProfile: 'auto'
-    }
-  ]
+  config.projects = [makeWatchedProject({ id: 'p1', name: 'House', aiProfile: 'auto' })]
   return config
 }
 
 describe('AI fields', () => {
-  let tempDir: string
+  const tempDir = useTempDir('ostler-ai-fields-')
   let databasePath: string
   let planning: PlanningService
   let moreProjects: () => string[] = () => []
@@ -67,14 +53,12 @@ describe('AI fields', () => {
 
   beforeEach(async () => {
     chat.mockReset()
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-ai-fields-'))
-    databasePath = await createMigratedDatabase(tempDir)
+    databasePath = await createMigratedDatabase(tempDir())
     planning = new PlanningService(databasePath, () => ['p1', 'p2', ...moreProjects()])
   })
 
   afterEach(() => {
     planning.close()
-    fs.rmSync(tempDir, { recursive: true, force: true })
   })
 
   const roomField = () =>
@@ -93,7 +77,7 @@ describe('AI fields', () => {
   const task = (title: string, extra: Record<string, unknown> = {}) =>
     planning.createWorkItem('p1', { title, description: 'Paint it', ...extra }, human)
   const suggest = (workItemId: string, fieldId: string, config = configured()) =>
-    new AIPlanningService(tempDir, () => config).suggestAiFieldValue('p1', () => ({
+    new AIPlanningService(tempDir(), () => config).suggestAiFieldValue('p1', () => ({
       field: planning.getField('p1', fieldId),
       item: planning.getWorkItem(workItemId)
     }))
@@ -183,7 +167,7 @@ describe('AI fields', () => {
   it('refuses to suggest while Ostler AI is not set up, and reads nothing', async () => {
     const build = vi.fn()
     await expect(
-      new AIPlanningService(tempDir, () => configured('')).suggestAiFieldValue('p1', build)
+      new AIPlanningService(tempDir(), () => configured('')).suggestAiFieldValue('p1', build)
     ).rejects.toThrow()
     expect(build).not.toHaveBeenCalled()
     expect(chat).not.toHaveBeenCalled()
@@ -285,11 +269,11 @@ describe('AI fields', () => {
   })
 
   it('carries instructions and who filled each value in the project file', async () => {
-    const store = new ConfigStore(path.join(tempDir, 'config.json'))
+    const store = new ConfigStore(path.join(tempDir(), 'config.json'))
     moreProjects = () => store.getProjects().map((project) => project.id)
     const people = new PeopleService(databasePath)
     people.ensureMe('Me')
-    const scaffold = new ProjectScaffoldService(store, () => tempDir)
+    const scaffold = new ProjectScaffoldService(store, () => tempDir())
     const packages = new ProjectPackageService({
       planning,
       registerProject: async (request, fixed) => scaffold.createProject(request, fixed),
@@ -298,7 +282,7 @@ describe('AI fields', () => {
         if (!project) throw new Error('Project not found')
         return project
       },
-      dataDir: tempDir,
+      dataDir: tempDir(),
       appVersion: 'test'
     })
     try {

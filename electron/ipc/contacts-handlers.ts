@@ -1,7 +1,6 @@
 import { dialog, type BrowserWindow } from 'electron'
 import fs from 'node:fs'
 import path from 'node:path'
-import { IPC_CHANNELS } from '@shared/ostler-api'
 import type { WatchedProject } from '@shared/ostler-api'
 import { mailtoHref, telHref, websiteHref } from '@shared/contacts'
 import { readVCards, VCARD_LIMITS, VCardError } from '@shared/vcard'
@@ -9,7 +8,7 @@ import { Refusal } from '@shared/refusal'
 import { t } from '@shared/i18n'
 import type { PlanningService } from '../services/planning-service'
 import { openContactAddress, openExternalUrl } from '../app/security'
-import { handleIpc } from './handle-ipc'
+import { handleApi } from './handle-ipc'
 
 /**
  * Contacts (N6.5). The list is global, like people, so no project is
@@ -46,48 +45,44 @@ export function registerContactsHandlers({
       return value
     }
 
-  handleIpc(IPC_CHANNELS.LIST_CONTACTS, (_event, query?: unknown) =>
+  handleApi('listContacts', (_event, query?: unknown) =>
     contacts.list(typeof query === 'string' ? query : '')
   )
-  handleIpc(
-    IPC_CHANNELS.CREATE_CONTACT,
+  handleApi(
+    'createContact',
     changing((input: unknown) => contacts.create(input))
   )
-  handleIpc(
-    IPC_CHANNELS.UPDATE_CONTACT,
+  handleApi(
+    'updateContact',
     changing((contactId: string, input: unknown) => contacts.update(contactId, input))
   )
-  handleIpc(
-    IPC_CHANNELS.DELETE_CONTACT,
+  handleApi(
+    'deleteContact',
     changing((contactId: string) => contacts.delete(contactId))
   )
-  handleIpc(
-    IPC_CHANNELS.RESTORE_CONTACT,
+  handleApi(
+    'restoreContact',
     changing((deleted: unknown) => contacts.restore(deleted))
   )
-  handleIpc(IPC_CHANNELS.CONTACT_TASKS, (_event, contactId: string) => contacts.tasksOf(contactId))
-  handleIpc(IPC_CHANNELS.TASK_CONTACTS, (_event, projectId: string, workItemId: string) =>
+  handleApi('contactTasks', (_event, contactId: string) => contacts.tasksOf(contactId))
+  handleApi('taskContacts', (_event, projectId: string, workItemId: string) =>
     contacts.forTask(task(projectId, workItemId))
   )
-  handleIpc(IPC_CHANNELS.PROJECT_TASK_CONTACTS, (_event, projectId: string) =>
+  handleApi('projectTaskContacts', (_event, projectId: string) =>
     contacts.marksForProject(getProject(projectId).id)
   )
-  handleIpc(
-    IPC_CHANNELS.LINK_TASK_CONTACT,
+  handleApi(
+    'linkTaskContact',
     (_event, projectId: string, workItemId: string, contactId: unknown, role: unknown) =>
       contacts.link(task(projectId, workItemId), contactId, role)
   )
-  handleIpc(
-    IPC_CHANNELS.UNLINK_TASK_CONTACT,
-    (_event, projectId: string, workItemId: string, linkId: string) =>
-      contacts.unlink(task(projectId, workItemId), linkId)
+  handleApi('unlinkTaskContact', (_event, projectId: string, workItemId: string, linkId: string) =>
+    contacts.unlink(task(projectId, workItemId), linkId)
   )
-  handleIpc(
-    IPC_CHANNELS.RELINK_TASK_CONTACT,
-    (_event, projectId: string, workItemId: string, link: unknown) =>
-      contacts.relink(task(projectId, workItemId), link)
+  handleApi('relinkTaskContact', (_event, projectId: string, workItemId: string, link: unknown) =>
+    contacts.relink(task(projectId, workItemId), link)
   )
-  handleIpc(IPC_CHANNELS.OPEN_CONTACT, async (_event, contactId: string, how: unknown) => {
+  handleApi('openContact', async (_event, contactId: string, how: unknown) => {
     const contact = contacts.get(contactId)
     const { kind, index = 0 } = (how ?? {}) as { kind?: unknown; index?: unknown }
     const at = typeof index === 'number' && Number.isInteger(index) && index >= 0 ? index : -1
@@ -110,7 +105,7 @@ export function registerContactsHandlers({
     }
     throw new Refusal(t('errors:contacts.openInvalid'))
   })
-  handleIpc(IPC_CHANNELS.READ_VCARD_FILE, async () => {
+  handleApi('readVCardFile', async () => {
     const window = getMainWindow()
     const options: Electron.OpenDialogOptions = {
       title: t('errors:contacts.importTitle'),
@@ -152,8 +147,8 @@ export function registerContactsHandlers({
       tooManyCards: result.tooManyCards
     }
   })
-  handleIpc(
-    IPC_CHANNELS.IMPORT_CONTACTS,
+  handleApi(
+    'importContacts',
     changing((choices: unknown) => contacts.importCards(choices))
   )
 }

@@ -1,10 +1,10 @@
-import { DEFAULT_CONFIG, IPC_CHANNELS, type EmailSettings } from '@shared/ostler-api'
+import { DEFAULT_CONFIG, type EmailSettings } from '@shared/ostler-api'
 import { toRendererConfig } from '@shared/renderer-config'
 import { Refusal } from '@shared/refusal'
 import { t } from '@shared/i18n'
 import type { ConfigStore } from '../config-store'
 import { emailRefusal, isEmailAddress, sendEmail } from '../services/email-sender'
-import { handleIpc } from './handle-ipc'
+import { handleApi } from './handle-ipc'
 
 export interface EmailHandlerDependencies {
   configStore: ConfigStore
@@ -50,16 +50,16 @@ export function emailSettingsFrom(value: unknown, saved: EmailSettings): EmailSe
  * here only, and a test email to the from address.
  */
 export function registerEmailHandlers({ configStore }: EmailHandlerDependencies): void {
-  handleIpc(IPC_CHANNELS.SET_EMAIL_SETTINGS, (_event, value: unknown) => {
+  handleApi('setEmailSettings', (_event, value: unknown) => {
     const email = emailSettingsFrom(value, configStore.get().email)
     return toRendererConfig(configStore.update({ email }))
   })
 
-  handleIpc(IPC_CHANNELS.CLEAR_EMAIL_SETTINGS, () =>
+  handleApi('clearEmailSettings', () =>
     toRendererConfig(configStore.update({ email: { ...DEFAULT_CONFIG.email } }))
   )
 
-  handleIpc(IPC_CHANNELS.SEND_TEST_EMAIL, async () => {
+  handleApi('sendTestEmail', async () => {
     const settings = configStore.get().email
     try {
       await sendEmail(settings, {

@@ -1,10 +1,8 @@
-import fs from 'node:fs'
-import os from 'node:os'
-import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { DaysOffService } from '../../electron/services/days-off-service'
 import { PeopleService } from '../../electron/services/people-service'
 import { createMigratedDatabase } from '../helpers/database'
+import { useTempDir } from '../helpers/temp-dir'
 
 const ics = (...events: [string, string][]) =>
   [
@@ -19,14 +17,13 @@ const ics = (...events: [string, string][]) =>
   ].join('\r\n')
 
 describe('DaysOffService (N3.2)', () => {
-  let root: string
+  const root = useTempDir('ostler-days-off-')
   let people: PeopleService
   let service: DaysOffService
   let samId: string
 
   beforeEach(async () => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-days-off-'))
-    const databasePath = await createMigratedDatabase(root)
+    const databasePath = await createMigratedDatabase(root())
     people = new PeopleService(databasePath)
     samId = people.create({ name: 'Sam' }).id
     service = new DaysOffService(databasePath, {
@@ -38,7 +35,6 @@ describe('DaysOffService (N3.2)', () => {
   afterEach(() => {
     service.close()
     people.close()
-    fs.rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
   })
 
   it('adds, edits, lists by range and person, and removes and restores', () => {

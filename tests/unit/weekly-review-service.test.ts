@@ -1,9 +1,7 @@
-import fs from 'node:fs'
-import os from 'node:os'
-import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ReportAtRisk, WatchedProject } from '../../src/shared/ostler-api'
 import { weeklyReviewFilters } from '../../src/shared/planning/weekly-review'
+import { useTempDir } from '../helpers/temp-dir'
 
 const { PlanningService } = await import('../../electron/services/planning-service')
 const { PeopleService } = await import('../../electron/services/people-service')
@@ -21,7 +19,7 @@ function project(id: string, name: string, enabled = true) {
 }
 
 describe('Weekly review lists (N1.5)', () => {
-  let tempDir: string
+  const tempDir = useTempDir('ostler-weekly-review-')
   let planning: InstanceType<typeof PlanningService>
   let people: InstanceType<typeof PeopleService>
   let projects: WatchedProject[]
@@ -32,8 +30,7 @@ describe('Weekly review lists (N1.5)', () => {
   beforeEach(async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(NOW)
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-weekly-review-'))
-    const databasePath = await createMigratedDatabase(tempDir)
+    const databasePath = await createMigratedDatabase(tempDir())
     projects = [project('p1', 'Website'), project('p2', 'Garden'), project('p3', 'Off', false)]
     planning = new PlanningService(databasePath, () => projects.map((entry) => entry.id))
     people = new PeopleService(databasePath)
@@ -46,7 +43,6 @@ describe('Weekly review lists (N1.5)', () => {
     planning.close()
     people.close()
     vi.useRealTimers()
-    fs.rmSync(tempDir, { recursive: true, force: true })
   })
 
   const service = (inboxCount = 0) =>

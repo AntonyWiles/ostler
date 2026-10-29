@@ -1,4 +1,3 @@
-import { IPC_CHANNELS } from '@shared/ostler-api'
 import type {
   CreatePlanningWorkItemInput,
   PlanningWorkItem,
@@ -19,7 +18,7 @@ import type { LibraryService } from '../services/library-service'
 import type { PeopleService } from '../services/people-service'
 import type { PlanningService } from '../services/planning-service'
 import { preparePhoto } from '../services/photo-for-ai'
-import { handleIpc } from './handle-ipc'
+import { handleApi } from './handle-ipc'
 
 export interface TasksFromTextHandlerDependencies {
   aiPlanningService: AIPlanningService
@@ -45,8 +44,8 @@ export function registerTasksFromTextHandlers({
   getProject,
   notifyPlanningChanged
 }: TasksFromTextHandlerDependencies): void {
-  handleIpc(
-    IPC_CHANNELS.FIND_TASKS_FROM_TEXT,
+  handleApi(
+    'findTasksFromText',
     async (_event, projectId: string, request: TasksFromTextRequest) => {
       const project = getProject(projectId)
       const text = typeof request?.text === 'string' ? request.text : ''
@@ -73,8 +72,8 @@ export function registerTasksFromTextHandlers({
     }
   )
 
-  handleIpc(
-    IPC_CHANNELS.ADD_TASKS_FROM_TEXT,
+  handleApi(
+    'addTasksFromText',
     async (
       _event,
       projectId: string,

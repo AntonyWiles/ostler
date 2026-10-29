@@ -1,6 +1,3 @@
-import fs from 'node:fs'
-import os from 'node:os'
-import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { GithubClient, GithubError } from '../../electron/services/github/github-client'
 import { GithubLinkService } from '../../electron/services/github/github-link-service'
@@ -9,6 +6,7 @@ import { deleteProjectRows } from '../../electron/services/project-removal-servi
 import type { WatchedProject } from '../../src/shared/ostler-api'
 import { createMigratedDatabase } from '../helpers/database'
 import { RECORDED, recordedGithub } from '../helpers/github'
+import { useTempDir } from '../helpers/temp-dir'
 
 const ISSUE = '/repos/acme/site/issues/12'
 
@@ -182,7 +180,7 @@ describe('GithubClient against recorded responses (R4.4)', () => {
 })
 
 describe('GithubLinkService (R4.4)', () => {
-  let tempDir: string
+  const tempDir = useTempDir('ostler-github-')
   let planning: PlanningService
   const projectIds = ['p1']
   const project = { id: 'p1', githubRepository: 'acme/site' } as WatchedProject
@@ -208,14 +206,12 @@ describe('GithubLinkService (R4.4)', () => {
   }
 
   beforeEach(async () => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-github-'))
-    planning = new PlanningService(await createMigratedDatabase(tempDir), () => projectIds)
+    planning = new PlanningService(await createMigratedDatabase(tempDir()), () => projectIds)
     changed = 0
   })
 
   afterEach(() => {
     planning.close()
-    fs.rmSync(tempDir, { recursive: true, force: true })
   })
 
   it('adds a link by #number, fetches it, and the task carries it', async () => {

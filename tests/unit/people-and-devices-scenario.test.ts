@@ -1,6 +1,5 @@
 import Database from 'better-sqlite3'
 import fs from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { recordChanges } from '../../electron/services/change-history/context'
@@ -11,6 +10,7 @@ import { SyncService } from '../../electron/services/sync/sync-service'
 import { PERSONAL_PROJECT_ID } from '../../electron/services/sync/synced-tables'
 import { createMigratedDatabase } from '../helpers/database'
 import { quietFolder } from '../helpers/sync-simulation'
+import { useTempDir } from '../helpers/temp-dir'
 
 // Sealing needs Electron's safeStorage; a reversible stand-in lets the services seal and open for real.
 vi.mock('electron', () => ({
@@ -49,7 +49,7 @@ interface Pc {
  * tries to edit and comments, Ann makes a new project on A1, then removes A2.
  */
 describe('people and devices: the end-to-end scenario (prompt 15)', () => {
-  let tempDir: string
+  const tempDir = useTempDir('ostler-people-and-devices-')
   let root: string
   let pcs: Pc[]
   let a1: Pc
@@ -58,7 +58,7 @@ describe('people and devices: the end-to-end scenario (prompt 15)', () => {
   let c: Pc
 
   const openPc = async (name: string, meId: string, meName: string): Promise<Pc> => {
-    const databasePath = await createMigratedDatabase(fs.mkdtempSync(path.join(tempDir, name)))
+    const databasePath = await createMigratedDatabase(fs.mkdtempSync(path.join(tempDir(), name)))
     const db = new Database(databasePath)
     db.prepare(
       `INSERT INTO people (id, name, initials, color, is_me, archived_at, created_at, updated_at)
@@ -141,8 +141,7 @@ describe('people and devices: the end-to-end scenario (prompt 15)', () => {
     )?.body
 
   beforeEach(async () => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-people-and-devices-'))
-    root = path.join(tempDir, 'My Drive')
+    root = path.join(tempDir(), 'My Drive')
     fs.mkdirSync(root)
     pcs = []
     a1 = await openPc('ann-laptop', 'ann-1', 'Ann')
@@ -183,7 +182,6 @@ describe('people and devices: the end-to-end scenario (prompt 15)', () => {
       await pc.service.stop()
       pc.db.close()
     }
-    fs.rmSync(tempDir, { recursive: true, force: true })
   })
 
   it('every PC lists three people with their roles, and the task reached all of them', () => {

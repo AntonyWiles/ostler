@@ -1,33 +1,29 @@
-import fs from 'node:fs'
-import os from 'node:os'
-import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { PlanningService } from '../../electron/services/planning-service'
 import { markAsDuplicate } from '../../electron/services/planning-deletion'
 import { PeopleService } from '../../electron/services/people-service'
 import { createMigratedDatabase } from '../helpers/database'
 import type { PlanningWorkItem, WatchedProject } from '@shared/ostler-api'
+import { useTempDir } from '../helpers/temp-dir'
 
 const human = { kind: 'human' as const }
 const project = { id: 'p1', name: 'One' } as WatchedProject
 
 describe('Links between tasks (N2.4)', () => {
-  let tempDir: string
+  const tempDir = useTempDir('ostler-task-links-')
   let planning: PlanningService
   let databasePath: string
 
   beforeEach(async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date(2026, 9, 7, 10, 0))
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-task-links-'))
-    databasePath = await createMigratedDatabase(tempDir)
+    databasePath = await createMigratedDatabase(tempDir())
     planning = new PlanningService(databasePath, () => ['p1', 'p2'])
   })
 
   afterEach(() => {
     planning.close()
     vi.useRealTimers()
-    fs.rmSync(tempDir, { recursive: true, force: true })
   })
 
   const create = (title: string, extra: Record<string, unknown> = {}, projectId = 'p1') =>

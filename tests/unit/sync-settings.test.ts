@@ -1,6 +1,5 @@
 import Database from 'better-sqlite3'
 import fs from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ConfigStore } from '../../electron/config-store'
@@ -25,6 +24,7 @@ import {
 import { pullChanges, pushChanges } from '../../electron/services/sync/sync-runner'
 import { PERSONAL_PROJECT_ID } from '../../electron/services/sync/synced-tables'
 import { createMigratedDatabase } from '../helpers/database'
+import { useTempDir } from '../helpers/temp-dir'
 
 // Sealing needs Electron's safeStorage; a reversible stand-in lets the test seal and open for real.
 vi.mock('electron', () => ({
@@ -38,7 +38,7 @@ vi.mock('electron', () => ({
 const SECRET = 'sk-test-SECRET-4242'
 
 describe('settings follow the person across two paired PCs', () => {
-  let tempDir: string
+  const tempDir = useTempDir('ostler-settings-')
   let root: string
   let projectFolder: string
   let pathA: string
@@ -85,7 +85,7 @@ describe('settings follow the person across two paired PCs', () => {
     ).share_id
 
   const openPc = async (name: string): Promise<{ db: Database.Database; file: string }> => {
-    const file = await createMigratedDatabase(fs.mkdtempSync(path.join(tempDir, name)))
+    const file = await createMigratedDatabase(fs.mkdtempSync(path.join(tempDir(), name)))
     const db = new Database(file)
     attachChangeRecorder(db)
     return { db, file }
@@ -108,10 +108,9 @@ describe('settings follow the person across two paired PCs', () => {
   const configPath = (dir: string): string => path.join(dir, 'config.json')
 
   beforeEach(async () => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-settings-'))
-    root = path.join(tempDir, 'root')
+    root = path.join(tempDir(), 'root')
     fs.mkdirSync(root)
-    projectFolder = path.join(tempDir, 'house')
+    projectFolder = path.join(tempDir(), 'house')
     fs.mkdirSync(projectFolder)
     const a = await openPc('pc-a')
     const b = await openPc('pc-b')
@@ -127,7 +126,6 @@ describe('settings follow the person across two paired PCs', () => {
   afterEach(() => {
     dbA.close()
     dbB.close()
-    fs.rmSync(tempDir, { recursive: true, force: true })
   })
 
   it('a theme, a language and a notification switch changed on A show on B', async () => {

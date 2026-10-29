@@ -1,6 +1,5 @@
 import Database from 'better-sqlite3'
 import fs from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { attachChangeRecorder } from '../../electron/services/change-history/recorder'
@@ -8,6 +7,7 @@ import type { LibraryFileStore } from '../../electron/services/sync/library-file
 import { SyncService } from '../../electron/services/sync/sync-service'
 import { PERSONAL_PROJECT_ID } from '../../electron/services/sync/synced-tables'
 import { createMigratedDatabase } from '../helpers/database'
+import { useTempDir } from '../helpers/temp-dir'
 
 // Sealing needs Electron's safeStorage; a reversible stand-in lets the services seal and open for real.
 vi.mock('electron', () => ({
@@ -40,12 +40,12 @@ interface Pc {
 }
 
 describe('every project on every device (people and devices, prompt 11)', () => {
-  let tempDir: string
+  const tempDir = useTempDir('ostler-personal-projects-')
   let root: string
   let pcs: Pc[]
 
   const openPc = async (name: string): Promise<Pc> => {
-    const databasePath = await createMigratedDatabase(fs.mkdtempSync(path.join(tempDir, name)))
+    const databasePath = await createMigratedDatabase(fs.mkdtempSync(path.join(tempDir(), name)))
     const db = new Database(databasePath)
     attachChangeRecorder(db)
     const projects = new Map<string, string>()
@@ -105,8 +105,7 @@ describe('every project on every device (people and devices, prompt 11)', () => 
   const spaceFolder = (pc: Pc): string => pc.service.personalSpaceFolder() as string
 
   beforeEach(() => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-personal-projects-'))
-    root = path.join(tempDir, 'root')
+    root = path.join(tempDir(), 'root')
     fs.mkdirSync(root)
     pcs = []
   })
@@ -116,7 +115,6 @@ describe('every project on every device (people and devices, prompt 11)', () => 
       await pc.service.stop()
       pc.db.close()
     }
-    fs.rmSync(tempDir, { recursive: true, force: true })
   })
 
   it('shares every project into Ostler/Projects, joins them on the other device, and carries tasks both ways', async () => {
@@ -222,7 +220,7 @@ describe('every project on every device (people and devices, prompt 11)', () => 
     a.projects.set(LOFT, 'Loft')
     await a.service.shareUnsharedProjects()
     const loftFolder = a.service.stateOf(LOFT)?.folder as string
-    const parked = path.join(tempDir, 'parked-loft')
+    const parked = path.join(tempDir(), 'parked-loft')
     fs.renameSync(loftFolder, parked)
 
     await b.service.syncNow(PERSONAL_PROJECT_ID)

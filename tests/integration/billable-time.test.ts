@@ -1,5 +1,3 @@
-import fs from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { AutomationHttpServer } from '../../electron/services/automation-http-server'
@@ -13,29 +11,23 @@ import type {
 } from '../../src/shared/time/billing'
 import { createMigratedDatabase } from '../helpers/database'
 import { startOnFreePort } from '../helpers/http-port'
+import { makeWatchedProject } from '../helpers/projects'
+import { useTempDir } from '../helpers/temp-dir'
 
 let PORT = 0
 const PROJECT = '6f1c2b8e-3d4a-4f5b-9c6d-7e8f9a0b1c2d'
 const OTHER = '2a3b4c5d-6e7f-4a8b-9c0d-1e2f3a4b5c6d'
 
 function watched(id: string, token: string): WatchedProject {
-  return {
+  return makeWatchedProject({
     id,
     name: id === PROJECT ? 'Studio' : 'Garden',
-    path: null,
-    color: '#3b82f6',
-    enabled: true,
-    customIgnorePatterns: [],
-    notes: '',
-    tags: [],
-    addedAt: 0,
-    lastActivity: null,
     automationToken: token
-  }
+  })
 }
 
 describe('billable time over the automation API (N6.4)', () => {
-  let root: string
+  const root = useTempDir('ostler-billing-http-')
   let planning: PlanningService
   let server: AutomationHttpServer
   let project: WatchedProject
@@ -43,15 +35,14 @@ describe('billable time over the automation API (N6.4)', () => {
   let taskId: string
 
   beforeEach(async () => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-billing-http-'))
     project = watched(PROJECT, 'token-one')
     other = watched(OTHER, 'token-two')
-    const dbPath = await createMigratedDatabase(root)
+    const dbPath = await createMigratedDatabase(root())
     planning = new PlanningService(dbPath, () => [project.id, other.id])
     taskId = planning.createWorkItem(PROJECT, { title: 'Design' }, { kind: 'human' }).id
     server = new AutomationHttpServer(
       () => [project, other],
-      path.join(root, 'runtime'),
+      path.join(root(), 'runtime'),
       undefined,
       planning
     )
@@ -61,7 +52,6 @@ describe('billable time over the automation API (N6.4)', () => {
   afterEach(() => {
     server?.stop()
     planning?.close()
-    fs.rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
   })
 
   function call(method: string, urlPath: string, body?: unknown, token = 'token-one') {

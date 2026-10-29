@@ -1,12 +1,7 @@
-import { IPC_CHANNELS } from '@shared/ostler-api'
-import type {
-  CreatePersonInput,
-  DeletePersonOptions,
-  Person,
-  UpdatePersonInput
-} from '@shared/ostler-api'
+import type { CreatePersonInput, DeletePersonOptions, UpdatePersonInput } from '@shared/ostler-api'
 import type { PeopleService } from '../services/people-service'
-import { handleIpc } from './handle-ipc'
+import type { ApiArgs, ApiInvokeMethod, ApiValue } from '@shared/ostler-api/api-channels'
+import { handleApi } from './handle-ipc'
 
 export interface PeopleHandlerDependencies {
   peopleService: PeopleService
@@ -26,37 +21,32 @@ export function registerPeopleHandlers({
   notifyPeopleChanged,
   notifyPlanningChanged
 }: PeopleHandlerDependencies): void {
-  const mutating = <TArgs extends unknown[]>(
-    channel: string,
-    handler: (...args: TArgs) => Person
+  const mutating = <M extends ApiInvokeMethod>(
+    method: M,
+    handler: (...args: ApiArgs<M>) => ApiValue<M>
   ) =>
-    handleIpc(channel, async (_event, ...args: TArgs) => {
+    handleApi(method, async (_event, ...args) => {
       const person = handler(...args)
       notifyPeopleChanged()
       return person
     })
 
-  handleIpc(IPC_CHANNELS.GET_PEOPLE, async (_event, options?: { includeArchived?: boolean }) =>
+  handleApi('getPeople', async (_event, options?: { includeArchived?: boolean }) =>
     peopleService.list({ includeArchived: options?.includeArchived === true })
   )
-  mutating(IPC_CHANNELS.CREATE_PERSON, (input: CreatePersonInput) => peopleService.create(input))
-  mutating(IPC_CHANNELS.UPDATE_PERSON, (personId: string, updates: UpdatePersonInput) =>
+  mutating('createPerson', (input: CreatePersonInput) => peopleService.create(input))
+  mutating('updatePerson', (personId: string, updates: UpdatePersonInput) =>
     peopleService.update(personId, updates)
   )
-  mutating(IPC_CHANNELS.ARCHIVE_PERSON, (personId: string) => peopleService.archive(personId))
-  mutating(IPC_CHANNELS.UNARCHIVE_PERSON, (personId: string) => peopleService.unarchive(personId))
-  mutating(IPC_CHANNELS.SET_ME, (personId: string) => peopleService.setMe(personId))
-  handleIpc(IPC_CHANNELS.GET_PERSON_USAGE, async (_event, personId: string) =>
-    peopleService.usage(personId)
-  )
-  handleIpc(
-    IPC_CHANNELS.DELETE_PERSON,
-    async (_event, personId: string, options: DeletePersonOptions) => {
-      // The projects whose tasks change, read before the person goes.
-      const usage = peopleService.usage(personId)
-      peopleService.delete(personId, options)
-      notifyPeopleChanged()
-      for (const { projectId } of usage.projects) notifyPlanningChanged(projectId)
-    }
-  )
+  mutating('archivePerson', (personId: string) => peopleService.archive(personId))
+  mutating('unarchivePerson', (personId: string) => peopleService.unarchive(personId))
+  mutating('setMe', (personId: string) => peopleService.setMe(personId))
+  handleApi('getPersonUsage', async (_event, personId: string) => peopleService.usage(personId))
+  handleApi('deletePerson', async (_event, personId: string, options: DeletePersonOptions) => {
+    // The projects whose tasks change, read before the person goes.
+    const usage = peopleService.usage(personId)
+    peopleService.delete(personId, options)
+    notifyPeopleChanged()
+    for (const { projectId } of usage.projects) notifyPlanningChanged(projectId)
+  })
 }

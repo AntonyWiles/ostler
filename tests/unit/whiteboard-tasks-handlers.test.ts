@@ -1,6 +1,3 @@
-import fs from 'node:fs'
-import os from 'node:os'
-import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { BRAND } from '../../src/shared/brand'
 import { t } from '../../src/shared/i18n'
@@ -15,6 +12,7 @@ import {
   type WhiteboardTaskDraft
 } from '../../src/shared/whiteboard/tasks'
 import { createMigratedDatabase } from '../helpers/database'
+import { useTempDir } from '../helpers/temp-dir'
 
 vi.mock('electron', () => ({ ipcMain: { handle: vi.fn() } }))
 
@@ -39,21 +37,19 @@ const CONTEXT: QuickAddContext = {
   projects: []
 }
 
-let tempDir: string
+const tempDir = useTempDir('ostler-whiteboard-tasks-')
 let library: InstanceType<typeof LibraryService>
 let planning: InstanceType<typeof PlanningService>
 
 beforeEach(async () => {
-  tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-whiteboard-tasks-'))
-  const dbPath = await createMigratedDatabase(tempDir)
-  library = new LibraryService(dbPath, tempDir)
+  const dbPath = await createMigratedDatabase(tempDir())
+  library = new LibraryService(dbPath, tempDir())
   planning = new PlanningService(dbPath, () => [PROJECT, OTHER])
 })
 
 afterEach(() => {
   library.close()
   planning.close()
-  fs.rmSync(tempDir, { recursive: true, force: true })
 })
 
 const note = (id: string, text: string, x = 0, y = 0, link: string | null = null) =>

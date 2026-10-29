@@ -1,9 +1,8 @@
-import fs from 'node:fs'
 import os from 'node:os'
-import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { IPC_CHANNELS, type WatchedProject } from '@shared/ostler-api'
 import { createMigratedDatabase } from '../helpers/database'
+import { useTempDir } from '../helpers/temp-dir'
 
 /**
  * The save dialog's button says what the action is called: Edit in Excel and
@@ -39,14 +38,13 @@ const { PlanningService } = await import('../../electron/services/planning-servi
 const { registerImportHandlers } = await import('../../electron/ipc/import-handlers')
 
 const PROJECT = 'project-one'
-let tempDir: string
+const tempDir = useTempDir('ostler-save-dialog-')
 let planning: InstanceType<typeof PlanningService>
 
 beforeEach(async () => {
   handlers.clear()
   saveDialogs.length = 0
-  tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-save-dialog-'))
-  planning = new PlanningService(await createMigratedDatabase(tempDir), () => [PROJECT])
+  planning = new PlanningService(await createMigratedDatabase(tempDir()), () => [PROJECT])
   registerImportHandlers({
     importService: {} as never,
     projectPackageService: {} as never,
@@ -61,7 +59,6 @@ beforeEach(async () => {
 
 afterEach(() => {
   planning.close()
-  fs.rmSync(tempDir, { recursive: true, force: true })
 })
 
 async function invoke(channel: string, ...args: unknown[]) {

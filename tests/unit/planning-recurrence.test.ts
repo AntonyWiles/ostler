@@ -1,15 +1,13 @@
-import fs from 'node:fs'
-import os from 'node:os'
-import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { PlanningService } from '../../electron/services/planning-service'
 import { PeopleService } from '../../electron/services/people-service'
 import { createMigratedDatabase } from '../helpers/database'
+import { useTempDir } from '../helpers/temp-dir'
 
 const human = { kind: 'human' as const }
 
 describe('recurring tasks (P5.6)', () => {
-  let tempDir: string
+  const tempDir = useTempDir('ostler-recurrence-')
   let planning: PlanningService
   let people: PeopleService
 
@@ -17,8 +15,7 @@ describe('recurring tasks (P5.6)', () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     // Wednesday 7 October 2026, mid-morning.
     vi.setSystemTime(new Date(2026, 9, 7, 10, 0))
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-recurrence-'))
-    const databasePath = await createMigratedDatabase(tempDir)
+    const databasePath = await createMigratedDatabase(tempDir())
     planning = new PlanningService(databasePath, () => ['p1'])
     people = new PeopleService(databasePath)
   })
@@ -27,7 +24,6 @@ describe('recurring tasks (P5.6)', () => {
     planning.close()
     people.close()
     vi.useRealTimers()
-    fs.rmSync(tempDir, { recursive: true, force: true })
   })
 
   const liveTitles = () => planning.listWorkItems('p1').map((item) => item.title)

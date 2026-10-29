@@ -1,4 +1,3 @@
-import { IPC_CHANNELS } from '@shared/ostler-api'
 import type {
   CreatePinInput,
   ListPinsQuery,
@@ -7,7 +6,7 @@ import type {
   SetPinCountdownInput
 } from '@shared/ostler-api'
 import type { PlanningService } from '../services/planning-service'
-import { handleIpc } from './handle-ipc'
+import { handleApi } from './handle-ipc'
 
 /**
  * Pins (N5.2a): the sidebar's Pinned section and each Overview's shortcuts.
@@ -20,17 +19,16 @@ export function registerPinHandlers({
   planningService: PlanningService
 }): void {
   const pins = planningService.pins
-  handleIpc(IPC_CHANNELS.LIST_PINS, async (_event, query: ListPinsQuery) => pins.list(query))
-  handleIpc(IPC_CHANNELS.CREATE_PIN, async (_event, input: CreatePinInput) => pins.create(input))
-  handleIpc(IPC_CHANNELS.DELETE_PIN, async (_event, pinId: string) => pins.delete(pinId))
-  handleIpc(IPC_CHANNELS.RESTORE_PIN, async (_event, pin: Pin) => pins.restore(pin))
-  handleIpc(IPC_CHANNELS.MOVE_PIN, async (_event, pinId: string, input: MovePinInput) =>
+  handleApi('listPins', async (_event, query: ListPinsQuery) => pins.list(query))
+  handleApi('createPin', async (_event, input: CreatePinInput) => pins.create(input))
+  handleApi('deletePin', async (_event, pinId: string) => pins.delete(pinId))
+  handleApi('restorePin', async (_event, pin: Pin) => pins.restore(pin))
+  handleApi('movePin', async (_event, pinId: string, input: MovePinInput) =>
     pins.move(pinId, input)
   )
   // Countdowns (N5.2b): the pin service checks the kind, the date and the limit of three.
-  handleIpc(
-    IPC_CHANNELS.SET_PIN_COUNTDOWN,
-    async (_event, pinId: string, input: SetPinCountdownInput) => pins.setCountdown(pinId, input)
+  handleApi('setPinCountdown', async (_event, pinId: string, input: SetPinCountdownInput) =>
+    pins.setCountdown(pinId, input)
   )
-  handleIpc(IPC_CHANNELS.LIST_COUNTDOWNS, async () => pins.countdowns())
+  handleApi('listCountdowns', async () => pins.countdowns())
 }

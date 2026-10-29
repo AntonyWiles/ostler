@@ -1,7 +1,6 @@
 import type { BrowserWindow } from 'electron'
-import { handleIpc } from './handle-ipc'
+import { handleApi } from './handle-ipc'
 import {
-  IPC_CHANNELS,
   stripProposalBlocks,
   type AIHaltState,
   type HarnessTask,
@@ -95,8 +94,8 @@ export function registerAiHandlers({
   }
   let projectNotesService: import('../services/project-notes-service').ProjectNotesService | null =
     null // --- AI Chat ---
-  handleIpc(
-    IPC_CHANNELS.SEND_MESSAGE,
+  handleApi(
+    'sendMessage',
     async (
       _event,
       conversationId: string,
@@ -115,14 +114,14 @@ export function registerAiHandlers({
       return undefined
     }
   )
-  handleIpc(IPC_CHANNELS.GET_CONVERSATIONS, async () => {
+  handleApi('getConversations', async () => {
     return database.getConversations()
   })
-  handleIpc(IPC_CHANNELS.GET_CONVERSATION, async (_event, id: string) => {
+  handleApi('getConversation', async (_event, id: string) => {
     return database.getConversation(id)
   })
-  handleIpc(
-    IPC_CHANNELS.CREATE_CONVERSATION,
+  handleApi(
+    'createConversation',
     async (_event, title?: string, projectId: string | null = null) => {
       if (projectId) {
         getProject(projectId)
@@ -132,111 +131,96 @@ export function registerAiHandlers({
       return conv
     }
   )
-  handleIpc(
-    IPC_CHANNELS.SAVE_PROJECT_STATUS_NOTE,
-    async (_event, projectId: string, content: string) => {
-      const project = getProject(projectId)
-      if (!projectNotesService) {
-        const { ProjectNotesService } = await import('../services/project-notes-service')
-        projectNotesService = new ProjectNotesService(dataDir)
-      }
-      // Proposal blocks are machine-readable UI directives, not status text.
-      const note = stripProposalBlocks(content)
-      if (!note.trim()) throw new Error(t('errors:aiHandlers.thereNoStatusText'))
-      const path = projectNotesService.saveStatusNote(project, note)
-      // The latest approved response is also the project's visible current
-      // status. The complete dated history remains in status.md.
-      configStore.updateProject(projectId, { notes: note.trim() })
-      return path
+  handleApi('saveProjectStatusNote', async (_event, projectId: string, content: string) => {
+    const project = getProject(projectId)
+    if (!projectNotesService) {
+      const { ProjectNotesService } = await import('../services/project-notes-service')
+      projectNotesService = new ProjectNotesService(dataDir)
     }
-  )
-  handleIpc(IPC_CHANNELS.DELETE_CONVERSATION, async (_event, id: string) => {
+    // Proposal blocks are machine-readable UI directives, not status text.
+    const note = stripProposalBlocks(content)
+    if (!note.trim()) throw new Error(t('errors:aiHandlers.thereNoStatusText'))
+    const path = projectNotesService.saveStatusNote(project, note)
+    // The latest approved response is also the project's visible current
+    // status. The complete dated history remains in status.md.
+    configStore.updateProject(projectId, { notes: note.trim() })
+    return path
+  })
+  handleApi('deleteConversation', async (_event, id: string) => {
     database.deleteConversation(id)
     return undefined
   })
-  handleIpc(IPC_CHANNELS.TEST_AI_CONNECTION, async (_event, draft?: unknown) => {
+  handleApi('testAIConnection', async (_event, draft?: unknown) => {
     const aiService = await getAiService()
     return aiService.testConnection(normalizeConnectionDraft(draft))
   })
   // "Find it" in the guided setup: one local preset's one default address.
-  handleIpc(IPC_CHANNELS.FIND_LOCAL_AI, async (_event, presetId: unknown) => {
+  handleApi('findLocalAI', async (_event, presetId: unknown) => {
     if (typeof presetId !== 'string') throw new Error(t('errors:aiHandlers.chooseLocalProvider'))
     return findLocalAiProvider(presetId)
   })
   // The link comes from the preset, never from the renderer, and is https only.
-  handleIpc(IPC_CHANNELS.OPEN_AI_PROVIDER_PAGE, async (_event, presetId: unknown) => {
+  handleApi('openAIProviderPage', async (_event, presetId: unknown) => {
     const preset = typeof presetId === 'string' ? aiPreset(presetId) : null
     if (!preset?.docsUrl.startsWith('https://')) throw new Error('That provider has no page')
     await openExternalUrl(preset.docsUrl)
     return undefined
   })
-  handleIpc(IPC_CHANNELS.GET_PROJECT_AI_SETTINGS, async (_event, projectId: string) => {
+  handleApi('getProjectAISettings', async (_event, projectId: string) => {
     getProject(projectId)
     return projectAiSettings.get(projectId)
   })
-  handleIpc(
-    IPC_CHANNELS.UPDATE_PROJECT_AI_SETTINGS,
-    async (_event, projectId: string, updates: unknown) => {
-      getProject(projectId)
-      if (!updates || typeof updates !== 'object') throw new Error('Nothing to change')
-      return projectAiSettings.update(projectId, updates as Record<string, unknown>)
-    }
-  )
+  handleApi('updateProjectAISettings', async (_event, projectId: string, updates: unknown) => {
+    getProject(projectId)
+    if (!updates || typeof updates !== 'object') throw new Error('Nothing to change')
+    return projectAiSettings.update(projectId, updates as Record<string, unknown>)
+  })
   // --- Emergency stop ---
-  handleIpc(IPC_CHANNELS.EMERGENCY_STOP_AI, () => stopAllAi())
-  handleIpc(IPC_CHANNELS.RESUME_AI, async (): Promise<AIHaltState> => {
+  handleApi('emergencyStopAI', () => stopAllAi())
+  handleApi('resumeAI', async (): Promise<AIHaltState> => {
     setAiHalted(false)
     return { halted: false }
   })
-  handleIpc(IPC_CHANNELS.GET_AI_HALT_STATE, async (): Promise<AIHaltState> => ({
+  handleApi('getAIHaltState', async (): Promise<AIHaltState> => ({
     halted: isAiHalted(),
     activeRequests: activeAiRequestCount()
   }))
-  handleIpc(IPC_CHANNELS.LIST_AI_MODELS, async (_event, draft?: unknown) => {
+  handleApi('listAIModels', async (_event, draft?: unknown) => {
     const aiService = await getAiService()
     return aiService.listModels(normalizeConnectionDraft(draft))
   })
-  handleIpc(IPC_CHANNELS.GET_AI_MODEL_EFFORT_SUPPORT, async (_event, draft?: unknown) => {
+  handleApi('getAIModelEffortSupport', async (_event, draft?: unknown) => {
     const aiService = await getAiService()
     return aiService.modelEffortSupport(normalizeConnectionDraft(draft))
   })
   // --- AI Task Review ---
-  handleIpc(IPC_CHANNELS.TASK_REVIEW_GET, async (_event, workItemId: string) => {
+  handleApi('getTaskReviews', async (_event, workItemId: string) => {
     const item = planningService.getWorkItem(workItemId)
     return taskReviewService.getHistory(item.projectId, workItemId)
   })
-  handleIpc(
-    IPC_CHANNELS.TASK_REVIEW_REFRESH,
-    async (_event, projectId: string, workItemId: string) => {
-      const project = getProject(projectId)
-      const item = planningService.getWorkItem(workItemId)
-      if (item.projectId !== projectId) throw new Error('That task belongs to a different project.')
-      return await taskReviewService.refresh(project, item, 'manual')
-    }
-  )
-  handleIpc(
-    IPC_CHANNELS.TASK_REVIEW_ANNOTATE,
+  handleApi('refreshTaskReview', async (_event, projectId: string, workItemId: string) => {
+    const project = getProject(projectId)
+    const item = planningService.getWorkItem(workItemId)
+    if (item.projectId !== projectId) throw new Error('That task belongs to a different project.')
+    return await taskReviewService.refresh(project, item, 'manual')
+  })
+  handleApi(
+    'annotateTaskReview',
     async (_event, reviewId: string, workItemId: string, humanComment: string) => {
       const item = planningService.getWorkItem(workItemId)
       return taskReviewService.annotate(item.projectId, workItemId, reviewId, humanComment)
     }
   )
-  handleIpc(
-    IPC_CHANNELS.TASK_REVIEW_ACCEPT,
-    async (_event, reviewId: string, workItemId: string) => {
-      const item = planningService.getWorkItem(workItemId)
-      return taskReviewService.accept(item.projectId, workItemId, reviewId)
-    }
-  )
-  handleIpc(
-    IPC_CHANNELS.TASK_REVIEW_DISMISS,
-    async (_event, reviewId: string, workItemId: string) => {
-      const item = planningService.getWorkItem(workItemId)
-      return taskReviewService.dismiss(item.projectId, workItemId, reviewId)
-    }
-  )
-  handleIpc(
-    IPC_CHANNELS.TASK_REVIEW_RESOLVE,
+  handleApi('acceptTaskReview', async (_event, reviewId: string, workItemId: string) => {
+    const item = planningService.getWorkItem(workItemId)
+    return taskReviewService.accept(item.projectId, workItemId, reviewId)
+  })
+  handleApi('dismissTaskReview', async (_event, reviewId: string, workItemId: string) => {
+    const item = planningService.getWorkItem(workItemId)
+    return taskReviewService.dismiss(item.projectId, workItemId, reviewId)
+  })
+  handleApi(
+    'resolveTaskReview',
     async (_event, reviewId: string, workItemId: string, includeComment: boolean) => {
       const item = planningService.getWorkItem(workItemId)
       const project = getProject(item.projectId)

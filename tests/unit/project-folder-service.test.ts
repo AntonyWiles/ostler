@@ -4,22 +4,12 @@ import {
   ProjectFolderService,
   describeOpenAgentWork
 } from '../../electron/services/project-folder-service'
+import { makeWatchedProject } from '../helpers/projects'
 
 const FOLDER = 'C:\\projects\\site'
 
 function makeProject(path: string | null): WatchedProject {
-  return {
-    id: 'p1',
-    name: 'Site',
-    path,
-    color: '#3b82f6',
-    enabled: true,
-    customIgnorePatterns: [],
-    notes: '',
-    tags: [],
-    addedAt: 0,
-    lastActivity: null
-  }
+  return makeWatchedProject({ id: 'p1', name: 'Site', path })
 }
 
 function harnessState(overrides: Partial<HarnessProjectState> = {}): HarnessProjectState {

@@ -1,4 +1,4 @@
-import { isNewTaskProjectId, isPassableDraft } from '@shared/new-task-window'
+import { isNewTaskProjectId, isPassableDraft, type NewTaskDraft } from '@shared/new-task-window'
 
 /**
  * New task in a window of its own: at most one window per project, and the draft each
@@ -29,9 +29,9 @@ export interface NewTaskWindowsDependencies<W extends NewTaskWindowLike> {
 export class NewTaskWindows<W extends NewTaskWindowLike> {
   private readonly windows = new Map<string, W>()
   /** Drafts waiting for a New task window to take them, by project. */
-  private readonly outgoing = new Map<string, unknown>()
+  private readonly outgoing = new Map<string, NewTaskDraft>()
   /** Drafts waiting for the main window to take them back, by project. */
-  private readonly returning = new Map<string, unknown>()
+  private readonly returning = new Map<string, NewTaskDraft>()
 
   constructor(private readonly deps: NewTaskWindowsDependencies<W>) {}
 
@@ -69,7 +69,7 @@ export class NewTaskWindows<W extends NewTaskWindowLike> {
   }
 
   /** The draft a New task window opened with; given once. */
-  takeOutgoing(contents: unknown): unknown {
+  takeOutgoing(contents: unknown): NewTaskDraft | null {
     const projectId = this.projectOf(contents)
     if (!projectId) throw new Error('Only a New task window takes its draft')
     const draft = this.outgoing.get(projectId) ?? null
@@ -88,7 +88,7 @@ export class NewTaskWindows<W extends NewTaskWindowLike> {
   }
 
   /** The draft that came back for `projectId`; given once. */
-  takeReturned(projectId: unknown): unknown {
+  takeReturned(projectId: unknown): NewTaskDraft | null {
     if (!isNewTaskProjectId(projectId)) throw new Error('Take back New task for one project')
     const draft = this.returning.get(projectId) ?? null
     this.returning.delete(projectId)

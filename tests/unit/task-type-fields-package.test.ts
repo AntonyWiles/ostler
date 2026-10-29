@@ -1,5 +1,3 @@
-import fs from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ConfigStore } from '../../electron/config-store'
@@ -9,6 +7,7 @@ import { ProjectScaffoldService } from '../../electron/services/project-scaffold
 import { ProjectPackageService } from '../../electron/services/project-package-service'
 import { validateProjectPackage, type ProjectPackage } from '../../src/shared/project-package'
 import { createMigratedDatabase } from '../helpers/database'
+import { useTempDir } from '../helpers/temp-dir'
 
 const TODAY = '2026-10-17'
 
@@ -33,7 +32,7 @@ const BUGS = {
 }
 
 describe('task type fields and templates in the project file (N2.7b)', () => {
-  let tempDir: string
+  const tempDir = useTempDir('ostler-type-fields-package-')
   let store: ConfigStore
   let planning: PlanningService
   let people: PeopleService
@@ -42,13 +41,12 @@ describe('task type fields and templates in the project file (N2.7b)', () => {
   beforeEach(async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date(2026, 9, 17, 10, 0))
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-type-fields-package-'))
-    const databasePath = await createMigratedDatabase(tempDir)
-    store = new ConfigStore(path.join(tempDir, 'config.json'))
+    const databasePath = await createMigratedDatabase(tempDir())
+    store = new ConfigStore(path.join(tempDir(), 'config.json'))
     planning = new PlanningService(databasePath, () => store.getProjects().map((p) => p.id))
     people = new PeopleService(databasePath)
     people.ensureMe('Me')
-    const scaffold = new ProjectScaffoldService(store, () => tempDir)
+    const scaffold = new ProjectScaffoldService(store, () => tempDir())
     service = new ProjectPackageService({
       planning,
       registerProject: async (request, fixed) => scaffold.createProject(request, fixed),
@@ -57,7 +55,7 @@ describe('task type fields and templates in the project file (N2.7b)', () => {
         if (!project) throw new Error('Project not found')
         return project
       },
-      dataDir: tempDir,
+      dataDir: tempDir(),
       appVersion: 'test'
     })
   })
@@ -66,7 +64,6 @@ describe('task type fields and templates in the project file (N2.7b)', () => {
     planning.close()
     people.close()
     vi.useRealTimers()
-    fs.rmSync(tempDir, { recursive: true, force: true })
   })
 
   it('reads each type’s fields and template, and writes them back out', async () => {

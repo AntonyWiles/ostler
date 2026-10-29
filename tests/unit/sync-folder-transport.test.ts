@@ -1,21 +1,19 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as fs from 'fs'
-import * as os from 'os'
 import * as path from 'path'
 import { canWriteIn, FolderTransport } from '../../electron/services/sync/folder-transport'
+import { useTempDir } from '../helpers/temp-dir'
 
 describe('sync/folder-transport.ts', () => {
-  let root: string
+  const root = useTempDir('ostler-test-sync-folder-')
   let transport: FolderTransport
 
   beforeEach(() => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-test-sync-folder-'))
-    transport = new FolderTransport(root)
+    transport = new FolderTransport(root())
   })
 
   afterEach(() => {
     vi.useRealTimers()
-    fs.rmSync(root, { recursive: true, force: true })
   })
 
   it('writes a file once, reads it back, lists it, and leaves no temp file', async () => {
@@ -25,7 +23,7 @@ describe('sync/folder-transport.ts', () => {
     expect(await transport.read('changes/dev-a/000001.ostlerchanges')).toEqual(bytes)
     expect(await transport.list('')).toEqual(['changes/dev-a/000001.ostlerchanges'])
     expect(await transport.list('changes')).toEqual(['changes/dev-a/000001.ostlerchanges'])
-    expect(fs.readdirSync(path.join(root, 'changes', 'dev-a'))).toEqual(['000001.ostlerchanges'])
+    expect(fs.readdirSync(path.join(root(), 'changes', 'dev-a'))).toEqual(['000001.ostlerchanges'])
   })
 
   it('refuses to overwrite an existing file and keeps the first bytes', async () => {
@@ -51,10 +49,10 @@ describe('sync/folder-transport.ts', () => {
 
   it('lists only visible files, skipping hidden and temp names and folders', async () => {
     await transport.writeOnce('changes/dev-a/000001.ostlerchanges', Buffer.from('a'))
-    fs.writeFileSync(path.join(root, 'changes', 'dev-a', '.hidden-file'), 'h')
-    fs.writeFileSync(path.join(root, 'changes', 'dev-a', 'partial.tmp'), 't')
-    fs.mkdirSync(path.join(root, 'changes', '.hidden-folder'), { recursive: true })
-    fs.writeFileSync(path.join(root, 'changes', '.hidden-folder', '000002.ostlerchanges'), 'b')
+    fs.writeFileSync(path.join(root(), 'changes', 'dev-a', '.hidden-file'), 'h')
+    fs.writeFileSync(path.join(root(), 'changes', 'dev-a', 'partial.tmp'), 't')
+    fs.mkdirSync(path.join(root(), 'changes', '.hidden-folder'), { recursive: true })
+    fs.writeFileSync(path.join(root(), 'changes', '.hidden-folder', '000002.ostlerchanges'), 'b')
 
     expect(await transport.list('')).toEqual(['changes/dev-a/000001.ostlerchanges'])
     expect(await transport.list('missing')).toEqual([])
@@ -63,7 +61,7 @@ describe('sync/folder-transport.ts', () => {
   it('calls watch listeners on the timer path and never after stop', () => {
     vi.useFakeTimers()
     const onChange = vi.fn()
-    const stop = new FolderTransport(root, { scanIntervalMs: 1000 }).watch(onChange)
+    const stop = new FolderTransport(root(), { scanIntervalMs: 1000 }).watch(onChange)
 
     vi.advanceTimersByTime(1000)
     vi.advanceTimersByTime(500)
@@ -76,14 +74,14 @@ describe('sync/folder-transport.ts', () => {
   })
 
   it('tells whether a folder can hold files, makes it when missing, and leaves nothing', async () => {
-    const fresh = path.join(root, 'Shared', 'House (abcd1234)')
+    const fresh = path.join(root(), 'Shared', 'House (abcd1234)')
     expect(await canWriteIn(fresh)).toBe(true)
     expect(fs.readdirSync(fresh)).toEqual([])
-    expect(await canWriteIn(root)).toBe(true)
-    expect(fs.readdirSync(root)).toEqual(['Shared'])
+    expect(await canWriteIn(root())).toBe(true)
+    expect(fs.readdirSync(root())).toEqual(['Shared'])
 
     // A folder that can't be made: its parent is a file.
-    fs.writeFileSync(path.join(root, 'a-file'), 'x')
-    expect(await canWriteIn(path.join(root, 'a-file', 'inside'))).toBe(false)
+    fs.writeFileSync(path.join(root(), 'a-file'), 'x')
+    expect(await canWriteIn(path.join(root(), 'a-file', 'inside'))).toBe(false)
   })
 })

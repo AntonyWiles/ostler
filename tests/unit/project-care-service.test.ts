@@ -12,19 +12,10 @@ import {
 } from '../../electron/services/checksum'
 import type { WatchedProject } from '../../src/shared/ostler-api'
 import { createMigratedDatabase } from '../helpers/database'
+import { makeWatchedProject } from '../helpers/projects'
 
-const project = (id: string, name: string): WatchedProject => ({
-  id,
-  name,
-  path: null,
-  color: '#ec4899',
-  enabled: true,
-  customIgnorePatterns: [],
-  notes: '',
-  tags: [],
-  addedAt: 0,
-  lastActivity: null
-})
+const project = (id: string, name: string): WatchedProject =>
+  makeWatchedProject({ id, name, color: '#ec4899' })
 
 /** Project settings › Backup and Check and repair: one project's own backups and records. */
 describe('ProjectCareService', () => {

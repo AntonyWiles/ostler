@@ -1,7 +1,4 @@
 import Database from 'better-sqlite3'
-import fs from 'node:fs'
-import os from 'node:os'
-import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { LibraryService } from '../../electron/services/library-service'
 import { ItemLinkIndex } from '../../electron/services/item-link-index'
@@ -9,6 +6,7 @@ import { isRefusal } from '../../src/shared/refusal'
 import { WHITEBOARD_LIMITS } from '../../src/shared/whiteboard/model'
 import { OUTLINE_EMPTY, whiteboardOutline } from '../../src/shared/whiteboard/outline'
 import { createMigratedDatabase } from '../helpers/database'
+import { useTempDir } from '../helpers/temp-dir'
 
 /**
  * Whiteboard storage (plan `docs/plans/whiteboards/`, prompt 03b): a whiteboard is a Library
@@ -20,23 +18,21 @@ const PROJECT = 'b2c09364-5133-4ddf-9131-2b30cd9fa0d9'
 const OTHER = '7d1f6a2e-0c4b-4f1e-9a55-2f4f3b8f0a11'
 const TASK = '5f0e4b7c-3c1d-4a8e-8f2b-9e6d1c0a7b42'
 
-let tempDir: string
+const tempDir = useTempDir('ostler-whiteboard-')
 let dbPath: string
 let library: LibraryService
 /** A second connection for rows the Library does not write (tasks, shares). */
 let raw: Database.Database
 
 beforeEach(async () => {
-  tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-whiteboard-'))
-  dbPath = await createMigratedDatabase(tempDir)
+  dbPath = await createMigratedDatabase(tempDir())
   raw = new Database(dbPath)
-  library = new LibraryService(dbPath, tempDir)
+  library = new LibraryService(dbPath, tempDir())
 })
 
 afterEach(() => {
   library.close()
   raw.close()
-  fs.rmSync(tempDir, { recursive: true, force: true })
 })
 
 const note = (id: string, text: string, x = 0, y = 0) => ({

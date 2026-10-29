@@ -35,7 +35,7 @@ import { watchWindowState } from './window-controls'
 import { buildJumpList, recentProjects, STOP_TIMER_ARGUMENT } from './jump-list'
 import { buildTrayMenu, PAUSE_REMINDERS_MS, trayTooltip, type TrayAction } from './tray-menu'
 import { CountdownWatch, type CountdownEntry } from './countdowns'
-import type { FocusState } from '@shared/ostler-api'
+import type { FocusState, LibraryItem } from '@shared/ostler-api'
 import { formatTime } from '@shared/format'
 import { t } from '@shared/i18n'
 
@@ -73,7 +73,7 @@ export interface DesktopDependencies {
     workItemId: string,
     fileName: string,
     png: Uint8Array
-  ): Promise<unknown>
+  ): Promise<LibraryItem>
   /** The data folder, for development runs that register the shell (`--ostler-user-data`). */
   dataDir: string
   isDev: boolean

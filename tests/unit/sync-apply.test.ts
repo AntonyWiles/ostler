@@ -1,12 +1,10 @@
 import Database from 'better-sqlite3'
-import fs from 'node:fs'
-import os from 'node:os'
-import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { attachChangeRecorder } from '../../electron/services/change-history/recorder'
 import { applyChanges } from '../../electron/services/sync/apply'
 import type { SyncChange } from '../../electron/services/sync/change-file'
 import { createMigratedDatabase } from '../helpers/database'
+import { useTempDir } from '../helpers/temp-dir'
 
 const SHARED = 'shared-project'
 const OTHER = 'other-project'
@@ -42,12 +40,11 @@ const itemChange = (
 const NOTHING_ELSE = { assigned: [], changed: [], mentioned: [], signOffs: [] }
 
 describe('applying sync changes', () => {
-  let tempDir: string
+  const tempDir = useTempDir('ostler-sync-apply-')
   let db: Database.Database
 
   beforeEach(async () => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-sync-apply-'))
-    const dbPath = await createMigratedDatabase(tempDir)
+    const dbPath = await createMigratedDatabase(tempDir())
     db = new Database(dbPath)
     db.prepare(
       `INSERT INTO sync_shares (project_id, share_id, folder, member_id, device_id, format_version, created_at)
@@ -58,7 +55,6 @@ describe('applying sync changes', () => {
 
   afterEach(() => {
     db.close()
-    fs.rmSync(tempDir, { recursive: true, force: true })
   })
 
   const titleOf = (id: string): string | undefined =>

@@ -1,6 +1,5 @@
 import Database from 'better-sqlite3'
 import fs from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { attachChangeRecorder } from '../../electron/services/change-history/recorder'
@@ -9,6 +8,7 @@ import type { MePerson } from '../../electron/services/sync/sharing'
 import type { AssignedToMe } from '../../electron/services/sync/sync-runner'
 import { SyncService } from '../../electron/services/sync/sync-service'
 import { createMigratedDatabase } from '../helpers/database'
+import { useTempDir } from '../helpers/temp-dir'
 
 const PROJECT = 'house-project'
 const SETTINGS = { name: 'House', color: '#336699', notes: '', tags: [] }
@@ -19,7 +19,7 @@ const noLibrary: LibraryFileStore = {
 }
 
 describe('the sync service', () => {
-  let tempDir: string
+  const tempDir = useTempDir('ostler-sync-service-')
   let folder: string
   let pcs: {
     service: SyncService
@@ -31,7 +31,7 @@ describe('the sync service', () => {
   }[]
 
   const openPc = async (name: string, memberName: string, me: MePerson | null = null) => {
-    const databasePath = await createMigratedDatabase(fs.mkdtempSync(path.join(tempDir, name)))
+    const databasePath = await createMigratedDatabase(fs.mkdtempSync(path.join(tempDir(), name)))
     const changed: string[] = []
     const states: string[] = []
     const assigned: AssignedToMe[] = []
@@ -75,8 +75,7 @@ describe('the sync service', () => {
     )?.title
 
   beforeEach(() => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-sync-service-'))
-    folder = path.join(tempDir, 'shared')
+    folder = path.join(tempDir(), 'shared')
     fs.mkdirSync(folder)
     pcs = []
   })
@@ -86,7 +85,6 @@ describe('the sync service', () => {
       await pc.service.stop()
       pc.db.close()
     }
-    fs.rmSync(tempDir, { recursive: true, force: true })
   })
 
   it('shares, joins, and keeps both PCs in step', async () => {

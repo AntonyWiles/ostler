@@ -1,27 +1,23 @@
-import fs from 'node:fs'
-import os from 'node:os'
-import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { PlanningService } from '../../electron/services/planning-service'
 import { showAgentColumnsWhereNeeded } from '../../electron/services/agents-switch'
 import { DEFAULT_CONFIG, type WatchedProject } from '../../src/shared/ostler-api'
 import { createMigratedDatabase } from '../helpers/database'
+import { useTempDir } from '../helpers/temp-dir'
 
 /** A project's columns as the planning service keeps them (R2.4, D34). */
 describe('PlanningService columns', () => {
-  let tempDir: string
+  const tempDir = useTempDir('ostler-columns-')
   let service: PlanningService
   const human = { kind: 'human' } as const
   const free = { agentsLocked: false }
 
   beforeEach(async () => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-columns-'))
-    service = new PlanningService(await createMigratedDatabase(tempDir), () => ['p1', 'p2'])
+    service = new PlanningService(await createMigratedDatabase(tempDir()), () => ['p1', 'p2'])
   })
 
   afterEach(() => {
     service.close()
-    fs.rmSync(tempDir, { recursive: true, force: true })
   })
 
   it('starts standard, and keeps names and hidden columns per project', () => {

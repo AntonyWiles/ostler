@@ -1,5 +1,3 @@
-import fs from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { AutomationHttpServer, HELP_ROUTES } from '../../electron/services/automation-http-server'
@@ -14,42 +12,31 @@ import type {
 } from '../../src/shared/ostler-api'
 import { createMigratedDatabase } from '../helpers/database'
 import { startOnFreePort } from '../helpers/http-port'
+import { makeWatchedProject } from '../helpers/projects'
+import { useTempDir } from '../helpers/temp-dir'
 
 let PORT = 0
 const human = { kind: 'human' as const }
 
 function watched(id: string, token: string): WatchedProject {
-  return {
-    id,
-    name: id,
-    path: null,
-    color: '#3b82f6',
-    enabled: true,
-    customIgnorePatterns: [],
-    notes: '',
-    tags: [],
-    addedAt: Date.now(),
-    lastActivity: null,
-    automationToken: token
-  }
+  return makeWatchedProject({ id, name: id, addedAt: Date.now(), automationToken: token })
 }
 
 describe('automation-http-server.ts task type fields and the report by type (N2.7b)', () => {
-  let root: string
+  const root = useTempDir('ostler-automation-type-fields-')
   let projects: WatchedProject[]
   let planning: PlanningService
   let reports: ReportService
   let server: AutomationHttpServer
 
   beforeEach(async () => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-automation-type-fields-'))
     projects = [watched('home', 'token-home'), watched('other', 'token-other')]
-    const databasePath = await createMigratedDatabase(root)
+    const databasePath = await createMigratedDatabase(root())
     planning = new PlanningService(databasePath, () => projects.map((project) => project.id))
     reports = new ReportService({ planning, listPeople: () => [] })
     server = new AutomationHttpServer(
       () => projects,
-      path.join(root, 'runtime'),
+      path.join(root(), 'runtime'),
       undefined,
       planning,
       undefined,
@@ -73,7 +60,6 @@ describe('automation-http-server.ts task type fields and the report by type (N2.
   afterEach(() => {
     server?.stop()
     planning?.close()
-    fs.rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
   })
 
   async function call<T = unknown>(

@@ -1,25 +1,22 @@
-import fs from 'node:fs'
-import os from 'node:os'
-import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { PlanningService } from '../../electron/services/planning-service'
 import { ChangeHistoryService } from '../../electron/services/change-history/history-service'
 import { recordChanges } from '../../electron/services/change-history/context'
 import { createMigratedDatabase } from '../helpers/database'
+import { useTempDir } from '../helpers/temp-dir'
 
 const P1 = '0f8fad5b-d9cb-469f-a165-70867728950e'
 const human = { kind: 'human' as const }
 
 describe('undo history', () => {
-  let tempDir: string
+  const tempDir = useTempDir('ostler-change-history-')
   let planning: PlanningService
   let history: ChangeHistoryService
   let clock: number
   let undone: string[]
 
   beforeEach(async () => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-change-history-'))
-    const dbPath = await createMigratedDatabase(tempDir)
+    const dbPath = await createMigratedDatabase(tempDir())
     planning = new PlanningService(dbPath, () => [P1])
     clock = Date.now()
     undone = []
@@ -35,7 +32,6 @@ describe('undo history', () => {
   afterEach(() => {
     history.close()
     planning.close()
-    fs.rmSync(tempDir, { recursive: true, force: true })
   })
 
   /** One step, as one IPC call makes it. */

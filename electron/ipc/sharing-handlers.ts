@@ -5,7 +5,7 @@ import * as fs from 'node:fs'
 import * as path from 'path'
 import { BRAND } from '@shared/brand'
 import { findInvite, isEntityId } from '@shared/deep-link'
-import { IPC_CHANNELS, type JoinShareResult } from '@shared/ostler-api'
+import { type JoinShareResult } from '@shared/ostler-api'
 import { t } from '@shared/i18n'
 import { isRefusal } from '@shared/refusal'
 import type { ConfigStore } from '../config-store'
@@ -28,7 +28,7 @@ import type { SyncService } from '../services/sync/sync-service'
 import type { SyncServerSettings } from '../services/sync/sync-server-settings'
 import { SyncServerError } from '../services/sync/http-transport'
 import { randomUUID } from 'node:crypto'
-import { handleIpc } from './handle-ipc'
+import { handleApi } from './handle-ipc'
 
 /** One address, no spaces: enough to refuse a typo before asking Google. */
 const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -164,16 +164,14 @@ export function registerSharingHandlers({
     return project
   }
 
-  handleIpc(IPC_CHANNELS.GET_SHARE_STATE, (_event, projectId: string) =>
-    syncService.stateOf(projectId)
-  )
+  handleApi('getShareState', (_event, projectId: string) => syncService.stateOf(projectId))
 
-  handleIpc(IPC_CHANNELS.GET_MEMBERSHIP_HISTORY, (_event, projectId: string) =>
+  handleApi('getMembershipHistory', (_event, projectId: string) =>
     syncService.membershipHistory(projectId)
   )
 
   // The folder a project is synced through, shown in Explorer; a server share has no folder to show.
-  handleIpc(IPC_CHANNELS.OPEN_SHARE_FOLDER, (_event, projectId: string) => {
+  handleApi('openShareFolder', (_event, projectId: string) => {
     requireProject(projectId)
     const folder = syncService.stateOf(projectId)?.folder
     if (!folder) throw new Error(t('errors:sharing.notShared'))
@@ -181,7 +179,7 @@ export function registerSharingHandlers({
     shell.showItemInFolder(folder)
   })
 
-  handleIpc(IPC_CHANNELS.LIST_SYNC_PLACES, () => syncPlaces(process.env, fs))
+  handleApi('listSyncPlaces', () => syncPlaces(process.env, fs))
 
   /**
    * Where a project is shared through: a new folder for it in `place`, which must be one of the
@@ -198,7 +196,7 @@ export function registerSharingHandlers({
     return assertOutsideDataFolder(pickProjectFolder(match.folder, projectName, projectId))
   }
 
-  handleIpc(IPC_CHANNELS.SHARE_PROJECT, async (_event, projectId: string, place?: unknown) => {
+  handleApi('shareProject', async (_event, projectId: string, place?: unknown) => {
     const project = requireProject(projectId)
     const folder = await shareFolderFor(place, project.name, projectId)
     if (!folder) return null
@@ -208,7 +206,7 @@ export function registerSharingHandlers({
   })
 
   // Through the sync server (phase 7): a new space for the project, no folder.
-  handleIpc(IPC_CHANNELS.SHARE_PROJECT_ON_SERVER, async (_event, projectId: string) => {
+  handleApi('shareProjectOnServer', async (_event, projectId: string) => {
     const project = requireProject(projectId)
     if (!syncServer) throw new Error(t('errors:syncServer.notReady'))
     const location = syncServer.newSpace(randomUUID())
@@ -218,7 +216,7 @@ export function registerSharingHandlers({
   })
 
   // Through Google Drive: a new folder for the project in this PC's Drive, no folder on disk.
-  handleIpc(IPC_CHANNELS.SHARE_PROJECT_ON_DRIVE, async (_event, projectId: string) => {
+  handleApi('shareProjectOnDrive', async (_event, projectId: string) => {
     const project = requireProject(projectId)
     if (!driveSync?.ready()) throw new Error(t('errors:sharing.no-drive-account'))
     const location = await driveSync.newProjectFolder(project.name).catch(refuse)
@@ -227,11 +225,11 @@ export function registerSharingHandlers({
     return syncService.stateOf(projectId)
   })
 
-  handleIpc(IPC_CHANNELS.GET_DRIVE_SHARING_READY, () => driveSync?.ready() ?? false)
+  handleApi('getDriveSharingReady', () => driveSync?.ready() ?? false)
 
   // Gives someone access to the project's Drive folder, so Google emails them a link (the Owner only).
-  handleIpc(
-    IPC_CHANNELS.GRANT_DRIVE_ACCESS,
+  handleApi(
+    'grantDriveAccess',
     async (_event, projectId: string, email: unknown, role: unknown) => {
       requireProject(projectId)
       const address = typeof email === 'string' ? email.trim() : ''
@@ -256,7 +254,7 @@ export function registerSharingHandlers({
     }
   )
 
-  handleIpc(IPC_CHANNELS.COPY_SHARE_INVITE, (_event, projectId: string, role?: unknown) => {
+  handleApi('copyShareInvite', (_event, projectId: string, role?: unknown) => {
     const project = requireProject(projectId)
     let invite: string | null
     try {
@@ -269,29 +267,26 @@ export function registerSharingHandlers({
   })
 
   // The same message, emailed through the person's own server (MOP-4).
-  handleIpc(
-    IPC_CHANNELS.EMAIL_SHARE_INVITE,
-    async (_event, projectId: string, role: unknown, to: unknown) => {
-      const project = requireProject(projectId)
-      let invite: string | null
-      try {
-        invite = syncService.invite(projectId, inviteRoleOf(role))
-      } catch (error) {
-        return refuse(error)
-      }
-      const folder = syncService.stateOf(projectId)?.folder
-      if (!invite || !folder) throw new Error(t('errors:sharing.notShared'))
-      try {
-        await sendEmail(configStore.get().email, {
-          to: typeof to === 'string' ? to.trim() : '',
-          subject: t('projects:projectSharing.inviteSubject', { project: project.name }),
-          text: inviteMessage(project.name, invite, folder)
-        })
-      } catch (error) {
-        throw emailRefusal(error)
-      }
+  handleApi('emailShareInvite', async (_event, projectId: string, role: unknown, to: unknown) => {
+    const project = requireProject(projectId)
+    let invite: string | null
+    try {
+      invite = syncService.invite(projectId, inviteRoleOf(role))
+    } catch (error) {
+      return refuse(error)
     }
-  )
+    const folder = syncService.stateOf(projectId)?.folder
+    if (!invite || !folder) throw new Error(t('errors:sharing.notShared'))
+    try {
+      await sendEmail(configStore.get().email, {
+        to: typeof to === 'string' ? to.trim() : '',
+        subject: t('projects:projectSharing.inviteSubject', { project: project.name }),
+        text: inviteMessage(project.name, invite, folder)
+      })
+    } catch (error) {
+      throw emailRefusal(error)
+    }
+  })
 
   /** Where an invite's project is kept, if the invite says (a sync server space or a Drive folder). */
   const inviteLocation = (invite: string): { shareId: string; location?: string } => {
@@ -311,21 +306,18 @@ export function registerSharingHandlers({
 
   // Finds the shared folder by itself (prompt 07). Not on this PC yet: `waiting`, and the
   // Join step tries again; the person can choose the folder instead.
-  handleIpc(
-    IPC_CHANNELS.JOIN_SHARE,
-    async (_event, value: unknown): Promise<JoinShareResult | null> => {
-      const { invite, pendingId } = inviteFrom(value)
-      const { shareId, location } = inviteLocation(invite)
-      // An invite to a project on the sync server or in Drive says where it is: no folder to find.
-      if (location) return joinInto(invite, location, pendingId)
-      const folder = await findJoinFolder(shareId)
-      if (!folder) return { waiting: true }
-      return joinInto(invite, folder, pendingId)
-    }
-  )
+  handleApi('joinShare', async (_event, value: unknown): Promise<JoinShareResult | null> => {
+    const { invite, pendingId } = inviteFrom(value)
+    const { shareId, location } = inviteLocation(invite)
+    // An invite to a project on the sync server or in Drive says where it is: no folder to find.
+    if (location) return joinInto(invite, location, pendingId)
+    const folder = await findJoinFolder(shareId)
+    if (!folder) return { waiting: true }
+    return joinInto(invite, folder, pendingId)
+  })
 
-  handleIpc(
-    IPC_CHANNELS.JOIN_SHARE_CHOOSE_FOLDER,
+  handleApi(
+    'joinShareChooseFolder',
     async (_event, value: unknown): Promise<JoinShareResult | null> => {
       const { invite, pendingId } = inviteFrom(value)
       const { location } = inviteLocation(invite)
@@ -335,32 +327,28 @@ export function registerSharingHandlers({
     }
   )
 
-  handleIpc(IPC_CHANNELS.LEAVE_SHARE, async (_event, projectId: string) => {
+  handleApi('leaveShare', async (_event, projectId: string) => {
     await syncService.leave(projectId)
   })
 
-  handleIpc(IPC_CHANNELS.SYNC_SHARE_NOW, async (_event, projectId: string) => {
+  handleApi('syncShareNow', async (_event, projectId: string) => {
     await syncService.syncNow(projectId)
     return syncService.stateOf(projectId)
   })
 
-  handleIpc(
-    IPC_CHANNELS.REMOVE_SHARE_MEMBER,
-    async (_event, projectId: string, memberId: string) => {
-      if (typeof memberId !== 'string')
-        throw new Error(t('errors:sharing.removeMember.not-a-member'))
-      await syncService.removeMember(projectId, memberId).catch(refuse)
-      return syncService.stateOf(projectId)
-    }
-  )
+  handleApi('removeShareMember', async (_event, projectId: string, memberId: string) => {
+    if (typeof memberId !== 'string') throw new Error(t('errors:sharing.removeMember.not-a-member'))
+    await syncService.removeMember(projectId, memberId).catch(refuse)
+    return syncService.stateOf(projectId)
+  })
 
-  handleIpc(IPC_CHANNELS.STOP_OLD_INVITES, async (_event, projectId: string) => {
+  handleApi('stopOldInvites', async (_event, projectId: string) => {
     await syncService.stopOldInvites(projectId).catch(refuse)
     return syncService.stateOf(projectId)
   })
 
-  handleIpc(
-    IPC_CHANNELS.REMOVE_SHARE_PERSON,
+  handleApi(
+    'removeSharePerson',
     async (_event, projectId: string, personKey: string, giveOpenTasksTo?: unknown) => {
       if (typeof personKey !== 'string')
         throw new Error(t('errors:sharing.removeMember.not-a-member'))
@@ -385,25 +373,20 @@ export function registerSharingHandlers({
     }
   )
 
-  handleIpc(
-    IPC_CHANNELS.SET_SHARE_ROLE,
-    async (_event, projectId: string, personKey: string, role: unknown) => {
-      if (typeof personKey !== 'string')
-        throw new Error(t('errors:sharing.removeMember.not-a-member'))
-      if (role !== 'owner' && role !== 'editor' && role !== 'contributor' && role !== 'viewer') {
-        throw new Error(t('errors:sharing.invalidRole'))
-      }
-      await syncService.setRole(projectId, personKey, role).catch(refuse)
-      return syncService.stateOf(projectId)
+  handleApi('setShareRole', async (_event, projectId: string, personKey: string, role: unknown) => {
+    if (typeof personKey !== 'string')
+      throw new Error(t('errors:sharing.removeMember.not-a-member'))
+    if (role !== 'owner' && role !== 'editor' && role !== 'contributor' && role !== 'viewer') {
+      throw new Error(t('errors:sharing.invalidRole'))
     }
-  )
+    await syncService.setRole(projectId, personKey, role).catch(refuse)
+    return syncService.stateOf(projectId)
+  })
 
-  handleIpc(IPC_CHANNELS.GET_PERSON_LINKS, (_event, projectId: string) =>
-    syncService.personLinks(projectId)
-  )
+  handleApi('getPersonLinks', (_event, projectId: string) => syncService.personLinks(projectId))
 
-  handleIpc(
-    IPC_CHANNELS.ANSWER_PERSON_LINK,
+  handleApi(
+    'answerPersonLink',
     (_event, projectId: string, personKey: string, candidatePersonId: string, answer: string) => {
       if (typeof personKey !== 'string' || typeof candidatePersonId !== 'string') {
         throw new Error(t('errors:sharing.personLink.not-a-candidate'))

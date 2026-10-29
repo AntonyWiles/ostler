@@ -1,7 +1,6 @@
 import fs from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import {
   MAX_STICKY_TASKS,
   normalizeStickyTaskSettings,
@@ -17,6 +16,7 @@ import {
 } from '../../electron/app/sticky-task-windows'
 import { CONFIG_MIGRATIONS, ConfigStore } from '../../electron/config-store'
 import { fromRendererConfigUpdate } from '../../src/shared/renderer-config'
+import { useTempDir } from '../helpers/temp-dir'
 
 /** A window as StickyTaskWindows sees it: closing fires `close` then `closed`. */
 class FakeWindow {
@@ -210,13 +210,8 @@ describe('reopening at start (N5.8b)', () => {
 })
 
 describe('config migration 38 (N5.8b)', () => {
-  let dir: string
-  beforeEach(() => {
-    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-sticky-'))
-  })
-  afterEach(() => {
-    fs.rmSync(dir, { recursive: true, force: true })
-  })
+  const dir = useTempDir('ostler-sticky-')
+  afterEach(() => {})
 
   it('pins no task yet, and keeps valid ones it finds', () => {
     const migration = CONFIG_MIGRATIONS.find((entry) => entry.version === 38)
@@ -225,10 +220,10 @@ describe('config migration 38 (N5.8b)', () => {
     migration?.up(config, { newInstall: false })
     expect(config.stickyTasks).toEqual({ windows: [] })
 
-    const fresh = new ConfigStore(path.join(dir, 'fresh.json'))
+    const fresh = new ConfigStore(path.join(dir(), 'fresh.json'))
     expect(fresh.get().stickyTasks).toEqual({ windows: [] })
-    fs.writeFileSync(path.join(dir, 'old.json'), JSON.stringify({ configVersion: 37 }))
-    const old = new ConfigStore(path.join(dir, 'old.json'))
+    fs.writeFileSync(path.join(dir(), 'old.json'), JSON.stringify({ configVersion: 37 }))
+    const old = new ConfigStore(path.join(dir(), 'old.json'))
     expect(old.get().stickyTasks).toEqual({ windows: [] })
     const entry: StickyTaskState = { ...ref('t1'), bounds: { x: 1, y: 2, width: 320, height: 240 } }
     expect(old.update({ stickyTasks: { windows: [entry] } }).stickyTasks.windows).toEqual([entry])

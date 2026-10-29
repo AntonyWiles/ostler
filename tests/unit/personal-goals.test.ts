@@ -14,6 +14,7 @@ import { validateProjectPackage, type ProjectPackage } from '../../src/shared/pr
 import { summedCheckIns, type GoalMeasure } from '../../src/shared/goal-measures'
 import { personalGoalProgress, sortPersonalGoals } from '../../src/shared/personal-goals'
 import { createMigratedDatabase } from '../helpers/database'
+import { useTempDir } from '../helpers/temp-dir'
 
 const TODAY = '2026-10-12'
 
@@ -26,7 +27,7 @@ const POUNDS: GoalMeasure = {
   direction: 'up'
 }
 
-let tempDir: string
+const tempDir = useTempDir('ostler-personal-goals-')
 let databasePath: string
 let store: ConfigStore
 let planning: PlanningService
@@ -62,13 +63,12 @@ function checkIn(goalId: string, date: string, value: number) {
 }
 
 beforeEach(async () => {
-  tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-personal-goals-'))
-  databasePath = await createMigratedDatabase(tempDir)
-  store = new ConfigStore(path.join(tempDir, 'config.json'))
+  databasePath = await createMigratedDatabase(tempDir())
+  store = new ConfigStore(path.join(tempDir(), 'config.json'))
   planning = new PlanningService(databasePath, () => store.getProjects().map((p) => p.id))
   people = new PeopleService(databasePath)
   people.ensureMe('Alex')
-  const scaffold = new ProjectScaffoldService(store, () => tempDir)
+  const scaffold = new ProjectScaffoldService(store, () => tempDir())
   service = new ProjectPackageService({
     planning,
     registerProject: async (request, fixed) => scaffold.createProject(request, fixed),
@@ -77,7 +77,7 @@ beforeEach(async () => {
       if (!project) throw new Error('Project not found')
       return project
     },
-    dataDir: tempDir,
+    dataDir: tempDir(),
     appVersion: 'test'
   })
 })
@@ -85,7 +85,6 @@ beforeEach(async () => {
 afterEach(() => {
   planning.close()
   people.close()
-  fs.rmSync(tempDir, { recursive: true, force: true })
 })
 
 describe('the personal goals migration (N5.6b)', () => {

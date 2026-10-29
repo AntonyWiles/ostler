@@ -1,5 +1,3 @@
-import fs from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { AutomationHttpServer } from '../../electron/services/automation-http-server'
@@ -9,44 +7,38 @@ import type { PlanningWorkItem, WatchedProject } from '../../src/shared/ostler-a
 import type { DependentMovePlan } from '../../src/shared/planning/move-dependents'
 import { createMigratedDatabase } from '../helpers/database'
 import { startOnFreePort } from '../helpers/http-port'
+import { makeWatchedProject } from '../helpers/projects'
+import { useTempDir } from '../helpers/temp-dir'
 
 let PORT = 0
 const human = { kind: 'human' as const }
 
 function watched(id: string, token: string): WatchedProject {
-  return {
+  return makeWatchedProject({
     id,
     name: id,
-    path: null,
-    color: '#3b82f6',
-    enabled: true,
-    customIgnorePatterns: [],
-    notes: '',
-    tags: [],
     addedAt: Date.now(),
-    lastActivity: null,
     automationToken: token,
     estimateUnit: 'hours'
-  }
+  })
 }
 
 describe('waits-on types and lag on the automation API (N7.2a)', () => {
-  let root: string
+  const root = useTempDir('ostler-automation-dependency-types-')
   let projects: WatchedProject[]
   let planning: PlanningService
   let people: PeopleService
   let server: AutomationHttpServer
 
   beforeEach(async () => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-automation-dependency-types-'))
     projects = [watched('home-project', 'token-one')]
-    const databasePath = await createMigratedDatabase(root)
+    const databasePath = await createMigratedDatabase(root())
     planning = new PlanningService(databasePath, () => projects.map((project) => project.id))
     people = new PeopleService(databasePath)
     people.ensureMe('Jordan')
     server = new AutomationHttpServer(
       () => projects,
-      path.join(root, 'runtime'),
+      path.join(root(), 'runtime'),
       undefined,
       planning,
       undefined,
@@ -68,7 +60,6 @@ describe('waits-on types and lag on the automation API (N7.2a)', () => {
     server?.stop()
     planning?.close()
     people?.close()
-    fs.rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
   })
 
   async function call<T = unknown>(

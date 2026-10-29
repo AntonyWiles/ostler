@@ -1,26 +1,24 @@
-import fs from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { AutomationHttpServer, HELP_ROUTES } from '../../electron/services/automation-http-server'
 import { ConfigStore } from '../../electron/config-store'
 import { startOnFreePort } from '../helpers/http-port'
+import { useTempDir } from '../helpers/temp-dir'
 
 let PORT = 0
 
 describe('automation-http-server.ts project stages (N5.3)', () => {
-  let root: string
+  const root = useTempDir('ostler-automation-stages-')
   let store: ConfigStore
   let server: AutomationHttpServer
 
   beforeEach(async () => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-automation-stages-'))
-    store = new ConfigStore(path.join(root, 'config.json'))
+    store = new ConfigStore(path.join(root(), 'config.json'))
     store.registerProject({ name: 'Garden', folder: null, id: 'garden' })
     store.registerProject({ name: 'Taxes', folder: null, id: 'taxes' })
     store.updateProject('garden', { automationToken: 'token-garden' })
     store.updateProject('taxes', { stage: 'done' })
-    server = new AutomationHttpServer(() => store.getProjects(), path.join(root, 'runtime'))
+    server = new AutomationHttpServer(() => store.getProjects(), path.join(root(), 'runtime'))
     // As main wires it (services.ts): the config store's one validation.
     server.projectStage = {
       update: (projectId, stage) => store.updateProject(projectId, { stage }).stage ?? stage
@@ -30,7 +28,6 @@ describe('automation-http-server.ts project stages (N5.3)', () => {
 
   afterEach(() => {
     server?.stop()
-    fs.rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
   })
 
   async function call<T = unknown>(

@@ -1,5 +1,3 @@
-import fs from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { AutomationHttpServer } from '../../electron/services/automation-http-server'
@@ -7,39 +5,35 @@ import { PlanningService } from '../../electron/services/planning-service'
 import type { TimeBlock, WatchedProject } from '../../src/shared/ostler-api'
 import { createMigratedDatabase } from '../helpers/database'
 import { startOnFreePort } from '../helpers/http-port'
+import { makeWatchedProject } from '../helpers/projects'
+import { useTempDir } from '../helpers/temp-dir'
 
 let PORT = 0
 
 function watched(id: string, token: string): WatchedProject {
-  return {
+  return makeWatchedProject({
     id,
     name: id === 'blocks-project' ? 'Website' : 'Garden',
-    path: null,
-    color: '#3b82f6',
-    enabled: true,
-    customIgnorePatterns: [],
-    notes: '',
-    tags: [],
-    addedAt: 0,
-    lastActivity: null,
     automationToken: token,
     estimateUnit: 'hours'
-  }
+  })
 }
 
 describe('time block routes (N3.4a)', () => {
-  let root: string
+  const root = useTempDir('ostler-time-blocks-http-')
   let planning: PlanningService
   let server: AutomationHttpServer
   const project = watched('blocks-project', 'token-one')
   const other = watched('other-project', 'token-two')
 
   beforeEach(async () => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-time-blocks-http-'))
-    planning = new PlanningService(await createMigratedDatabase(root), () => [project.id, other.id])
+    planning = new PlanningService(await createMigratedDatabase(root()), () => [
+      project.id,
+      other.id
+    ])
     server = new AutomationHttpServer(
       () => [project, other],
-      path.join(root, 'runtime'),
+      path.join(root(), 'runtime'),
       undefined,
       planning
     )
@@ -49,7 +43,6 @@ describe('time block routes (N3.4a)', () => {
   afterEach(() => {
     server?.stop()
     planning?.close()
-    fs.rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
   })
 
   function call(method: string, urlPath: string, body?: unknown, token = 'token-one') {

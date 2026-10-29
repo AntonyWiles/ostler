@@ -6,6 +6,7 @@ import { IPC_CHANNELS, type WatchedProject } from '@shared/ostler-api'
 import { t } from '@shared/i18n'
 import { WHITEBOARD_FILE_MAX_BYTES } from '@shared/whiteboard/file-format'
 import { createMigratedDatabase } from '../helpers/database'
+import { useTempDir } from '../helpers/temp-dir'
 
 /**
  * Whiteboard export and import IPC (plan `docs/plans/whiteboards/`, prompt 16): main shows the
@@ -46,7 +47,7 @@ const { registerWhiteboardFileHandlers, WHITEBOARD_IMAGE_MAX_BYTES } =
 
 const PROJECT = 'b2c09364-5133-4ddf-9131-2b30cd9fa0d9'
 
-let tempDir: string
+const tempDir = useTempDir('ostler-whiteboard-file-ipc-')
 let library: InstanceType<typeof LibraryService>
 const notifyLibraryChanged = vi.fn()
 
@@ -65,8 +66,7 @@ beforeEach(async () => {
   vi.spyOn(console, 'error').mockImplementation(() => {})
   vi.spyOn(console, 'info').mockImplementation(() => {})
   vi.spyOn(console, 'log').mockImplementation(() => {})
-  tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-whiteboard-file-ipc-'))
-  library = new LibraryService(await createMigratedDatabase(tempDir), tempDir)
+  library = new LibraryService(await createMigratedDatabase(tempDir()), tempDir())
   registerWhiteboardFileHandlers({
     libraryService: library,
     getProject: (projectId) => {
@@ -81,7 +81,6 @@ beforeEach(async () => {
 afterEach(() => {
   vi.restoreAllMocks()
   library.close()
-  fs.rmSync(tempDir, { recursive: true, force: true })
 })
 
 async function invoke(channel: string, ...args: unknown[]) {
@@ -104,7 +103,7 @@ const SVG = new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg"/>'
 describe('SAVE_WHITEBOARD_IMAGE', () => {
   it('writes the bytes where the person chose, named after the board', async () => {
     const item = board()
-    const target = path.join(tempDir, 'out')
+    const target = path.join(tempDir(), 'out')
     showSaveDialog.mockResolvedValue({ canceled: false, filePath: target })
     const result = await invoke(IPC_CHANNELS.SAVE_WHITEBOARD_IMAGE, PROJECT, {
       whiteboardId: item.id,
@@ -171,7 +170,7 @@ describe('SAVE_WHITEBOARD_IMAGE', () => {
 describe('EXPORT_WHITEBOARD_FILE and IMPORT_WHITEBOARD_FILE', () => {
   it('exports a whiteboard file and imports it as a new board', async () => {
     const item = board()
-    const target = path.join(tempDir, 'Launch plan.whiteboard.json')
+    const target = path.join(tempDir(), 'Launch plan.whiteboard.json')
     showSaveDialog.mockResolvedValue({ canceled: false, filePath: target })
     const exported = await invoke(IPC_CHANNELS.EXPORT_WHITEBOARD_FILE, PROJECT, item.id)
     expect(exported).toEqual({ ok: true, value: { path: target, missingPictures: 0 } })
@@ -195,7 +194,7 @@ describe('EXPORT_WHITEBOARD_FILE and IMPORT_WHITEBOARD_FILE', () => {
   })
 
   it('refuses a file over the size limit before reading it', async () => {
-    const target = path.join(tempDir, 'Huge.whiteboard.json')
+    const target = path.join(tempDir(), 'Huge.whiteboard.json')
     fs.writeFileSync(target, '{}')
     showOpenDialog.mockResolvedValue({ canceled: false, filePaths: [target] })
     const realStat = fs.statSync
@@ -213,7 +212,7 @@ describe('EXPORT_WHITEBOARD_FILE and IMPORT_WHITEBOARD_FILE', () => {
 describe('PRINT_WHITEBOARD', () => {
   it('saves a PDF of the board where the person chose, named after the board', async () => {
     const item = board()
-    const target = path.join(tempDir, 'board.pdf')
+    const target = path.join(tempDir(), 'board.pdf')
     showSaveDialog.mockResolvedValue({ canceled: false, filePath: target })
     const result = await invoke(IPC_CHANNELS.PRINT_WHITEBOARD, {
       projectId: PROJECT,

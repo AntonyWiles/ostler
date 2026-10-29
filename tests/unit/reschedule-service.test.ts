@@ -1,9 +1,7 @@
-import fs from 'node:fs'
-import os from 'node:os'
-import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { WatchedProject } from '../../src/shared/ostler-api'
 import { planChanges, undoChanges } from '../../src/shared/planning/reschedule'
+import { useTempDir } from '../helpers/temp-dir'
 
 vi.mock('electron', () => ({
   Notification: class {
@@ -25,7 +23,7 @@ function project(id: string, extra: Partial<WatchedProject> = {}): WatchedProjec
 }
 
 describe('RescheduleService (N1.3)', () => {
-  let tempDir: string
+  const tempDir = useTempDir('ostler-reschedule-')
   let planning: InstanceType<typeof PlanningService>
   let people: InstanceType<typeof PeopleService>
   let projects: WatchedProject[]
@@ -33,8 +31,7 @@ describe('RescheduleService (N1.3)', () => {
   let bobId: string
 
   beforeEach(async () => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-reschedule-'))
-    const databasePath = await createMigratedDatabase(tempDir)
+    const databasePath = await createMigratedDatabase(tempDir())
     projects = [project('p1', { estimateUnit: 'hours' }), project('p2'), project('off')]
     projects[2].enabled = false
     planning = new PlanningService(databasePath, () => projects.map((entry) => entry.id))
@@ -46,7 +43,6 @@ describe('RescheduleService (N1.3)', () => {
   afterEach(() => {
     planning.close()
     people.close()
-    fs.rmSync(tempDir, { recursive: true, force: true })
   })
 
   const service = () =>

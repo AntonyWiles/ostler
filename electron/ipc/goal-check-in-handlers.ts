@@ -1,7 +1,6 @@
-import { IPC_CHANNELS } from '@shared/ostler-api'
 import type { GoalCheckIn, GoalCheckInInput, WatchedProject } from '@shared/ostler-api'
 import type { PlanningService } from '../services/planning-service'
-import { handleIpc } from './handle-ipc'
+import { handleApi } from './handle-ipc'
 
 /**
  * Goals' check-ins (N5.6a): the desktop app records, removes and puts back
@@ -24,21 +23,17 @@ export function registerGoalCheckInHandlers({
     getProject(goal.projectId)
     return goal.id
   }
-  handleIpc(IPC_CHANNELS.LIST_GOAL_CHECK_INS, async (_event, projectId: string) =>
+  handleApi('listGoalCheckIns', async (_event, projectId: string) =>
     checkIns.listForProject(getProject(projectId).id)
   )
-  handleIpc(IPC_CHANNELS.GOAL_GLANCES, async () => planningService.goalGlances(getProjectIds()))
-  handleIpc(
-    IPC_CHANNELS.RECORD_GOAL_CHECK_IN,
-    async (_event, goalId: string, input: GoalCheckInInput) =>
-      checkIns.record(own(goalId), input, planningService.humanActor())
+  handleApi('goalGlances', async () => planningService.goalGlances(getProjectIds()))
+  handleApi('recordGoalCheckIn', async (_event, goalId: string, input: GoalCheckInInput) =>
+    checkIns.record(own(goalId), input, planningService.humanActor())
   )
-  handleIpc(IPC_CHANNELS.DELETE_GOAL_CHECK_IN, async (_event, goalId: string, date: string) =>
+  handleApi('deleteGoalCheckIn', async (_event, goalId: string, date: string) =>
     checkIns.delete(own(goalId), date)
   )
-  handleIpc(
-    IPC_CHANNELS.RESTORE_GOAL_CHECK_IN,
-    async (_event, goalId: string, checkIn: GoalCheckIn) =>
-      checkIns.restore(own(goalId), checkIn, planningService.humanActor())
+  handleApi('restoreGoalCheckIn', async (_event, goalId: string, checkIn: GoalCheckIn) =>
+    checkIns.restore(own(goalId), checkIn, planningService.humanActor())
   )
 }

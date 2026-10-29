@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import type { LibraryItem } from '@shared/ostler-api'
 import {
   cropToCapturePixels,
   displayAt,
@@ -65,7 +66,12 @@ export interface SnipDependencies {
   /** A snip is ready: open quick add with it. */
   deliver(preview: SnipPreview): void
   /** Stores the picture in the Library and attaches it to the task. */
-  save(projectId: string, workItemId: string, fileName: string, png: Uint8Array): Promise<unknown>
+  save(
+    projectId: string,
+    workItemId: string,
+    fileName: string,
+    png: Uint8Array
+  ): Promise<LibraryItem>
   /** A picture from PNG bytes: a marked-up snip (N4.2b). Null when they are not a picture. */
   imageFromPng(png: Uint8Array): SnipImage | null
   now(): Date
@@ -208,7 +214,7 @@ export class SnipController {
   }
 
   /** Add: the waiting snip is stored and attached to the task, then let go. */
-  async save(projectId: string, workItemId: string, snipId: string): Promise<unknown> {
+  async save(projectId: string, workItemId: string, snipId: string): Promise<LibraryItem> {
     const pending = this.requirePending(snipId)
     const result = await this.deps.save(
       projectId,

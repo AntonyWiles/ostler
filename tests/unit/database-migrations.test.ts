@@ -1,8 +1,7 @@
 import Database from 'better-sqlite3'
 import * as fs from 'fs'
-import * as os from 'os'
 import * as path from 'path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import {
   DatabaseTooNewError,
   LATEST_SCHEMA_VERSION,
@@ -10,6 +9,7 @@ import {
   migrateOstlerDatabase,
   type Migration
 } from '../../electron/services/database/migrations'
+import { useTempDir } from '../helpers/temp-dir'
 
 const EXPECTED_TABLES = [
   'account_apps',
@@ -215,18 +215,13 @@ function writePreRunnerDatabase(dbPath: string): void {
 }
 
 describe('migrateOstlerDatabase', () => {
-  let tempDir: string
+  const tempDir = useTempDir('ostler-migrations-')
   let dbPath: string
   let backupDir: string
 
   beforeEach(() => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-migrations-'))
-    dbPath = path.join(tempDir, 'ostler.db')
-    backupDir = path.join(tempDir, 'backups')
-  })
-
-  afterEach(() => {
-    fs.rmSync(tempDir, { recursive: true, force: true })
+    dbPath = path.join(tempDir(), 'ostler.db')
+    backupDir = path.join(tempDir(), 'backups')
   })
 
   const migrate = (migrations?: readonly Migration[]) =>
@@ -326,7 +321,7 @@ describe('migrateOstlerDatabase', () => {
   it('gives an old file and a new file the same schema', async () => {
     writePreRunnerDatabase(dbPath)
     await migrate()
-    const freshPath = path.join(tempDir, 'fresh.db')
+    const freshPath = path.join(tempDir(), 'fresh.db')
     await migrateOstlerDatabase(freshPath, { backupDir, appVersion: 'test' })
 
     // Columns added by ALTER TABLE sit in a different place in the stored SQL,
@@ -1862,12 +1857,12 @@ describe('migrateOstlerDatabase', () => {
     db.pragma(`user_version = ${LATEST_SCHEMA_VERSION + 1}`)
     db.close()
     const bytes = fs.readFileSync(dbPath)
-    const filesBefore = fs.readdirSync(tempDir)
+    const filesBefore = fs.readdirSync(tempDir())
 
     await expect(migrate()).rejects.toBeInstanceOf(DatabaseTooNewError)
 
     expect(fs.readFileSync(dbPath).equals(bytes)).toBe(true)
-    expect(fs.readdirSync(tempDir)).toEqual(filesBefore)
+    expect(fs.readdirSync(tempDir())).toEqual(filesBefore)
     expect(userVersion(dbPath)).toBe(LATEST_SCHEMA_VERSION + 1)
   })
 

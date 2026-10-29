@@ -7,7 +7,7 @@ import { projectFolder } from '@shared/project-folder'
 import type { ConfigStore } from '../config-store'
 import { isWatchedProject } from '../paths'
 import type { EventDatabase } from '../services/event-database'
-import { handleIpc } from './handle-ipc'
+import { handleIpc, handleApi } from './handle-ipc'
 import { openExternalUrl } from '../app/security'
 import { currentLocale } from '../app/locale'
 import { appLog } from '../app/logging'
@@ -34,19 +34,19 @@ export function registerSystemHandlers({ configStore, database }: SystemHandlerD
 
   // A window opens in the language it was created with; after a reload it
   // checks the current one here (P11.1).
-  handleIpc(IPC_CHANNELS.GET_LOCALE, () => currentLocale())
+  handleApi('getLocale', () => currentLocale())
 
-  handleIpc(IPC_CHANNELS.OPEN_EXTERNAL_LINK, async (_event, url: unknown) => {
+  handleApi('openExternalLink', async (_event, url: unknown) => {
     if (typeof url !== 'string') throw new Error('Send a link to open')
     await openExternalUrl(url)
   })
 
-  handleIpc(IPC_CHANNELS.OPEN_IN_EXPLORER, (_event, path: string) => {
+  handleApi('openInExplorer', (_event, path: string) => {
     requireWatchedProject(path)
     shell.showItemInFolder(path)
   })
 
-  handleIpc(IPC_CHANNELS.OPEN_CHECKOUT, async (_event, path: string, mode: string) => {
+  handleApi('openCheckout', async (_event, path: string, mode: string) => {
     requireWatchedProject(path)
     if (mode !== 'vscode' && mode !== 'other') throw new Error('Invalid checkout open mode')
     // Off screen no other app opens (`offScreen`): VS Code and the Open with picker are windows.
@@ -95,7 +95,7 @@ export function registerSystemHandlers({ configStore, database }: SystemHandlerD
     })
   })
 
-  handleIpc(IPC_CHANNELS.COPY_TEXT, (_event, text: string) => {
+  handleApi('copyText', (_event, text: string) => {
     if (typeof text !== 'string' || text.length > 250_000) {
       throw new Error('Clipboard text is invalid or too large')
     }
@@ -109,9 +109,7 @@ export function registerSystemHandlers({ configStore, database }: SystemHandlerD
     return offScreenCopiedText()
   })
 
-  handleIpc(IPC_CHANNELS.GET_DATABASE_STATS, () => database.getStats())
+  handleApi('getDatabaseStats', () => database.getStats())
 
-  handleIpc(IPC_CHANNELS.PRUNE_DATABASE, (_event, olderThanDays: number) =>
-    database.prune(olderThanDays)
-  )
+  handleApi('pruneDatabase', (_event, olderThanDays: number) => database.prune(olderThanDays))
 }

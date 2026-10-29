@@ -1,6 +1,4 @@
 import fs from 'node:fs'
-import os from 'node:os'
-import path from 'node:path'
 import Database from 'better-sqlite3'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { LIBRARY_TEXT_READER_VERSION } from '../../src/shared/ostler-api'
@@ -8,6 +6,7 @@ import { LibraryService } from '../../electron/services/library-service'
 import { SearchService } from '../../electron/services/search-service'
 import { createMigratedDatabase } from '../helpers/database'
 import { docx, pdf, pptx, xlsx } from '../helpers/office-files'
+import { useTempDir } from '../helpers/temp-dir'
 
 /**
  * N4.5: Word, PowerPoint and Excel files are read for search on import and,
@@ -17,16 +16,15 @@ import { docx, pdf, pptx, xlsx } from '../helpers/office-files'
 
 const PROJECT = 'b2c09364-5133-4ddf-9131-2b30cd9fa0d9'
 
-let tempDir: string
+const tempDir = useTempDir('ostler-file-search-')
 let databasePath: string
 let library: LibraryService
 let db: Database.Database
 let search: SearchService
 
 beforeEach(async () => {
-  tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-file-search-'))
-  databasePath = await createMigratedDatabase(tempDir)
-  library = new LibraryService(databasePath, tempDir)
+  databasePath = await createMigratedDatabase(tempDir())
+  library = new LibraryService(databasePath, tempDir())
   db = new Database(databasePath)
   search = new SearchService(db, () => [PROJECT])
 })
@@ -34,7 +32,6 @@ beforeEach(async () => {
 afterEach(() => {
   db.close()
   library.close()
-  fs.rmSync(tempDir, { recursive: true, force: true })
 })
 
 const importFile = async (fileName: string, bytes: Uint8Array) =>

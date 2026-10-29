@@ -1,4 +1,3 @@
-import { IPC_CHANNELS } from '@shared/ostler-api'
 import type { CreatePlanningWorkItemInput, WatchedProject } from '@shared/ostler-api'
 import { isIsoDate } from '@shared/dates'
 import { t } from '@shared/i18n'
@@ -13,7 +12,7 @@ import {
 } from '@shared/whiteboard/tasks'
 import type { LibraryService } from '../services/library-service'
 import type { PlanningService } from '../services/planning-service'
-import { handleIpc } from './handle-ipc'
+import { handleApi } from './handle-ipc'
 
 export interface WhiteboardTasksHandlerDependencies {
   planningService: PlanningService
@@ -145,8 +144,8 @@ export function registerWhiteboardTasksHandlers({
   notifyPlanningChanged,
   notifyLibraryChanged
 }: WhiteboardTasksHandlerDependencies): void {
-  handleIpc(
-    IPC_CHANNELS.MAKE_WHITEBOARD_TASKS,
+  handleApi(
+    'makeWhiteboardTasks',
     async (_event, projectId: string, input: MakeWhiteboardTasksInput) => {
       const project = getProject(projectId)
       const result = makeWhiteboardTasks(planningService, libraryService, project.id, input)
@@ -155,8 +154,8 @@ export function registerWhiteboardTasksHandlers({
       return result
     }
   )
-  handleIpc(
-    IPC_CHANNELS.UNDO_WHITEBOARD_TASKS,
+  handleApi(
+    'undoWhiteboardTasks',
     async (_event, projectId: string, input: UndoWhiteboardTasksInput) => {
       const project = getProject(projectId)
       undoWhiteboardTasks(planningService, libraryService, project.id, input)

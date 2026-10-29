@@ -1,6 +1,3 @@
-import fs from 'node:fs'
-import os from 'node:os'
-import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { PlanningService } from '../../electron/services/planning-service'
 import { deleteProjectRows } from '../../electron/services/project-removal-service'
@@ -11,6 +8,7 @@ import {
 } from '../../src/shared/task-templates'
 import { createMigratedDatabase } from '../helpers/database'
 import type { PlanningWorkItem } from '../../src/shared/ostler-api'
+import { useTempDir } from '../helpers/temp-dir'
 
 const body = (extra: Record<string, unknown> = {}) => ({ title: 'Invoice run', ...extra })
 
@@ -112,19 +110,17 @@ describe('taskInputFromTemplate', () => {
 })
 
 describe('TaskTemplates', () => {
-  let tempDir: string
+  const tempDir = useTempDir('ostler-task-templates-')
   let service: PlanningService
   const human = { kind: 'human' } as const
   const today = '2026-10-15'
 
   beforeEach(async () => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-task-templates-'))
-    service = new PlanningService(await createMigratedDatabase(tempDir), () => ['p1', 'p2'])
+    service = new PlanningService(await createMigratedDatabase(tempDir()), () => ['p1', 'p2'])
   })
 
   afterEach(() => {
     service.close()
-    fs.rmSync(tempDir, { recursive: true, force: true })
   })
 
   const addPerson = (id: string) =>

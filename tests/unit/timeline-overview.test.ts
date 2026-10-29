@@ -1,6 +1,3 @@
-import fs from 'node:fs'
-import os from 'node:os'
-import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type {
   PlanningMilestone,
@@ -15,6 +12,7 @@ import {
   weekStartOf
 } from '../../src/shared/planning/timeline-overview'
 import { parseTimelineOverviewHash, timelineOverviewHashPath } from '../../src/shared/print-route'
+import { useTempDir } from '../helpers/temp-dir'
 
 vi.mock('electron', () => ({ Notification: class {}, BrowserWindow: class {} }))
 
@@ -47,20 +45,18 @@ function entry(
 }
 
 describe('Timeline across projects: the first draw’s one query (N5.4)', () => {
-  let tempDir: string
+  const tempDir = useTempDir('ostler-timeline-overview-')
   let planning: InstanceType<typeof PlanningService>
   let projects: WatchedProject[]
 
   beforeEach(async () => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-timeline-overview-'))
-    const databasePath = await createMigratedDatabase(tempDir)
+    const databasePath = await createMigratedDatabase(tempDir())
     projects = [project('p1', 'House move'), project('p2', 'Launch'), project('p3', 'Old', false)]
     planning = new PlanningService(databasePath, () => projects.map((candidate) => candidate.id))
   })
 
   afterEach(() => {
     planning.close()
-    fs.rmSync(tempDir, { recursive: true, force: true })
   })
 
   const home = () =>

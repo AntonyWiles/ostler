@@ -1,12 +1,10 @@
 import Database from 'better-sqlite3'
-import fs from 'node:fs'
-import os from 'node:os'
-import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { attachChangeRecorder } from '../../electron/services/change-history/recorder'
 import { withSyncApplying } from '../../electron/services/sync/capture'
 import { runWorkItemHousekeeping } from '../../electron/services/work-item-housekeeping'
 import { createMigratedDatabase } from '../helpers/database'
+import { useTempDir } from '../helpers/temp-dir'
 
 /*
  * A Viewer's PC refuses writes to a shared project at the database (D9):
@@ -20,12 +18,11 @@ const ME = 'person-me'
 const THEM = 'person-them'
 
 describe('a Viewer PC cannot change a shared project', () => {
-  let tempDir: string
+  const tempDir = useTempDir('ostler-viewer-')
   let db: Database.Database
 
   beforeEach(async () => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-viewer-'))
-    const dbPath = await createMigratedDatabase(tempDir)
+    const dbPath = await createMigratedDatabase(tempDir())
     db = new Database(dbPath)
     db.prepare(
       `INSERT INTO sync_shares (project_id, share_id, folder, member_id, device_id, format_version, created_at)
@@ -52,7 +49,6 @@ describe('a Viewer PC cannot change a shared project', () => {
 
   afterEach(() => {
     db.close()
-    fs.rmSync(tempDir, { recursive: true, force: true })
   })
 
   const insertItem = (id: string, projectId: string, title: string) =>

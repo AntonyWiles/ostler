@@ -1,5 +1,3 @@
-import fs from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { AutomationHttpServer } from '../../electron/services/automation-http-server'
@@ -13,27 +11,21 @@ import {
 } from '../../src/shared/ostler-api'
 import { createMigratedDatabase } from '../helpers/database'
 import { startOnFreePort } from '../helpers/http-port'
+import { makeWatchedProject } from '../helpers/projects'
+import { useTempDir } from '../helpers/temp-dir'
 
 let PORT = 0
 
 function watched(id: string, token: string): WatchedProject {
-  return {
+  return makeWatchedProject({
     id,
     name: id === 'focus-project' ? 'Website' : 'Garden',
-    path: null,
-    color: '#3b82f6',
-    enabled: true,
-    customIgnorePatterns: [],
-    notes: '',
-    tags: [],
-    addedAt: 0,
-    lastActivity: null,
     automationToken: token
-  }
+  })
 }
 
 describe('focus routes (N3.5)', () => {
-  let root: string
+  const root = useTempDir('ostler-focus-http-')
   let planning: PlanningService
   let focus: FocusService
   let server: AutomationHttpServer
@@ -41,8 +33,10 @@ describe('focus routes (N3.5)', () => {
   const other = watched('other-project', 'token-two')
 
   beforeEach(async () => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-focus-http-'))
-    planning = new PlanningService(await createMigratedDatabase(root), () => [project.id, other.id])
+    planning = new PlanningService(await createMigratedDatabase(root()), () => [
+      project.id,
+      other.id
+    ])
     focus = new FocusService({
       time: planning.time,
       settings: () => DEFAULT_FOCUS_SETTINGS,
@@ -51,7 +45,7 @@ describe('focus routes (N3.5)', () => {
     planning.time.setChangedListener(() => focus.timerChanged())
     server = new AutomationHttpServer(
       () => [project, other],
-      path.join(root, 'runtime'),
+      path.join(root(), 'runtime'),
       undefined,
       planning
     )
@@ -63,7 +57,6 @@ describe('focus routes (N3.5)', () => {
     server?.stop()
     focus?.dispose()
     planning?.close()
-    fs.rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
   })
 
   function call(method: string, urlPath: string, body?: unknown, token = 'token-one') {

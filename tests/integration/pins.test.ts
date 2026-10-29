@@ -1,5 +1,3 @@
-import fs from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { AutomationHttpServer } from '../../electron/services/automation-http-server'
@@ -7,30 +5,24 @@ import { PlanningService } from '../../electron/services/planning-service'
 import type { PinView, WatchedProject } from '../../src/shared/ostler-api'
 import { createMigratedDatabase } from '../helpers/database'
 import { startOnFreePort } from '../helpers/http-port'
+import { makeWatchedProject } from '../helpers/projects'
+import { useTempDir } from '../helpers/temp-dir'
 
 let PORT = 0
 const PROJECT = '0f8fad5b-d9cb-469f-a165-70867728950e'
 const OTHER = '1b9d6bcd-bbfd-4b2d-9b5d-ab8dfbbd4bed'
 
 function watched(id: string, token: string): WatchedProject {
-  return {
+  return makeWatchedProject({
     id,
     name: id === PROJECT ? 'Website' : 'Garden',
-    path: null,
-    color: '#3b82f6',
-    enabled: true,
-    customIgnorePatterns: [],
-    notes: '',
-    tags: [],
-    addedAt: 0,
-    lastActivity: null,
     automationToken: token,
     estimateUnit: 'hours'
-  }
+  })
 }
 
 describe('pins over the automation API (N5.2a)', () => {
-  let root: string
+  const root = useTempDir('ostler-pins-http-')
   let planning: PlanningService
   let server: AutomationHttpServer
   const project = watched(PROJECT, 'token-one')
@@ -38,12 +30,11 @@ describe('pins over the automation API (N5.2a)', () => {
   const human = { kind: 'human' as const }
 
   beforeEach(async () => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-pins-http-'))
-    const dbPath = await createMigratedDatabase(root)
+    const dbPath = await createMigratedDatabase(root())
     planning = new PlanningService(dbPath, () => [project.id, other.id])
     server = new AutomationHttpServer(
       () => [project, other],
-      path.join(root, 'runtime'),
+      path.join(root(), 'runtime'),
       undefined,
       planning
     )
@@ -53,7 +44,6 @@ describe('pins over the automation API (N5.2a)', () => {
   afterEach(() => {
     server?.stop()
     planning?.close()
-    fs.rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
   })
 
   function call(method: string, urlPath: string, body?: unknown, token = 'token-one') {

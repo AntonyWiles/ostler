@@ -1,10 +1,10 @@
 import fs from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { OutsideCalendarService } from '../../electron/services/outside-calendar-service'
 import { PlanningService } from '../../electron/services/planning-service'
 import { createMigratedDatabase } from '../helpers/database'
+import { useTempDir } from '../helpers/temp-dir'
 
 const ics = (...events: string[][]) =>
   [
@@ -30,7 +30,7 @@ const REVIEW = ics([
 ])
 
 describe('OutsideCalendarService (N3.3a)', () => {
-  let root: string
+  const root = useTempDir('ostler-outside-calendars-')
   let databasePath: string
   let service: OutsideCalendarService
   let files: Record<string, string>
@@ -45,15 +45,13 @@ describe('OutsideCalendarService (N3.3a)', () => {
     })
 
   beforeEach(async () => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-outside-calendars-'))
-    databasePath = await createMigratedDatabase(root)
+    databasePath = await createMigratedDatabase(root())
     files = { 'C:\\cal\\work.ics': STANDUP, 'C:\\cal\\team.ics': REVIEW }
     service = make()
   })
 
   afterEach(() => {
     service.close()
-    fs.rmSync(root, { recursive: true, force: true })
   })
 
   const week = { from: '2026-10-19', to: '2026-10-25' }

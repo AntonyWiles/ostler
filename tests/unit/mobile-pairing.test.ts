@@ -1,6 +1,5 @@
 import Database from 'better-sqlite3'
 import fs from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { BRAND } from '@shared/brand'
@@ -17,6 +16,7 @@ import { pairingErrorKey, PhonePairing } from '../../mobile/src/sync/phone-pairi
 import { countTasks, PhoneSync } from '../../mobile/src/sync/phone-sync'
 import { createMigratedDatabase } from '../helpers/database'
 import { FakeDrive } from '../helpers/fake-drive'
+import { useTempDir } from '../helpers/temp-dir'
 
 // Sealing needs Electron's safeStorage; a reversible stand-in lets the services seal and open for real.
 vi.mock('electron', () => ({
@@ -35,12 +35,11 @@ const noLibrary: LibraryFileStore = {
 const googleAccount = { id: 'account-1', provider: 'google' } as ConnectedAccount
 
 describe('the phone pairs as one of the persons devices (mobile plan, prompt 10)', () => {
-  let tempDir: string
+  const tempDir = useTempDir('ostler-phone-pairing-')
   let drive: FakeDrive
   const closers: (() => unknown)[] = []
 
   beforeEach(() => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-phone-pairing-'))
     drive = new FakeDrive()
     drive.entries.set('root', {
       id: 'root',
@@ -54,12 +53,11 @@ describe('the phone pairs as one of the persons devices (mobile plan, prompt 10)
 
   afterEach(async () => {
     for (const close of closers.splice(0).reverse()) await close()
-    fs.rmSync(tempDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
   })
 
   /** The desktop: a `SyncService` through the fake Drive. */
   const desktop = async (name: string) => {
-    const databasePath = await createMigratedDatabase(fs.mkdtempSync(path.join(tempDir, name)))
+    const databasePath = await createMigratedDatabase(fs.mkdtempSync(path.join(tempDir(), name)))
     const settings = new DriveSyncSettings({
       accountsWithDrive: () => [googleAccount],
       call: () => Promise.reject(new Error('unused')),
@@ -101,7 +99,7 @@ describe('the phone pairs as one of the persons devices (mobile plan, prompt 10)
   /** The phone: a `PhoneSync` and a `PhonePairing` on one migrated database, one poller, no timers. */
   const phone = async () => {
     const db = new Database(
-      await createMigratedDatabase(fs.mkdtempSync(path.join(tempDir, 'phone-')))
+      await createMigratedDatabase(fs.mkdtempSync(path.join(tempDir(), 'phone-')))
     )
     const poller = new DriveChangesPoller(drive, {
       setTimer: () => 0,

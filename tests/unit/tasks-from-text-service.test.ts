@@ -13,23 +13,17 @@ vi.mock('../../electron/services/ai-provider', async (importActual) => ({
 }))
 
 import { AIPlanningService } from '../../electron/services/ai-planning-service'
+import { makeWatchedProject } from '../helpers/projects'
 
 function configured(vision: 'auto' | 'on' | 'off' = 'auto'): OstlerConfig {
   const config = structuredClone(DEFAULT_CONFIG)
   config.projects = [
-    {
+    makeWatchedProject({
       id: 'project-one',
       name: 'Project One',
-      path: null,
-      color: '#3b82f6',
-      enabled: true,
-      customIgnorePatterns: [],
       notes: 'Private project notes',
-      tags: [],
-      addedAt: 0,
-      lastActivity: null,
       aiProfile: 'auto'
-    }
+    })
   ]
   config.ai.provider = 'openai'
   config.ai.apiKey = 'encrypted-key-loaded-in-memory'

@@ -9,13 +9,14 @@ import { deleteWorkItemForever } from '../../electron/services/planning-deletion
 import { takeTaskNumber } from '../../electron/services/sync/task-numbers'
 import { MIGRATIONS, migrateOstlerDatabase } from '../../electron/services/database/migrations'
 import { createMigratedDatabase } from '../helpers/database'
+import { useTempDir } from '../helpers/temp-dir'
 
 /**
  * Task numbers (N9.8a): migration 42 numbers what is there, `createWorkItem`
  * numbers what comes after, and a number is never given twice.
  */
 
-let tempDir: string
+const tempDir = useTempDir('ostler-task-numbers-')
 let store: ConfigStore
 let planning: PlanningService
 let projectId: string
@@ -23,9 +24,8 @@ let projectId: string
 const prefixOf = (id: string) => store.getProjects().find((p) => p.id === id)?.taskPrefix ?? null
 
 beforeEach(async () => {
-  tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-task-numbers-'))
-  const databasePath = await createMigratedDatabase(tempDir)
-  store = new ConfigStore(path.join(tempDir, 'config.json'))
+  const databasePath = await createMigratedDatabase(tempDir())
+  store = new ConfigStore(path.join(tempDir(), 'config.json'))
   projectId = store.registerProject({ name: 'Online shop', folder: null }).id
   planning = new PlanningService(
     databasePath,
@@ -37,7 +37,6 @@ beforeEach(async () => {
 
 afterEach(() => {
   planning.close()
-  fs.rmSync(tempDir, { recursive: true, force: true })
 })
 
 const actor = () => planning.humanActor()
@@ -182,10 +181,10 @@ describe('config migration 33', () => {
 
 describe('database migration 42', () => {
   async function databaseAt41(): Promise<string> {
-    const file = path.join(tempDir, 'old.db')
+    const file = path.join(tempDir(), 'old.db')
     await migrateOstlerDatabase(
       file,
-      { backupDir: path.join(tempDir, 'backups'), appVersion: 'test' },
+      { backupDir: path.join(tempDir(), 'backups'), appVersion: 'test' },
       MIGRATIONS.filter((migration) => migration.version <= 41)
     )
     return file
@@ -207,7 +206,7 @@ describe('database migration 42', () => {
     insert(before, 'other', 'p2', 50)
     before.close()
     await migrateOstlerDatabase(file, {
-      backupDir: path.join(tempDir, 'backups'),
+      backupDir: path.join(tempDir(), 'backups'),
       appVersion: 'test'
     })
     const db = new Database(file)
@@ -240,7 +239,7 @@ describe('database migration 42', () => {
     before.close()
     const started = performance.now()
     await migrateOstlerDatabase(file, {
-      backupDir: path.join(tempDir, 'backups'),
+      backupDir: path.join(tempDir(), 'backups'),
       appVersion: 'test'
     })
     // A guard against a slow-down by orders of magnitude, loose enough for a busy CI runner.

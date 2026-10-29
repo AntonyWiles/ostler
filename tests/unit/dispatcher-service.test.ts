@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as fs from 'fs'
-import * as os from 'os'
 import * as path from 'path'
 import simpleGit from 'simple-git'
 import { ConfigStore } from '../../electron/config-store'
@@ -12,6 +11,7 @@ import { DispatcherService } from '../../electron/services/dispatcher-service'
 import { queueWorkItemForHarness } from '../../electron/services/task-intake'
 import type { WatchedProject } from '../../src/shared/ostler-api'
 import { createMigratedDatabase } from '../helpers/database'
+import { useTempDir } from '../helpers/temp-dir'
 
 function fakeFetch(): typeof fetch {
   return vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
@@ -34,7 +34,7 @@ function fakeFetch(): typeof fetch {
 }
 
 describe('dispatcher-service.ts', { timeout: 30_000 }, () => {
-  let tempDir: string
+  const tempDir = useTempDir('ostler-dispatcher-test-')
   let projectDir: string
   let database: EventDatabase
   let configStore: ConfigStore
@@ -45,8 +45,7 @@ describe('dispatcher-service.ts', { timeout: 30_000 }, () => {
   let project: WatchedProject
 
   beforeEach(async () => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-dispatcher-test-'))
-    projectDir = path.join(tempDir, 'project')
+    projectDir = path.join(tempDir(), 'project')
     fs.mkdirSync(projectDir, { recursive: true })
     fs.writeFileSync(path.join(projectDir, 'app.ts'), 'console.log("hello")\n')
     const git = simpleGit(projectDir)
@@ -56,20 +55,20 @@ describe('dispatcher-service.ts', { timeout: 30_000 }, () => {
     await git.add('.')
     await git.commit('initial commit')
 
-    const dbPath = await createMigratedDatabase(tempDir)
+    const dbPath = await createMigratedDatabase(tempDir())
     database = new EventDatabase(dbPath)
-    configStore = new ConfigStore(path.join(tempDir, 'config.json'))
+    configStore = new ConfigStore(path.join(tempDir(), 'config.json'))
     // Agents on: the dispatcher does nothing at all while they are off.
     configStore.update({ harness: { ...configStore.get().harness, enabled: true } })
     project = configStore.registerProject({ folder: projectDir, name: 'Test project' })
 
-    harnessService = new HarnessService(path.join(tempDir, 'data'), database)
+    harnessService = new HarnessService(path.join(tempDir(), 'data'), database)
     planningService = new PlanningService(dbPath, () => configStore.getProjects().map((p) => p.id))
 
     openCodeRunnerService = new OpenCodeRunnerService(
       harnessService,
       () => configStore.get(),
-      path.join(tempDir, 'data'),
+      path.join(tempDir(), 'data'),
       {
         launch: vi.fn().mockResolvedValue({ pid: 1234 }),
         fetchImpl: fakeFetch(),
@@ -104,7 +103,6 @@ describe('dispatcher-service.ts', { timeout: 30_000 }, () => {
     }
     database.close()
     planningService.close()
-    fs.rmSync(tempDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
   })
 
   /**

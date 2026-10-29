@@ -1,6 +1,4 @@
-import fs from 'node:fs'
 import http from 'node:http'
-import os from 'node:os'
 import path from 'node:path'
 import type { AddressInfo } from 'node:net'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -16,25 +14,19 @@ import { PlanningService } from '../../electron/services/planning-service'
 import type { OutsideCalendar, WatchedProject } from '../../src/shared/ostler-api'
 import { createMigratedDatabase } from '../helpers/database'
 import { startOnFreePort } from '../helpers/http-port'
+import { makeWatchedProject } from '../helpers/projects'
+import { useTempDir } from '../helpers/temp-dir'
 
 let PORT = 0
 /** The secret part of the test link: it must never come back. */
 const SECRET = 'Okapi9Secret'
 
-const project: WatchedProject = {
+const project: WatchedProject = makeWatchedProject({
   id: 'calendar-link-project',
   name: 'Home',
-  path: null,
-  color: '#3b82f6',
-  enabled: true,
-  customIgnorePatterns: [],
-  notes: '',
-  tags: [],
-  addedAt: 0,
-  lastActivity: null,
   automationToken: 'token-links',
   estimateUnit: 'hours'
-}
+})
 
 const ICS = (title: string) =>
   [
@@ -78,7 +70,7 @@ function fakeClock() {
 }
 
 describe('automation-http-server.ts calendar links (N3.3b)', () => {
-  let root: string
+  const root = useTempDir('ostler-calendar-links-')
   let calendars: OutsideCalendarService
   let planning: PlanningService
   let server: AutomationHttpServer
@@ -97,7 +89,6 @@ describe('automation-http-server.ts calendar links (N3.3b)', () => {
     shownFetched = 0
     status = 200
     body = ICS('Quagga planning')
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-calendar-links-'))
     // A local stand-in for the calendar's server: nothing here reaches the internet.
     feed = http.createServer((req, res) => {
       seen.push(req.headers)
@@ -115,7 +106,7 @@ describe('automation-http-server.ts calendar links (N3.3b)', () => {
     })
     await new Promise<void>((resolve) => feed.listen(0, '127.0.0.1', resolve))
     feedPort = (feed.address() as AddressInfo).port
-    const databasePath = await createMigratedDatabase(root)
+    const databasePath = await createMigratedDatabase(root())
     calendars = new OutsideCalendarService(databasePath, {
       readFile: () => {
         throw new Error('no files here')
@@ -138,7 +129,7 @@ describe('automation-http-server.ts calendar links (N3.3b)', () => {
     planning = new PlanningService(databasePath, () => [project.id])
     server = new AutomationHttpServer(
       () => [project],
-      path.join(root, 'runtime'),
+      path.join(root(), 'runtime'),
       undefined,
       planning
     )
@@ -151,7 +142,6 @@ describe('automation-http-server.ts calendar links (N3.3b)', () => {
     calendars?.close()
     planning?.close()
     await new Promise((resolve) => feed.close(resolve))
-    fs.rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
   })
 
   async function call<T = unknown>(

@@ -1,6 +1,3 @@
-import fs from 'node:fs'
-import os from 'node:os'
-import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { PlanningService } from '../../electron/services/planning-service'
 import { closeAsWontDo, wontDoOptions } from '../../electron/services/planning-deletion'
@@ -8,6 +5,7 @@ import { buildProjectReport } from '../../electron/services/report-builder'
 import { createMigratedDatabase } from '../helpers/database'
 import { matchesFilter, parseTaskFilter, type FilterableTask } from '../../src/shared/task-filter'
 import type { HarnessProjectState, PlanningWorkItem, WatchedProject } from '@shared/ostler-api'
+import { useTempDir } from '../helpers/temp-dir'
 
 const human = { kind: 'human' as const }
 const project = { id: 'p1', name: 'One' } as WatchedProject
@@ -30,20 +28,18 @@ function harnessWith(
 }
 
 describe('Won’t do (N1.2)', () => {
-  let tempDir: string
+  const tempDir = useTempDir('ostler-wont-do-')
   let planning: PlanningService
 
   beforeEach(async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date(2026, 9, 7, 10, 0))
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-wont-do-'))
-    planning = new PlanningService(await createMigratedDatabase(tempDir), () => ['p1'])
+    planning = new PlanningService(await createMigratedDatabase(tempDir()), () => ['p1'])
   })
 
   afterEach(() => {
     planning.close()
     vi.useRealTimers()
-    fs.rmSync(tempDir, { recursive: true, force: true })
   })
 
   const create = (title: string, extra: Record<string, unknown> = {}) =>

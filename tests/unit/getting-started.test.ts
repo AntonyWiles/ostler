@@ -1,12 +1,10 @@
-import fs from 'node:fs'
-import os from 'node:os'
-import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { GettingStartedProgress } from '../../src/shared/ostler-api'
 import { gettingStarted } from '../../src/shared/getting-started'
 import { PlanningService } from '../../electron/services/planning-service'
 import { GettingStartedService } from '../../electron/services/getting-started-service'
 import { createMigratedDatabase } from '../helpers/database'
+import { useTempDir } from '../helpers/temp-dir'
 
 const human = { kind: 'human' as const }
 const NOTHING: GettingStartedProgress = {
@@ -39,14 +37,13 @@ describe('getting started (P8.1)', () => {
   })
 
   describe('GettingStartedService', () => {
-    let tempDir: string
+    const tempDir = useTempDir('ostler-getting-started-')
     let planning: PlanningService
     let progress: GettingStartedProgress
     let service: GettingStartedService
 
     beforeEach(async () => {
-      tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-getting-started-'))
-      const databasePath = await createMigratedDatabase(tempDir)
+      const databasePath = await createMigratedDatabase(tempDir())
       planning = new PlanningService(databasePath, () => ['p1'])
       progress = { ...NOTHING }
       service = new GettingStartedService({
@@ -62,7 +59,6 @@ describe('getting started (P8.1)', () => {
 
     afterEach(() => {
       planning.close()
-      fs.rmSync(tempDir, { recursive: true, force: true })
     })
 
     const done = (id: string) => service.read().steps.find((step) => step.id === id)!.done

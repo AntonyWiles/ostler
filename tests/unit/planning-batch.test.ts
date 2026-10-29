@@ -1,6 +1,3 @@
-import fs from 'node:fs'
-import os from 'node:os'
-import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { PlanningService } from '../../electron/services/planning-service'
 import {
@@ -9,24 +6,23 @@ import {
   createWorkItemBatch
 } from '../../electron/services/planning-batch'
 import { createMigratedDatabase } from '../helpers/database'
+import { useTempDir } from '../helpers/temp-dir'
 
 const HUMAN = { kind: 'human' as const }
 
 describe('planning batch creation', () => {
-  let tempDir: string
+  const tempDir = useTempDir('ostler-batch-')
   let databasePath: string
   let service: PlanningService
   const projectIds = ['project-one', 'project-two']
 
   beforeEach(async () => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-batch-'))
-    databasePath = await createMigratedDatabase(tempDir)
+    databasePath = await createMigratedDatabase(tempDir())
     service = new PlanningService(databasePath, () => projectIds)
   })
 
   afterEach(() => {
     service.close()
-    fs.rmSync(tempDir, { recursive: true, force: true })
   })
 
   it('creates a plan with subtasks, a dependency chain and a milestone in one call', () => {

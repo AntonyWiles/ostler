@@ -1,5 +1,3 @@
-import fs from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { AutomationHttpServer } from '../../electron/services/automation-http-server'
@@ -12,23 +10,17 @@ import type {
 } from '../../src/shared/ostler-api'
 import { createMigratedDatabase } from '../helpers/database'
 import { startOnFreePort } from '../helpers/http-port'
+import { makeWatchedProject } from '../helpers/projects'
+import { useTempDir } from '../helpers/temp-dir'
 
 let PORT = 0
 
-const project: WatchedProject = {
+const project: WatchedProject = makeWatchedProject({
   id: 'calendar-project',
   name: 'Home',
-  path: null,
-  color: '#3b82f6',
-  enabled: true,
-  customIgnorePatterns: [],
-  notes: '',
-  tags: [],
-  addedAt: 0,
-  lastActivity: null,
   automationToken: 'token-one',
   estimateUnit: 'hours'
-}
+})
 
 const ICS = [
   'BEGIN:VCALENDAR',
@@ -43,7 +35,7 @@ const ICS = [
 ].join('\r\n')
 
 describe('automation-http-server.ts /calendars routes (N3.3a)', () => {
-  let root: string
+  const root = useTempDir('ostler-automation-calendars-')
   let calendars: OutsideCalendarService
   let planning: PlanningService
   let server: AutomationHttpServer
@@ -51,8 +43,7 @@ describe('automation-http-server.ts /calendars routes (N3.3a)', () => {
 
   beforeEach(async () => {
     notified = 0
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-automation-calendars-'))
-    const databasePath = await createMigratedDatabase(root)
+    const databasePath = await createMigratedDatabase(root())
     calendars = new OutsideCalendarService(databasePath, {
       readFile: () => {
         throw new Error('no files here')
@@ -62,7 +53,7 @@ describe('automation-http-server.ts /calendars routes (N3.3a)', () => {
     planning = new PlanningService(databasePath, () => [project.id])
     server = new AutomationHttpServer(
       () => [project],
-      path.join(root, 'runtime'),
+      path.join(root(), 'runtime'),
       undefined,
       planning
     )
@@ -74,7 +65,6 @@ describe('automation-http-server.ts /calendars routes (N3.3a)', () => {
     server?.stop()
     calendars?.close()
     planning?.close()
-    fs.rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
   })
 
   async function call<T = unknown>(

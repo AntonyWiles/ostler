@@ -1,7 +1,6 @@
 import fs from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { MAX_DISMISSED_TIPS, normalizeTipsSettings } from '../../src/shared/tips'
 import {
   labelBeside,
@@ -11,6 +10,7 @@ import {
   TIP_MARGIN
 } from '../../src/renderer/tips/placement'
 import { CONFIG_MIGRATIONS, ConfigStore } from '../../electron/config-store'
+import { useTempDir } from '../helpers/temp-dir'
 
 vi.mock('electron', () => ({
   BrowserWindow: { getAllWindows: () => [] },
@@ -56,13 +56,8 @@ describe('tips settings', () => {
 })
 
 describe('config migration 41', () => {
-  let dir: string
-  beforeEach(() => {
-    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-tips-'))
-  })
-  afterEach(() => {
-    fs.rmSync(dir, { recursive: true, force: true })
-  })
+  const dir = useTempDir('ostler-tips-')
+  afterEach(() => {})
 
   it('turns tips on for new installs and old configs, keeping a saved choice', () => {
     const migration = CONFIG_MIGRATIONS.find((entry) => entry.version === 41)
@@ -71,10 +66,10 @@ describe('config migration 41', () => {
     migration?.up(config, { newInstall: false })
     expect(config.ui).toEqual({ theme: 'dark', tips: { enabled: true, dismissed: [] } })
 
-    const fresh = new ConfigStore(path.join(dir, 'fresh.json'))
+    const fresh = new ConfigStore(path.join(dir(), 'fresh.json'))
     expect(fresh.get().ui.tips).toEqual({ enabled: true, dismissed: [] })
-    fs.writeFileSync(path.join(dir, 'old.json'), JSON.stringify({ configVersion: 40, ui: {} }))
-    const old = new ConfigStore(path.join(dir, 'old.json'))
+    fs.writeFileSync(path.join(dir(), 'old.json'), JSON.stringify({ configVersion: 40, ui: {} }))
+    const old = new ConfigStore(path.join(dir(), 'old.json'))
     expect(old.get().ui.tips).toEqual({ enabled: true, dismissed: [] })
     expect(
       old.update({ ui: { tips: { enabled: false, dismissed: ['tour:sample'] } } }).ui.tips

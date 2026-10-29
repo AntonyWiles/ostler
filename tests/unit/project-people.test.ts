@@ -1,6 +1,3 @@
-import fs from 'node:fs'
-import os from 'node:os'
-import path from 'node:path'
 import Database from 'better-sqlite3'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { PlanningService } from '../../electron/services/planning-service'
@@ -8,6 +5,7 @@ import { PeopleService } from '../../electron/services/people-service'
 import { DaysOffService } from '../../electron/services/days-off-service'
 import { PERSONAL_TABLES } from '../../electron/services/sync/synced-tables'
 import { createMigratedDatabase } from '../helpers/database'
+import { useTempDir } from '../helpers/temp-dir'
 
 const human = { kind: 'human' } as const
 
@@ -17,15 +15,14 @@ const human = { kind: 'human' } as const
  * person, with their work handed on or left unassigned.
  */
 describe('project people and deleting people', () => {
-  let tempDir: string
+  const tempDir = useTempDir('ostler-project-people-')
   let databasePath: string
   let planning: PlanningService
   let people: PeopleService
   const projectIds = ['garden', 'kitchen']
 
   beforeEach(async () => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-project-people-'))
-    databasePath = await createMigratedDatabase(tempDir)
+    databasePath = await createMigratedDatabase(tempDir())
     planning = new PlanningService(databasePath, () => projectIds)
     people = new PeopleService(databasePath, (id) => projectIds.includes(id))
   })
@@ -33,7 +30,6 @@ describe('project people and deleting people', () => {
   afterEach(() => {
     planning.close()
     people.close()
-    fs.rmSync(tempDir, { recursive: true, force: true })
   })
 
   const task = (projectId: string, title: string, assigneeId: string | null = null) =>

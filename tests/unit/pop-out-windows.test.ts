@@ -1,7 +1,6 @@
 import fs from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import {
   MAX_POP_OUTS,
   MAX_REMEMBERED_POP_OUTS,
@@ -21,6 +20,7 @@ import {
 import { normalizeMainWindowPath } from '../../electron/ipc/pop-out-handlers'
 import { CONFIG_MIGRATIONS, ConfigStore } from '../../electron/config-store'
 import { fromRendererConfigUpdate } from '../../src/shared/renderer-config'
+import { useTempDir } from '../helpers/temp-dir'
 
 /** A window as PopOutWindows sees it: closing fires `close` then `closed`. */
 class FakeWindow {
@@ -231,13 +231,8 @@ describe('reopen at start (N5.8a)', () => {
 })
 
 describe('config migration 37 (N5.8a)', () => {
-  let dir: string
-  beforeEach(() => {
-    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-pop-outs-'))
-  })
-  afterEach(() => {
-    fs.rmSync(dir, { recursive: true, force: true })
-  })
+  const dir = useTempDir('ostler-pop-outs-')
+  afterEach(() => {})
 
   it('remembers no pop-out windows yet, and keeps valid ones it finds', () => {
     const migration = CONFIG_MIGRATIONS.find((entry) => entry.version === 37)
@@ -246,10 +241,10 @@ describe('config migration 37 (N5.8a)', () => {
     migration?.up(config, { newInstall: false })
     expect(config.popOuts).toEqual({ windows: [] })
 
-    const fresh = new ConfigStore(path.join(dir, 'fresh.json'))
+    const fresh = new ConfigStore(path.join(dir(), 'fresh.json'))
     expect(fresh.get().popOuts).toEqual({ windows: [] })
-    fs.writeFileSync(path.join(dir, 'old.json'), JSON.stringify({ configVersion: 36 }))
-    const old = new ConfigStore(path.join(dir, 'old.json'))
+    fs.writeFileSync(path.join(dir(), 'old.json'), JSON.stringify({ configVersion: 36 }))
+    const old = new ConfigStore(path.join(dir(), 'old.json'))
     expect(old.get().popOuts).toEqual({ windows: [] })
     const entry: PopOutWindowState = {
       route: '/home',

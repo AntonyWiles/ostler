@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { ProjectNotesService } from '../../electron/services/project-notes-service'
 import type { WatchedProject } from '../../src/shared/ostler-api'
+import { makeWatchedProject } from '../helpers/projects'
 
 const tempDirs: string[] = []
 
@@ -12,18 +13,12 @@ afterEach(() => {
 })
 
 function project(): WatchedProject {
-  return {
+  return makeWatchedProject({
     id: 'muse-project',
     name: 'Muse',
     path: 'C:/projects/muse',
-    color: '#3b82f6',
-    enabled: true,
-    customIgnorePatterns: [],
-    notes: '',
-    tags: [],
-    addedAt: Date.now(),
-    lastActivity: null
-  }
+    addedAt: Date.now()
+  })
 }
 
 describe('ProjectNotesService', () => {

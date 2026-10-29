@@ -1,7 +1,6 @@
 import { app, dialog, type BrowserWindow } from 'electron'
 import fs from 'node:fs'
 import path from 'node:path'
-import { IPC_CHANNELS } from '@shared/ostler-api'
 import type {
   ExportWhiteboardFileResult,
   SaveWhiteboardImageInput,
@@ -19,7 +18,7 @@ import type { LibraryService } from '../services/library-service'
 import { importWhiteboardText, whiteboardFileText } from '../services/whiteboard-file'
 import { safeFileName } from '../app/file-names'
 import { pdfOf, printContents, renderPrintWindow } from '../app/print-window'
-import { handleIpc, projectIpcHandlers } from './handle-ipc'
+import { projectIpcHandlers, handleApi } from './handle-ipc'
 
 /** The most a PNG or SVG of a board may be. */
 export const WHITEBOARD_IMAGE_MAX_BYTES = 200 * 1024 * 1024
@@ -47,7 +46,7 @@ export function registerWhiteboardFileHandlers({
   getMainWindow,
   notifyLibraryChanged
 }: WhiteboardFileHandlerDependencies): void {
-  const { projectIpc, mutatingIpc } = projectIpcHandlers(getProject, notifyLibraryChanged)
+  const { projectApi, mutatingApi } = projectIpcHandlers(getProject, notifyLibraryChanged)
 
   const window = () => {
     const main = getMainWindow()
@@ -77,8 +76,8 @@ export function registerWhiteboardFileHandlers({
     return libraryService.whiteboards.get(projectId, whiteboardId).item
   }
 
-  projectIpc(
-    IPC_CHANNELS.SAVE_WHITEBOARD_IMAGE,
+  projectApi(
+    'saveWhiteboardImage',
     async (project, input: SaveWhiteboardImageInput): Promise<string | null> => {
       const kind = input?.kind
       if (kind !== 'png' && kind !== 'svg') throw new Error('A whiteboard picture is a PNG or SVG')
@@ -101,8 +100,8 @@ export function registerWhiteboardFileHandlers({
     }
   )
 
-  projectIpc(
-    IPC_CHANNELS.EXPORT_WHITEBOARD_FILE,
+  projectApi(
+    'exportWhiteboardFile',
     async (project, whiteboardId: string): Promise<ExportWhiteboardFileResult> => {
       board(project.id, whiteboardId)
       const { title, text, missingPictures } = whiteboardFileText(
@@ -125,7 +124,7 @@ export function registerWhiteboardFileHandlers({
    * its print route in main's print window. A PDF goes where the person chooses; its path, or null
    * when printed or cancelled.
    */
-  handleIpc(IPC_CHANNELS.PRINT_WHITEBOARD, async (_event, request: WhiteboardPrintRequest) => {
+  handleApi('printWhiteboard', async (_event, request: WhiteboardPrintRequest) => {
     if (!request || (request.output !== 'pdf' && request.output !== 'printer'))
       throw new Error('Choose a printer or a PDF')
     const project = getProject(request.projectId)
@@ -151,7 +150,7 @@ export function registerWhiteboardFileHandlers({
     return choice.filePath
   })
 
-  mutatingIpc(IPC_CHANNELS.IMPORT_WHITEBOARD_FILE, async (project) => {
+  mutatingApi('importWhiteboardFile', async (project) => {
     const choice = await dialog.showOpenDialog(window(), {
       title: t('errors:whiteboard.file.importTitle'),
       buttonLabel: t('errors:whiteboard.file.importButton'),

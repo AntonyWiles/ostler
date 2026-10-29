@@ -1,6 +1,5 @@
-import { IPC_CHANNELS } from '@shared/ostler-api'
 import { isStickyTaskRef, type StickyPinResult, type StickyTaskRef } from '@shared/sticky-task'
-import { handleIpc } from './handle-ipc'
+import { handleApi } from './handle-ipc'
 
 /** What the sticky task channels need: the sticky windows. */
 export interface StickyTaskHandlerDependencies {
@@ -18,8 +17,8 @@ export interface StickyTaskHandlerDependencies {
  * main before a window opens on it; a sticky window only unpins itself.
  */
 export function registerStickyTaskHandlers(deps: StickyTaskHandlerDependencies): void {
-  handleIpc(
-    IPC_CHANNELS.STICKY_PIN,
+  handleApi(
+    'pinTaskToDesktop',
     (_event, projectId: unknown, taskId: unknown, unpinOldest: unknown) => {
       if (!isStickyTaskRef(projectId, taskId)) throw new Error('Pin one task')
       return deps.pin(
@@ -28,13 +27,13 @@ export function registerStickyTaskHandlers(deps: StickyTaskHandlerDependencies):
       )
     }
   )
-  handleIpc(IPC_CHANNELS.STICKY_UNPIN, (event) => {
+  handleApi('unpinStickyTask', (event) => {
     const ref = deps.taskOf(event.sender)
     if (!ref) throw new Error('Only a sticky window unpins itself')
     deps.unpin(ref)
   })
-  handleIpc(IPC_CHANNELS.STICKY_GET, (event) => deps.taskOf(event.sender))
-  handleIpc(IPC_CHANNELS.STICKY_RELEASE_FOCUS, (event) => {
+  handleApi('getStickyTask', (event) => deps.taskOf(event.sender))
+  handleApi('releaseStickyFocus', (event) => {
     if (!deps.taskOf(event.sender)) throw new Error('Only a sticky window lets go of the focus')
     deps.releaseFocus(event.sender)
   })

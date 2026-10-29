@@ -6,7 +6,7 @@ import type { LibraryAiReader } from '../services/library-ai-parts'
 import type { PeopleService } from '../services/people-service'
 import { ASK_QUESTION_MAX_CHARS, AskOstlerService } from '../services/ask-ostler-service'
 import { projectFolderRef } from '../services/project-files'
-import { handleIpc } from './handle-ipc'
+import { handleApi } from './handle-ipc'
 
 export interface AskOstlerHandlerDependencies {
   getConfig(): OstlerConfig
@@ -67,19 +67,16 @@ export function registerAskOstlerHandlers({
       sendToRenderer(IPC_CHANNELS.ON_ASK_OSTLER_PROGRESS, progress)
   })
 
-  handleIpc(
-    IPC_CHANNELS.ASK_OSTLER,
-    async (_event, askId: unknown, question: unknown, options: unknown) => {
-      if (typeof askId !== 'string' || !ASK_ID.test(askId)) throw new Refusal('Invalid ask')
-      if (typeof question !== 'string') throw new Refusal('Ask a question')
-      const searchFiles =
-        Boolean(options) &&
-        typeof options === 'object' &&
-        (options as { searchFiles?: unknown }).searchFiles === true
-      return service.ask(askId, question, { searchFiles, earlier: earlierTurns(options) })
-    }
-  )
-  handleIpc(IPC_CHANNELS.CANCEL_ASK_OSTLER, async (_event, askId: unknown) => {
+  handleApi('askOstler', async (_event, askId: unknown, question: unknown, options: unknown) => {
+    if (typeof askId !== 'string' || !ASK_ID.test(askId)) throw new Refusal('Invalid ask')
+    if (typeof question !== 'string') throw new Refusal('Ask a question')
+    const searchFiles =
+      Boolean(options) &&
+      typeof options === 'object' &&
+      (options as { searchFiles?: unknown }).searchFiles === true
+    return service.ask(askId, question, { searchFiles, earlier: earlierTurns(options) })
+  })
+  handleApi('cancelAskOstler', async (_event, askId: unknown) => {
     if (typeof askId !== 'string' || !ASK_ID.test(askId)) throw new Refusal('Invalid ask')
     service.cancel(askId)
     return undefined

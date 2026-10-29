@@ -2,7 +2,7 @@ import { dialog, type BrowserWindow } from 'electron'
 import * as fs from 'node:fs'
 import * as os from 'node:os'
 import * as path from 'node:path'
-import { DRIVE_PLACE_CHOICE, IPC_CHANNELS, type PersonalSpaceState } from '@shared/ostler-api'
+import { DRIVE_PLACE_CHOICE, type PersonalSpaceState } from '@shared/ostler-api'
 import { t } from '@shared/i18n'
 import { RemoveMemberError } from '../services/sync/rotation'
 import {
@@ -17,7 +17,7 @@ import type { DriveSyncSettings } from '../services/sync/drive-sync-settings'
 import { joinPlace, readShareFile } from '../services/sync/sharing'
 import { syncedRoots, syncPlaces } from '../services/sync/share-folder-finder'
 import type { SyncService } from '../services/sync/sync-service'
-import { handleIpc } from './handle-ipc'
+import { handleApi } from './handle-ipc'
 
 export interface DevicesHandlerDependencies {
   syncService: SyncService
@@ -195,10 +195,10 @@ export function registerDevicesHandlers({
     return value
   }
 
-  handleIpc(IPC_CHANNELS.GET_PERSONAL_SPACE, () => stateOf())
+  handleApi('getPersonalSpace', () => stateOf())
 
-  handleIpc(
-    IPC_CHANNELS.CREATE_PERSONAL_SPACE,
+  handleApi(
+    'createPersonalSpace',
     async (_event, name?: unknown, place?: unknown): Promise<PersonalSpaceState | null> => {
       const root = await chooseRoot(place)
       if (!root) return null
@@ -207,19 +207,16 @@ export function registerDevicesHandlers({
     }
   )
 
-  handleIpc(
-    IPC_CHANNELS.REQUEST_PAIRING,
-    async (_event, name?: unknown): Promise<PersonalSpaceState> => {
-      const folder = await spaceFolder()
-      if (!folder) throw new Error(t('errors:personalSpace.noFolderFound'))
-      await syncService.requestPairing(folder, deviceName(name)).catch(refuse)
-      requested = true
-      return stateOf()
-    }
-  )
+  handleApi('requestPairing', async (_event, name?: unknown): Promise<PersonalSpaceState> => {
+    const folder = await spaceFolder()
+    if (!folder) throw new Error(t('errors:personalSpace.noFolderFound'))
+    await syncService.requestPairing(folder, deviceName(name)).catch(refuse)
+    requested = true
+    return stateOf()
+  })
 
-  handleIpc(
-    IPC_CHANNELS.CHOOSE_PERSONAL_SPACE,
+  handleApi(
+    'choosePersonalSpace',
     async (_event, name?: unknown): Promise<PersonalSpaceState | null> => {
       const chosen = await pickFolder(t('errors:personalSpace.chooseSpaceFolder'))
       if (!chosen) return null
@@ -234,15 +231,15 @@ export function registerDevicesHandlers({
     }
   )
 
-  handleIpc(IPC_CHANNELS.CANCEL_PAIRING, (): Promise<PersonalSpaceState> => {
+  handleApi('cancelPairing', (): Promise<PersonalSpaceState> => {
     requested = false
     chosenSpace = null
     return stateOf()
   })
 
   // A space whose devices are all gone can let no one in: set its folders aside and start anew.
-  handleIpc(
-    IPC_CHANNELS.START_NEW_PERSONAL_SPACE,
+  handleApi(
+    'startNewPersonalSpace',
     async (_event, name?: unknown): Promise<PersonalSpaceState> => {
       if (syncService.personalSpaceFolder()) {
         throw new Error(t('errors:personalSpace.already-personal'))
@@ -267,21 +264,13 @@ export function registerDevicesHandlers({
     }
   )
 
-  handleIpc(
-    IPC_CHANNELS.ALLOW_DEVICE,
-    async (_event, deviceId: unknown): Promise<PersonalSpaceState> => {
-      await syncService.allowDevice(requireSpace(), requireDeviceId(deviceId)).catch(refuse)
-      return stateOf()
-    }
-  )
+  handleApi('allowDevice', async (_event, deviceId: unknown): Promise<PersonalSpaceState> => {
+    await syncService.allowDevice(requireSpace(), requireDeviceId(deviceId)).catch(refuse)
+    return stateOf()
+  })
 
-  handleIpc(
-    IPC_CHANNELS.REMOVE_DEVICE,
-    async (_event, deviceId: unknown): Promise<PersonalSpaceState> => {
-      await syncService
-        .removePersonalDevice(requireSpace(), requireDeviceId(deviceId))
-        .catch(refuse)
-      return stateOf()
-    }
-  )
+  handleApi('removeDevice', async (_event, deviceId: unknown): Promise<PersonalSpaceState> => {
+    await syncService.removePersonalDevice(requireSpace(), requireDeviceId(deviceId)).catch(refuse)
+    return stateOf()
+  })
 }

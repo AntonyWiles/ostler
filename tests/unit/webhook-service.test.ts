@@ -1,6 +1,3 @@
-import fs from 'node:fs'
-import os from 'node:os'
-import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   WebhookService,
@@ -9,20 +6,20 @@ import {
   type WebhookFetch
 } from '../../electron/services/webhook-service'
 import { createMigratedDatabase } from '../helpers/database'
+import { useTempDir } from '../helpers/temp-dir'
 
 const SLACK = 'https://hooks.slack.com/services/T000/B000/SecretPangolin42'
 const seal = (url: string) => `sealed:${[...url].reverse().join('')}`
 const open = (secret: string) => [...secret.slice('sealed:'.length)].reverse().join('')
 
 describe('telling the team (integrations phase 4)', () => {
-  let root: string
+  const root = useTempDir('ostler-webhooks-')
   let service: WebhookService
   let fetch: ReturnType<typeof vi.fn<WebhookFetch>>
   let databasePath: string
 
   beforeEach(async () => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-webhooks-'))
-    databasePath = await createMigratedDatabase(root)
+    databasePath = await createMigratedDatabase(root())
     fetch = vi.fn<WebhookFetch>(async () => ({ status: 200 }))
     service = new WebhookService(databasePath, {
       fetch,
@@ -35,7 +32,6 @@ describe('telling the team (integrations phase 4)', () => {
 
   afterEach(() => {
     service.close()
-    fs.rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
   })
 
   it('accepts only each service’s own https addresses', () => {

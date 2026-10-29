@@ -1,5 +1,3 @@
-import fs from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { AutomationHttpServer } from '../../electron/services/automation-http-server'
@@ -11,6 +9,8 @@ import type {
 } from '../../src/shared/ostler-api'
 import { createMigratedDatabase } from '../helpers/database'
 import { startOnFreePort } from '../helpers/http-port'
+import { makeWatchedProject } from '../helpers/projects'
+import { useTempDir } from '../helpers/temp-dir'
 
 let PORT = 0
 const PROJECT = '1c3cbd0b-5f43-4a43-9d2a-6f6f2c1d0a71'
@@ -18,37 +18,28 @@ const OTHER = '8a7d0e52-3b1e-4c58-8f0e-2a9b7c6d5e41'
 const RULE = { every: 'month', interval: 1, monthDay: 1 }
 
 function watched(id: string, token: string): WatchedProject {
-  return {
+  return makeWatchedProject({
     id,
     name: id === PROJECT ? 'Books' : 'Garden',
-    path: null,
-    color: '#3b82f6',
-    enabled: true,
-    customIgnorePatterns: [],
-    notes: '',
-    tags: [],
-    addedAt: 0,
-    lastActivity: null,
     automationToken: token
-  }
+  })
 }
 
 describe('repeating rounds over the automation API (N5.7a)', () => {
-  let root: string
+  const root = useTempDir('ostler-rounds-http-')
   let planning: PlanningService
   let server: AutomationHttpServer
   let project: WatchedProject
   let other: WatchedProject
 
   beforeEach(async () => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-rounds-http-'))
     project = watched(PROJECT, 'token-one')
     other = watched(OTHER, 'token-two')
-    const dbPath = await createMigratedDatabase(root)
+    const dbPath = await createMigratedDatabase(root())
     planning = new PlanningService(dbPath, () => [project.id, other.id])
     server = new AutomationHttpServer(
       () => [project, other],
-      path.join(root, 'runtime'),
+      path.join(root(), 'runtime'),
       undefined,
       planning
     )
@@ -58,7 +49,6 @@ describe('repeating rounds over the automation API (N5.7a)', () => {
   afterEach(() => {
     server?.stop()
     planning?.close()
-    fs.rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
   })
 
   function call(method: string, urlPath: string, body?: unknown, token = 'token-one') {

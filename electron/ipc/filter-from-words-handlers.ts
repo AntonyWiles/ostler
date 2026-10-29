@@ -1,4 +1,3 @@
-import { IPC_CHANNELS } from '@shared/ostler-api'
 import type { WatchedProject } from '@shared/ostler-api'
 import { isIsoDate, todayIsoDate } from '@shared/dates'
 import {
@@ -17,7 +16,7 @@ import { t } from '@shared/i18n'
 import type { AIPlanningService } from '../services/ai-planning-service'
 import type { PeopleService } from '../services/people-service'
 import type { PlanningService } from '../services/planning-service'
-import { handleIpc } from './handle-ipc'
+import { handleApi } from './handle-ipc'
 
 export interface FilterFromWordsHandlerDependencies {
   aiPlanningService: AIPlanningService
@@ -75,8 +74,8 @@ export function registerFilterFromWordsHandlers({
   peopleService,
   getProject
 }: FilterFromWordsHandlerDependencies): void {
-  handleIpc(
-    IPC_CHANNELS.FILTER_FROM_WORDS,
+  handleApi(
+    'filterFromWords',
     async (_event, projectId: string, request: FilterFromWordsRequest) => {
       const project = getProject(projectId)
       const text = typeof request?.text === 'string' ? request.text.trim() : ''

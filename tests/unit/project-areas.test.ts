@@ -1,7 +1,5 @@
-import * as fs from 'fs'
-import * as os from 'os'
 import * as path from 'path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { ConfigStore } from '../../electron/config-store'
 import {
   groupProjectsByArea,
@@ -11,6 +9,7 @@ import {
   MAX_AREA_NAME_LENGTH
 } from '../../src/shared/project-areas'
 import { PROJECT_ICONS, isProjectIcon, normalizeProjectIcon } from '../../src/shared/project-icons'
+import { useTempDir } from '../helpers/temp-dir'
 
 const home = { id: 'home', name: 'Home' }
 const work = { id: 'work', name: 'Work' }
@@ -102,18 +101,13 @@ describe('project icons', () => {
 })
 
 describe('config-store areas', () => {
-  let tempDir: string
+  const tempDir = useTempDir('ostler-areas-')
   let store: ConfigStore
 
   beforeEach(() => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-areas-'))
-    store = new ConfigStore(path.join(tempDir, 'config.json'))
+    store = new ConfigStore(path.join(tempDir(), 'config.json'))
     store.registerProject({ name: 'Garden', folder: null, id: 'garden' })
     store.registerProject({ name: 'Taxes', folder: null, id: 'taxes' })
-  })
-
-  afterEach(() => {
-    fs.rmSync(tempDir, { recursive: true, force: true })
   })
 
   it('makes areas with ids, in order, and saves them', () => {
@@ -121,7 +115,7 @@ describe('config-store areas', () => {
     expect(saved.map((area) => area.name)).toEqual(['Home', 'Work'])
     expect(saved[0].id).toEqual(expect.any(String))
     expect(saved[1].id).toBe('work')
-    const reloaded = new ConfigStore(path.join(tempDir, 'config.json'))
+    const reloaded = new ConfigStore(path.join(tempDir(), 'config.json'))
     expect(reloaded.getAreas()).toEqual(saved)
   })
 

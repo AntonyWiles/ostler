@@ -1,8 +1,8 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as fs from 'fs'
-import * as os from 'os'
 import * as path from 'path'
 import type { RendererConfig, Result } from '../../src/shared/ostler-api'
+import { useTempDir } from '../helpers/temp-dir'
 
 const handlers = new Map<string, (...args: unknown[]) => Promise<unknown>>()
 
@@ -28,7 +28,7 @@ const { registerGithubHandlers } = await import('../../electron/ipc/github-handl
 const { IPC_CHANNELS } = await import('../../src/shared/ostler-api')
 
 describe('GET_CONFIG, UPDATE_CONFIG and CLEAR_AI_API_KEY', () => {
-  let tempDir: string
+  const tempDir = useTempDir('ostler-config-ipc-')
   let store: InstanceType<typeof ConfigStore>
   let harnessServer: { start: ReturnType<typeof vi.fn>; stop: ReturnType<typeof vi.fn> }
   let automationServer: { start: ReturnType<typeof vi.fn>; stop: ReturnType<typeof vi.fn> }
@@ -40,8 +40,7 @@ describe('GET_CONFIG, UPDATE_CONFIG and CLEAR_AI_API_KEY', () => {
 
   beforeEach(() => {
     handlers.clear()
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-config-ipc-'))
-    store = new ConfigStore(path.join(tempDir, 'config.json'))
+    store = new ConfigStore(path.join(tempDir(), 'config.json'))
     const unused = {} as never
     harnessServer = { start: vi.fn(), stop: vi.fn() }
     automationServer = { start: vi.fn(), stop: vi.fn() }
@@ -77,8 +76,6 @@ describe('GET_CONFIG, UPDATE_CONFIG and CLEAR_AI_API_KEY', () => {
     })
   })
 
-  afterEach(() => fs.rmSync(tempDir, { recursive: true, force: true }))
-
   it('starts and stops each server on its own switch, without a restart (D38)', async () => {
     let result = await invoke(IPC_CHANNELS.UPDATE_CONFIG, {
       harness: { enabled: true },
@@ -99,7 +96,7 @@ describe('GET_CONFIG, UPDATE_CONFIG and CLEAR_AI_API_KEY', () => {
   })
 
   it('turning agents on shows Ready and In review in projects with a folder (R2.4)', async () => {
-    const folder = fs.mkdtempSync(path.join(tempDir, 'site-'))
+    const folder = fs.mkdtempSync(path.join(tempDir(), 'site-'))
     const site = store.registerProject({ name: 'Site', folder })
     store.registerProject({ name: 'Garden', folder: null })
 
@@ -157,9 +154,9 @@ describe('GET_CONFIG, UPDATE_CONFIG and CLEAR_AI_API_KEY', () => {
     expect(JSON.stringify(result)).not.toContain(token)
     expect(store.get().github.token).toBe(token)
     // On disk, only safeStorage's encryption of it.
-    const onDisk = fs.readFileSync(path.join(tempDir, 'config.json'), 'utf-8')
+    const onDisk = fs.readFileSync(path.join(tempDir(), 'config.json'), 'utf-8')
     expect(onDisk).not.toContain(token)
-    expect(new ConfigStore(path.join(tempDir, 'config.json')).get().github.token).toBe(token)
+    expect(new ConfigStore(path.join(tempDir(), 'config.json')).get().github.token).toBe(token)
 
     result = await invoke(IPC_CHANNELS.GET_CONFIG)
     expect(JSON.stringify(result)).not.toContain(token)
@@ -181,7 +178,7 @@ describe('GET_CONFIG, UPDATE_CONFIG and CLEAR_AI_API_KEY', () => {
 
   it('ignores projects sent through UPDATE_CONFIG, so tokens cannot be wiped', async () => {
     const project = store.generateAutomationToken(
-      store.registerProject({ folder: tempDir, name: 'Scratch' }).id
+      store.registerProject({ folder: tempDir(), name: 'Scratch' }).id
     )
     const result = await invoke(IPC_CHANNELS.UPDATE_CONFIG, {
       projects: [],

@@ -1,5 +1,3 @@
-import fs from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { AutomationHttpServer } from '../../electron/services/automation-http-server'
@@ -9,6 +7,8 @@ import { PlanningService } from '../../electron/services/planning-service'
 import type { CalendarOccurrence, WatchedProject } from '../../src/shared/ostler-api'
 import { createMigratedDatabase } from '../helpers/database'
 import { startOnFreePort } from '../helpers/http-port'
+import { makeWatchedProject } from '../helpers/projects'
+import { useTempDir } from '../helpers/temp-dir'
 
 let PORT = 0
 // 1 March 2027 is a Monday, in the future, so Fill my day starts at 09:00.
@@ -16,20 +16,7 @@ const DAY = '2027-03-01'
 const human = { kind: 'human' as const }
 
 function watched(id: string, token: string): WatchedProject {
-  return {
-    id,
-    name: id,
-    path: null,
-    color: '#3b82f6',
-    enabled: true,
-    customIgnorePatterns: [],
-    notes: '',
-    tags: [],
-    addedAt: 0,
-    lastActivity: null,
-    automationToken: token,
-    estimateUnit: 'hours'
-  }
+  return makeWatchedProject({ id, name: id, automationToken: token, estimateUnit: 'hours' })
 }
 
 /** A meeting on whatever day is asked for, 10:00 to 11:00. */
@@ -54,18 +41,20 @@ function meetingsOn(from: string): CalendarOccurrence[] {
 }
 
 describe('blocks that move routes (N3.4b)', () => {
-  let root: string
+  const root = useTempDir('ostler-block-moves-http-')
   let planning: PlanningService
   let server: AutomationHttpServer
   const project = watched('moves-project', 'token-one')
   const other = watched('other-project', 'token-two')
 
   beforeEach(async () => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-block-moves-http-'))
-    planning = new PlanningService(await createMigratedDatabase(root), () => [project.id, other.id])
+    planning = new PlanningService(await createMigratedDatabase(root()), () => [
+      project.id,
+      other.id
+    ])
     server = new AutomationHttpServer(
       () => [project, other],
-      path.join(root, 'runtime'),
+      path.join(root(), 'runtime'),
       undefined,
       planning
     )
@@ -81,7 +70,6 @@ describe('blocks that move routes (N3.4b)', () => {
   afterEach(() => {
     server?.stop()
     planning?.close()
-    fs.rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
   })
 
   function call(method: string, urlPath: string, body?: unknown, token = 'token-one') {

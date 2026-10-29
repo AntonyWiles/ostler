@@ -32,6 +32,7 @@ import {
   resolvePlanFirst
 } from '../../src/shared/plan-first'
 import { createMigratedDatabase } from '../helpers/database'
+import { makeWatchedProject } from '../helpers/projects'
 
 /** Approve the plan (N9.3b, N61): the switch, the plans kept with tasks, and where they wait. */
 
@@ -283,18 +284,13 @@ describe('plans kept with tasks, and where they wait', { timeout: 30_000 }, () =
     service = new HarnessService(path.join(tempDir, 'data'), database)
     plans = new TaskPlansService(planning.database)
     service.setPlanListener((source, plan) => plans.record(source, plan))
-    project = {
+    project = makeWatchedProject({
       id: 'project-1',
       name: 'Test project',
       path: projectDir,
       color: '#fff',
-      enabled: true,
-      customIgnorePatterns: [],
-      notes: '',
-      tags: [],
-      addedAt: Date.now(),
-      lastActivity: null
-    }
+      addedAt: Date.now()
+    })
     workItemId = planning.createWorkItem(
       'project-1',
       { title: 'Change the greeting', status: 'ready' },

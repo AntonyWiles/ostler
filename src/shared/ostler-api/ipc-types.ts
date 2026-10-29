@@ -1715,7 +1715,7 @@ export interface OstlerAPI {
     selectedItemIds?: string[]
   ): Promise<Result<void>>
   getConversations(): Promise<Result<AIConversation[]>>
-  getConversation(id: string): Promise<Result<AIConversation>>
+  getConversation(id: string): Promise<Result<AIConversation | null>>
   createConversation(title?: string, projectId?: string | null): Promise<Result<AIConversation>>
   deleteConversation(id: string): Promise<Result<void>>
   /** Saves an AI-authored project status note outside the watched project directory. */
@@ -2100,7 +2100,7 @@ export interface OstlerAPI {
     minutes: number
   ): Promise<Result<{ focus: FocusState; timer: TimerStart }>>
   /** Stops the focus, and the task's timer with it. */
-  stopFocus(): Promise<Result<null>>
+  stopFocus(): Promise<Result<FocusState | null>>
   /** Once focus ended: a break, keep going, or stop at the moment it ended. */
   chooseFocusEnd(choice: FocusChoice): Promise<Result<FocusState | null>>
   /** A task's comments, changes, status moves and agent runs, newest first (P5.2). */
@@ -3047,9 +3047,9 @@ export interface OstlerAPI {
    * Shares the project through the sync server (phase 7) and puts the invite on
    * the clipboard; whoever joins needs no folder.
    */
-  shareProjectOnServer(projectId: string): Promise<Result<ShareState>>
+  shareProjectOnServer(projectId: string): Promise<Result<ShareState | null>>
   /** Shares a project through a new folder in this PC's Google Drive (mobile plan, phase 3). */
-  shareProjectOnDrive(projectId: string): Promise<Result<ShareState>>
+  shareProjectOnDrive(projectId: string): Promise<Result<ShareState | null>>
   /** Whether a Google account with Drive sync is connected, so a project can be shared through Drive. */
   getDriveSharingReady(): Promise<Result<boolean>>
   /**

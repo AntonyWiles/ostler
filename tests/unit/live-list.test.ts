@@ -1,5 +1,3 @@
-import fs from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { PlanningService } from '../../electron/services/planning-service'
@@ -17,6 +15,7 @@ import {
 // The List's applyTaskFilters is this function with its view's filter, search and Hide done.
 import { matchingTasks } from '../../src/shared/task-view-filter'
 import type { TaskFilter } from '../../src/shared/task-filter'
+import { useTempDir } from '../helpers/temp-dir'
 
 const ACTIVE: TaskFilter = {
   match: 'all',
@@ -122,18 +121,16 @@ describe('findLiveListBlocks and rewriteLiveListWords (N4.4c)', () => {
 describe('queryLiveLists (N4.4c)', () => {
   const P = '0f8fad5b-d9cb-469f-a165-70867728950e'
   const human = { kind: 'human' as const }
-  let tempDir: string
+  const tempDir = useTempDir('ostler-live-lists-')
   let planning: PlanningService
 
   beforeEach(async () => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-live-lists-'))
-    const dbPath = await createMigratedDatabase(tempDir)
+    const dbPath = await createMigratedDatabase(tempDir())
     planning = new PlanningService(dbPath, () => [P])
   })
 
   afterEach(() => {
     planning.close()
-    fs.rmSync(tempDir, { recursive: true, force: true })
   })
 
   const add = (title: string, extra: Record<string, unknown> = {}) =>
@@ -200,7 +197,7 @@ describe('queryLiveLists (N4.4c)', () => {
   })
 
   it('writes the words line again when a note is saved', () => {
-    const library = new LibraryService(path.join(tempDir, 'ostler.db'), tempDir)
+    const library = new LibraryService(path.join(tempDir(), 'ostler.db'), tempDir())
     try {
       library.setBodyRewriter((projectId, body) => rewriteLiveListBody(planning, projectId, body))
       const body = `Status:\n\n\`\`\`ostler-tasks\n# stale\n${filterLine(ACTIVE)}\n\`\`\``

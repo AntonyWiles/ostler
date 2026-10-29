@@ -242,7 +242,7 @@ async function desktopIntegration(config: OstlerConfig) {
     focus: () => null,
     stopFocus: () => {},
     saveZoom: () => {},
-    saveSnip: async () => undefined,
+    saveSnip: async () => undefined as never,
     dataDir: os.tmpdir(),
     isDev: false
   })

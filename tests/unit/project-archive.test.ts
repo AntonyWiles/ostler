@@ -1,31 +1,26 @@
 import fs from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
 import { zipSync, type Zippable } from 'fflate'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import {
   checkName,
   extractProjectArchive,
   writeProjectArchive
 } from '../../electron/services/project-archive'
+import { useTempDir } from '../helpers/temp-dir'
 
-let tempDir: string
+const tempDir = useTempDir('ostler-archive-')
 let unpackRoot: string
 
 beforeEach(() => {
-  tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-archive-'))
-  unpackRoot = path.join(tempDir, 'unpack')
+  unpackRoot = path.join(tempDir(), 'unpack')
   fs.mkdirSync(unpackRoot)
-})
-
-afterEach(() => {
-  fs.rmSync(tempDir, { recursive: true, force: true })
 })
 
 const PROJECT = new TextEncoder().encode('{"format":"ostler-project-package"}')
 
 function zipFile(files: Zippable, name = 'hostile.ostler-project'): string {
-  const filePath = path.join(tempDir, name)
+  const filePath = path.join(tempDir(), name)
   fs.writeFileSync(filePath, zipSync(files))
   return filePath
 }
@@ -39,9 +34,9 @@ describe('the project file', () => {
   it('round-trips project.json and Library files bigger than one read', () => {
     const big = Buffer.alloc(3 * 1024 * 1024 + 17)
     for (let index = 0; index < big.length; index++) big[index] = (index * 31) % 251
-    const source = path.join(tempDir, 'big.bin')
+    const source = path.join(tempDir(), 'big.bin')
     fs.writeFileSync(source, big)
-    const target = path.join(tempDir, 'Party.ostler-project')
+    const target = path.join(tempDir(), 'Party.ostler-project')
     writeProjectArchive(target, [
       { name: 'project.json', text: '{"a":1}\n' },
       { name: 'library/big.bin', filePath: source }
@@ -52,11 +47,11 @@ describe('the project file', () => {
   })
 
   it('leaves nothing behind when a write fails', () => {
-    const target = path.join(tempDir, 'Party.ostler-project')
+    const target = path.join(tempDir(), 'Party.ostler-project')
     expect(() =>
       writeProjectArchive(target, [
         { name: 'project.json', text: '{}' },
-        { name: 'library/missing.png', filePath: path.join(tempDir, 'missing.png') }
+        { name: 'library/missing.png', filePath: path.join(tempDir(), 'missing.png') }
       ])
     ).toThrow()
     expect(fs.existsSync(target)).toBe(false)
@@ -126,7 +121,7 @@ describe('a hostile project file is refused with a plain message', () => {
   })
 
   it('refuses a file that is not a zip', () => {
-    const filePath = path.join(tempDir, 'notes.ostler-project')
+    const filePath = path.join(tempDir(), 'notes.ostler-project')
     fs.writeFileSync(filePath, 'just text')
     expect(() => extract(filePath)).toThrow(/not an? .* project file/)
     expect(fs.readdirSync(unpackRoot)).toEqual([])

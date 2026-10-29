@@ -1,6 +1,5 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import * as fs from 'fs'
-import * as os from 'os'
 import * as path from 'path'
 import {
   copyReportPictures,
@@ -12,6 +11,7 @@ import {
 } from '../../electron/services/harness/report-pictures'
 import { HarnessContextImpl } from '../../electron/services/harness/context'
 import { emptyState } from '../../electron/services/harness/types'
+import { useTempDir } from '../helpers/temp-dir'
 
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0])
 const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 0])
@@ -19,20 +19,15 @@ const GIF = Buffer.from('GIF89a......')
 const WEBP = Buffer.concat([Buffer.from('RIFF'), Buffer.alloc(4), Buffer.from('WEBPVP8 ')])
 const SESSION = '0f8fad5b-d9cb-469f-a165-70867728950e'
 
-let root: string
+const root = useTempDir('ostler-report-pictures-')
 let copy: string
 let projectDir: string
 
 beforeEach(() => {
-  root = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-report-pictures-'))
-  copy = path.join(root, 'copy')
-  projectDir = path.join(root, 'harness', 'project')
+  copy = path.join(root(), 'copy')
+  projectDir = path.join(root(), 'harness', 'project')
   fs.mkdirSync(path.join(copy, '.ostler-pictures'), { recursive: true })
   fs.mkdirSync(projectDir, { recursive: true })
-})
-
-afterEach(() => {
-  fs.rmSync(root, { recursive: true, force: true })
 })
 
 function write(relative: string, bytes: Buffer): void {
@@ -76,7 +71,7 @@ describe('copyReportPictures', () => {
   })
 
   it('refuses paths that climb out, absolute paths and links that point out', () => {
-    const outside = path.join(root, 'secret.png')
+    const outside = path.join(root(), 'secret.png')
     fs.writeFileSync(outside, PNG)
     let linked = true
     try {
@@ -85,9 +80,9 @@ describe('copyReportPictures', () => {
       // Windows without the right to make symbolic links: a junction to a folder instead.
       linked = false
     }
-    fs.mkdirSync(path.join(root, 'elsewhere'))
-    fs.writeFileSync(path.join(root, 'elsewhere', 'x.png'), PNG)
-    fs.symlinkSync(path.join(root, 'elsewhere'), path.join(copy, 'door'), 'junction')
+    fs.mkdirSync(path.join(root(), 'elsewhere'))
+    fs.writeFileSync(path.join(root(), 'elsewhere', 'x.png'), PNG)
+    fs.symlinkSync(path.join(root(), 'elsewhere'), path.join(copy, 'door'), 'junction')
     const { pictures, leftOut } = copyReportPictures(copy, projectDir, SESSION, [
       { path: '../secret.png' },
       { path: outside },
@@ -165,7 +160,7 @@ describe('reading and deleting', () => {
 describe('the harness state', () => {
   it("deletes a session's pictures when its record leaves the state", () => {
     const ctx = new HarnessContextImpl(
-      root,
+      root(),
       {} as never,
       () => ({}) as never,
       () => ({}) as never

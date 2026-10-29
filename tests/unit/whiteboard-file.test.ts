@@ -1,5 +1,4 @@
 import fs from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { isRefusal } from '../../src/shared/refusal'
@@ -8,6 +7,7 @@ import {
   parseWhiteboardFile
 } from '../../src/shared/whiteboard/file-format'
 import { createMigratedDatabase } from '../helpers/database'
+import { useTempDir } from '../helpers/temp-dir'
 
 // Library images get their thumbnails from Electron; under Vitest it cannot decode.
 vi.mock('electron', () => ({ nativeImage: { createFromBuffer: () => ({ isEmpty: () => true }) } }))
@@ -33,17 +33,15 @@ const PNG = Uint8Array.from(
   )
 )
 
-let tempDir: string
+const tempDir = useTempDir('ostler-whiteboard-file-')
 let library: InstanceType<typeof LibraryService>
 
 beforeEach(async () => {
-  tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-whiteboard-file-'))
-  library = new LibraryService(await createMigratedDatabase(tempDir), tempDir)
+  library = new LibraryService(await createMigratedDatabase(tempDir()), tempDir())
 })
 
 afterEach(() => {
   library.close()
-  fs.rmSync(tempDir, { recursive: true, force: true })
 })
 
 const note = (id: string, text: string, x = 0) => ({
@@ -134,7 +132,10 @@ describe('whiteboardFileText', () => {
 
   it('counts a picture whose file is gone and leaves it out', async () => {
     const { board, picture } = await makeBoard()
-    fs.rmSync(path.join(tempDir, 'library', PROJECT, picture.id), { recursive: true, force: true })
+    fs.rmSync(path.join(tempDir(), 'library', PROJECT, picture.id), {
+      recursive: true,
+      force: true
+    })
     const { text, missingPictures } = whiteboardFileText(library, PROJECT, board.id)
     expect(missingPictures).toBe(1)
     const parsed = parseWhiteboardFile(text)

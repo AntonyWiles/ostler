@@ -1,9 +1,4 @@
-import {
-  IPC_CHANNELS,
-  type LibraryItem,
-  type TriageList,
-  type WatchedProject
-} from '@shared/ostler-api'
+import { type LibraryItem, type TriageList, type WatchedProject } from '@shared/ostler-api'
 import { Refusal } from '@shared/refusal'
 import type { AIPlanningService } from '../services/ai-planning-service'
 import type { LibraryService } from '../services/library-service'
@@ -15,7 +10,7 @@ import {
   readAcceptFields,
   undoTriageMove
 } from '../services/triage-service'
-import { handleIpc, projectIpcHandlers } from './handle-ipc'
+import { projectIpcHandlers, handleApi } from './handle-ipc'
 import { triageSuggestionInput } from './triage-suggest-input'
 
 export interface TriageHandlerDependencies {
@@ -38,39 +33,35 @@ export function registerTriageHandlers({
   getProject,
   notifyHarnessState
 }: TriageHandlerDependencies): void {
-  const { projectIpc } = projectIpcHandlers(getProject, notifyHarnessState)
+  const { projectApi } = projectIpcHandlers(getProject, notifyHarnessState)
   const human = () => planningService.humanActor()
   const id = (value: unknown, label: string): string => {
     if (typeof value !== 'string' || !value) throw new Refusal(`Send a ${label}`)
     return value
   }
 
-  projectIpc(
-    IPC_CHANNELS.ACCEPT_TRIAGED_WORK_ITEM,
-    (project, workItemId: unknown, fields: unknown) =>
-      acceptFromTriage(
-        planningService,
-        project,
-        id(workItemId, 'task id'),
-        readAcceptFields(fields),
-        human()
-      )
+  projectApi('acceptTriagedWorkItem', (project, workItemId: unknown, fields: unknown) =>
+    acceptFromTriage(
+      planningService,
+      project,
+      id(workItemId, 'task id'),
+      readAcceptFields(fields),
+      human()
+    )
   )
-  projectIpc(IPC_CHANNELS.ACCEPT_ALL_TRIAGED_WORK_ITEMS, (project) =>
+  projectApi('acceptAllTriagedWorkItems', (project) =>
     acceptAllFromTriage(planningService, project, human())
   )
-  projectIpc(
-    IPC_CHANNELS.MOVE_TRIAGED_WORK_ITEM,
-    (project, workItemId: unknown, toProjectId: unknown) =>
-      moveFromTriage(
-        { planning: planningService, library: libraryService },
-        project,
-        id(workItemId, 'task id'),
-        getProject(id(toProjectId, 'project id')),
-        human()
-      )
+  projectApi('moveTriagedWorkItem', (project, workItemId: unknown, toProjectId: unknown) =>
+    moveFromTriage(
+      { planning: planningService, library: libraryService },
+      project,
+      id(workItemId, 'task id'),
+      getProject(id(toProjectId, 'project id')),
+      human()
+    )
   )
-  projectIpc(IPC_CHANNELS.UNDO_TRIAGE_MOVE, (project, move: unknown) => {
+  projectApi('undoTriageMove', (project, move: unknown) => {
     if (!move || typeof move !== 'object') throw new Refusal('Send the move to undo')
     const { workItem, movedFromId, copiedItemIds } = move as Record<string, unknown>
     const made = workItem && typeof workItem === 'object' ? (workItem as { id?: unknown }).id : null
@@ -87,7 +78,7 @@ export function registerTriageHandlers({
       human()
     )
   })
-  projectIpc(IPC_CHANNELS.GET_TRIAGE, (project): TriageList => {
+  projectApi('getTriage', (project): TriageList => {
     const items = planningService.listWorkItems(project.id, 'triage')
     const pictures: Record<string, LibraryItem> = {}
     // Read in main, in this one call: a capture's picture is its thumbnail.
@@ -99,10 +90,10 @@ export function registerTriageHandlers({
     }
     return { items, pictures }
   })
-  handleIpc(IPC_CHANNELS.GET_PROJECT_USAGE, () => planningService.listProjectUsage())
+  handleApi('getProjectUsage', () => planningService.listProjectUsage())
   // Suggest (N4.3b): the gate comes first; the task, its labels and the
   // search candidates are read after it. Nothing is saved.
-  projectIpc(IPC_CHANNELS.SUGGEST_AI_TRIAGE, (project, workItemId: unknown) => {
+  projectApi('suggestTriage', (project, workItemId: unknown) => {
     const taskId = id(workItemId, 'task id')
     return aiPlanningService.suggestForTriage(project.id, () =>
       triageSuggestionInput(planningService, project, taskId)

@@ -1,9 +1,7 @@
-import fs from 'node:fs'
-import os from 'node:os'
-import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { LibraryService } from '../../electron/services/library-service'
 import { createMigratedDatabase } from '../helpers/database'
+import { useTempDir } from '../helpers/temp-dir'
 
 /**
  * The Overview shows a project's primary brief. A person who writes their
@@ -12,18 +10,16 @@ import { createMigratedDatabase } from '../helpers/database'
  * monkey: the Overview kept saying "No project brief yet").
  */
 
-let tempDir: string
+const tempDir = useTempDir('ostler-brief-')
 let library: LibraryService
 const PROJECT = 'b2c09364-5133-4ddf-9131-2b30cd9fa0d9'
 
 beforeEach(async () => {
-  tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-brief-'))
-  library = new LibraryService(await createMigratedDatabase(tempDir), tempDir)
+  library = new LibraryService(await createMigratedDatabase(tempDir()), tempDir())
 })
 
 afterEach(() => {
   library.close()
-  fs.rmSync(tempDir, { recursive: true, force: true })
 })
 
 describe('the primary brief', () => {

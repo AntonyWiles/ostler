@@ -1,4 +1,4 @@
-import { IPC_CHANNELS, MAX_COMMENT_LENGTH } from '@shared/ostler-api'
+import { MAX_COMMENT_LENGTH } from '@shared/ostler-api'
 import type { PlanningComment, WatchedProject } from '@shared/ostler-api'
 import { BRAND } from '@shared/brand'
 import { t } from '@shared/i18n'
@@ -8,7 +8,7 @@ import { checkReleaseNotesOptions, releaseNotesFor } from '../services/release-n
 import type { AIPlanningService } from '../services/ai-planning-service'
 import type { PeopleService } from '../services/people-service'
 import type { PlanningService } from '../services/planning-service'
-import { handleIpc } from './handle-ipc'
+import { handleApi } from './handle-ipc'
 
 export interface WritingHelpHandlerDependencies {
   aiPlanningService: AIPlanningService
@@ -89,8 +89,8 @@ export function registerWritingHelpHandlers({
   getProject,
   notifyPlanningChanged
 }: WritingHelpHandlerDependencies): void {
-  handleIpc(
-    IPC_CHANNELS.IMPROVE_WRITING,
+  handleApi(
+    'improveWriting',
     async (_event, projectId: string, request: ImproveWritingRequest): Promise<ImprovedWriting> => {
       const project = getProject(projectId)
       const target = request?.target
@@ -121,8 +121,8 @@ export function registerWritingHelpHandlers({
 
   // Polish with AI (N9.9): main builds the draft from the milestone or
   // iteration itself, so nothing but that draft can reach the model.
-  handleIpc(
-    IPC_CHANNELS.POLISH_RELEASE_NOTES,
+  handleApi(
+    'polishReleaseNotes',
     async (
       _event,
       projectId: string,
@@ -143,8 +143,8 @@ export function registerWritingHelpHandlers({
     }
   )
 
-  handleIpc(
-    IPC_CHANNELS.SUMMARISE_COMMENTS,
+  handleApi(
+    'summariseComments',
     async (_event, projectId: string, workItemId: string): Promise<CommentSummary> => {
       const project = getProject(projectId)
       const item = planningService.getWorkItem(workItemId)
@@ -159,8 +159,8 @@ export function registerWritingHelpHandlers({
     }
   )
 
-  handleIpc(
-    IPC_CHANNELS.ADD_COMMENT_SUMMARY,
+  handleApi(
+    'addCommentSummary',
     async (_event, projectId: string, workItemId: string, summary: string) => {
       const project = getProject(projectId)
       const item = planningService.getWorkItem(workItemId)

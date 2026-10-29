@@ -2,7 +2,7 @@ import { dialog, shell, type BrowserWindow, type OpenDialogOptions } from 'elect
 import { openExternalUrl } from '../app/security'
 import { readClipboard } from '../app/clipboard'
 import { importFromClipboard, type ClipboardImportOptions } from '../services/library-clipboard'
-import { handleIpc, projectIpcHandlers } from './handle-ipc'
+import { projectIpcHandlers, handleApi } from './handle-ipc'
 import { broadcastToWindows } from '../services/send-to-window'
 import { IPC_CHANNELS } from '@shared/ostler-api'
 import type {
@@ -46,49 +46,47 @@ export function registerLibraryHandlers({
       data: null
     })
   }
-  const { projectIpc, mutatingIpc } = projectIpcHandlers(getProject, notifyLibrary)
+  const { projectApi, mutatingApi } = projectIpcHandlers(getProject, notifyLibrary)
 
-  handleIpc(IPC_CHANNELS.LIBRARY_TEXT_PROGRESS, () => getTextProgress())
-  projectIpc(IPC_CHANNELS.LIBRARY_LIST_ITEMS, (project, query?: LibraryQuery) =>
+  handleApi('getLibraryTextProgress', () => getTextProgress())
+  projectApi('listLibraryItems', (project, query?: LibraryQuery) =>
     libraryService.listItems(project.id, query ?? {})
   )
-  projectIpc(IPC_CHANNELS.LIBRARY_GET_ITEM, (project, itemId: string) =>
+  projectApi('getLibraryItem', (project, itemId: string) =>
     libraryService.getItem(project.id, itemId)
   )
-  projectIpc(IPC_CHANNELS.LIBRARY_GET_ITEM_TEXT, (project, itemId: string) =>
+  projectApi('getLibraryItemText', (project, itemId: string) =>
     libraryService.getItemText(project.id, itemId)
   )
-  mutatingIpc(IPC_CHANNELS.LIBRARY_CREATE_ITEM, (project, input: CreateLibraryItemInput) =>
+  mutatingApi('createLibraryItem', (project, input: CreateLibraryItemInput) =>
     libraryService.createItem(project.id, input)
   )
-  mutatingIpc(
-    IPC_CHANNELS.LIBRARY_UPDATE_ITEM,
-    (project, itemId: string, updates: UpdateLibraryItemInput) =>
-      libraryService.updateItem(project.id, itemId, updates ?? {})
+  mutatingApi('updateLibraryItem', (project, itemId: string, updates: UpdateLibraryItemInput) =>
+    libraryService.updateItem(project.id, itemId, updates ?? {})
   )
-  mutatingIpc(IPC_CHANNELS.LIBRARY_SET_PRIMARY_BRIEF, (project, itemId: string | null) =>
+  mutatingApi('setPrimaryBrief', (project, itemId: string | null) =>
     libraryService.setPrimaryBrief(project.id, itemId)
   )
-  mutatingIpc(IPC_CHANNELS.LIBRARY_ARCHIVE_ITEM, (project, itemId: string) =>
+  mutatingApi('archiveLibraryItem', (project, itemId: string) =>
     libraryService.archiveItem(project.id, itemId)
   )
-  mutatingIpc(IPC_CHANNELS.LIBRARY_UNARCHIVE_ITEM, (project, itemId: string) =>
+  mutatingApi('unarchiveLibraryItem', (project, itemId: string) =>
     libraryService.unarchiveItem(project.id, itemId)
   )
-  mutatingIpc(IPC_CHANNELS.LIBRARY_DELETE_ITEM, (project, itemId: string) => {
+  mutatingApi('deleteLibraryItem', (project, itemId: string) => {
     libraryService.deleteItem(project.id, itemId)
     return undefined
   })
-  projectIpc(IPC_CHANNELS.LIBRARY_LIST_REVISIONS, (project, itemId: string) =>
+  projectApi('listLibraryRevisions', (project, itemId: string) =>
     libraryService.listRevisions(project.id, itemId)
   )
-  mutatingIpc(IPC_CHANNELS.LIBRARY_RESTORE_REVISION, (project, itemId: string, revision: number) =>
+  mutatingApi('restoreLibraryRevision', (project, itemId: string, revision: number) =>
     libraryService.restoreRevision(project.id, itemId, revision)
   )
-  mutatingIpc(IPC_CHANNELS.LIBRARY_IMPORT_FILES, (project, files: ImportLibraryFileInput[]) =>
+  mutatingApi('importLibraryFiles', (project, files: ImportLibraryFileInput[]) =>
     libraryService.importFiles(project.id, files)
   )
-  mutatingIpc(IPC_CHANNELS.LIBRARY_PICK_FILES, async (project, pick?: { only?: 'image' }) => {
+  mutatingApi('pickLibraryFiles', async (project, pick?: { only?: 'image' }) => {
     // The picker runs here so no path ever crosses IPC.
     const window = getMainWindow()
     const pictures = pick?.only === 'image'
@@ -112,12 +110,12 @@ export function registerLibraryHandlers({
     return libraryService.importPaths(project.id, result.filePaths)
   })
   // The clipboard is read here, when the person asks, and never sent whole to the page.
-  mutatingIpc(IPC_CHANNELS.LIBRARY_IMPORT_CLIPBOARD, (project, options?: ClipboardImportOptions) =>
+  mutatingApi('importLibraryFromClipboard', (project, options?: ClipboardImportOptions) =>
     importFromClipboard(libraryService, project.id, readClipboard(), {
       only: options?.only === 'image' ? 'image' : undefined
     })
   )
-  projectIpc(IPC_CHANNELS.LIBRARY_OPEN_EXTERNALLY, async (project, itemId: string) => {
+  projectApi('openLibraryItemExternally', async (project, itemId: string) => {
     const item = libraryService.getItem(project.id, itemId)
     if (item.kind === 'link') {
       // cleanUrl re-checks the stored value: http and https only.
@@ -130,63 +128,52 @@ export function registerLibraryHandlers({
     return undefined
   })
 
-  mutatingIpc(
-    IPC_CHANNELS.LIBRARY_ADD_WORK_ITEM_SOURCE,
-    (project, workItemId: string, itemId: string) =>
-      libraryService.addWorkItemSource(project.id, workItemId, itemId)
+  mutatingApi('addWorkItemSource', (project, workItemId: string, itemId: string) =>
+    libraryService.addWorkItemSource(project.id, workItemId, itemId)
   )
-  mutatingIpc(
-    IPC_CHANNELS.LIBRARY_REMOVE_WORK_ITEM_SOURCE,
-    (project, workItemId: string, itemId: string) =>
-      libraryService.removeWorkItemSource(project.id, workItemId, itemId)
+  mutatingApi('removeWorkItemSource', (project, workItemId: string, itemId: string) =>
+    libraryService.removeWorkItemSource(project.id, workItemId, itemId)
   )
-  projectIpc(IPC_CHANNELS.LIBRARY_LIST_WORK_ITEM_SOURCES, (project, workItemId: string) =>
+  projectApi('listWorkItemSources', (project, workItemId: string) =>
     libraryService.listWorkItemSources(project.id, workItemId)
   )
-  projectIpc(IPC_CHANNELS.LIBRARY_LIST_CHANGED_SOURCE_WORK_ITEMS, (project) =>
+  projectApi('listWorkItemsWithChangedSources', (project) =>
     libraryService.listWorkItemsWithChangedSources(project.id)
   )
-  projectIpc(IPC_CHANNELS.LIBRARY_COUNT_WORK_ITEM_ATTACHMENTS, (project) =>
+  projectApi('countWorkItemAttachments', (project) =>
     libraryService.countWorkItemAttachments(project.id)
   )
-  projectIpc(IPC_CHANNELS.LIBRARY_LIST_ITEM_WORK_ITEMS, (project, itemId: string) =>
+  projectApi('listItemWorkItems', (project, itemId: string) =>
     libraryService.listItemWorkItems(project.id, itemId)
   )
-  mutatingIpc(
-    IPC_CHANNELS.LIBRARY_ATTACH_TO_WORK_ITEM,
+  mutatingApi(
+    'attachToWorkItem',
     (project, workItemId: string, itemId: string, attachedBy: LibraryAttachedBy) =>
       libraryService.attachToWorkItem(project.id, workItemId, itemId, attachedBy)
   )
-  mutatingIpc(
-    IPC_CHANNELS.LIBRARY_DETACH_FROM_WORK_ITEM,
-    (project, workItemId: string, itemId: string) =>
-      libraryService.detachFromWorkItem(project.id, workItemId, itemId)
+  mutatingApi('detachFromWorkItem', (project, workItemId: string, itemId: string) =>
+    libraryService.detachFromWorkItem(project.id, workItemId, itemId)
   )
-  projectIpc(IPC_CHANNELS.LIBRARY_LIST_WORK_ITEM_ATTACHMENTS, (project, workItemId: string) =>
+  projectApi('listWorkItemAttachments', (project, workItemId: string) =>
     libraryService.listWorkItemAttachments(project.id, workItemId)
   )
-  projectIpc(IPC_CHANNELS.LIBRARY_LIST_ITEM_ATTACHMENTS, (project, itemId: string) =>
+  projectApi('listItemAttachments', (project, itemId: string) =>
     libraryService.listItemAttachments(project.id, itemId)
   )
   // Mark up a copy (N4.2b): the editor opens the stored bytes and saves a new item.
-  projectIpc(IPC_CHANNELS.LIBRARY_GET_IMAGE, (project, itemId: string) =>
+  projectApi('getLibraryImage', (project, itemId: string) =>
     libraryService.readImage(project.id, itemId)
   )
-  mutatingIpc(
-    IPC_CHANNELS.LIBRARY_SAVE_MARKED_UP_COPY,
-    (project, itemId: string, workItemId: unknown, png: unknown) => {
-      if (workItemId !== null && typeof workItemId !== 'string') throw new Error('Name the task')
-      if (!(png instanceof Uint8Array)) throw new Error('Invalid file data')
-      return libraryService.saveMarkedUpCopy(project.id, itemId, workItemId, png)
-    }
-  )
-  projectIpc(
-    IPC_CHANNELS.LIBRARY_GET_AI_CONTEXT_SUMMARY,
-    (project, selectedItemIds?: string[], use?: unknown) =>
-      libraryService.buildLibraryAiContextSummary(
-        project.id,
-        selectedItemIds ?? [],
-        use === 'planning' ? 'planning' : 'chat'
-      )
+  mutatingApi('saveMarkedUpCopy', (project, itemId: string, workItemId: unknown, png: unknown) => {
+    if (workItemId !== null && typeof workItemId !== 'string') throw new Error('Name the task')
+    if (!(png instanceof Uint8Array)) throw new Error('Invalid file data')
+    return libraryService.saveMarkedUpCopy(project.id, itemId, workItemId, png)
+  })
+  projectApi('getLibraryAiContextSummary', (project, selectedItemIds?: string[], use?: unknown) =>
+    libraryService.buildLibraryAiContextSummary(
+      project.id,
+      selectedItemIds ?? [],
+      use === 'planning' ? 'planning' : 'chat'
+    )
   )
 }

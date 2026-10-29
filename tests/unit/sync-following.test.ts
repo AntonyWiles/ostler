@@ -1,6 +1,5 @@
 import Database from 'better-sqlite3'
 import fs from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { FollowService } from '../../electron/services/follow-service'
@@ -14,6 +13,7 @@ import {
 import { FolderTransport } from '../../electron/services/sync/folder-transport'
 import { pullChanges, pushChanges } from '../../electron/services/sync/sync-runner'
 import { createMigratedDatabase } from '../helpers/database'
+import { useTempDir } from '../helpers/temp-dir'
 
 const SHARED = 'shared-project'
 const ANN = 'person-ann'
@@ -23,7 +23,7 @@ const asPerson = (write: () => void) => recordChanges('test.person-edit', async 
 
 /** Two PCs of one shared project: what a pull reports when another person changes a task (prompt 15). */
 describe('followed tasks changed by someone else', () => {
-  let tempDir: string
+  const tempDir = useTempDir('ostler-sync-mentions-')
   let folder: string
   let dbA: Database.Database
   let dbB: Database.Database
@@ -41,7 +41,7 @@ describe('followed tasks changed by someone else', () => {
     me: string,
     other: string
   ) => {
-    const dir = fs.mkdtempSync(path.join(tempDir, `${name}-`))
+    const dir = fs.mkdtempSync(path.join(tempDir(), `${name}-`))
     const dbPath = await createMigratedDatabase(dir)
     if (name === 'pc-a') pathA = dbPath
     const db = new Database(dbPath)
@@ -92,8 +92,7 @@ describe('followed tasks changed by someone else', () => {
   const pull = (db: Database.Database) => pullChanges(db, transport(), SHARED, { projectKey })
 
   beforeEach(async () => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-sync-mentions-'))
-    folder = path.join(tempDir, 'shared')
+    folder = path.join(tempDir(), 'shared')
     fs.mkdirSync(folder)
     projectKey = newProjectKey()
     keysA = newIdentityKeys()
@@ -108,7 +107,6 @@ describe('followed tasks changed by someone else', () => {
   afterEach(() => {
     dbA.close()
     dbB.close()
-    fs.rmSync(tempDir, { recursive: true, force: true })
   })
 
   const rename = (db: Database.Database, id: string, title: string) =>

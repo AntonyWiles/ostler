@@ -1,5 +1,4 @@
 import fs from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
 import Database from 'better-sqlite3'
 import { unzipSync } from 'fflate'
@@ -16,13 +15,14 @@ import { importSource } from '../../electron/services/inbox-sources'
 import { projectScopedTables } from '../../electron/services/project-removal-service'
 import type { WatchedProject } from '../../src/shared/ostler-api'
 import { createMigratedDatabase } from '../helpers/database'
+import { useTempDir } from '../helpers/temp-dir'
 
 // Images decode in Electron only; here they are kept as files, without a thumbnail.
 vi.mock('electron', () => ({
   nativeImage: { createFromBuffer: () => ({ isEmpty: () => true }) }
 }))
 
-let tempDir: string
+const tempDir = useTempDir('ostler-import-')
 let databasePath: string
 let store: ConfigStore
 let planning: PlanningService
@@ -36,7 +36,7 @@ let project: WatchedProject
 const fixtures = path.join(__dirname, 'fixtures', 'import')
 
 function writeFile(name: string, text: string | Uint8Array): string {
-  const filePath = path.join(tempDir, name)
+  const filePath = path.join(tempDir(), name)
   fs.writeFileSync(filePath, text)
   return filePath
 }
@@ -58,14 +58,13 @@ function rowCounts(): Record<string, number> {
 beforeEach(async () => {
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(new Date(2026, 9, 9, 10, 0))
-  tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-import-'))
-  databasePath = await createMigratedDatabase(tempDir)
-  store = new ConfigStore(path.join(tempDir, 'config.json'))
+  databasePath = await createMigratedDatabase(tempDir())
+  store = new ConfigStore(path.join(tempDir(), 'config.json'))
   planning = new PlanningService(databasePath, () => store.getProjects().map((p) => p.id))
   people = new PeopleService(databasePath)
-  library = new LibraryService(databasePath, tempDir)
+  library = new LibraryService(databasePath, tempDir())
   people.ensureMe('Me')
-  const scaffold = new ProjectScaffoldService(store, () => tempDir)
+  const scaffold = new ProjectScaffoldService(store, () => tempDir())
   registerFails = false
   packages = new ProjectPackageService({
     planning,
@@ -79,7 +78,7 @@ beforeEach(async () => {
       return found
     },
     projectNames: () => store.getProjects().map((entry) => entry.name),
-    dataDir: tempDir,
+    dataDir: tempDir(),
     appVersion: 'test',
     libraryFilePath: (projectId, itemId) => library.originalFilePath(projectId, itemId)
   })
@@ -93,7 +92,7 @@ beforeEach(async () => {
       library.updateItem(projectId, itemId, updates)
     },
     locale: () => 'en-GB',
-    unpackDir: path.join(tempDir, 'unpack')
+    unpackDir: path.join(tempDir(), 'unpack')
   })
   project = (
     await scaffold.createProject({ name: 'Website', color: '', notes: '', tags: [], folder: null })
@@ -105,7 +104,6 @@ afterEach(() => {
   people.close()
   library.close()
   vi.useRealTimers()
-  fs.rmSync(tempDir, { recursive: true, force: true })
 })
 
 const CSV = [
@@ -566,7 +564,7 @@ describe('project export and import', () => {
   it('exports one .ostler-project file and imports it back as an equal project, Library files included', async () => {
     const projectId = await richProject()
     await library.importPaths(projectId, [writeFile('Logo.png', PNG), writeFile('Brief.pdf', PDF)])
-    const target = path.join(tempDir, 'out.ostler-project')
+    const target = path.join(tempDir(), 'out.ostler-project')
     const exported = packages.exportProjectFile(projectId, target)
     expect(exported).toMatchObject({ taskCount: 1, fileCount: 3 })
     expect(fs.lstatSync(target).isFile()).toBe(true)
@@ -598,7 +596,7 @@ describe('project export and import', () => {
     expect(libraryFiles(result.projectId)).toEqual(libraryFiles(projectId))
     expect(planning.listWorkItems(result.projectId)[0].origin).toBe('imported')
     // The unpacked copy is gone.
-    expect(fs.readdirSync(path.join(tempDir, 'unpack'))).toEqual([])
+    expect(fs.readdirSync(path.join(tempDir(), 'unpack'))).toEqual([])
   })
 
   it('imports an export folder made by the current version, the same as its file', async () => {
@@ -619,7 +617,7 @@ describe('project export and import', () => {
   })
 
   it('refuses a folder whose files are missing, before writing anything', async () => {
-    const folder = path.join(tempDir, 'Party.ostler-project')
+    const folder = path.join(tempDir(), 'Party.ostler-project')
     fs.cpSync(path.join(fixtures, 'Party.ostler-project'), folder, { recursive: true })
     fs.rmSync(path.join(folder, 'library', 'Guest list.txt'))
     const before = rowCounts()
@@ -629,20 +627,20 @@ describe('project export and import', () => {
 
   it('lets go of an unpacked project file when the dialog closes', async () => {
     const projectId = await richProject()
-    const target = path.join(tempDir, 'Party.ostler-project')
+    const target = path.join(tempDir(), 'Party.ostler-project')
     packages.exportProjectFile(projectId, target)
     const file = imports.readFile(target)
-    expect(fs.readdirSync(path.join(tempDir, 'unpack'))).toHaveLength(1)
+    expect(fs.readdirSync(path.join(tempDir(), 'unpack'))).toHaveLength(1)
     imports.forgetFile(file.fileId)
-    expect(fs.readdirSync(path.join(tempDir, 'unpack'))).toEqual([])
+    expect(fs.readdirSync(path.join(tempDir(), 'unpack'))).toEqual([])
   })
 
   describe('protected with a password (N45)', () => {
-    const exportsFolder = () => path.join(tempDir, 'temp', 'exports')
+    const exportsFolder = () => path.join(tempDir(), 'temp', 'exports')
 
     it('exports an encrypted file, removes the plain zip and imports it only with the password', async () => {
       const projectId = await richProject()
-      const target = path.join(tempDir, 'Locked.ostler-project')
+      const target = path.join(tempDir(), 'Locked.ostler-project')
       packages.exportProjectFile(projectId, target, { password: 'correct horse' })
       // Not a zip any more, and no plain copy left under the data folder.
       expect(() => unzipSync(new Uint8Array(fs.readFileSync(target)))).toThrow()
@@ -656,7 +654,7 @@ describe('project export and import', () => {
       })
       expect(file.packageSummary).toBeUndefined()
       // Nothing is read, unpacked or imported until the password is given.
-      expect(fs.existsSync(path.join(tempDir, 'unpack'))).toBe(false)
+      expect(fs.existsSync(path.join(tempDir(), 'unpack'))).toBe(false)
       await expect(
         imports.runImport(file.fileId, { kind: 'package' }, { kind: 'new' })
       ).rejects.toThrow(/protected with a password/)
@@ -666,7 +664,7 @@ describe('project export and import', () => {
         /This password does not open the file, or the file is damaged/
       )
       expect(rowCounts()).toEqual(before)
-      expect(fs.readdirSync(path.join(tempDir, 'unpack'))).toEqual([])
+      expect(fs.readdirSync(path.join(tempDir(), 'unpack'))).toEqual([])
 
       // The file is still held: the right password opens it.
       const opened = imports.unlockFile(file.fileId, 'correct horse')
@@ -674,17 +672,17 @@ describe('project export and import', () => {
       expect(opened).toMatchObject({ fileName: 'Locked.ostler-project' })
       expect(opened.packageSummary).toMatchObject({ name: 'Party', taskCount: 1 })
       // Only the unpacked folder is left; the decrypted zip is gone.
-      expect(fs.readdirSync(path.join(tempDir, 'unpack'))).toHaveLength(1)
+      expect(fs.readdirSync(path.join(tempDir(), 'unpack'))).toHaveLength(1)
       const result = await imports.runImport(opened.fileId, { kind: 'package' }, { kind: 'new' })
       expect(result.projectName).toBe('Party (2)')
-      expect(fs.readdirSync(path.join(tempDir, 'unpack'))).toEqual([])
+      expect(fs.readdirSync(path.join(tempDir(), 'unpack'))).toEqual([])
       // The source file is read, never changed.
       expect(fs.existsSync(target)).toBe(true)
     })
 
     it('refuses a short password and writes nothing', async () => {
       const projectId = await richProject()
-      const target = path.join(tempDir, 'Short.ostler-project')
+      const target = path.join(tempDir(), 'Short.ostler-project')
       expect(() => packages.exportProjectFile(projectId, target, { password: 'short' })).toThrow(
         /at least 8 characters/
       )
@@ -693,7 +691,7 @@ describe('project export and import', () => {
 
     it('refuses a damaged file and removes the decrypted copy', async () => {
       const projectId = await richProject()
-      const target = path.join(tempDir, 'Damaged.ostler-project')
+      const target = path.join(tempDir(), 'Damaged.ostler-project')
       packages.exportProjectFile(projectId, target, { password: 'correct horse' })
       const raw = fs.readFileSync(target)
       raw[raw.length - 100] ^= 0xff
@@ -702,12 +700,12 @@ describe('project export and import', () => {
       expect(() => imports.unlockFile(file.fileId, 'correct horse')).toThrow(
         /This password does not open the file, or the file is damaged/
       )
-      expect(fs.readdirSync(path.join(tempDir, 'unpack'))).toEqual([])
+      expect(fs.readdirSync(path.join(tempDir(), 'unpack'))).toEqual([])
     })
 
     it('reads a protected file sent as a stream, with and without its password', async () => {
       const projectId = await richProject()
-      const target = path.join(tempDir, 'Sent.ostler-project')
+      const target = path.join(tempDir(), 'Sent.ostler-project')
       packages.exportProjectFile(projectId, target, { password: 'correct horse' })
       const stream = () => fs.createReadStream(target)
       await expect(
@@ -716,7 +714,7 @@ describe('project export and import', () => {
       await expect(
         imports.readProjectFileStream(stream(), 'Sent.ostler-project', 10 ** 9, 'nope nope nope')
       ).rejects.toThrow(/does not open the file/)
-      expect(fs.readdirSync(path.join(tempDir, 'unpack'))).toEqual([])
+      expect(fs.readdirSync(path.join(tempDir(), 'unpack'))).toEqual([])
       const file = await imports.readProjectFileStream(
         stream(),
         'Sent.ostler-project',
@@ -725,12 +723,12 @@ describe('project export and import', () => {
       )
       expect(file.packageSummary).toMatchObject({ name: 'Party' })
       await imports.runImport(file.fileId, { kind: 'package' }, { kind: 'new' })
-      expect(fs.readdirSync(path.join(tempDir, 'unpack'))).toEqual([])
+      expect(fs.readdirSync(path.join(tempDir(), 'unpack'))).toEqual([])
     })
 
     it('leaves an ordinary project file as it was', async () => {
       const projectId = await richProject()
-      const target = path.join(tempDir, 'Plain.ostler-project')
+      const target = path.join(tempDir(), 'Plain.ostler-project')
       packages.exportProjectFile(projectId, target)
       expect(Object.keys(unzipSync(new Uint8Array(fs.readFileSync(target))))).toContain(
         'project.json'

@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as fs from 'fs'
-import * as os from 'os'
 import * as path from 'path'
 import simpleGit from 'simple-git'
 import { EventDatabase } from '../../electron/services/event-database'
@@ -10,6 +9,8 @@ import type { HarnessReviewOf, HarnessSession, WatchedProject } from '../../src/
 import { createMigratedDatabase } from '../helpers/database'
 import { initProjectRepository } from '../helpers/harness'
 import { startOnFreePort } from '../helpers/http-port'
+import { makeWatchedProject } from '../helpers/projects'
+import { useTempDir } from '../helpers/temp-dir'
 
 /** Reviewer runs (N9.5a), on as N9.5b will ship them: an external reviewer over the harness API. */
 vi.mock('../../src/shared/reviewer-runs', async (importOriginal) => ({
@@ -20,37 +21,30 @@ vi.mock('../../src/shared/reviewer-runs', async (importOriginal) => ({
 let HARNESS_PORT = 0
 
 describe('reviewer runs over the harness API', { timeout: 30_000 }, () => {
-  let root: string
+  const root = useTempDir('ostler-reviewer-http-')
   let project: WatchedProject
   let database: EventDatabase
   let harnessService: HarnessService
   let server: HarnessHttpServer
 
   beforeEach(async () => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-reviewer-http-'))
-    const projectPath = path.join(root, 'project')
+    const projectPath = path.join(root(), 'project')
     fs.mkdirSync(projectPath, { recursive: true })
     fs.writeFileSync(path.join(projectPath, 'app.ts'), 'one\ntwo\nthree\n')
     await initProjectRepository(projectPath)
-    project = {
+    project = makeWatchedProject({
       id: 'review-project',
       name: 'Review project',
       path: projectPath,
-      color: '#3b82f6',
-      enabled: true,
-      customIgnorePatterns: [],
-      notes: '',
-      tags: [],
-      addedAt: Date.now(),
-      lastActivity: null
-    }
-    database = new EventDatabase(await createMigratedDatabase(root))
-    harnessService = new HarnessService(path.join(root, 'data'), database)
+      addedAt: Date.now()
+    })
+    database = new EventDatabase(await createMigratedDatabase(root()))
+    harnessService = new HarnessService(path.join(root(), 'data'), database)
     server = new HarnessHttpServer(
       () => [project],
       harnessService,
       () => {},
-      path.join(root, 'data')
+      path.join(root(), 'data')
     )
     HARNESS_PORT = await startOnFreePort((port) => server.start(port))
   })
@@ -60,7 +54,6 @@ describe('reviewer runs over the harness API', { timeout: 30_000 }, () => {
     await harnessService.settleReviewEnds()
     harnessService.stopAll()
     database.close()
-    fs.rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
   })
 
   function harness(method: string, urlPath: string, token: string, body?: unknown) {

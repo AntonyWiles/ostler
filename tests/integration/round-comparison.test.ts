@@ -1,5 +1,3 @@
-import fs from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type {
@@ -12,6 +10,8 @@ import type {
 import { IPC_CHANNELS } from '../../src/shared/ostler-api'
 import { createMigratedDatabase } from '../helpers/database'
 import { startOnFreePort } from '../helpers/http-port'
+import { makeWatchedProject } from '../helpers/projects'
+import { useTempDir } from '../helpers/temp-dir'
 
 const handlers = new Map<string, (...args: unknown[]) => Promise<unknown>>()
 vi.mock('electron', () => ({
@@ -32,33 +32,27 @@ const OTHER = '9e4a1d70-2c3b-4f8e-8b6d-0a1f2e3d4c5b'
 const RULE = { every: 'month', interval: 1, monthDay: 1 }
 
 function watched(id: string, token: string): WatchedProject {
-  return {
+  return makeWatchedProject({
     id,
     name: id === PROJECT ? 'Books' : 'Garden',
-    path: null,
-    color: '#3b82f6',
-    enabled: true,
-    customIgnorePatterns: [],
-    notes: '',
-    tags: [],
-    addedAt: 0,
-    lastActivity: null,
     automationToken: token
-  }
+  })
 }
 
 describe('GET /milestones/:milestoneId/rounds (N5.7b)', () => {
-  let root: string
+  const root = useTempDir('ostler-round-compare-')
   let planning: InstanceType<typeof PlanningService>
   let server: InstanceType<typeof AutomationHttpServer>
   let project: WatchedProject
   let other: WatchedProject
 
   beforeEach(async () => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-round-compare-'))
     project = watched(PROJECT, 'token-one')
     other = watched(OTHER, 'token-two')
-    planning = new PlanningService(await createMigratedDatabase(root), () => [project.id, other.id])
+    planning = new PlanningService(await createMigratedDatabase(root()), () => [
+      project.id,
+      other.id
+    ])
     const reports = new ReportService({ planning, listPeople: () => [] })
     handlers.clear()
     registerReportHandlers({
@@ -70,7 +64,7 @@ describe('GET /milestones/:milestoneId/rounds (N5.7b)', () => {
     })
     server = new AutomationHttpServer(
       () => [project, other],
-      path.join(root, 'runtime'),
+      path.join(root(), 'runtime'),
       undefined,
       planning,
       undefined,
@@ -94,7 +88,6 @@ describe('GET /milestones/:milestoneId/rounds (N5.7b)', () => {
   afterEach(() => {
     server?.stop()
     planning?.close()
-    fs.rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
   })
 
   function call(method: string, urlPath: string, body?: unknown, token = 'token-one') {

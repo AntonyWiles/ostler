@@ -1,6 +1,3 @@
-import fs from 'node:fs'
-import os from 'node:os'
-import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { PlanningService } from '../../electron/services/planning-service'
 import { deleteProjectRows } from '../../electron/services/project-removal-service'
@@ -12,22 +9,21 @@ import {
   parseFieldValueText
 } from '../../src/shared/planning/custom-fields'
 import { createMigratedDatabase } from '../helpers/database'
+import { useTempDir } from '../helpers/temp-dir'
 
 /** Custom fields (R2.2, D32) as the planning service keeps them. */
 describe('PlanningService custom fields', () => {
-  let tempDir: string
+  const tempDir = useTempDir('ostler-fields-')
   let service: PlanningService
   const human = { kind: 'human' } as const
   const projectIds = ['p1', 'p2']
 
   beforeEach(async () => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-fields-'))
-    service = new PlanningService(await createMigratedDatabase(tempDir), () => projectIds)
+    service = new PlanningService(await createMigratedDatabase(tempDir()), () => projectIds)
   })
 
   afterEach(() => {
     service.close()
-    fs.rmSync(tempDir, { recursive: true, force: true })
   })
 
   const choiceField = () =>

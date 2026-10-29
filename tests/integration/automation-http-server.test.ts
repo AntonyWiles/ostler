@@ -18,6 +18,7 @@ import { initProjectRepository, startTaskSession } from '../helpers/harness'
 import { GettingStartedService } from '../../electron/services/getting-started-service'
 import { shiftIsoDate, todayIsoDate } from '../../src/shared/dates'
 import { DEFAULT_CONFIG, type OstlerConfig } from '../../src/shared/ostler-api'
+import { makeWatchedProject } from '../helpers/projects'
 
 // Choosing a run's model asks the provider which efforts the model takes, as
 // Settings does. Here the provider says: low and high, never anything else.
@@ -35,19 +36,13 @@ describe('automation-http-server.ts planning routes', () => {
 
   beforeEach(async () => {
     root = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-automation-http-'))
-    project = {
+    project = makeWatchedProject({
       id: 'automation-project',
       name: 'Automation project',
       path: path.join(root, 'project'),
-      color: '#3b82f6',
-      enabled: true,
-      customIgnorePatterns: [],
-      notes: '',
-      tags: [],
       addedAt: Date.now(),
-      lastActivity: null,
       automationToken: 'automation-token'
-    }
+    })
     fs.mkdirSync(project.path!, { recursive: true })
     planning = new PlanningService(await createMigratedDatabase(root), () => [
       project.id,
@@ -1099,19 +1094,13 @@ describe('automation-http-server.ts task queue routes', () => {
     embeddedStarts.length = 0
     stoppedSessions.length = 0
     root = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-automation-queue-http-'))
-    project = {
+    project = makeWatchedProject({
       id: 'automation-queue-project',
       name: 'Automation queue project',
       path: path.join(root, 'project'),
-      color: '#3b82f6',
-      enabled: true,
-      customIgnorePatterns: [],
-      notes: '',
-      tags: [],
       addedAt: Date.now(),
-      lastActivity: null,
       automationToken: 'automation-token'
-    }
+    })
     await initProjectRepository(project.path!)
     database = new EventDatabase(await createMigratedDatabase(root))
     harness = new HarnessService(path.join(root, 'harness'), database)
@@ -2268,20 +2257,13 @@ describe('automation-http-server.ts people, task fields, checklist and label rou
 
   beforeEach(async () => {
     root = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-automation-essentials-'))
-    project = {
+    project = makeWatchedProject({
       id: 'essentials-project',
       name: 'Essentials',
-      path: null,
-      color: '#3b82f6',
-      enabled: true,
-      customIgnorePatterns: [],
-      notes: '',
-      tags: [],
       addedAt: Date.now(),
-      lastActivity: null,
       automationToken: 'automation-token',
       estimateUnit: 'points'
-    }
+    })
     const databasePath = await createMigratedDatabase(root)
     essentialsDatabasePath = databasePath
     planning = new PlanningService(databasePath, () => [project.id])
@@ -3114,20 +3096,13 @@ describe('automation-http-server.ts comment and activity routes (P5.2)', () => {
 
   beforeEach(async () => {
     root = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-automation-activity-'))
-    project = {
+    project = makeWatchedProject({
       id: 'activity-project',
       name: 'Activity',
-      path: null,
-      color: '#3b82f6',
-      enabled: true,
-      customIgnorePatterns: [],
-      notes: '',
-      tags: [],
       addedAt: Date.now(),
-      lastActivity: null,
       automationToken: 'automation-token',
       estimateUnit: 'points'
-    }
+    })
     const databasePath = await createMigratedDatabase(root)
     planning = new PlanningService(databasePath, () => [project.id, 'other-project'])
     server = new AutomationHttpServer(
@@ -3940,20 +3915,12 @@ describe('automation-http-server.ts Library routes with whiteboards (whiteboards
   let planning: PlanningService
   let library: LibraryService
   let server: AutomationHttpServer
-  const project: WatchedProject = {
+  const project: WatchedProject = makeWatchedProject({
     id: '0f8fad5b-d9cb-469f-a165-70867728950e',
     name: 'Garden',
-    path: null,
-    color: '#3b82f6',
-    enabled: true,
-    customIgnorePatterns: [],
-    notes: '',
-    tags: [],
-    addedAt: 0,
-    lastActivity: null,
     automationToken: 'whiteboard-token',
     estimateUnit: 'hours'
-  }
+  })
 
   beforeEach(async () => {
     root = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-automation-whiteboards-'))

@@ -8,6 +8,7 @@ import { HarnessService, parseWorktreeListing } from '../../electron/services/ha
 import { isOstlerTaskBranch } from '../../electron/services/harness/task-copies'
 import type { HarnessSession, WatchedProject } from '../../src/shared/ostler-api'
 import { createMigratedDatabase } from '../helpers/database'
+import { makeWatchedProject } from '../helpers/projects'
 
 /**
  * The harness after the simplify pass: each task's agent works in its own copy
@@ -32,18 +33,13 @@ async function makeRepository(projectDir: string): Promise<void> {
 }
 
 function makeProject(id: string, projectDir: string): WatchedProject {
-  return {
+  return makeWatchedProject({
     id,
     name: 'Test project',
     path: projectDir,
     color: '#fff',
-    enabled: true,
-    customIgnorePatterns: [],
-    notes: '',
-    tags: [],
-    addedAt: Date.now(),
-    lastActivity: null
-  }
+    addedAt: Date.now()
+  })
 }
 
 describe('harness-service.ts queue', { timeout: 30_000 }, () => {

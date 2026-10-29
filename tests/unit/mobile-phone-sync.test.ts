@@ -1,6 +1,5 @@
 import Database from 'better-sqlite3'
 import fs from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { ConnectedAccount } from '@shared/ostler-api'
@@ -21,6 +20,7 @@ import {
 } from '../../mobile/src/sync/phone-sync'
 import { createMigratedDatabase } from '../helpers/database'
 import { FakeDrive } from '../helpers/fake-drive'
+import { useTempDir } from '../helpers/temp-dir'
 
 const PROJECT = 'house-project'
 const SETTINGS = { name: 'House', color: '#336699', notes: '', tags: [] }
@@ -31,12 +31,11 @@ const noLibrary: LibraryFileStore = {
 const googleAccount = { id: 'account-1', provider: 'google' } as ConnectedAccount
 
 describe('the phone joins a shared project and syncs it both ways (mobile plan, prompt 09)', () => {
-  let tempDir: string
+  const tempDir = useTempDir('ostler-phone-sync-')
   let drive: FakeDrive
   const closers: (() => unknown)[] = []
 
   beforeEach(() => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-phone-sync-'))
     drive = new FakeDrive()
     drive.entries.set('root', {
       id: 'root',
@@ -50,12 +49,11 @@ describe('the phone joins a shared project and syncs it both ways (mobile plan, 
 
   afterEach(async () => {
     for (const close of closers.splice(0).reverse()) await close()
-    fs.rmSync(tempDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
   })
 
   /** The desktop: a `SyncService` through the fake Drive, plus the connection the planning code writes with. */
   const desktop = async (name: string) => {
-    const databasePath = await createMigratedDatabase(fs.mkdtempSync(path.join(tempDir, name)))
+    const databasePath = await createMigratedDatabase(fs.mkdtempSync(path.join(tempDir(), name)))
     const settings = new DriveSyncSettings({
       accountsWithDrive: () => [googleAccount],
       call: () => Promise.reject(new Error('unused')),
@@ -86,7 +84,9 @@ describe('the phone joins a shared project and syncs it both ways (mobile plan, 
 
   /** The phone: a `PhoneSync` on its own migrated database, one poller, no timers. */
   const phone = async () => {
-    const db = new Database(await createMigratedDatabase(fs.mkdtempSync(path.join(tempDir, 'phone-'))))
+    const db = new Database(
+      await createMigratedDatabase(fs.mkdtempSync(path.join(tempDir(), 'phone-')))
+    )
     const poller = new DriveChangesPoller(drive, {
       setTimer: () => 0,
       clearTimer: () => undefined
@@ -130,14 +130,12 @@ describe('the phone joins a shared project and syncs it both ways (mobile plan, 
   const titleOf = (db: Database.Database, id: string): string | undefined =>
     (
       db.prepare('SELECT title FROM planning_work_items WHERE id = ?').get(id) as
-        | { title: string }
-        | undefined
+        { title: string } | undefined
     )?.title
   const bodyOf = (db: Database.Database, id: string): string | undefined =>
     (
       db.prepare('SELECT body FROM planning_comments WHERE id = ?').get(id) as
-        | { body: string }
-        | undefined
+        { body: string } | undefined
     )?.body
   /** A comment, written the way the desktop's planning code writes one (planning-activity.ts). */
   const insertComment = (db: Database.Database, id: string, body: string) =>
@@ -183,7 +181,9 @@ describe('the phone joins a shared project and syncs it both ways (mobile plan, 
     await mobile.sync.join(invite)
 
     insertItem(ann.db, 'item-3', 'Mow lawn')
-    ann.db.prepare('UPDATE planning_work_items SET title = ? WHERE id = ?').run('Paint the hall', 'item-1')
+    ann.db
+      .prepare('UPDATE planning_work_items SET title = ? WHERE id = ?')
+      .run('Paint the hall', 'item-1')
     await ann.service.syncNow(PROJECT)
     await mobile.sync.syncNow(PROJECT)
 
@@ -206,8 +206,9 @@ describe('the phone joins a shared project and syncs it both ways (mobile plan, 
     expect(queued).toHaveLength(1)
     // A stamp as the desktop's clock writes them: wall ms, counter, this phone's device id.
     expect(queued[0].stamp).toMatch(/^\d{15}-\d{6}-\S+$/)
-    const device = (mobile.db.prepare('SELECT device_id FROM sync_shares').get() as { device_id: string })
-      .device_id
+    const device = (
+      mobile.db.prepare('SELECT device_id FROM sync_shares').get() as { device_id: string }
+    ).device_id
     expect(queued[0].stamp.endsWith(`-${device}`)).toBe(true)
 
     await mobile.sync.syncNow(PROJECT)
@@ -225,10 +226,14 @@ describe('the phone joins a shared project and syncs it both ways (mobile plan, 
     mobile.sync.start()
     await mobile.sync.join(invite)
 
-    ann.db.prepare('UPDATE planning_work_items SET title = ? WHERE id = ?').run('Desktop title', 'item-1')
+    ann.db
+      .prepare('UPDATE planning_work_items SET title = ? WHERE id = ?')
+      .run('Desktop title', 'item-1')
     await ann.service.syncNow(PROJECT)
     await mobile.sync.syncNow(PROJECT)
-    mobile.db.prepare('UPDATE planning_work_items SET title = ? WHERE id = ?').run('Phone title', 'item-1')
+    mobile.db
+      .prepare('UPDATE planning_work_items SET title = ? WHERE id = ?')
+      .run('Phone title', 'item-1')
     await mobile.sync.syncNow(PROJECT)
     await ann.service.syncNow(PROJECT)
 
@@ -258,7 +263,7 @@ describe('the phone joins a shared project and syncs it both ways (mobile plan, 
     const ann = await desktop('ann-')
     ann.service.start()
     insertItem(ann.db, 'item-1', 'Paint hall')
-    const folder = fs.mkdtempSync(path.join(tempDir, 'shared-'))
+    const folder = fs.mkdtempSync(path.join(tempDir(), 'shared-'))
     await ann.service.share(PROJECT, folder)
     const invite = ann.service.invite(PROJECT)!
 

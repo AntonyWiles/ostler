@@ -1,9 +1,8 @@
-import fs from 'node:fs'
 import os from 'node:os'
-import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { IPC_CHANNELS, type WatchedProject } from '@shared/ostler-api'
 import { createMigratedDatabase } from '../helpers/database'
+import { useTempDir } from '../helpers/temp-dir'
 
 /**
  * Whiteboard IPC (plan `docs/plans/whiteboards/`, prompt 04b): create, open and save go through
@@ -34,7 +33,7 @@ const { registerWhiteboardHandlers } = await import('../../electron/ipc/whiteboa
 const PROJECT = 'b2c09364-5133-4ddf-9131-2b30cd9fa0d9'
 const UNKNOWN = '7d1f6a2e-0c4b-4f1e-9a55-2f4f3b8f0a11'
 
-let tempDir: string
+const tempDir = useTempDir('ostler-whiteboard-ipc-')
 let library: InstanceType<typeof LibraryService>
 
 beforeEach(async () => {
@@ -42,8 +41,7 @@ beforeEach(async () => {
   broadcastToWindows.mockClear()
   // An unknown project is logged as an IPC failure; keep the run's output clean.
   vi.spyOn(console, 'error').mockImplementation(() => {})
-  tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-whiteboard-ipc-'))
-  library = new LibraryService(await createMigratedDatabase(tempDir), tempDir)
+  library = new LibraryService(await createMigratedDatabase(tempDir()), tempDir())
   registerWhiteboardHandlers({
     libraryService: library,
     getProject: (projectId) => {
@@ -55,7 +53,6 @@ beforeEach(async () => {
 
 afterEach(() => {
   library.close()
-  fs.rmSync(tempDir, { recursive: true, force: true })
 })
 
 async function invoke(channel: string, ...args: unknown[]) {

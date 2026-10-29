@@ -1,5 +1,3 @@
-import fs from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ConfigStore } from '../../electron/config-store'
@@ -10,6 +8,7 @@ import { ProjectPackageService } from '../../electron/services/project-package-s
 import { groupActivity } from '../../src/shared/activity-groups'
 import type { ActivityEntry } from '../../src/shared/ostler-api'
 import { createMigratedDatabase } from '../helpers/database'
+import { useTempDir } from '../helpers/temp-dir'
 
 function entry(id: string, workItemId: string, at: number, extra: Partial<ActivityEntry> = {}) {
   return {
@@ -79,7 +78,7 @@ describe('grouping the project feed', () => {
 })
 
 describe('a project made from a template', () => {
-  let tempDir: string
+  const tempDir = useTempDir('ostler-groups-')
   let planning: PlanningService
   let people: PeopleService
   let service: ProjectPackageService
@@ -87,18 +86,17 @@ describe('a project made from a template', () => {
   beforeEach(async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date(2026, 9, 9, 10, 0))
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-groups-'))
-    const databasePath = await createMigratedDatabase(tempDir)
-    const store = new ConfigStore(path.join(tempDir, 'config.json'))
+    const databasePath = await createMigratedDatabase(tempDir())
+    const store = new ConfigStore(path.join(tempDir(), 'config.json'))
     planning = new PlanningService(databasePath, () => store.getProjects().map((p) => p.id))
     people = new PeopleService(databasePath)
     people.ensureMe('Me')
-    const scaffold = new ProjectScaffoldService(store, () => tempDir)
+    const scaffold = new ProjectScaffoldService(store, () => tempDir())
     service = new ProjectPackageService({
       planning,
       registerProject: (request, fixed) => scaffold.createProject(request, fixed),
       getProject: (projectId) => store.getProjects().find((entry) => entry.id === projectId)!,
-      dataDir: tempDir,
+      dataDir: tempDir(),
       appVersion: 'test'
     })
   })
@@ -107,7 +105,6 @@ describe('a project made from a template', () => {
     planning.close()
     people.close()
     vi.useRealTimers()
-    fs.rmSync(tempDir, { recursive: true, force: true })
   })
 
   for (const templateId of ['software-project', 'sample']) {

@@ -2,7 +2,6 @@ import { EventEmitter } from 'events'
 import { PassThrough } from 'stream'
 import type { ChildProcess } from 'child_process'
 import * as fs from 'fs'
-import * as os from 'os'
 import * as path from 'path'
 import simpleGit from 'simple-git'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -38,23 +37,20 @@ import type {
 } from '../../src/shared/ostler-api'
 import type { TryRun } from '../../src/shared/try-it'
 import { createMigratedDatabase } from '../helpers/database'
+import { makeWatchedProject } from '../helpers/projects'
+import { useTempDir } from '../helpers/temp-dir'
 
-let tempDir: string
+const tempDir = useTempDir('ostler-try-it-')
 /** Every Try service a test made, stopped before its folder goes. */
 const services: TryItService[] = []
 
-beforeEach(() => {
-  tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-try-it-'))
-})
-
 afterEach(async () => {
   await Promise.all(services.splice(0).map((service) => service.stopAll()))
-  fs.rmSync(tempDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
 })
 
 describe('config migration 31: Try it', () => {
   it('gives every project an empty try command and an unseen warning', () => {
-    const configPath = path.join(tempDir, 'config.json')
+    const configPath = path.join(tempDir(), 'config.json')
     fs.writeFileSync(
       configPath,
       JSON.stringify({
@@ -75,7 +71,7 @@ describe('config migration 31: Try it', () => {
   })
 
   it('saves the command as one line and refuses a multi-line or over-long one', () => {
-    const store = new ConfigStore(path.join(tempDir, 'config.json'))
+    const store = new ConfigStore(path.join(tempDir(), 'config.json'))
     const project = store.registerProject({ name: 'P', folder: null })
     expect(project).toMatchObject({ tryCommand: '', tryItWarningSeen: false })
     expect(store.updateProject(project.id, { tryCommand: ' npm run dev ' }).tryCommand).toBe(
@@ -92,7 +88,7 @@ describe('config migration 31: Try it', () => {
 
 /** A committed repository standing in for a task's copy. */
 async function makeCopy(): Promise<string> {
-  const copy = path.join(tempDir, 'copy')
+  const copy = path.join(tempDir(), 'copy')
   fs.mkdirSync(copy, { recursive: true })
   fs.writeFileSync(path.join(copy, 'a.txt'), 'a\n')
   fs.writeFileSync(path.join(copy, 'b.txt'), 'b\n')
@@ -257,7 +253,7 @@ describe('TryItService (N9.4)', { timeout: 30_000 }, () => {
   it('the environment is the one workspace setup uses', () => {
     process.env.OSTLER_BRIDGE_SECRET = 'secret'
     try {
-      const env = workspaceCommandEnvironment(tempDir)
+      const env = workspaceCommandEnvironment(tempDir())
       expect(env.OSTLER_BRIDGE_SECRET).toBeUndefined()
       expect(env.CI).toBe('1')
     } finally {
@@ -390,7 +386,7 @@ describe('HarnessService and Try it (N9.4)', { timeout: 30_000 }, () => {
   let project: WatchedProject
 
   beforeEach(async () => {
-    const projectDir = path.join(tempDir, 'project')
+    const projectDir = path.join(tempDir(), 'project')
     fs.mkdirSync(projectDir, { recursive: true })
     fs.writeFileSync(path.join(projectDir, 'app.ts'), 'original\n')
     const git = simpleGit(projectDir)
@@ -401,20 +397,15 @@ describe('HarnessService and Try it (N9.4)', { timeout: 30_000 }, () => {
     await git.raw(['checkout', '-B', 'main'])
     await git.add('.')
     await git.commit('initial commit')
-    database = new EventDatabase(await createMigratedDatabase(tempDir))
-    service = new HarnessService(path.join(tempDir, 'data'), database)
-    project = {
+    database = new EventDatabase(await createMigratedDatabase(tempDir()))
+    service = new HarnessService(path.join(tempDir(), 'data'), database)
+    project = makeWatchedProject({
       id: 'project-1',
       name: 'Test project',
       path: projectDir,
       color: '#fff',
-      enabled: true,
-      customIgnorePatterns: [],
-      notes: '',
-      tags: [],
-      addedAt: Date.now(),
-      lastActivity: null
-    }
+      addedAt: Date.now()
+    })
   })
 
   afterEach(() => {

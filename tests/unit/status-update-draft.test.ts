@@ -1,9 +1,8 @@
-import fs from 'node:fs'
-import os from 'node:os'
-import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_CONFIG, type OstlerConfig, type WatchedProject } from '../../src/shared/ostler-api'
 import { createMigratedDatabase } from '../helpers/database'
+import { makeWatchedProject } from '../helpers/projects'
+import { useTempDir } from '../helpers/temp-dir'
 
 const chat = vi.fn()
 
@@ -23,19 +22,11 @@ const { parseStatusDraftAnswer } = await import('../../src/shared/status-updates
 const PROJECT = 'project-one'
 const DAY = 86_400_000
 
-const project = {
+const project = makeWatchedProject({
   id: PROJECT,
   name: 'Website',
-  path: null,
-  color: '#3b82f6',
-  enabled: true,
-  customIgnorePatterns: [],
-  notes: '',
-  tags: [],
-  addedAt: 0,
-  lastActivity: null,
   aiProfile: 'auto'
-} as WatchedProject
+}) as WatchedProject
 
 function configured(): OstlerConfig {
   const config = structuredClone(DEFAULT_CONFIG)
@@ -57,25 +48,23 @@ function sentPrompt(): string {
   return messages.map((message) => message.content).join('\n')
 }
 
-let tempDir: string
+const tempDir = useTempDir('ostler-status-draft-')
 let library: InstanceType<typeof LibraryService>
 let planning: InstanceType<typeof PlanningService>
 
 beforeEach(async () => {
   chat.mockReset()
-  tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-status-draft-'))
-  const dbPath = await createMigratedDatabase(tempDir)
-  library = new LibraryService(dbPath, tempDir)
+  const dbPath = await createMigratedDatabase(tempDir())
+  library = new LibraryService(dbPath, tempDir())
   planning = new PlanningService(dbPath, () => [PROJECT])
 })
 
 afterEach(() => {
   library.close()
   planning.close()
-  fs.rmSync(tempDir, { recursive: true, force: true })
 })
 
-const service = () => new AIPlanningService(tempDir, configured, () => library)
+const service = () => new AIPlanningService(tempDir(), configured, () => library)
 const human = { kind: 'human' as const }
 
 describe('Draft from activity (N5.5)', () => {
@@ -138,7 +127,10 @@ describe('Draft from activity (N5.5)', () => {
     const build = vi.fn()
     const off = () => ({ ...configured(), ai: { ...DEFAULT_CONFIG.ai, provider: 'openai' } })
     await expect(
-      new AIPlanningService(tempDir, off as never, () => library).draftStatusUpdate(PROJECT, build)
+      new AIPlanningService(tempDir(), off as never, () => library).draftStatusUpdate(
+        PROJECT,
+        build
+      )
     ).rejects.toThrow()
     expect(build).not.toHaveBeenCalled()
     expect(chat).not.toHaveBeenCalled()

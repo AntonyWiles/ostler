@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import * as fs from 'fs'
-import * as os from 'os'
 import * as path from 'path'
 import simpleGit from 'simple-git'
 import { EventDatabase } from '../../electron/services/event-database'
@@ -17,12 +16,14 @@ import type {
 import { createMigratedDatabase } from '../helpers/database'
 import { initProjectRepository, startTaskSession } from '../helpers/harness'
 import { startOnFreePort } from '../helpers/http-port'
+import { makeWatchedProject } from '../helpers/projects'
+import { useTempDir } from '../helpers/temp-dir'
 
 let AUTOMATION_PORT = 0
 
 /** Reviewer notes (N9.5b) over the automation API: asking for a review, its findings, the switch. */
 describe('reviews over the automation API', { timeout: 60_000 }, () => {
-  let root: string
+  const root = useTempDir('ostler-reviewer-notes-http-')
   let project: WatchedProject
   let database: EventDatabase
   let planning: PlanningService
@@ -31,8 +32,7 @@ describe('reviews over the automation API', { timeout: 60_000 }, () => {
   let settings: ProjectAutoDispatchConfig
 
   beforeEach(async () => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-reviewer-notes-http-'))
-    const projectPath = path.join(root, 'project')
+    const projectPath = path.join(root(), 'project')
     await initProjectRepository(projectPath)
     settings = {
       projectId: 'review-api-project',
@@ -46,27 +46,21 @@ describe('reviews over the automation API', { timeout: 60_000 }, () => {
       agentsPlanFirst: false,
       reviewBeforeMe: false
     }
-    project = {
+    project = makeWatchedProject({
       id: 'review-api-project',
       name: 'Review API project',
       path: projectPath,
-      color: '#3b82f6',
-      enabled: true,
-      customIgnorePatterns: [],
-      notes: '',
-      tags: [],
       addedAt: Date.now(),
-      lastActivity: null,
       automationToken: 'automation-token',
       autoDispatch: settings
-    }
-    const dbPath = await createMigratedDatabase(root)
+    })
+    const dbPath = await createMigratedDatabase(root())
     database = new EventDatabase(dbPath)
     planning = new PlanningService(dbPath, () => [project.id])
-    harnessService = new HarnessService(path.join(root, 'data'), database)
+    harnessService = new HarnessService(path.join(root(), 'data'), database)
     server = new AutomationHttpServer(
       () => [project],
-      path.join(root, 'data'),
+      path.join(root(), 'data'),
       undefined,
       planning,
       harnessService,
@@ -94,7 +88,6 @@ describe('reviews over the automation API', { timeout: 60_000 }, () => {
     harnessService.stopAll()
     planning.close()
     database.close()
-    fs.rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
   })
 
   function automation(method: string, urlPath: string, body?: unknown) {

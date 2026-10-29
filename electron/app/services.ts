@@ -15,6 +15,7 @@ import type {
   PlanningWorkItem,
   PlanningWorkItemStatus,
   HarnessProjectState,
+  ProjectStateUpdate,
   HarnessTask,
   TaskSplitJob,
   WatchedProject,
@@ -207,7 +208,7 @@ import { setAiActivityListener } from '../services/ai-provider'
 import { showAgentColumnsWhereNeeded, syncHttpServers } from '../services/agents-switch'
 import { performance } from 'node:perf_hooks'
 import { PERF_MARKS } from '@shared/perf-marks'
-import { handleIpc } from '../ipc/handle-ipc'
+import { handleApi } from '../ipc/handle-ipc'
 import { applyLanguageSetting } from './locale'
 import { createDeferredStartup, DEFERRED_STARTUP_FALLBACK_MS } from './deferred-startup'
 import { t } from '@shared/i18n'
@@ -228,6 +229,10 @@ let mainWindow: BrowserWindow | null = null
 // Change events reach every Ostler window, pop-outs too (N5.8a).
 const sendToRenderer = (channel: string, payload: unknown): void =>
   broadcastToWindows(channel, payload)
+
+/** Tells every window that `field` changed; listeners reload it. Empty projectId: not one project's. */
+const signalChanged = (field: ProjectStateUpdate['field'], projectId = ''): void =>
+  sendToRenderer(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, { projectId, field, data: null })
 
 /** A dialog's parent: the window that asked, or the main window (N5.8a). */
 const dialogParent = (): BrowserWindow | null => askingWindow() ?? mainWindow
@@ -505,11 +510,7 @@ function notifyHomeChanged(): void {
     } catch (error) {
       console.error('Refreshing Home and the Inbox failed:', error)
     }
-    sendToRenderer(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
-      projectId: '',
-      field: 'home',
-      data: null
-    })
+    signalChanged('home')
     desktopHooks?.inboxChanged()
     desktopHooks?.countdownsChanged()
   }, HOME_PUSH_DELAY_MS)
@@ -648,12 +649,7 @@ let watcherStatusTimer: ReturnType<typeof setTimeout> | null = null
  * event only bumps a counter, so those are sent at most every five seconds.
  */
 function notifyWatcherStatus(projectId: string, { throttle = false } = {}): void {
-  const send = () =>
-    sendToRenderer(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
-      projectId,
-      field: 'watcher',
-      data: null
-    })
+  const send = () => signalChanged('watcher', projectId)
   if (!throttle) {
     send()
     return
@@ -667,11 +663,7 @@ function notifyWatcherStatus(projectId: string, { throttle = false } = {}): void
 
 /** A settings change: the renderer re-reads the feature switches (agents, AI). */
 function notifyConfigChanged(): void {
-  sendToRenderer(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
-    projectId: '',
-    field: 'config',
-    data: null
-  })
+  signalChanged('config')
   // Reminder settings re-plan due reminders; agents on or off changes Needs you.
   const { dueReminders, reminderTime } = configStore.get().notifications
   const reminderKey = `${dueReminders}|${reminderTime}`
@@ -738,39 +730,23 @@ function notifyDaysOffChanged(): void {
   reconcileAwaySharing()
   // A day off changes a countdown's working days (N5.2b) and what the streak skips.
   desktopHooks?.countdownsChanged()
-  sendToRenderer(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
-    projectId: '',
-    field: 'daysOff',
-    data: null
-  })
+  signalChanged('daysOff')
   notifyHomeChanged()
 }
 
 /** An outside calendar or its events changed (N3.3a): the Calendar and Home re-read events. */
 function notifyCalendarsChanged(): void {
-  sendToRenderer(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
-    projectId: '',
-    field: 'calendars',
-    data: null
-  })
+  signalChanged('calendars')
 }
 
 /** A contact was added, edited or deleted (N6.5): the Contacts view and pickers re-read them. */
 function notifyContactsChanged(): void {
-  sendToRenderer(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
-    projectId: '',
-    field: 'contacts',
-    data: null
-  })
+  signalChanged('contacts')
 }
 
 /** The undo history gained, lost or undid a step: its view and the toolbar re-read it. */
 function notifyChangeHistory(): void {
-  sendToRenderer(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
-    projectId: '',
-    field: 'history',
-    data: null
-  })
+  signalChanged('history')
 }
 
 const UNDO_SEARCH_TYPES: Readonly<Record<string, IndexedEntityType>> = {
@@ -807,25 +783,10 @@ function afterChangeUndone(rows: UndoneRow[]): void {
     if (row.table === 'contacts' || row.table === 'task_contacts') global.add('contacts')
     if (row.table === 'days_off') global.add('daysOff')
   }
-  for (const projectId of projects)
-    sendToRenderer(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
-      projectId,
-      field: 'planning',
-      data: null
-    })
+  for (const projectId of projects) signalChanged('planning', projectId)
   // An open whiteboard reloads its objects on a 'library' change.
-  for (const projectId of libraries)
-    sendToRenderer(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
-      projectId,
-      field: 'library',
-      data: null
-    })
-  for (const projectId of columns)
-    sendToRenderer(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
-      projectId,
-      field: 'columns',
-      data: null
-    })
+  for (const projectId of libraries) signalChanged('library', projectId)
+  for (const projectId of columns) signalChanged('columns', projectId)
   if (global.has('people')) notifyPeopleChanged()
   if (global.has('teams')) notifyTeamsChanged()
   if (global.has('contacts')) notifyContactsChanged()
@@ -835,20 +796,12 @@ function afterChangeUndone(rows: UndoneRow[]): void {
 
 /** A team was made, changed or removed (D1): Settings and Workload read the teams again. */
 function notifyTeamsChanged(): void {
-  sendToRenderer(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
-    projectId: '',
-    field: 'teams',
-    data: null
-  })
+  signalChanged('teams')
 }
 
 /** Someone was added, renamed, recoloured, archived or made Me: pickers re-read people. */
 function notifyPeopleChanged(): void {
-  sendToRenderer(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
-    projectId: '',
-    field: 'people',
-    data: null
-  })
+  signalChanged('people')
   // Who Me is, and Me's working days, decide what Home lists and how countdowns count.
   notifyHomeChanged()
   desktopHooks?.countdownsChanged()
@@ -858,11 +811,7 @@ function notifyPeopleChanged(): void {
 function notifyProjectsChanged(projectId: string): void {
   // A project added or deleted is shared into, or left from, the personal space (prompt 11).
   syncService?.projectsChanged(projectId)
-  sendToRenderer(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
-    projectId,
-    field: 'projects',
-    data: null
-  })
+  signalChanged('projects', projectId)
   // Enabling, disabling or removing a project changes Home, the Inbox and which reminders fire.
   notifyHomeChanged()
   desktopHooks?.projectsChanged()
@@ -1005,7 +954,7 @@ async function stopServices(): Promise<void> {
 
 function registerHandlers(): void {
   // The window's first screen is on: the deferred start-up work may run.
-  handleIpc(IPC_CHANNELS.APP_FIRST_SCREEN, () => deferredStartup.release())
+  handleApi('reportFirstScreen', () => deferredStartup.release())
 
   registerProjectHandlers({
     configStore,
@@ -1073,12 +1022,7 @@ function registerHandlers(): void {
     queueWorkItemForHarness,
     agentAttachmentsFor,
     notifyHarnessState,
-    notifyPlanningChanged: (project) =>
-      sendToRenderer(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
-        projectId: project.id,
-        field: 'planning',
-        data: null
-      }),
+    notifyPlanningChanged: (project) => signalChanged('planning', project.id),
     recordWorkItemSources,
     recordWorkItemAttachments
   })
@@ -1117,12 +1061,7 @@ function registerHandlers(): void {
     peopleService,
     libraryService,
     getProject,
-    notifyPlanningChanged: (project) =>
-      sendToRenderer(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
-        projectId: project.id,
-        field: 'planning',
-        data: null
-      })
+    notifyPlanningChanged: (project) => signalChanged('planning', project.id)
   })
   registerFilterFromWordsHandlers({
     aiPlanningService,
@@ -1136,85 +1075,40 @@ function registerHandlers(): void {
     peopleService,
     libraryService,
     getProject,
-    notifyPlanningChanged: (project) =>
-      sendToRenderer(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
-        projectId: project.id,
-        field: 'planning',
-        data: null
-      }),
-    notifyLibraryChanged: (project) =>
-      sendToRenderer(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
-        projectId: project.id,
-        field: 'library',
-        data: null
-      })
+    notifyPlanningChanged: (project) => signalChanged('planning', project.id),
+    notifyLibraryChanged: (project) => signalChanged('library', project.id)
   })
   registerLineTasksHandlers({
     planningService,
     libraryService,
     getProject,
-    notifyPlanningChanged: (project) =>
-      sendToRenderer(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
-        projectId: project.id,
-        field: 'planning',
-        data: null
-      }),
-    notifyLibraryChanged: (project) =>
-      sendToRenderer(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
-        projectId: project.id,
-        field: 'library',
-        data: null
-      })
+    notifyPlanningChanged: (project) => signalChanged('planning', project.id),
+    notifyLibraryChanged: (project) => signalChanged('library', project.id)
   })
   registerWhiteboardTasksHandlers({
     planningService,
     libraryService,
     getProject,
-    notifyPlanningChanged: (project) =>
-      sendToRenderer(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
-        projectId: project.id,
-        field: 'planning',
-        data: null
-      }),
-    notifyLibraryChanged: (project) =>
-      sendToRenderer(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
-        projectId: project.id,
-        field: 'library',
-        data: null
-      })
+    notifyPlanningChanged: (project) => signalChanged('planning', project.id),
+    notifyLibraryChanged: (project) => signalChanged('library', project.id)
   })
   registerWritingHelpHandlers({
     aiPlanningService,
     planningService,
     peopleService,
     getProject,
-    notifyPlanningChanged: (project) =>
-      sendToRenderer(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
-        projectId: project.id,
-        field: 'planning',
-        data: null
-      })
+    notifyPlanningChanged: (project) => signalChanged('planning', project.id)
   })
   registerPeopleHandlers({
     peopleService,
     notifyPeopleChanged,
-    notifyPlanningChanged: (projectId) =>
-      sendToRenderer(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
-        projectId,
-        field: 'planning',
-        data: null
-      })
+    notifyPlanningChanged: (projectId) => signalChanged('planning', projectId)
   })
   registerTeamHandlers({ teamService, notifyTeamsChanged })
   registerFollowHandlers({ followService })
   registerSignOffHandlers({
     signOffService,
-    notifyPlanningChanged: (projectId) =>
-      sendToRenderer(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
-        projectId,
-        field: 'planning',
-        data: null
-      })
+    notifyPlanningChanged: (projectId) => signalChanged('planning', projectId)
   })
   registerTimeBlockHandlers({ timeBlockService, blockMoveService, notifyHomeChanged })
   registerDaysOffHandlers({
@@ -1310,11 +1204,7 @@ function registerHandlers(): void {
     getMainWindow: dialogParent,
     getProject,
     notifyPlanningChanged: (projectId) => {
-      sendToRenderer(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
-        projectId,
-        field: 'planning',
-        data: null
-      })
+      signalChanged('planning', projectId)
       // An import may have added people as well as tasks.
       notifyPeopleChanged()
     },
@@ -1332,12 +1222,7 @@ function registerHandlers(): void {
     libraryService,
     getProject,
     getMainWindow: dialogParent,
-    notifyLibraryChanged: (project) =>
-      sendToRenderer(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
-        projectId: project.id,
-        field: 'library',
-        data: null
-      })
+    notifyLibraryChanged: (project) => signalChanged('library', project.id)
   })
 
   registerSystemHandlers({ configStore, database })
@@ -1354,12 +1239,7 @@ function registerHandlers(): void {
     runtimeController: projectRuntimeController,
     getMainWindow: dialogParent,
     getProject,
-    notifyPlanningChanged: (projectId) =>
-      sendToRenderer(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
-        projectId,
-        field: 'planning',
-        data: null
-      })
+    notifyPlanningChanged: (projectId) => signalChanged('planning', projectId)
   })
   registerBackupHandlers({
     backupService,
@@ -1498,11 +1378,7 @@ function handleNewGitCommits(project: WatchedProject, commits: GitCommit[]): voi
     }
   }
 
-  sendToRenderer(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
-    projectId: project.id,
-    field: 'git',
-    data: null
-  })
+  signalChanged('git', project.id)
 }
 
 function notifyHarnessSessionChanges(project: WatchedProject, state: HarnessProjectState): void {
@@ -1551,11 +1427,7 @@ function recordWorkItemSources(
 ): void {
   if (!sources || sources.length === 0 || workItemIds.length === 0) return
   libraryService.recordDraftSources(projectId, workItemIds, sources)
-  sendToRenderer(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
-    projectId,
-    field: 'library',
-    data: null
-  })
+  signalChanged('library', projectId)
 }
 
 /** The queued task a blocker's work item was handed to, for its event. */
@@ -1654,11 +1526,7 @@ function recordWorkItemAttachments(
 ): void {
   if (!entries.some((entry) => entry.itemIds && entry.itemIds.length > 0)) return
   libraryService.recordDraftAttachments(projectId, entries)
-  sendToRenderer(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
-    projectId,
-    field: 'library',
-    data: null
-  })
+  signalChanged('library', projectId)
 }
 
 /**
@@ -1811,11 +1679,7 @@ export async function createAppServices(dir: string): Promise<AppServices> {
   )
   // A project's column names or hidden columns changed anywhere (R2.4).
   planningService.columns.setChangedListener((projectId) => {
-    sendToRenderer(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
-      projectId,
-      field: 'columns',
-      data: null
-    })
+    signalChanged('columns', projectId)
   })
   agentEvents = new AgentEventStream()
   // A blocker reported or resolved anywhere reaches the Overview at once, and
@@ -2308,7 +2172,7 @@ export async function createAppServices(dir: string): Promise<AppServices> {
       reconcileAwaySharing()
       notifyTeamsChanged()
       for (const field of ['planning', 'library'] as const) {
-        sendToRenderer(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, { projectId, field, data: null })
+        signalChanged(field, projectId)
       }
       notifyHomeChanged()
     },
@@ -2419,12 +2283,7 @@ export async function createAppServices(dir: string): Promise<AppServices> {
         projectId
       )
     },
-    onStateChanged: (projectId) =>
-      sendToRenderer(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
-        projectId,
-        field: 'sharing',
-        data: null
-      }),
+    onStateChanged: (projectId) => signalChanged('sharing', projectId),
     memberName: () => peopleService.getMe()?.name ?? '',
     me: () => {
       const me = peopleService.getMe()
@@ -2436,12 +2295,7 @@ export async function createAppServices(dir: string): Promise<AppServices> {
   libraryTextPass = new LibraryTextPass({
     library: libraryService,
     isBusy: () => powerMonitor.getSystemIdleTime() < LIBRARY_TEXT_PASS_IDLE_SECONDS,
-    onRead: (projectId) =>
-      sendToRenderer(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
-        projectId,
-        field: 'library',
-        data: null
-      }),
+    onRead: (projectId) => signalChanged('library', projectId),
     logError: (message, error) => console.error(message, error)
   })
   taskSplitJobService = new TaskSplitJobService({
@@ -2604,12 +2458,7 @@ export async function createAppServices(dir: string): Promise<AppServices> {
     planning: planningService,
     client: githubClient,
     getProject,
-    changed: (project) =>
-      sendToRenderer(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
-        projectId: project.id,
-        field: 'planning',
-        data: null
-      })
+    changed: (project) => signalChanged('planning', project.id)
   })
   projectCareService = new ProjectCareService({
     dataDir,
@@ -2672,11 +2521,7 @@ export async function createAppServices(dir: string): Promise<AppServices> {
     harnessService,
     () => configStore.get(),
     (projectId) => {
-      sendToRenderer(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
-        projectId,
-        field: 'taskReview',
-        data: null
-      })
+      signalChanged('taskReview', projectId)
     }
   )
   harnessHttpServer = new HarnessHttpServer(
@@ -2772,28 +2617,13 @@ export async function createAppServices(dir: string): Promise<AppServices> {
     },
     {
       service: libraryService,
-      notify: (project) =>
-        sendToRenderer(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
-          projectId: project.id,
-          field: 'library',
-          data: null
-        })
+      notify: (project) => signalChanged('library', project.id)
     },
-    (project) =>
-      sendToRenderer(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
-        projectId: project.id,
-        field: 'planning',
-        data: null
-      }),
+    (project) => signalChanged('planning', project.id),
     {
       service: peopleService,
       notify: notifyPeopleChanged,
-      notifyPlanning: (projectId) =>
-        sendToRenderer(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
-          projectId,
-          field: 'planning',
-          data: null
-        })
+      notifyPlanning: (projectId) => signalChanged('planning', projectId)
     },
     {
       service: projectPackageService,
@@ -2802,11 +2632,7 @@ export async function createAppServices(dir: string): Promise<AppServices> {
     {
       service: importService,
       changed: (project) => {
-        sendToRenderer(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
-          projectId: project.id,
-          field: 'planning',
-          data: null
-        })
+        signalChanged('planning', project.id)
         notifyPeopleChanged()
       }
     },

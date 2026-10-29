@@ -1,19 +1,15 @@
 import { describe, expect, it, vi } from 'vitest'
 import { DEFAULT_CONFIG, type OstlerConfig, type WatchedProject } from '../../src/shared/ostler-api'
 import { ProjectRuntimeController } from '../../electron/services/project-runtime-controller'
+import { makeWatchedProject } from '../helpers/projects'
 
-const project: WatchedProject = {
+const project: WatchedProject = makeWatchedProject({
   id: 'project-one',
   name: 'Project one',
   path: 'C:\\projects\\one',
   color: '#fff',
-  enabled: true,
-  customIgnorePatterns: [],
-  notes: '',
-  tags: [],
-  addedAt: Date.now(),
-  lastActivity: null
-}
+  addedAt: Date.now()
+})
 
 function config(overrides: Partial<OstlerConfig> = {}): OstlerConfig {
   return {

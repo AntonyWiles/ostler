@@ -1,8 +1,7 @@
 import fs from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
 import { randomBytes } from 'node:crypto'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import {
   checkScryptParameters,
   decryptProjectFile,
@@ -13,27 +12,23 @@ import {
   type ScryptParameters
 } from '../../electron/services/protected-project-file'
 import { passwordStrength } from '../../src/shared/file-password'
+import { useTempDir } from '../helpers/temp-dir'
 
 // The lowest cost the header allows, so the tests stay quick.
 const FAST: ScryptParameters = { N: 2 ** 14, r: 8, p: 1 }
 const WRONG = /This password does not open the file, or the file is damaged/
 
-let dir: string
-beforeEach(() => {
-  dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-protected-'))
-})
-afterEach(() => {
-  fs.rmSync(dir, { recursive: true, force: true })
-})
+const dir = useTempDir('ostler-protected-')
+afterEach(() => {})
 
 function plainFile(bytes: Buffer): string {
-  const file = path.join(dir, 'plain.zip')
+  const file = path.join(dir(), 'plain.zip')
   fs.writeFileSync(file, bytes)
   return file
 }
 
 function protect(bytes: Buffer, password = 'correct horse'): string {
-  const target = path.join(dir, 'protected.ostler-project')
+  const target = path.join(dir(), 'protected.ostler-project')
   encryptProjectFile(plainFile(bytes), target, password, FAST)
   return target
 }
@@ -49,7 +44,7 @@ describe('protected project files (N45)', () => {
     expect(raw.includes(Buffer.from('a tiny project'))).toBe(false)
     expect(readHeader(raw.subarray(0, PROTECTED_HEADER_BYTES)).params).toEqual(FAST)
 
-    const out = path.join(dir, 'out.zip')
+    const out = path.join(dir(), 'out.zip')
     decryptProjectFile(target, out, 'correct horse')
     expect(fs.readFileSync(out).equals(bytes)).toBe(true)
   })
@@ -57,7 +52,7 @@ describe('protected project files (N45)', () => {
   it('round-trips a large file in chunks', () => {
     const bytes = randomBytes(5 * 1024 * 1024 + 123)
     const target = protect(bytes)
-    const out = path.join(dir, 'out.zip')
+    const out = path.join(dir(), 'out.zip')
     decryptProjectFile(target, out, 'correct horse')
     expect(fs.readFileSync(out).equals(bytes)).toBe(true)
   })
@@ -71,7 +66,7 @@ describe('protected project files (N45)', () => {
 
   it('refuses a wrong password and leaves nothing behind', () => {
     const target = protect(Buffer.from('secret plans'))
-    const out = path.join(dir, 'out.zip')
+    const out = path.join(dir(), 'out.zip')
     expect(() => decryptProjectFile(target, out, 'wrong horse')).toThrow(WRONG)
     expect(fs.existsSync(out)).toBe(false)
   })
@@ -86,7 +81,7 @@ describe('protected project files (N45)', () => {
     const index = at < 0 ? raw.length + at : at
     raw[index] ^= 0x01
     fs.writeFileSync(target, raw)
-    const out = path.join(dir, 'out.zip')
+    const out = path.join(dir(), 'out.zip')
     expect(() => decryptProjectFile(target, out, 'correct horse')).toThrow(WRONG)
     expect(fs.existsSync(out)).toBe(false)
   })
@@ -94,7 +89,7 @@ describe('protected project files (N45)', () => {
   it('refuses a cut-short file', () => {
     const target = protect(Buffer.from('secret'))
     fs.writeFileSync(target, fs.readFileSync(target).subarray(0, 40))
-    expect(() => decryptProjectFile(target, path.join(dir, 'out.zip'), 'correct horse')).toThrow(
+    expect(() => decryptProjectFile(target, path.join(dir(), 'out.zip'), 'correct horse')).toThrow(
       WRONG
     )
   })
@@ -117,7 +112,7 @@ describe('protected project files (N45)', () => {
     raw.writeUInt32BE(2 ** 30, 9)
     fs.writeFileSync(target, raw)
     const started = Date.now()
-    expect(() => decryptProjectFile(target, path.join(dir, 'out.zip'), 'correct horse')).toThrow(
+    expect(() => decryptProjectFile(target, path.join(dir(), 'out.zip'), 'correct horse')).toThrow(
       WRONG
     )
     expect(Date.now() - started).toBeLessThan(2000)
@@ -125,15 +120,15 @@ describe('protected project files (N45)', () => {
 
   it('refuses a password shorter than 8 characters when exporting', () => {
     expect(() =>
-      encryptProjectFile(plainFile(Buffer.from('x')), path.join(dir, 'p'), 'short', FAST)
+      encryptProjectFile(plainFile(Buffer.from('x')), path.join(dir(), 'p'), 'short', FAST)
     ).toThrow(/at least 8 characters/)
-    expect(fs.existsSync(path.join(dir, 'p'))).toBe(false)
+    expect(fs.existsSync(path.join(dir(), 'p'))).toBe(false)
   })
 
   it('never puts the password in an error', () => {
     const target = protect(Buffer.from('secret'), 'my-own-password')
     try {
-      decryptProjectFile(target, path.join(dir, 'out.zip'), 'my-guess-password')
+      decryptProjectFile(target, path.join(dir(), 'out.zip'), 'my-guess-password')
     } catch (error) {
       expect(String((error as Error).message)).not.toContain('my-guess-password')
       expect(String((error as Error).stack)).not.toContain('my-guess-password')

@@ -1,7 +1,6 @@
 import { dialog, type BrowserWindow } from 'electron'
 import fs from 'node:fs'
 import path from 'node:path'
-import { IPC_CHANNELS } from '@shared/ostler-api'
 import type {
   AddCalendarFileInput,
   AddCalendarLinkInput,
@@ -11,7 +10,8 @@ import type {
 } from '@shared/ostler-api'
 import { IcsReadError, MAX_CALENDAR_BYTES } from '@shared/import/ics-read'
 import type { OutsideCalendarService } from '../services/outside-calendar-service'
-import { handleIpc } from './handle-ipc'
+import type { ApiArgs, ApiInvokeMethod, ApiValue } from '@shared/ostler-api/api-channels'
+import { handleApi } from './handle-ipc'
 import { t } from '@shared/i18n'
 
 /**
@@ -52,51 +52,49 @@ export function registerOutsideCalendarHandlers({
   notifyCalendarsChanged
 }: OutsideCalendarHandlerDependencies): void {
   const chosen = new Set<string>()
-  const mutating = <TArgs extends unknown[], TResult>(
-    channel: string,
-    handler: (...args: TArgs) => TResult
+  const mutating = <M extends ApiInvokeMethod>(
+    method: M,
+    handler: (...args: ApiArgs<M>) => ApiValue<M> | Promise<ApiValue<M>>
   ) =>
-    handleIpc(channel, async (_event, ...args: TArgs) => {
+    handleApi(method, async (_event, ...args) => {
       const result = await handler(...args)
       notifyCalendarsChanged()
       return result
     })
 
-  handleIpc(IPC_CHANNELS.GET_OUTSIDE_CALENDARS, async () => outsideCalendarService.list())
-  handleIpc(IPC_CHANNELS.GET_CALENDAR_EVENTS, async (_event, query: CalendarEventsQuery) =>
+  handleApi('getOutsideCalendars', async () => outsideCalendarService.list())
+  handleApi('getCalendarEvents', async (_event, query: CalendarEventsQuery) =>
     outsideCalendarService.events(query)
   )
-  mutating(IPC_CHANNELS.ADD_CALENDAR_FILE, (input: AddCalendarFileInput) => {
+  mutating('addCalendarFile', (input: AddCalendarFileInput) => {
     if (typeof input?.path !== 'string' || !chosen.has(input.path))
       throw new Error(t('errors:outsideCalendars.notChosen'))
     return outsideCalendarService.addFile(input)
   })
-  mutating(IPC_CHANNELS.RELOAD_OUTSIDE_CALENDAR, (calendarId: string) =>
+  mutating('reloadOutsideCalendar', (calendarId: string) =>
     outsideCalendarService.reload(calendarId)
   )
-  mutating(
-    IPC_CHANNELS.UPDATE_OUTSIDE_CALENDAR,
-    (calendarId: string, updates: UpdateCalendarInput) =>
-      outsideCalendarService.update(calendarId, updates)
+  mutating('updateOutsideCalendar', (calendarId: string, updates: UpdateCalendarInput) =>
+    outsideCalendarService.update(calendarId, updates)
   )
-  mutating(IPC_CHANNELS.REMOVE_OUTSIDE_CALENDAR, (calendarId: string) =>
+  mutating('removeOutsideCalendar', (calendarId: string) =>
     outsideCalendarService.remove(calendarId)
   )
-  mutating(IPC_CHANNELS.RESTORE_OUTSIDE_CALENDAR, (calendarId: string) =>
+  mutating('restoreOutsideCalendar', (calendarId: string) =>
     outsideCalendarService.restore(calendarId)
   )
   // Calendar links (N3.3b): main fetches; the renderer never does, and never gets the link back.
-  mutating(IPC_CHANNELS.ADD_CALENDAR_LINK, (input: AddCalendarLinkInput) =>
+  mutating('addCalendarLink', (input: AddCalendarLinkInput) =>
     outsideCalendarService.addLink(input)
   )
-  mutating(IPC_CHANNELS.REFRESH_CALENDAR_LINK, (calendarId: string) =>
+  mutating('refreshCalendarLink', (calendarId: string) =>
     outsideCalendarService.refresh(calendarId)
   )
-  mutating(IPC_CHANNELS.REPLACE_CALENDAR_LINK, (calendarId: string, link: string) =>
+  mutating('replaceCalendarLink', (calendarId: string, link: string) =>
     outsideCalendarService.replaceLink(calendarId, link)
   )
 
-  handleIpc(IPC_CHANNELS.CHOOSE_CALENDAR_FILE, async (): Promise<ChosenCalendarFile | null> => {
+  handleApi('chooseCalendarFile', async (): Promise<ChosenCalendarFile | null> => {
     const window = getMainWindow()
     const options = {
       title: t('errors:outsideCalendars.chooseFile'),

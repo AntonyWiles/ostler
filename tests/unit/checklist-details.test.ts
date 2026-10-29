@@ -1,8 +1,6 @@
-import fs from 'node:fs'
-import os from 'node:os'
-import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { WatchedProject } from '../../src/shared/ostler-api'
+import { useTempDir } from '../helpers/temp-dir'
 
 vi.mock('electron', () => ({
   Notification: class {
@@ -23,7 +21,7 @@ function project(id: string, name: string): WatchedProject {
 }
 
 describe('Checklist items with dates and people (N2.2)', () => {
-  let tempDir: string
+  const tempDir = useTempDir('ostler-checklist-details-')
   let planning: InstanceType<typeof PlanningService>
   let people: InstanceType<typeof PeopleService>
   let meId: string
@@ -31,8 +29,7 @@ describe('Checklist items with dates and people (N2.2)', () => {
   const projects = [project('p1', 'Party'), project('p2', 'Garden')]
 
   beforeEach(async () => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-checklist-details-'))
-    const databasePath = await createMigratedDatabase(tempDir)
+    const databasePath = await createMigratedDatabase(tempDir())
     planning = new PlanningService(databasePath, () => projects.map((entry) => entry.id))
     people = new PeopleService(databasePath)
     meId = people.ensureMe('Jordan').id
@@ -42,7 +39,6 @@ describe('Checklist items with dates and people (N2.2)', () => {
   afterEach(() => {
     planning.close()
     people.close()
-    fs.rmSync(tempDir, { recursive: true, force: true })
   })
 
   const add = (title: string, criteria: string[], extra: object = {}, projectId = 'p1') =>

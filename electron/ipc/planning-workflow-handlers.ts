@@ -1,5 +1,4 @@
-import { handleIpc, projectIpcHandlers } from './handle-ipc'
-import { IPC_CHANNELS } from '@shared/ostler-api'
+import { projectIpcHandlers, handleApi } from './handle-ipc'
 import type {
   AIDraftSource,
   AIMasterPlanApproval,
@@ -49,9 +48,9 @@ export function registerPlanningWorkflowHandlers({
   recordWorkItemSources,
   recordWorkItemAttachments
 }: PlanningWorkflowHandlerDependencies): void {
-  const { projectIpc, mutatingIpc } = projectIpcHandlers(getProject, notifyHarnessState)
+  const { projectApi, mutatingApi } = projectIpcHandlers(getProject, notifyHarnessState)
 
-  projectIpc(IPC_CHANNELS.PROPOSE_AI_GOAL_FROM_LIBRARY, (project, selectedItemIds?: string[]) =>
+  projectApi('proposeAIGoalFromLibrary', (project, selectedItemIds?: string[]) =>
     aiPlanningService.proposeGoalFromLibrary(
       project.id,
       project.name,
@@ -59,22 +58,19 @@ export function registerPlanningWorkflowHandlers({
       libraryItemIds(selectedItemIds)
     )
   )
-  projectIpc(
-    IPC_CHANNELS.GENERATE_AI_MASTER_PLAN,
-    (project, goalId: string, selectedItemIds?: string[]) => {
-      const goal = planningService.getGoal(goalId)
-      if (goal.projectId !== project.id) throw new Error('Planning goal belongs to another project')
-      return aiPlanningService.draftMasterPlan(
-        project.id,
-        project.name,
-        goal,
-        planningService.listWorkItems(project.id),
-        libraryItemIds(selectedItemIds)
-      )
-    }
-  )
-  projectIpc(
-    IPC_CHANNELS.APPROVE_AI_MASTER_PLAN,
+  projectApi('generateAIMasterPlan', (project, goalId: string, selectedItemIds?: string[]) => {
+    const goal = planningService.getGoal(goalId)
+    if (goal.projectId !== project.id) throw new Error('Planning goal belongs to another project')
+    return aiPlanningService.draftMasterPlan(
+      project.id,
+      project.name,
+      goal,
+      planningService.listWorkItems(project.id),
+      libraryItemIds(selectedItemIds)
+    )
+  })
+  projectApi(
+    'approveAIMasterPlan',
     (project, goalId: string, draftId: string, approval: AIMasterPlanApproval) => {
       const draft = aiPlanningService.getMasterPlanDraft(project.id, draftId)
       if (draft.goalId !== goalId) throw new Error('AI master plan draft belongs to another goal')
@@ -95,8 +91,8 @@ export function registerPlanningWorkflowHandlers({
       return approved
     }
   )
-  projectIpc(
-    IPC_CHANNELS.START_AI_TASK_SPLIT,
+  projectApi(
+    'startAITaskSplit',
     (project, goalId: string, masterPlanDraftId: string, selectedItemIds?: string[]) => {
       // The split calls the model in the background: refuse now, not later.
       aiPlanningService.assertAiAvailable(project.id)
@@ -116,22 +112,18 @@ export function registerPlanningWorkflowHandlers({
       })
     }
   )
-  projectIpc(IPC_CHANNELS.GET_AI_TASK_SPLIT_JOB, (project, goalId: string) =>
+  projectApi('getAITaskSplitJob', (project, goalId: string) =>
     taskSplitJobService.getJob(project.id, goalId)
   )
-  handleIpc(
-    IPC_CHANNELS.RETRY_AI_TASK_SPLIT_PHASE,
-    async (_event, jobId: string, phaseCode: string) =>
-      taskSplitJobService.retryPhase(jobId, phaseCode)
+  handleApi('retryAITaskSplitPhase', async (_event, jobId: string, phaseCode: string) =>
+    taskSplitJobService.retryPhase(jobId, phaseCode)
   )
-  handleIpc(IPC_CHANNELS.CANCEL_AI_TASK_SPLIT, async (_event, jobId: string) =>
-    taskSplitJobService.cancel(jobId)
-  )
-  projectIpc(IPC_CHANNELS.GET_AI_TASK_SPLIT_DRAFT, (project, draftId: string) =>
+  handleApi('cancelAITaskSplit', async (_event, jobId: string) => taskSplitJobService.cancel(jobId))
+  projectApi('getAITaskSplitDraft', (project, draftId: string) =>
     aiPlanningService.getTaskSplitDraft(project.id, draftId)
   )
-  mutatingIpc(
-    IPC_CHANNELS.CREATE_AGENT_PLAN_TASKS,
+  mutatingApi(
+    'createAgentPlanTasks',
     (
       project,
       goalId: string,
@@ -246,77 +238,68 @@ export function registerPlanningWorkflowHandlers({
       return created.map((item) => planningService.getWorkItem(item.id))
     }
   )
-  projectIpc(IPC_CHANNELS.LIST_OPEN_BLOCKERS, (project) =>
-    planningService.listOpenBlockers(project.id)
-  )
-  handleIpc(
-    IPC_CHANNELS.REPORT_BLOCKER,
+  projectApi('listOpenBlockers', (project) => planningService.listOpenBlockers(project.id))
+  handleApi(
+    'reportBlocker',
     async (_event, workItemId: string, description: string, resolutionOptions: string[]) => {
       return planningService.reportBlocker(workItemId, description, 'human', resolutionOptions)
     }
   )
-  handleIpc(
-    IPC_CHANNELS.RESOLVE_BLOCKER,
-    async (_event, blockerId: string, choice: string, note: string) => {
-      const blocker = planningService.resolveBlocker(blockerId, choice, note, 'human')
-      const item = planningService.getWorkItem(blocker.workItemId)
-      try {
-        notifyHarnessState(getProject(item.projectId))
-      } catch {
-        // Project may not have active harness monitoring; dispatch still
-        // gets picked up on the next poll tick.
-      }
-      return blocker
+  handleApi('resolveBlocker', async (_event, blockerId: string, choice: string, note: string) => {
+    const blocker = planningService.resolveBlocker(blockerId, choice, note, 'human')
+    const item = planningService.getWorkItem(blocker.workItemId)
+    try {
+      notifyHarnessState(getProject(item.projectId))
+    } catch {
+      // Project may not have active harness monitoring; dispatch still
+      // gets picked up on the next poll tick.
     }
-  )
-  handleIpc(
-    IPC_CHANNELS.REVIEW_TASK_STATUS,
-    async (_event, projectId: string, workItemIds: string[]) => {
-      const project = getProject(projectId)
-      // The AI gate before any evidence is gathered.
-      aiPlanningService.assertAiAvailable(projectId)
-      if (!Array.isArray(workItemIds) || workItemIds.length === 0) {
-        throw new Error(t('errors:planningWorkflowHandlers.chooseLeastOneTask'))
-      }
-      const items = workItemIds.slice(0, 20).map((workItemId) => {
-        const item = planningService.getWorkItem(workItemId)
-        if (item.projectId !== projectId)
-          throw new Error('That task belongs to a different project.')
-        let sessionEvidence = ''
-        if (item.linkedHarnessTaskId) {
-          const task = harnessService
-            .getState(project)
-            .taskQueue.find((candidate) => candidate.id === item.linkedHarnessTaskId)
-          const sessionId = task?.claimedBy
-          if (sessionId) {
-            try {
-              sessionEvidence = harnessService
-                .getSessionTranscript(project, sessionId)
-                .map((entry) => `[${entry.role}] ${entry.content}`)
-                .join('\n')
-                .slice(0, 12000)
-            } catch {
-              sessionEvidence = ''
-            }
+    return blocker
+  })
+  handleApi('reviewTaskStatus', async (_event, projectId: string, workItemIds: string[]) => {
+    const project = getProject(projectId)
+    // The AI gate before any evidence is gathered.
+    aiPlanningService.assertAiAvailable(projectId)
+    if (!Array.isArray(workItemIds) || workItemIds.length === 0) {
+      throw new Error(t('errors:planningWorkflowHandlers.chooseLeastOneTask'))
+    }
+    const items = workItemIds.slice(0, 20).map((workItemId) => {
+      const item = planningService.getWorkItem(workItemId)
+      if (item.projectId !== projectId) throw new Error('That task belongs to a different project.')
+      let sessionEvidence = ''
+      if (item.linkedHarnessTaskId) {
+        const task = harnessService
+          .getState(project)
+          .taskQueue.find((candidate) => candidate.id === item.linkedHarnessTaskId)
+        const sessionId = task?.claimedBy
+        if (sessionId) {
+          try {
+            sessionEvidence = harnessService
+              .getSessionTranscript(project, sessionId)
+              .map((entry) => `[${entry.role}] ${entry.content}`)
+              .join('\n')
+              .slice(0, 12000)
+          } catch {
+            sessionEvidence = ''
           }
         }
-        const blockers = planningService
-          .listBlockersForWorkItem(workItemId)
-          .map((blocker) => `${blocker.status}: ${blocker.description}`)
-        return {
-          workItemId: item.id,
-          title: item.title,
-          status: item.status,
-          verificationStatus: item.verificationStatus,
-          sessionEvidence,
-          blockers
-        }
-      })
-      return await aiPlanningService.reviewTaskStatus(projectId, items)
-    }
-  )
-  handleIpc(
-    IPC_CHANNELS.ACCEPT_TASK_STATUS_REVIEW,
+      }
+      const blockers = planningService
+        .listBlockersForWorkItem(workItemId)
+        .map((blocker) => `${blocker.status}: ${blocker.description}`)
+      return {
+        workItemId: item.id,
+        title: item.title,
+        status: item.status,
+        verificationStatus: item.verificationStatus,
+        sessionEvidence,
+        blockers
+      }
+    })
+    return await aiPlanningService.reviewTaskStatus(projectId, items)
+  })
+  handleApi(
+    'acceptTaskStatusReview',
     async (
       _event,
       workItemId: string,

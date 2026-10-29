@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as fs from 'fs'
-import * as os from 'os'
 import * as path from 'path'
 import simpleGit from 'simple-git'
 import { EventDatabase } from '../../electron/services/event-database'
@@ -21,6 +20,8 @@ import type { OstlerConfig, WatchedProject } from '../../src/shared/ostler-api'
 import { DEFAULT_CONFIG } from '../../src/shared/ostler-api'
 import { MAX_PLAN_FILES, MAX_PLAN_STEP_LENGTH, MAX_PLAN_STEPS } from '../../src/shared/plan-first'
 import { createMigratedDatabase } from '../helpers/database'
+import { makeWatchedProject } from '../helpers/projects'
+import { useTempDir } from '../helpers/temp-dir'
 
 /**
  * Plan first (N9.3a) with plans turned on, as N9.3b will ship them: the
@@ -60,7 +61,7 @@ function fakeFetch(): typeof fetch {
 }
 
 describe('plan first, with plans available', { timeout: 30_000 }, () => {
-  let tempDir: string
+  const tempDir = useTempDir('ostler-plan-first-')
   let projectDir: string
   let database: EventDatabase
   let service: HarnessService
@@ -68,8 +69,7 @@ describe('plan first, with plans available', { timeout: 30_000 }, () => {
   const config: OstlerConfig = { ...DEFAULT_CONFIG, ai: { ...DEFAULT_CONFIG.ai, apiKey: '' } }
 
   beforeEach(async () => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-plan-first-'))
-    projectDir = path.join(tempDir, 'project')
+    projectDir = path.join(tempDir(), 'project')
     fs.mkdirSync(path.join(projectDir, 'src'), { recursive: true })
     fs.writeFileSync(path.join(projectDir, 'src', 'app.ts'), 'original\n')
     const git = simpleGit(projectDir)
@@ -80,27 +80,21 @@ describe('plan first, with plans available', { timeout: 30_000 }, () => {
     await git.raw(['checkout', '-B', 'main'])
     await git.add('.')
     await git.commit('initial commit')
-    database = new EventDatabase(await createMigratedDatabase(tempDir))
-    service = new HarnessService(path.join(tempDir, 'data'), database)
-    project = {
+    database = new EventDatabase(await createMigratedDatabase(tempDir()))
+    service = new HarnessService(path.join(tempDir(), 'data'), database)
+    project = makeWatchedProject({
       id: 'project-1',
       name: 'Test project',
       path: projectDir,
       color: '#fff',
-      enabled: true,
-      customIgnorePatterns: [],
-      notes: '',
-      tags: [],
-      addedAt: Date.now(),
-      lastActivity: null
-    }
+      addedAt: Date.now()
+    })
   })
 
   afterEach(() => {
     vi.useRealTimers()
     service.stopAll()
     database.close()
-    fs.rmSync(tempDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
   })
 
   async function planFirstSession(provenance: 'external' | 'embedded' = 'external') {
@@ -370,20 +364,25 @@ describe('plan first, with plans available', { timeout: 30_000 }, () => {
       deps: Partial<OpenCodeRunnerDeps> = {}
     ) {
       const launch = vi.fn().mockResolvedValue({ pid: 7000 + (port % 100) })
-      const runner = new OpenCodeRunnerService(service, () => config, path.join(tempDir, 'data'), {
-        launch,
-        fetchImpl: fakeFetch(),
-        resolveBinary: () => 'C:\\fake\\opencode.exe',
-        killProcess: vi.fn().mockResolvedValue(undefined),
-        stopWorkspaceProcesses: vi.fn().mockResolvedValue(undefined),
-        choosePort: async () => port,
-        pollIntervalMs: 100000,
-        idleStablePolls: 100,
-        maxPolls: 50,
-        healthCheckTimeoutMs: 1000,
-        planPollMs: 10,
-        ...deps
-      })
+      const runner = new OpenCodeRunnerService(
+        service,
+        () => config,
+        path.join(tempDir(), 'data'),
+        {
+          launch,
+          fetchImpl: fakeFetch(),
+          resolveBinary: () => 'C:\\fake\\opencode.exe',
+          killProcess: vi.fn().mockResolvedValue(undefined),
+          stopWorkspaceProcesses: vi.fn().mockResolvedValue(undefined),
+          choosePort: async () => port,
+          pollIntervalMs: 100000,
+          idleStablePolls: 100,
+          maxPolls: 50,
+          healthCheckTimeoutMs: 1000,
+          planPollMs: 10,
+          ...deps
+        }
+      )
       const session = service.getState(project).activeSessions.find((s) => s.id === sessionId)!
       const task = service.getState(project).taskQueue.find((t) => t.id === taskId)!
       await runner.start(project, session, task)

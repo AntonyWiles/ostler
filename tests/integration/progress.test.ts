@@ -1,5 +1,3 @@
-import fs from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { AutomationHttpServer } from '../../electron/services/automation-http-server'
@@ -8,6 +6,8 @@ import { ProgressService, trackedTime } from '../../electron/services/progress-s
 import type { ProgressWeek, WatchedProject, YearInReview } from '../../src/shared/ostler-api'
 import { createMigratedDatabase } from '../helpers/database'
 import { startOnFreePort } from '../helpers/http-port'
+import { makeWatchedProject } from '../helpers/projects'
+import { useTempDir } from '../helpers/temp-dir'
 
 let PORT = 0
 const human = { kind: 'human' as const }
@@ -18,23 +18,15 @@ const at = (date: string) => {
 }
 
 function watched(id: string, token: string): WatchedProject {
-  return {
+  return makeWatchedProject({
     id,
     name: id === 'progress-project' ? 'Website' : 'Garden',
-    path: null,
-    color: '#3b82f6',
-    enabled: true,
-    customIgnorePatterns: [],
-    notes: '',
-    tags: [],
-    addedAt: 0,
-    lastActivity: null,
     automationToken: token
-  }
+  })
 }
 
 describe('progress routes (N3.6)', () => {
-  let root: string
+  const root = useTempDir('ostler-progress-http-')
   let planning: PlanningService
   let server: AutomationHttpServer
   let service: ProgressService
@@ -42,8 +34,10 @@ describe('progress routes (N3.6)', () => {
   const other = watched('other-project', 'token-two')
 
   beforeEach(async () => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-progress-http-'))
-    planning = new PlanningService(await createMigratedDatabase(root), () => [project.id, other.id])
+    planning = new PlanningService(await createMigratedDatabase(root()), () => [
+      project.id,
+      other.id
+    ])
     service = new ProgressService({
       db: planning.database,
       getProjects: () => [project, other],
@@ -54,7 +48,7 @@ describe('progress routes (N3.6)', () => {
     })
     server = new AutomationHttpServer(
       () => [project, other],
-      path.join(root, 'runtime'),
+      path.join(root(), 'runtime'),
       undefined,
       planning
     )
@@ -65,7 +59,6 @@ describe('progress routes (N3.6)', () => {
   afterEach(() => {
     server?.stop()
     planning?.close()
-    fs.rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
   })
 
   function call(urlPath: string, method = 'GET') {

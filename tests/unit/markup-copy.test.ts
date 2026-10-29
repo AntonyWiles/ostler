@@ -1,8 +1,7 @@
 import fs from 'node:fs'
-import os from 'node:os'
-import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMigratedDatabase } from '../helpers/database'
+import { useTempDir } from '../helpers/temp-dir'
 
 // Library images get their thumbnails from Electron; under Vitest it cannot decode.
 vi.mock('electron', () => ({ nativeImage: { createFromBuffer: () => ({ isEmpty: () => true }) } }))
@@ -33,21 +32,19 @@ const PNG = Uint8Array.from(
 /** The same picture with one more byte: another file, as a marked-up copy would be. */
 const MARKED = Uint8Array.from([...PNG, 0])
 
-let tempDir: string
+const tempDir = useTempDir('ostler-markup-')
 let library: InstanceType<typeof LibraryService>
 let planning: InstanceType<typeof PlanningService>
 
 beforeEach(async () => {
-  tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-markup-'))
-  const dbPath = await createMigratedDatabase(tempDir)
-  library = new LibraryService(dbPath, tempDir)
+  const dbPath = await createMigratedDatabase(tempDir())
+  library = new LibraryService(dbPath, tempDir())
   planning = new PlanningService(dbPath, () => [PROJECT])
 })
 
 afterEach(() => {
   library.close()
   planning.close()
-  fs.rmSync(tempDir, { recursive: true, force: true })
 })
 
 async function importPicture(name = 'Login page.png') {
@@ -161,7 +158,7 @@ describe('Mark up a snip', () => {
       deliver: (preview) => delivered.push(preview),
       save: async (_projectId, _workItemId, _fileName, png) => {
         saved.push(png)
-        return null
+        return null as never
       },
       imageFromPng: (png) => fakeImage(3840, 2160, png),
       now: () => new Date(2026, 2, 14, 9, 41),

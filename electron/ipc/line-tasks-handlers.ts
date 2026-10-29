@@ -1,4 +1,3 @@
-import { IPC_CHANNELS } from '@shared/ostler-api'
 import type { CreatePlanningWorkItemInput, LibraryItem, WatchedProject } from '@shared/ostler-api'
 import { BRAND } from '@shared/brand'
 import { isIsoDate } from '@shared/dates'
@@ -16,7 +15,7 @@ import { Refusal } from '@shared/refusal'
 import { t } from '@shared/i18n'
 import type { LibraryService } from '../services/library-service'
 import type { PlanningService } from '../services/planning-service'
-import { handleIpc } from './handle-ipc'
+import { handleApi } from './handle-ipc'
 
 export interface LineTasksHandlerDependencies {
   planningService: PlanningService
@@ -142,24 +141,18 @@ export function registerLineTasksHandlers({
   notifyPlanningChanged,
   notifyLibraryChanged
 }: LineTasksHandlerDependencies): void {
-  handleIpc(
-    IPC_CHANNELS.MAKE_LINE_TASKS,
-    async (_event, projectId: string, input: MakeLineTasksInput) => {
-      const project = getProject(projectId)
-      const result = makeLineTasks(planningService, libraryService, project.id, input)
-      notifyPlanningChanged(project)
-      notifyLibraryChanged(project)
-      return result
-    }
-  )
-  handleIpc(
-    IPC_CHANNELS.UNDO_LINE_TASKS,
-    async (_event, projectId: string, input: UndoLineTasksInput) => {
-      const project = getProject(projectId)
-      const item = undoLineTasks(planningService, libraryService, project.id, input)
-      notifyPlanningChanged(project)
-      notifyLibraryChanged(project)
-      return item
-    }
-  )
+  handleApi('makeLineTasks', async (_event, projectId: string, input: MakeLineTasksInput) => {
+    const project = getProject(projectId)
+    const result = makeLineTasks(planningService, libraryService, project.id, input)
+    notifyPlanningChanged(project)
+    notifyLibraryChanged(project)
+    return result
+  })
+  handleApi('undoLineTasks', async (_event, projectId: string, input: UndoLineTasksInput) => {
+    const project = getProject(projectId)
+    const item = undoLineTasks(planningService, libraryService, project.id, input)
+    notifyPlanningChanged(project)
+    notifyLibraryChanged(project)
+    return item
+  })
 }

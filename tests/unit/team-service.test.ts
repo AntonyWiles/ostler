@@ -1,23 +1,20 @@
-import fs from 'node:fs'
-import os from 'node:os'
-import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { PeopleService } from '../../electron/services/people-service'
 import { TeamService } from '../../electron/services/team-service'
 import { createMigratedDatabase } from '../helpers/database'
+import { useTempDir } from '../helpers/temp-dir'
 
 /**
  * Teams (team-leaders plan, D1): named groups of address-book people with an optional lead.
  * They grant nothing; the service only keeps them tidy.
  */
 describe('teams', () => {
-  let tempDir: string
+  const tempDir = useTempDir('ostler-teams-')
   let people: PeopleService
   let teams: TeamService
 
   beforeEach(async () => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-teams-'))
-    const databasePath = await createMigratedDatabase(tempDir)
+    const databasePath = await createMigratedDatabase(tempDir())
     people = new PeopleService(databasePath, (id) => id === 'garden')
     teams = new TeamService(databasePath)
   })
@@ -25,7 +22,6 @@ describe('teams', () => {
   afterEach(() => {
     teams.close()
     people.close()
-    fs.rmSync(tempDir, { recursive: true, force: true })
   })
 
   describe('create and edit', () => {

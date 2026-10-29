@@ -1,5 +1,3 @@
-import fs from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ProjectReport, Result, WatchedProject } from '../../src/shared/ostler-api'
@@ -8,6 +6,8 @@ import { createMigratedDatabase } from '../helpers/database'
 import { xmlProblem } from '../helpers/well-formed-xml'
 import { strFromU8, unzipSync } from 'fflate'
 import { startOnFreePort } from '../helpers/http-port'
+import { makeWatchedProject } from '../helpers/projects'
+import { useTempDir } from '../helpers/temp-dir'
 
 const handlers = new Map<string, (...args: unknown[]) => Promise<unknown>>()
 vi.mock('electron', () => ({
@@ -26,28 +26,20 @@ let PORT = 0
 const human = { kind: 'human' as const }
 
 describe('reports: IPC and GET /reports', () => {
-  let root: string
+  const root = useTempDir('ostler-reports-')
   let project: WatchedProject
   let planning: InstanceType<typeof PlanningService>
   let reports: InstanceType<typeof ReportService>
   let server: InstanceType<typeof AutomationHttpServer>
 
   beforeEach(async () => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-reports-'))
-    project = {
+    project = makeWatchedProject({
       id: 'report-project',
       name: 'Report project',
-      path: null,
-      color: '#3b82f6',
-      enabled: true,
-      customIgnorePatterns: [],
-      notes: '',
-      tags: [],
       addedAt: Date.now(),
-      lastActivity: null,
       automationToken: 'automation-token'
-    }
-    planning = new PlanningService(await createMigratedDatabase(root), () => [project.id])
+    })
+    planning = new PlanningService(await createMigratedDatabase(root()), () => [project.id])
     reports = new ReportService({ planning, listPeople: () => [] })
     handlers.clear()
     registerReportHandlers({
@@ -59,7 +51,7 @@ describe('reports: IPC and GET /reports', () => {
     })
     server = new AutomationHttpServer(
       () => [project],
-      path.join(root, 'runtime'),
+      path.join(root(), 'runtime'),
       undefined,
       planning,
       undefined,
@@ -83,7 +75,6 @@ describe('reports: IPC and GET /reports', () => {
   afterEach(() => {
     server?.stop()
     planning?.close()
-    fs.rmSync(root, { recursive: true, force: true })
   })
 
   const viaIpc = async (range: string) =>

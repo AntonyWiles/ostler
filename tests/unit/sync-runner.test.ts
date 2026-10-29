@@ -1,6 +1,5 @@
 import Database from 'better-sqlite3'
 import fs from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { attachChangeRecorder } from '../../electron/services/change-history/recorder'
@@ -13,11 +12,12 @@ import {
 import { FolderTransport } from '../../electron/services/sync/folder-transport'
 import { pullChanges, pushChanges } from '../../electron/services/sync/sync-runner'
 import { createMigratedDatabase } from '../helpers/database'
+import { useTempDir } from '../helpers/temp-dir'
 
 const SHARED = 'shared-project'
 
 describe('sync push and pull between two PCs', () => {
-  let tempDir: string
+  const tempDir = useTempDir('ostler-sync-runner-')
   let folder: string
   let dbA: Database.Database
   let dbB: Database.Database
@@ -28,7 +28,7 @@ describe('sync push and pull between two PCs', () => {
   const transport = (): FolderTransport => new FolderTransport(folder)
 
   const openPc = async (name: string, member: string, device: string) => {
-    const dir = fs.mkdtempSync(path.join(tempDir, `${name}-`))
+    const dir = fs.mkdtempSync(path.join(tempDir(), `${name}-`))
     const db = new Database(await createMigratedDatabase(dir))
     db.prepare(
       `INSERT INTO sync_shares (project_id, share_id, folder, member_id, device_id, format_version, created_at)
@@ -80,8 +80,7 @@ describe('sync push and pull between two PCs', () => {
     )?.last_sequence
 
   beforeEach(async () => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-sync-runner-'))
-    folder = path.join(tempDir, 'shared')
+    folder = path.join(tempDir(), 'shared')
     fs.mkdirSync(folder)
     projectKey = newProjectKey()
     keysA = newIdentityKeys()
@@ -93,7 +92,6 @@ describe('sync push and pull between two PCs', () => {
   afterEach(() => {
     dbA.close()
     dbB.close()
-    fs.rmSync(tempDir, { recursive: true, force: true })
   })
 
   it('pushes A work to the folder and pulls it into B once, without echo', async () => {

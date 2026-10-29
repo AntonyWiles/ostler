@@ -1,20 +1,17 @@
 import Database from 'better-sqlite3'
-import * as fs from 'fs'
-import * as os from 'os'
 import * as path from 'path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { MIGRATIONS, migrateOstlerDatabase } from '../../electron/services/database/migrations'
+import { useTempDir } from '../helpers/temp-dir'
 
 describe('migration 0086 contributor role', () => {
-  let dir: string
+  const dir = useTempDir('ostler-contributor-')
   let dbPath: string
-  const options = () => ({ backupDir: path.join(dir, 'backups'), appVersion: 'test' })
+  const options = () => ({ backupDir: path.join(dir(), 'backups'), appVersion: 'test' })
 
   beforeEach(() => {
-    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-contributor-'))
-    dbPath = path.join(dir, 'ostler.db')
+    dbPath = path.join(dir(), 'ostler.db')
   })
-  afterEach(() => fs.rmSync(dir, { recursive: true, force: true }))
 
   it('keeps every row of sync_roles and sync_shares and accepts contributor', async () => {
     const before = MIGRATIONS.filter((migration) => migration.version < 86)

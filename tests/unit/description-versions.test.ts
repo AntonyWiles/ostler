@@ -1,34 +1,30 @@
-import fs from 'node:fs'
-import os from 'node:os'
-import path from 'node:path'
 import Database from 'better-sqlite3'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { PlanningService } from '../../electron/services/planning-service'
 import { createMigratedDatabase } from '../helpers/database'
 import { MAX_DESCRIPTION_VERSIONS, type PlanningActor } from '@shared/ostler-api'
 import { TEXT_SITTING_GAP_MS } from '@shared/planning/sitting'
+import { useTempDir } from '../helpers/temp-dir'
 
 const human: PlanningActor = { kind: 'human' }
 const agent: PlanningActor = { kind: 'agent' }
 const automation: PlanningActor = { kind: 'automation' }
 
 describe('Description history (N2.6)', () => {
-  let tempDir: string
+  const tempDir = useTempDir('ostler-description-versions-')
   let planning: PlanningService
   let databasePath: string
 
   beforeEach(async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date(2026, 9, 16, 10, 0))
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-description-versions-'))
-    databasePath = await createMigratedDatabase(tempDir)
+    databasePath = await createMigratedDatabase(tempDir())
     planning = new PlanningService(databasePath, () => ['p1'])
   })
 
   afterEach(() => {
     planning.close()
     vi.useRealTimers()
-    fs.rmSync(tempDir, { recursive: true, force: true })
   })
 
   const wait = (ms: number) => vi.setSystemTime(Date.now() + ms)

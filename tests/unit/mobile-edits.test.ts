@@ -1,9 +1,9 @@
 import Database from 'better-sqlite3'
 import fs from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { EditDb } from '../../mobile/src/data/edits'
+import { useTempDir } from '../helpers/temp-dir'
 
 const { PlanningService } = await import('../../electron/services/planning-service')
 const { PeopleService } = await import('../../electron/services/people-service')
@@ -56,7 +56,7 @@ function dump(
 }
 
 describe('the phone edits a task the way the desktop does (mobile plan, prompt 12)', () => {
-  let tempDir: string
+  const tempDir = useTempDir('ostler-mobile-edits-')
   let desktopPath: string
   let phonePath: string
   let anna: string
@@ -65,8 +65,7 @@ describe('the phone edits a task the way the desktop does (mobile plan, prompt 1
   beforeEach(async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(NOW)
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-mobile-edits-'))
-    const seedPath = await createMigratedDatabase(tempDir)
+    const seedPath = await createMigratedDatabase(tempDir())
     const planning = new PlanningService(seedPath, () => [PROJECT])
     const people = new PeopleService(seedPath)
     anna = people.create({ name: 'Anna' }).id
@@ -89,15 +88,14 @@ describe('the phone edits a task the way the desktop does (mobile plan, prompt 1
     planning.setChecklistItemChecked(ids.main, 'Taps work', true, human)
     planning.close()
     people.close()
-    desktopPath = path.join(tempDir, 'desktop.db')
-    phonePath = path.join(tempDir, 'phone.db')
+    desktopPath = path.join(tempDir(), 'desktop.db')
+    phonePath = path.join(tempDir(), 'phone.db')
     fs.copyFileSync(seedPath, desktopPath)
     fs.copyFileSync(seedPath, phonePath)
   })
 
   afterEach(() => {
     vi.useRealTimers()
-    fs.rmSync(tempDir, { recursive: true, force: true })
   })
 
   /** Runs `desktop` on one copy and `phone` on the other, then compares every table. */

@@ -1,5 +1,4 @@
 import fs from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
 import Database from 'better-sqlite3'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -11,6 +10,7 @@ import {
 } from '../../electron/services/calendar-link-fetch'
 import { MIGRATIONS, migrateOstlerDatabase } from '../../electron/services/database/migrations'
 import { createMigratedDatabase } from '../helpers/database'
+import { useTempDir } from '../helpers/temp-dir'
 
 const LINK = 'https://calendar.example.test/ical/me/private-Pangolin42Secret/basic.ics'
 
@@ -37,7 +37,7 @@ const open = (secret: string) =>
   [...Buffer.from(secret.slice('ostler-secure:v1:'.length), 'base64').toString()].reverse().join('')
 
 describe('calendar links (N3.3b)', () => {
-  let root: string
+  const root = useTempDir('ostler-calendar-links-')
   let databasePath: string
   let service: OutsideCalendarService
   let fetchLink: ReturnType<
@@ -60,8 +60,7 @@ describe('calendar links (N3.3b)', () => {
 
   beforeEach(async () => {
     now = Date.parse('2026-10-17T09:00:00Z')
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-calendar-links-'))
-    databasePath = await createMigratedDatabase(root)
+    databasePath = await createMigratedDatabase(root())
     fetchLink = vi.fn(async () => ({
       notModified: false as const,
       text: ics('Pangolin meeting'),
@@ -73,15 +72,14 @@ describe('calendar links (N3.3b)', () => {
 
   afterEach(() => {
     service.close()
-    fs.rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
   })
 
   const titles = () =>
     service.events({ from: '2026-10-21', to: '2026-10-21' }).map((event) => event.title)
 
   it('migration 47 adds the link columns to outside calendars', async () => {
-    const file = path.join(root, 'old.db')
-    const options = { backupDir: path.join(root, 'backups-old'), appVersion: 'test' }
+    const file = path.join(root(), 'old.db')
+    const options = { backupDir: path.join(root(), 'backups-old'), appVersion: 'test' }
     await migrateOstlerDatabase(
       file,
       options,
@@ -136,8 +134,8 @@ describe('calendar links (N3.3b)', () => {
     db.close()
     expect(row.link_secret.startsWith('ostler-secure:v1:')).toBe(true)
     expect(open(row.link_secret)).toBe(LINK)
-    for (const name of fs.readdirSync(root)) {
-      const full = path.join(root, name)
+    for (const name of fs.readdirSync(root())) {
+      const full = path.join(root(), name)
       if (fs.statSync(full).isFile())
         expect(fs.readFileSync(full).toString('latin1'), name).not.toContain('Pangolin42Secret')
     }

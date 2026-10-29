@@ -1,12 +1,10 @@
-import fs from 'node:fs'
-import os from 'node:os'
-import path from 'node:path'
 import Database from 'better-sqlite3'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ConnectedAccount } from '../../src/shared/ostler-api'
 import { TaskListMirror, listTaskLists } from '../../electron/services/accounts/task-list-mirror'
 import { PlanningService } from '../../electron/services/planning-service'
 import { createMigratedDatabase } from '../helpers/database'
+import { useTempDir } from '../helpers/temp-dir'
 
 const P1 = '0f8fad5b-d9cb-469f-a165-70867728950e'
 
@@ -23,7 +21,7 @@ const account = (provider: ConnectedAccount['provider']): ConnectedAccount => ({
 })
 
 describe('my tasks copied into To Do or Google Tasks (integrations phase 6)', () => {
-  let root: string
+  const root = useTempDir('ostler-task-mirror-')
   let databasePath: string
   let planning: PlanningService
   let mirror: TaskListMirror
@@ -79,8 +77,7 @@ describe('my tasks copied into To Do or Google Tasks (integrations phase 6)', ()
   }
 
   beforeEach(async () => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-task-mirror-'))
-    databasePath = await createMigratedDatabase(root)
+    databasePath = await createMigratedDatabase(root())
     const db = new Database(databasePath)
     db.prepare(
       "INSERT INTO people (id, name, initials, color, is_me, created_at, updated_at) VALUES ('me', 'Ann', 'A', '#000000', 1, 1, 1)"
@@ -93,7 +90,6 @@ describe('my tasks copied into To Do or Google Tasks (integrations phase 6)', ()
   afterEach(() => {
     mirror.close()
     planning.close()
-    fs.rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
   })
 
   it('copies my open tasks, and ticking one off there marks it done here', async () => {

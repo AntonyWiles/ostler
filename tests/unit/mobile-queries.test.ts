@@ -1,9 +1,7 @@
-import fs from 'node:fs'
-import os from 'node:os'
-import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { PlanningWorkItemStatus, WatchedProject } from '../../src/shared/ostler-api'
 import { TASK_STATUSES } from '../../src/shared/task-labels'
+import { useTempDir } from '../helpers/temp-dir'
 
 const { PlanningService } = await import('../../electron/services/planning-service')
 const { PeopleService } = await import('../../electron/services/people-service')
@@ -24,7 +22,7 @@ const watched = (id: string, name: string) =>
   ({ id, name, color: '#3b82f6', enabled: true, estimateUnit: 'points' }) as WatchedProject
 
 describe('the phone reads projects, status, My Day and tasks as the desktop does (mobile plan, prompt 11)', () => {
-  let tempDir: string
+  const tempDir = useTempDir('ostler-mobile-queries-')
   let planning: InstanceType<typeof PlanningService>
   let people: InstanceType<typeof PeopleService>
   let projects: WatchedProject[]
@@ -34,8 +32,7 @@ describe('the phone reads projects, status, My Day and tasks as the desktop does
   beforeEach(async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date(2026, 9, 16, 8, 0))
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-mobile-queries-'))
-    const databasePath = await createMigratedDatabase(tempDir)
+    const databasePath = await createMigratedDatabase(tempDir())
     projects = [watched(PROJECT, 'House'), watched(OTHER, 'Garden')]
     planning = new PlanningService(databasePath, () => projects.map((entry) => entry.id))
     people = new PeopleService(databasePath)
@@ -82,7 +79,6 @@ describe('the phone reads projects, status, My Day and tasks as the desktop does
     planning.close()
     people.close()
     vi.useRealTimers()
-    fs.rmSync(tempDir, { recursive: true, force: true })
   })
 
   const db = () => planning.database

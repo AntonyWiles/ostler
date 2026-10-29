@@ -198,15 +198,6 @@ export function normalizeRelativePath(relativePath: string): string {
   return normalized
 }
 
-export function resolveProjectFile(project: WatchedProject, relativePath: string): string {
-  const root = path.resolve(requireProjectFolder(project, 'Reading project files'))
-  const target = path.resolve(root, relativePath)
-  if (target !== root && !target.startsWith(`${root}${path.sep}`)) {
-    throw new Error('Path is outside the watched project')
-  }
-  return target
-}
-
 export interface GitWorktreeEntry {
   worktreePath: string
   branchName: string | null

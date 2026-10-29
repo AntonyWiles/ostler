@@ -1,11 +1,10 @@
 import { dialog, shell, type BrowserWindow } from 'electron'
 import * as fs from 'fs'
 import * as path from 'path'
-import { IPC_CHANNELS } from '@shared/ostler-api'
 import type { ConfigStore } from '../config-store'
 import type { BackupService } from '../services/backup-service'
 import { secondPlaceProblem } from '../services/backup-second-place'
-import { handleIpc } from './handle-ipc'
+import { handleApi } from './handle-ipc'
 import { t } from '@shared/i18n'
 
 export interface BackupHandlerDependencies {
@@ -30,27 +29,27 @@ export function registerBackupHandlers({
   getMainWindow,
   notifyHomeChanged
 }: BackupHandlerDependencies): void {
-  handleIpc(IPC_CHANNELS.LIST_BACKUPS, () => backupService.list())
+  handleApi('listBackups', () => backupService.list())
 
-  handleIpc(IPC_CHANNELS.CREATE_BACKUP, () => backupService.createBackup('manual'))
+  handleApi('createBackup', () => backupService.createBackup('manual'))
 
-  handleIpc(IPC_CHANNELS.RESTORE_BACKUP, (_event, backupId: string) => {
+  handleApi('restoreBackup', (_event, backupId: string) => {
     backupService.scheduleRestore(backupId)
   })
 
-  handleIpc(IPC_CHANNELS.DELETE_BACKUP, (_event, backupId: string) => {
+  handleApi('deleteBackup', (_event, backupId: string) => {
     backupService.deleteBackup(backupId)
   })
 
-  handleIpc(IPC_CHANNELS.OPEN_BACKUPS_FOLDER, async () => {
+  handleApi('openBackupsFolder', async () => {
     fs.mkdirSync(backupService.directory, { recursive: true })
     const error = await shell.openPath(backupService.directory)
     if (error) throw new Error(error)
   })
 
-  handleIpc(IPC_CHANNELS.GET_BACKUP_COPY_STATUS, () => backupService.copyStatus())
+  handleApi('getBackupCopyStatus', () => backupService.copyStatus())
 
-  handleIpc(IPC_CHANNELS.CHOOSE_BACKUP_COPY_FOLDER, async () => {
+  handleApi('chooseBackupCopyFolder', async () => {
     const options: Electron.OpenDialogOptions = {
       title: t('errors:backupSecondPlace.chooseFolder'),
       properties: ['openDirectory', 'createDirectory']
@@ -69,15 +68,15 @@ export function registerBackupHandlers({
     return backupService.copyStatus()
   })
 
-  handleIpc(IPC_CHANNELS.STOP_BACKUP_COPY, () => {
+  handleApi('stopBackupCopy', () => {
     configStore.update({ backups: { copyTo: null, lastCopiedAt: null, copyFailedAt: null } })
     notifyHomeChanged()
     return backupService.copyStatus()
   })
 
-  handleIpc(IPC_CHANNELS.LIST_SECOND_PLACE_BACKUPS, () => backupService.listSecondPlace())
+  handleApi('listSecondPlaceBackups', () => backupService.listSecondPlace())
 
-  handleIpc(IPC_CHANNELS.RESTORE_FROM_SECOND_PLACE, (_event, backupId: string) =>
+  handleApi('restoreFromSecondPlace', (_event, backupId: string) =>
     backupService.restoreFromSecondPlace(backupId)
   )
 }

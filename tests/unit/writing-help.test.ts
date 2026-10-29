@@ -1,9 +1,8 @@
-import fs from 'node:fs'
-import os from 'node:os'
-import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_CONFIG, type OstlerConfig } from '../../src/shared/ostler-api'
 import { createMigratedDatabase } from '../helpers/database'
+import { makeWatchedProject } from '../helpers/projects'
+import { useTempDir } from '../helpers/temp-dir'
 
 const chat = vi.fn()
 
@@ -34,21 +33,7 @@ const PROJECT = 'project-one'
 
 function configured(): OstlerConfig {
   const config = structuredClone(DEFAULT_CONFIG)
-  config.projects = [
-    {
-      id: PROJECT,
-      name: 'Project One',
-      path: null,
-      color: '#3b82f6',
-      enabled: true,
-      customIgnorePatterns: [],
-      notes: '',
-      tags: [],
-      addedAt: 0,
-      lastActivity: null,
-      aiProfile: 'auto'
-    }
-  ]
+  config.projects = [makeWatchedProject({ id: PROJECT, name: 'Project One', aiProfile: 'auto' })]
   config.ai.provider = 'openai'
   config.ai.apiKey = 'encrypted-key-loaded-in-memory'
   config.ai.model = 'test-model'
@@ -66,16 +51,15 @@ function sentPrompt(): string {
   return messages.map((message) => message.content).join('\n')
 }
 
-let tempDir: string
+const tempDir = useTempDir('ostler-writing-help-')
 let library: InstanceType<typeof LibraryService>
 let planning: InstanceType<typeof PlanningService>
 let people: InstanceType<typeof PeopleService>
 
 beforeEach(async () => {
   chat.mockReset()
-  tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-writing-help-'))
-  const dbPath = await createMigratedDatabase(tempDir)
-  library = new LibraryService(dbPath, tempDir)
+  const dbPath = await createMigratedDatabase(tempDir())
+  library = new LibraryService(dbPath, tempDir())
   planning = new PlanningService(dbPath, () => [PROJECT])
   people = new PeopleService(dbPath)
 })
@@ -84,11 +68,10 @@ afterEach(() => {
   library.close()
   planning.close()
   people.close()
-  fs.rmSync(tempDir, { recursive: true, force: true })
 })
 
 function service() {
-  return new AIPlanningService(tempDir, configured, () => library)
+  return new AIPlanningService(tempDir(), configured, () => library)
 }
 
 describe('the Improve writing prompt', () => {

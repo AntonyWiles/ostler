@@ -6,24 +6,22 @@ import type {
   HarnessProjectState,
   EventStats
 } from '../../src/shared/ostler-api'
+import { makeWatchedProject } from '../helpers/projects'
 
 describe('ai-context-builder.ts', () => {
   it('builds structured context from project states and formats system prompt', () => {
     const builder = new AIContextBuilder()
 
     const projects: WatchedProject[] = [
-      {
+      makeWatchedProject({
         id: 'proj-1',
         name: 'Ostler Core',
         path: '/repos/ostler',
-        color: '#3b82f6',
-        enabled: true,
-        customIgnorePatterns: [],
         notes: 'Main repo',
         tags: ['electron', 'react'],
         addedAt: Date.now(),
         lastActivity: Date.now()
-      }
+      })
     ]
 
     const gitStates = new Map<string, GitProjectState>([

@@ -1,4 +1,3 @@
-import { IPC_CHANNELS } from '@shared/ostler-api'
 import type {
   CreatePlanningDecisionInput,
   CreatePlanningWorkItemInput,
@@ -20,7 +19,7 @@ import type { AIPlanningService } from '../services/ai-planning-service'
 import type { LibraryService } from '../services/library-service'
 import type { PeopleService } from '../services/people-service'
 import type { PlanningService } from '../services/planning-service'
-import { handleIpc } from './handle-ipc'
+import { handleApi } from './handle-ipc'
 
 export interface NoteActionsHandlerDependencies {
   aiPlanningService: AIPlanningService
@@ -112,8 +111,8 @@ export function registerNoteActionsHandlers({
   notifyPlanningChanged,
   notifyLibraryChanged
 }: NoteActionsHandlerDependencies): void {
-  handleIpc(
-    IPC_CHANNELS.FIND_NOTE_ACTIONS,
+  handleApi(
+    'findNoteActions',
     async (_event, projectId: string, request: NoteActionsRequest): Promise<NoteActionsDraft> => {
       const project = getProject(projectId)
       const today = isIsoDate(request?.today) ? request.today : todayIsoDate()
@@ -139,14 +138,11 @@ export function registerNoteActionsHandlers({
     }
   )
 
-  handleIpc(
-    IPC_CHANNELS.ADD_NOTE_ACTIONS,
-    async (_event, projectId: string, input: AddNoteActionsInput) => {
-      const project = getProject(projectId)
-      const result = addNoteActions(planningService, libraryService, project.id, input)
-      notifyPlanningChanged(project)
-      notifyLibraryChanged(project)
-      return result
-    }
-  )
+  handleApi('addNoteActions', async (_event, projectId: string, input: AddNoteActionsInput) => {
+    const project = getProject(projectId)
+    const result = addNoteActions(planningService, libraryService, project.id, input)
+    notifyPlanningChanged(project)
+    notifyLibraryChanged(project)
+    return result
+  })
 }

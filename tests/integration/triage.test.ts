@@ -1,5 +1,3 @@
-import fs from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { AutomationHttpServer, HELP_ROUTES } from '../../electron/services/automation-http-server'
@@ -11,6 +9,7 @@ import type {
 } from '../../src/shared/ostler-api'
 import { createMigratedDatabase } from '../helpers/database'
 import { startOnFreePort } from '../helpers/http-port'
+import { useTempDir } from '../helpers/temp-dir'
 
 let PORT = 0
 
@@ -32,22 +31,21 @@ function watched(id: string, token: string, triageCaptures: boolean): WatchedPro
 }
 
 describe('automation-http-server.ts triage (N4.3a)', () => {
-  let root: string
+  const root = useTempDir('ostler-automation-triage-')
   let projects: WatchedProject[]
   let planning: PlanningService
   let server: AutomationHttpServer
 
   beforeEach(async () => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-automation-triage-'))
     projects = [watched('home', 'token-home', true), watched('garden', 'token-garden', false)]
-    const databasePath = await createMigratedDatabase(root)
+    const databasePath = await createMigratedDatabase(root())
     planning = new PlanningService(databasePath, () => projects.map((project) => project.id))
     planning.setTriageSetting(
       (projectId) => projects.find((project) => project.id === projectId)?.triageCaptures === true
     )
     server = new AutomationHttpServer(
       () => projects,
-      path.join(root, 'runtime'),
+      path.join(root(), 'runtime'),
       undefined,
       planning
     )
@@ -66,7 +64,6 @@ describe('automation-http-server.ts triage (N4.3a)', () => {
   afterEach(() => {
     server?.stop()
     planning?.close()
-    fs.rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
   })
 
   async function call<T = unknown>(

@@ -1,7 +1,6 @@
 import * as fs from 'fs'
-import * as os from 'os'
 import * as path from 'path'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 // A reversible safeStorage whose availability the test switches, so one
 // config file can be saved without encryption and opened again with it.
@@ -19,18 +18,16 @@ vi.mock('electron', () => ({
 }))
 
 import { ConfigStore } from '../../electron/config-store'
+import { useTempDir } from '../helpers/temp-dir'
 
 describe('stored secrets', () => {
-  let tempDir: string
+  const tempDir = useTempDir('ostler-config-secrets-')
   let configPath: string
 
   beforeEach(() => {
     storage.available = false
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-config-secrets-'))
-    configPath = path.join(tempDir, 'config.json')
+    configPath = path.join(tempDir(), 'config.json')
   })
-
-  afterEach(() => fs.rmSync(tempDir, { recursive: true, force: true }))
 
   it('saves every secret plain without safeStorage and encrypts them on the next start with it', () => {
     const store = new ConfigStore(configPath)

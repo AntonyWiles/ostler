@@ -1,5 +1,3 @@
-import fs from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { AutomationHttpServer } from '../../electron/services/automation-http-server'
@@ -8,23 +6,17 @@ import { PeopleService } from '../../electron/services/people-service'
 import type { DayOff, WatchedProject } from '../../src/shared/ostler-api'
 import { createMigratedDatabase } from '../helpers/database'
 import { startOnFreePort } from '../helpers/http-port'
+import { makeWatchedProject } from '../helpers/projects'
+import { useTempDir } from '../helpers/temp-dir'
 
 let PORT = 0
 
-const project: WatchedProject = {
+const project: WatchedProject = makeWatchedProject({
   id: 'home-project',
   name: 'Home',
-  path: null,
-  color: '#3b82f6',
-  enabled: true,
-  customIgnorePatterns: [],
-  notes: '',
-  tags: [],
-  addedAt: 0,
-  lastActivity: null,
   automationToken: 'token-one',
   estimateUnit: 'hours'
-}
+})
 
 const ICS = [
   'BEGIN:VCALENDAR',
@@ -42,7 +34,7 @@ const ICS = [
 ].join('\r\n')
 
 describe('automation-http-server.ts /days-off routes (N3.2)', () => {
-  let root: string
+  const root = useTempDir('ostler-automation-days-off-')
   let people: PeopleService
   let daysOff: DaysOffService
   let server: AutomationHttpServer
@@ -50,11 +42,10 @@ describe('automation-http-server.ts /days-off routes (N3.2)', () => {
 
   beforeEach(async () => {
     notified = 0
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-automation-days-off-'))
-    const databasePath = await createMigratedDatabase(root)
+    const databasePath = await createMigratedDatabase(root())
     people = new PeopleService(databasePath)
     daysOff = new DaysOffService(databasePath, { personExists: (id) => people.exists(id) })
-    server = new AutomationHttpServer(() => [project], path.join(root, 'runtime'))
+    server = new AutomationHttpServer(() => [project], path.join(root(), 'runtime'))
     server.daysOff = { service: daysOff, notify: () => notified++ }
     PORT = await startOnFreePort((port) => server.start(port))
   })
@@ -63,7 +54,6 @@ describe('automation-http-server.ts /days-off routes (N3.2)', () => {
     server?.stop()
     daysOff?.close()
     people?.close()
-    fs.rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
   })
 
   async function call<T = unknown>(

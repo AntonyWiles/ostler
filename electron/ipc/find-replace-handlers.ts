@@ -1,4 +1,3 @@
-import { IPC_CHANNELS } from '@shared/ostler-api'
 import type { WatchedProject } from '@shared/ostler-api'
 import { Refusal } from '@shared/refusal'
 import { FIND_REPLACE_LIMITS } from '@shared/planning/find-replace'
@@ -9,7 +8,7 @@ import {
   findReplaceChoices,
   findReplaceQuery
 } from '../services/find-replace-service'
-import { handleIpc } from './handle-ipc'
+import { handleApi } from './handle-ipc'
 
 export interface FindReplaceHandlerDependencies {
   planningService: PlanningService
@@ -28,11 +27,11 @@ export function registerFindReplaceHandlers({
     return getProject(raw).id
   }
 
-  handleIpc(IPC_CHANNELS.PREVIEW_FIND_REPLACE, async (_event, project: unknown, raw: unknown) =>
+  handleApi('previewFindReplace', async (_event, project: unknown, raw: unknown) =>
     service.preview(findReplaceQuery(projectId(project), raw))
   )
-  handleIpc(
-    IPC_CHANNELS.APPLY_FIND_REPLACE,
+  handleApi(
+    'applyFindReplace',
     async (_event, project: unknown, replace: unknown, matches: unknown) => {
       if (typeof replace !== 'string' || replace.length > FIND_REPLACE_LIMITS.description)
         throw new Refusal('replace must be text')
@@ -44,7 +43,7 @@ export function registerFindReplaceHandlers({
       )
     }
   )
-  handleIpc(IPC_CHANNELS.REVERT_FIND_REPLACE, async (_event, project: unknown, changes: unknown) =>
+  handleApi('revertFindReplace', async (_event, project: unknown, changes: unknown) =>
     service.applyChanges(
       projectId(project),
       findReplaceChanges(changes),

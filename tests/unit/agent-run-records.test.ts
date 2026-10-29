@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as fs from 'fs'
-import * as os from 'os'
 import * as path from 'path'
 import simpleGit from 'simple-git'
 import Database from 'better-sqlite3'
@@ -14,6 +13,8 @@ import {
 import type { AgentRunRecord, OstlerConfig, WatchedProject } from '../../src/shared/ostler-api'
 import { DEFAULT_CONFIG } from '../../src/shared/ostler-api'
 import { createMigratedDatabase } from '../helpers/database'
+import { makeWatchedProject } from '../helpers/projects'
+import { useTempDir } from '../helpers/temp-dir'
 
 // The Low-IL launcher is faked below, so the Windows-only platform gate is the
 // only thing stopping these tests running on Linux and macOS.
@@ -49,7 +50,7 @@ function fakeFetch(): { fetchImpl: typeof fetch; aborts: () => number } {
 
 // Each test drives real Git repositories, which can take longer than the default under a full run.
 describe('the run history (R5.3, D43)', { timeout: 20_000 }, () => {
-  let tempDir: string
+  const tempDir = useTempDir('ostler-run-records-')
   let projectDir: string
   let database: EventDatabase
   let harnessService: HarnessService
@@ -58,8 +59,7 @@ describe('the run history (R5.3, D43)', { timeout: 20_000 }, () => {
   let nextPort = 42100
 
   beforeEach(async () => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-run-records-'))
-    projectDir = path.join(tempDir, 'project')
+    projectDir = path.join(tempDir(), 'project')
     fs.mkdirSync(projectDir, { recursive: true })
     fs.writeFileSync(path.join(projectDir, 'app.ts'), 'original\n')
     const git = simpleGit(projectDir)
@@ -69,26 +69,20 @@ describe('the run history (R5.3, D43)', { timeout: 20_000 }, () => {
     await git.add('.')
     await git.commit('initial')
 
-    database = new EventDatabase(await createMigratedDatabase(tempDir))
-    harnessService = new HarnessService(path.join(tempDir, 'data'), database)
-    project = {
+    database = new EventDatabase(await createMigratedDatabase(tempDir()))
+    harnessService = new HarnessService(path.join(tempDir(), 'data'), database)
+    project = makeWatchedProject({
       id: 'project-1',
       name: 'Test project',
       path: projectDir,
       color: '#fff',
-      enabled: true,
-      customIgnorePatterns: [],
-      notes: '',
-      tags: [],
-      addedAt: Date.now(),
-      lastActivity: null
-    }
+      addedAt: Date.now()
+    })
     config = { ...DEFAULT_CONFIG, ai: { ...DEFAULT_CONFIG.ai, apiKey: '' } }
   })
 
   afterEach(() => {
     database.close()
-    fs.rmSync(tempDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
   })
 
   const record = (sessionId: string): AgentRunRecord | undefined =>
@@ -108,7 +102,7 @@ describe('the run history (R5.3, D43)', { timeout: 20_000 }, () => {
     const runner = new OpenCodeRunnerService(
       harnessService,
       () => config,
-      path.join(tempDir, 'data'),
+      path.join(tempDir(), 'data'),
       {
         launch,
         fetchImpl,
@@ -261,7 +255,7 @@ describe('the run history (R5.3, D43)', { timeout: 20_000 }, () => {
     const runner = new OpenCodeRunnerService(
       harnessService,
       () => config,
-      path.join(tempDir, 'data'),
+      path.join(tempDir(), 'data'),
       {
         launch: vi.fn().mockRejectedValue(new Error('opencode.exe is missing')),
         fetchImpl: fakeFetch().fetchImpl,
@@ -285,15 +279,15 @@ describe('the run history (R5.3, D43)', { timeout: 20_000 }, () => {
     const run = await startRun()
     await run.runner.stop(run.session.id)
     database.close()
-    database = new EventDatabase(path.join(tempDir, 'ostler.db'))
-    const reopened = new HarnessService(path.join(tempDir, 'data'), database)
+    database = new EventDatabase(path.join(tempDir(), 'ostler.db'))
+    const reopened = new HarnessService(path.join(tempDir(), 'data'), database)
     expect((await reopened.getRunHistory(project)).runs.map((entry) => entry.sessionId)).toEqual([
       run.session.id
     ])
 
     // A run that ended before the history existed is recorded once, at start-up.
     expect(reopened.backfillRunHistory(project)).toBe(0)
-    const raw = new Database(path.join(tempDir, 'ostler.db'))
+    const raw = new Database(path.join(tempDir(), 'ostler.db'))
     raw.prepare('DELETE FROM agent_runs').run()
     raw.close()
     expect(reopened.backfillRunHistory(project)).toBe(1)

@@ -1,5 +1,4 @@
 import fs from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ConfigStore } from '../../electron/config-store'
@@ -12,12 +11,13 @@ import { buildTasksCsv } from '../../electron/services/export-service'
 import { csvCellText, tasksToCsv } from '../../src/shared/export/task-csv'
 import type { CsvUpdatePreview, CsvUpdateResult, WatchedProject } from '../../src/shared/ostler-api'
 import { createMigratedDatabase } from '../helpers/database'
+import { useTempDir } from '../helpers/temp-dir'
 
 vi.mock('electron', () => ({
   nativeImage: { createFromBuffer: () => ({ isEmpty: () => true }) }
 }))
 
-let tempDir: string
+const tempDir = useTempDir('ostler-excel-')
 let store: ConfigStore
 let planning: PlanningService
 let people: PeopleService
@@ -31,19 +31,18 @@ const human = () => planning.humanActor()
 beforeEach(async () => {
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(new Date(2026, 9, 9, 10, 0))
-  tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-excel-'))
-  const databasePath = await createMigratedDatabase(tempDir)
-  store = new ConfigStore(path.join(tempDir, 'config.json'))
+  const databasePath = await createMigratedDatabase(tempDir())
+  store = new ConfigStore(path.join(tempDir(), 'config.json'))
   planning = new PlanningService(databasePath, () => store.getProjects().map((p) => p.id))
   people = new PeopleService(databasePath)
   people.ensureMe('Me')
-  scaffold = new ProjectScaffoldService(store, () => tempDir)
+  scaffold = new ProjectScaffoldService(store, () => tempDir())
   const packages = new ProjectPackageService({
     planning,
     registerProject: async (request, fixed) => scaffold.createProject(request, fixed),
     getProject: (projectId) => store.getProjects().find((entry) => entry.id === projectId)!,
     projectNames: () => store.getProjects().map((entry) => entry.name),
-    dataDir: tempDir,
+    dataDir: tempDir(),
     appVersion: 'test',
     libraryFilePath: () => ''
   })
@@ -65,11 +64,10 @@ afterEach(() => {
   planning.close()
   people.close()
   vi.useRealTimers()
-  fs.rmSync(tempDir, { recursive: true, force: true })
 })
 
 function writeFile(name: string, bytes: string | Uint8Array): string {
-  const filePath = path.join(tempDir, name)
+  const filePath = path.join(tempDir(), name)
   fs.writeFileSync(filePath, bytes)
   return filePath
 }

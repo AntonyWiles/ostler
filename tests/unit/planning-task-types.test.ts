@@ -1,26 +1,22 @@
-import fs from 'node:fs'
-import os from 'node:os'
-import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { PlanningService } from '../../electron/services/planning-service'
 import { MAX_TASK_TYPES, TASK_TYPE_ICONS } from '../../src/shared/task-types'
 import { createMigratedDatabase } from '../helpers/database'
 import { formatPlanningTaskDetails } from '../../electron/services/task-intake'
+import { useTempDir } from '../helpers/temp-dir'
 
 /** Task types (N2.7a, N22) as the planning service keeps them. */
 describe('PlanningService task types', () => {
-  let tempDir: string
+  const tempDir = useTempDir('ostler-task-types-')
   let service: PlanningService
   const human = { kind: 'human' } as const
 
   beforeEach(async () => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-task-types-'))
-    service = new PlanningService(await createMigratedDatabase(tempDir), () => ['p1', 'p2'])
+    service = new PlanningService(await createMigratedDatabase(tempDir()), () => ['p1', 'p2'])
   })
 
   afterEach(() => {
     service.close()
-    fs.rmSync(tempDir, { recursive: true, force: true })
   })
 
   it('offers about forty curated icons, each named once', () => {

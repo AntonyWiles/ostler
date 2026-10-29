@@ -1,6 +1,3 @@
-import fs from 'node:fs'
-import os from 'node:os'
-import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { PlanningService } from '../../electron/services/planning-service'
 import {
@@ -16,6 +13,7 @@ import { conditionHolds, planActions, triggerFires } from '../../src/shared/plan
 import { matchesFilter } from '../../src/shared/task-filter'
 import type { PlanningColumnSettings, PlanningWorkItem } from '../../src/shared/ostler-api'
 import { createMigratedDatabase } from '../helpers/database'
+import { useTempDir } from '../helpers/temp-dir'
 
 /** Columns of a project's own (MOP-26): each counts as one of the six statuses. */
 describe('custom columns, shared rules', () => {
@@ -178,19 +176,17 @@ describe('custom columns, shared rules', () => {
 })
 
 describe('custom columns, planning service', () => {
-  let tempDir: string
+  const tempDir = useTempDir('ostler-custom-columns-')
   let service: PlanningService
   const human = { kind: 'human' } as const
   const free = { agentsLocked: false }
 
   beforeEach(async () => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-custom-columns-'))
-    service = new PlanningService(await createMigratedDatabase(tempDir), () => ['p1', 'p2'])
+    service = new PlanningService(await createMigratedDatabase(tempDir()), () => ['p1', 'p2'])
   })
 
   afterEach(() => {
     service.close()
-    fs.rmSync(tempDir, { recursive: true, force: true })
   })
 
   const addTesting = () =>

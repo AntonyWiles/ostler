@@ -1,6 +1,5 @@
 import fs from 'node:fs'
 import http from 'node:http'
-import os from 'node:os'
 import path from 'node:path'
 import { PassThrough } from 'node:stream'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -37,24 +36,14 @@ import { createMigratedDatabase } from '../helpers/database'
 import { ConfigStore } from '../../electron/config-store'
 import { encryptApiKey, openSecret } from '../../electron/safe-storage'
 import { freePort, startOnFreePort } from '../helpers/http-port'
+import { makeWatchedProject } from '../helpers/projects'
+import { useTempDir } from '../helpers/temp-dir'
 
 let PORT = 0
 const human = { kind: 'human' as const }
 
 function makeProject(id: string, token: string): WatchedProject {
-  return {
-    id,
-    name: id,
-    path: null,
-    color: '#3b82f6',
-    enabled: true,
-    customIgnorePatterns: [],
-    notes: '',
-    tags: [],
-    addedAt: Date.now(),
-    lastActivity: null,
-    automationToken: token
-  }
+  return makeWatchedProject({ id, name: id, addedAt: Date.now(), automationToken: token })
 }
 
 /** One raw request, so a test can set Host and Origin as a browser or attacker would. */
@@ -101,7 +90,7 @@ const INITIALIZE = {
 }
 
 describe('MCP over the automation API (D39)', () => {
-  let root: string
+  const root = useTempDir('ostler-mcp-')
   let project: WatchedProject
   let other: WatchedProject
   let planning: PlanningService
@@ -109,13 +98,15 @@ describe('MCP over the automation API (D39)', () => {
   let client: Client | null
 
   beforeEach(async () => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-mcp-'))
     project = makeProject('mcp-project', 'mcp-token')
     other = makeProject('other-project', 'other-token')
-    planning = new PlanningService(await createMigratedDatabase(root), () => [project.id, other.id])
+    planning = new PlanningService(await createMigratedDatabase(root()), () => [
+      project.id,
+      other.id
+    ])
     server = new AutomationHttpServer(
       () => [project, other],
-      path.join(root, 'runtime'),
+      path.join(root(), 'runtime'),
       () => {},
       planning
     )
@@ -127,7 +118,6 @@ describe('MCP over the automation API (D39)', () => {
     await client?.close()
     server?.stop()
     planning?.close()
-    fs.rmSync(root, { recursive: true, force: true })
   })
 
   const connect = async (token: string, projectId = project.id) => {
@@ -277,7 +267,7 @@ describe('MCP over the automation API (D39)', () => {
   describe('the stdio launcher', () => {
     const writeConfig = (automationApi: { enabled: boolean; port: number }) => {
       fs.writeFileSync(
-        path.join(root, 'config.json'),
+        path.join(root(), 'config.json'),
         JSON.stringify({
           automationApi,
           projects: [
@@ -298,7 +288,7 @@ describe('MCP over the automation API (D39)', () => {
       const done = runStdioBridge({
         input,
         output,
-        target: () => readBridgeTarget(root, projectId, openSecret)
+        target: () => readBridgeTarget(root(), projectId, openSecret)
       })
       for (const message of messages) input.write(`${JSON.stringify(message)}\n`)
       input.end()
@@ -357,20 +347,20 @@ describe('MCP over the automation API (D39)', () => {
         /no automation token/
       )
       expect((await bridge('missing', [INITIALIZE]))[0].error?.message).toMatch(/no project/)
-      fs.rmSync(path.join(root, 'config.json'))
+      fs.rmSync(path.join(root(), 'config.json'))
       expect((await bridge(project.id, [INITIALIZE]))[0].error?.message).toMatch(/Start Ostler/)
     })
 
     it('reads the encrypted token ConfigStore writes, and a plain one as it is', async () => {
       // The running Ostler checks tokens from ConfigStore's projects, decrypted
       // in memory; the launcher reads the same token encrypted on disk.
-      const store = new ConfigStore(path.join(root, 'config.json'))
+      const store = new ConfigStore(path.join(root(), 'config.json'))
       store.update({ automationApi: { ...store.get().automationApi, enabled: true, port: PORT } })
       store.registerProject({ id: project.id, folder: null, name: 'Saved' })
       project = store.generateAutomationToken(project.id)
       const token = project.automationToken!
-      expect(fs.readFileSync(path.join(root, 'config.json'), 'utf8')).not.toContain(token)
-      expect(readBridgeTarget(root, project.id, openSecret)).toEqual({
+      expect(fs.readFileSync(path.join(root(), 'config.json'), 'utf8')).not.toContain(token)
+      expect(readBridgeTarget(root(), project.id, openSecret)).toEqual({
         url: `http://127.0.0.1:${PORT}/automation/${project.id}/mcp`,
         token
       })
@@ -379,7 +369,7 @@ describe('MCP over the automation API (D39)', () => {
 
       // Kept unencrypted when Windows could not encrypt it: read as it is.
       writeConfig({ enabled: true, port: PORT })
-      expect(readBridgeTarget(root, 'plain-token', openSecret)).toMatchObject({
+      expect(readBridgeTarget(root(), 'plain-token', openSecret)).toMatchObject({
         token: 'not-encrypted'
       })
     })

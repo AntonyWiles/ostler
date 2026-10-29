@@ -29,6 +29,7 @@ import {
   waitingForReviewer
 } from '../../src/shared/reviewer-runs'
 import { createMigratedDatabase } from '../helpers/database'
+import { makeWatchedProject } from '../helpers/projects'
 
 const ORIGINAL = Array.from({ length: 30 }, (_, i) => `line ${i + 1}`).join('\n') + '\n'
 
@@ -213,18 +214,13 @@ describe('Review agent work before me (N9.5b)', () => {
       await git.commit('initial commit')
       database = new EventDatabase(await createMigratedDatabase(tempDir))
       service = new HarnessService(path.join(tempDir, 'data'), database)
-      project = {
+      project = makeWatchedProject({
         id: 'project-1',
         name: 'Test project',
         path: projectDir,
         color: '#fff',
-        enabled: true,
-        customIgnorePatterns: [],
-        notes: '',
-        tags: [],
-        addedAt: Date.now(),
-        lastActivity: null
-      }
+        addedAt: Date.now()
+      })
       switchOn = true
       service.setReviewBeforeMe((projectId) =>
         switchOn && projectId === project.id ? project : null

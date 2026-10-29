@@ -1,10 +1,8 @@
-import fs from 'node:fs'
-import os from 'node:os'
-import path from 'node:path'
 import Database from 'better-sqlite3'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { PlanningActor, Result, WatchedProject } from '../../src/shared/ostler-api'
 import { createMigratedDatabase } from '../helpers/database'
+import { useTempDir } from '../helpers/temp-dir'
 
 const handlers = new Map<string, (...args: unknown[]) => Promise<unknown>>()
 vi.mock('electron', () => ({
@@ -26,15 +24,14 @@ const HUMAN: PlanningActor = { kind: 'human' }
 const PROJECT = 'project-one'
 
 describe('P5.2 comments and activity', () => {
-  let tempDir: string
+  const tempDir = useTempDir('ostler-activity-')
   let databasePath: string
   let planning: InstanceType<typeof PlanningService>
   let people: InstanceType<typeof PeopleService>
   let raw: Database.Database
 
   beforeEach(async () => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-activity-'))
-    databasePath = await createMigratedDatabase(tempDir)
+    databasePath = await createMigratedDatabase(tempDir())
     planning = new PlanningService(databasePath, () => [PROJECT, 'project-two'])
     people = new PeopleService(databasePath)
     raw = new Database(databasePath)
@@ -44,7 +41,6 @@ describe('P5.2 comments and activity', () => {
     raw.close()
     planning.close()
     people.close()
-    fs.rmSync(tempDir, { recursive: true, force: true })
   })
 
   const changes = (workItemId: string) =>

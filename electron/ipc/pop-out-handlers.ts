@@ -1,6 +1,5 @@
-import { IPC_CHANNELS } from '@shared/ostler-api'
 import type { PopOutInfo, PopOutOpenResult } from '@shared/pop-out'
-import { handleIpc } from './handle-ipc'
+import { handleApi } from './handle-ipc'
 
 /** What the pop-out channels need: the open pop-outs and the main window. */
 export interface PopOutHandlerDependencies {
@@ -36,21 +35,21 @@ export function normalizeMainWindowPath(path: unknown): string {
  * Every route is checked in main before a window opens on it.
  */
 export function registerPopOutHandlers(deps: PopOutHandlerDependencies): void {
-  handleIpc(IPC_CHANNELS.POP_OUT_OPEN, (_event, route: unknown, closeOldest: unknown) => {
+  handleApi('openInNewWindow', (_event, route: unknown, closeOldest: unknown) => {
     if (typeof route !== 'string') throw new Error('Pop out Home or one project view')
     return deps.open(route, closeOldest === true)
   })
-  handleIpc(IPC_CHANNELS.POP_OUT_GET, (event): PopOutInfo | null => {
+  handleApi('getPopOut', (event): PopOutInfo | null => {
     const route = deps.routeOf(event.sender)
     return route ? { route, reopenAtStart: deps.reopenAtStart(route) } : null
   })
-  handleIpc(IPC_CHANNELS.POP_OUT_SET_REOPEN, (event, reopen: unknown) => {
+  handleApi('setPopOutReopenAtStart', (event, reopen: unknown) => {
     if (typeof reopen !== 'boolean') throw new Error('Reopen at start is on or off')
     const route = deps.routeOf(event.sender)
     if (!route) throw new Error('Only a pop-out window reopens at start')
     deps.setReopenAtStart(route, reopen)
   })
-  handleIpc(IPC_CHANNELS.POP_OUT_OPEN_IN_MAIN, (_event, path: unknown) => {
+  handleApi('openInMainWindow', (_event, path: unknown) => {
     deps.openInMainWindow(normalizeMainWindowPath(path))
   })
 }

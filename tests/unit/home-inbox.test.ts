@@ -1,8 +1,6 @@
-import fs from 'node:fs'
-import os from 'node:os'
-import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_CONFIG, type OstlerConfig, type WatchedProject } from '../../src/shared/ostler-api'
+import { useTempDir } from '../helpers/temp-dir'
 
 const shown: { title: string; body: string }[] = []
 vi.mock('electron', () => ({
@@ -37,7 +35,7 @@ function project(id: string, name: string, enabled = true): WatchedProject {
 }
 
 describe('Home and the Inbox (P5.6)', () => {
-  let tempDir: string
+  const tempDir = useTempDir('ostler-home-')
   let planning: InstanceType<typeof PlanningService>
   let people: InstanceType<typeof PeopleService>
   let projects: WatchedProject[]
@@ -48,8 +46,7 @@ describe('Home and the Inbox (P5.6)', () => {
   beforeEach(async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date(2026, 9, 7, 8, 0))
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-home-'))
-    const databasePath = await createMigratedDatabase(tempDir)
+    const databasePath = await createMigratedDatabase(tempDir())
     projects = [project('p1', 'Website'), project('p2', 'Garden'), project('p3', 'Taxes')]
     agentsOn = false
     planning = new PlanningService(databasePath, () => projects.map((entry) => entry.id))
@@ -62,7 +59,6 @@ describe('Home and the Inbox (P5.6)', () => {
     planning.close()
     people.close()
     vi.useRealTimers()
-    fs.rmSync(tempDir, { recursive: true, force: true })
   })
 
   const home = () =>

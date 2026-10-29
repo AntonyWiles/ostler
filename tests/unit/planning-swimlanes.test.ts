@@ -1,26 +1,22 @@
-import fs from 'node:fs'
-import os from 'node:os'
-import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { PlanningService } from '../../electron/services/planning-service'
 import type { PlanningWorkItemStatus } from '../../src/shared/ostler-api'
 import { createMigratedDatabase } from '../helpers/database'
+import { useTempDir } from '../helpers/temp-dir'
 
 describe('Planning Board Swimlanes', () => {
-  let tempDir: string
+  const tempDir = useTempDir('ostler-swimlane-')
   let databasePath: string
   let service: PlanningService
   const projectIds = ['project-swimlane-test']
 
   beforeEach(async () => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-swimlane-'))
-    databasePath = await createMigratedDatabase(tempDir)
+    databasePath = await createMigratedDatabase(tempDir())
     service = new PlanningService(databasePath, () => projectIds)
   })
 
   afterEach(() => {
     service.close()
-    fs.rmSync(tempDir, { recursive: true, force: true })
   })
 
   it('correctly partitions items into milestone swimlanes including unassigned lane', () => {

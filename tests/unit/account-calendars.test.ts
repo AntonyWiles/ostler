@@ -1,6 +1,3 @@
-import fs from 'node:fs'
-import os from 'node:os'
-import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { OutsideCalendarService } from '../../electron/services/outside-calendar-service'
 import { CalendarLinkError } from '../../electron/services/calendar-link-fetch'
@@ -12,6 +9,7 @@ import {
 } from '../../electron/services/accounts/account-calendars'
 import { isMeetingLink, meetingLink } from '../../src/shared/calendar/meeting-link'
 import { createMigratedDatabase } from '../helpers/database'
+import { useTempDir } from '../helpers/temp-dir'
 
 const ics = (title: string) =>
   [
@@ -139,14 +137,13 @@ describe('account calendars as iCalendar', () => {
 })
 
 describe('OutsideCalendarService with account calendars', () => {
-  let root: string
+  const root = useTempDir('ostler-account-calendars-')
   let databasePath: string
   let service: OutsideCalendarService
   let accountCalendarText: ReturnType<typeof vi.fn>
 
   beforeEach(async () => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-account-calendars-'))
-    databasePath = await createMigratedDatabase(root)
+    databasePath = await createMigratedDatabase(root())
     accountCalendarText = vi.fn(async () => ics('Pangolin review'))
     service = new OutsideCalendarService(databasePath, {
       readFile: () => {
@@ -164,7 +161,6 @@ describe('OutsideCalendarService with account calendars', () => {
 
   afterEach(() => {
     service.close()
-    fs.rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
   })
 
   it('adds an account calendar once, and refreshes it through the account', async () => {

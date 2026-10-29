@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as fs from 'fs'
-import * as os from 'os'
 import * as path from 'path'
 import { EventDatabase } from '../../electron/services/event-database'
 import { HarnessService } from '../../electron/services/harness-service'
@@ -15,6 +14,8 @@ import { parseReportExtras } from '../../src/shared/agent-report-extras'
 import { REVIEWER_RUNS_AVAILABLE } from '../../src/shared/reviewer-runs'
 import { createMigratedDatabase } from '../helpers/database'
 import { initProjectRepository, startTaskSession } from '../helpers/harness'
+import { makeWatchedProject } from '../helpers/projects'
+import { useTempDir } from '../helpers/temp-dir'
 
 /** Reviewer runs turned off, as N9.5a shipped them before N9.5b turned them on. */
 vi.mock('../../src/shared/reviewer-runs', async (importOriginal) => ({
@@ -27,35 +28,28 @@ vi.mock('../../src/shared/reviewer-runs', async (importOriginal) => ({
  * review, and nothing tells people or agents about reviews.
  */
 describe('reviewer runs, while reviews are unavailable', { timeout: 30_000 }, () => {
-  let tempDir: string
+  const tempDir = useTempDir('ostler-reviewer-off-')
   let database: EventDatabase
   let service: HarnessService
   let project: WatchedProject
 
   beforeEach(async () => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-reviewer-off-'))
-    const projectDir = path.join(tempDir, 'project')
+    const projectDir = path.join(tempDir(), 'project')
     await initProjectRepository(projectDir)
-    database = new EventDatabase(await createMigratedDatabase(tempDir))
-    service = new HarnessService(path.join(tempDir, 'data'), database)
-    project = {
+    database = new EventDatabase(await createMigratedDatabase(tempDir()))
+    service = new HarnessService(path.join(tempDir(), 'data'), database)
+    project = makeWatchedProject({
       id: 'project-1',
       name: 'Test project',
       path: projectDir,
       color: '#fff',
-      enabled: true,
-      customIgnorePatterns: [],
-      notes: '',
-      tags: [],
-      addedAt: Date.now(),
-      lastActivity: null
-    }
+      addedAt: Date.now()
+    })
   })
 
   afterEach(() => {
     service.stopAll()
     database.close()
-    fs.rmSync(tempDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
   })
 
   it('is off', () => {

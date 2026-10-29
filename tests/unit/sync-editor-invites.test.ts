@@ -1,6 +1,5 @@
 import Database from 'better-sqlite3'
 import fs from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { attachChangeRecorder } from '../../electron/services/change-history/recorder'
@@ -34,6 +33,7 @@ import {
   projectKeyring
 } from '../../electron/services/sync/sync-keys'
 import { createMigratedDatabase } from '../helpers/database'
+import { useTempDir } from '../helpers/temp-dir'
 
 const PROJECT = 'house-project'
 const SETTINGS = { name: 'House', color: '#336699', notes: '', tags: [] }
@@ -46,7 +46,7 @@ const MY_PERSON = (personId: string, name: string) => ({
 })
 
 describe('Editors inviting people to a shared project', () => {
-  let tempDir: string
+  const tempDir = useTempDir('ostler-editor-invites-')
   let folder: string
   let dbA: Database.Database
   let dbB: Database.Database
@@ -57,7 +57,9 @@ describe('Editors inviting people to a shared project', () => {
   const transport = (): FolderTransport => new FolderTransport(folder)
 
   const openPc = async (name: string) => {
-    const db = new Database(await createMigratedDatabase(fs.mkdtempSync(path.join(tempDir, name))))
+    const db = new Database(
+      await createMigratedDatabase(fs.mkdtempSync(path.join(tempDir(), name)))
+    )
     attachChangeRecorder(db)
     opened.push(db)
     return db
@@ -93,8 +95,7 @@ describe('Editors inviting people to a shared project', () => {
     })
 
   beforeEach(async () => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-editor-invites-'))
-    folder = path.join(tempDir, 'shared')
+    folder = path.join(tempDir(), 'shared')
     fs.mkdirSync(folder)
     dbA = await openPc('pc-a-')
     dbB = await openPc('pc-b-')
@@ -114,7 +115,6 @@ describe('Editors inviting people to a shared project', () => {
 
   afterEach(() => {
     for (const db of opened.splice(0)) db.close()
-    fs.rmSync(tempDir, { recursive: true, force: true })
   })
 
   it("gives the joiner of an Editor's Contributor invite Contributor on every PC", async () => {

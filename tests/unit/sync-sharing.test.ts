@@ -1,6 +1,5 @@
 import Database from 'better-sqlite3'
 import fs from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { attachChangeRecorder } from '../../electron/services/change-history/recorder'
@@ -23,12 +22,13 @@ import {
 import { pullChanges, pushChanges } from '../../electron/services/sync/sync-runner'
 import { certifyDevice, identityKeys, projectKeyFor } from '../../electron/services/sync/sync-keys'
 import { createMigratedDatabase } from '../helpers/database'
+import { useTempDir } from '../helpers/temp-dir'
 
 const PROJECT = 'house-project'
 const SETTINGS = { name: 'House', color: '#336699', notes: 'Our house', tags: ['home'] }
 
 describe('sharing a project and joining it', () => {
-  let tempDir: string
+  const tempDir = useTempDir('ostler-sync-sharing-')
   let folder: string
   let dbA: Database.Database
   let dbB: Database.Database
@@ -36,7 +36,9 @@ describe('sharing a project and joining it', () => {
   const transport = (): FolderTransport => new FolderTransport(folder)
 
   const openPc = async (name: string) => {
-    const db = new Database(await createMigratedDatabase(fs.mkdtempSync(path.join(tempDir, name))))
+    const db = new Database(
+      await createMigratedDatabase(fs.mkdtempSync(path.join(tempDir(), name)))
+    )
     attachChangeRecorder(db)
     return db
   }
@@ -71,8 +73,7 @@ describe('sharing a project and joining it', () => {
   }
 
   beforeEach(async () => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-sync-sharing-'))
-    folder = path.join(tempDir, 'shared')
+    folder = path.join(tempDir(), 'shared')
     fs.mkdirSync(folder)
     dbA = await openPc('pc-a-')
     dbB = await openPc('pc-b-')
@@ -81,7 +82,6 @@ describe('sharing a project and joining it', () => {
   afterEach(() => {
     dbA.close()
     dbB.close()
-    fs.rmSync(tempDir, { recursive: true, force: true })
   })
 
   it('shares from A, joins from B, and changes travel both ways', async () => {
@@ -174,7 +174,7 @@ describe('sharing a project and joining it', () => {
         expect({ refused, table, n: countIn(dbA, table) }).toEqual({ refused, table, n: 0 })
       }
       // What was written before the refusal stays; a fresh folder for the next try.
-      folder = path.join(tempDir, `shared-${refused.replace(/\W/g, '')}`)
+      folder = path.join(tempDir(), `shared-${refused.replace(/\W/g, '')}`)
       fs.mkdirSync(folder)
     }
     const invite = await shareProject(dbA, transport(), PROJECT, {
@@ -272,7 +272,7 @@ describe('sharing a project and joining it', () => {
       )
     ).toBe('already-shared')
 
-    const otherFolder = path.join(tempDir, 'other')
+    const otherFolder = path.join(tempDir(), 'other')
     fs.mkdirSync(otherFolder)
     expect(
       await reasonOf(() =>

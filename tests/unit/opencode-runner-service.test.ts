@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as fs from 'fs'
-import * as os from 'os'
 import * as path from 'path'
 import simpleGit from 'simple-git'
 import { EventDatabase } from '../../electron/services/event-database'
@@ -8,12 +7,14 @@ import { HarnessService } from '../../electron/services/harness-service'
 import {
   DEFAULT_OPENCODE_RUNNER_DEPS,
   OpenCodeRunnerService,
+  type OpenCodeRunnerDeps
+} from '../../electron/services/opencode-runner-service'
+import {
   CUSTOM_PROVIDER_ID,
   openCodeProviderConfig,
   resolveOpenCodeTarget,
-  slotPermissions,
-  type OpenCodeRunnerDeps
-} from '../../electron/services/opencode-runner-service'
+  slotPermissions
+} from '../../electron/services/opencode/slot-config'
 import { resolveProjectConventions } from '../../electron/services/project-conventions'
 import { RunGuidanceService } from '../../electron/services/run-guidance'
 import {
@@ -23,6 +24,8 @@ import {
 import type { HarnessSession, OstlerConfig, WatchedProject } from '../../src/shared/ostler-api'
 import { DEFAULT_CONFIG } from '../../src/shared/ostler-api'
 import { createMigratedDatabase } from '../helpers/database'
+import { makeWatchedProject } from '../helpers/projects'
+import { useTempDir } from '../helpers/temp-dir'
 
 // The Low-IL launcher is faked below, so the Windows-only platform gate is the
 // only thing stopping these tests running on Linux and macOS.
@@ -93,7 +96,7 @@ function modelReplied(
 }
 
 describe('opencode-runner-service.ts', { timeout: 30_000 }, () => {
-  let tempDir: string
+  const tempDir = useTempDir('ostler-opencode-runner-')
   let projectDir: string
   let database: EventDatabase
   let harnessService: HarnessService
@@ -101,8 +104,7 @@ describe('opencode-runner-service.ts', { timeout: 30_000 }, () => {
   let config: OstlerConfig
 
   beforeEach(async () => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-opencode-runner-'))
-    projectDir = path.join(tempDir, 'project')
+    projectDir = path.join(tempDir(), 'project')
     fs.mkdirSync(projectDir, { recursive: true })
     fs.writeFileSync(path.join(projectDir, 'app.ts'), 'original\n')
     const git = simpleGit(projectDir)
@@ -112,26 +114,20 @@ describe('opencode-runner-service.ts', { timeout: 30_000 }, () => {
     await git.add('.')
     await git.commit('initial')
 
-    database = new EventDatabase(await createMigratedDatabase(tempDir))
-    harnessService = new HarnessService(path.join(tempDir, 'data'), database)
-    project = {
+    database = new EventDatabase(await createMigratedDatabase(tempDir()))
+    harnessService = new HarnessService(path.join(tempDir(), 'data'), database)
+    project = makeWatchedProject({
       id: 'project-1',
       name: 'Test project',
       path: projectDir,
       color: '#fff',
-      enabled: true,
-      customIgnorePatterns: [],
-      notes: '',
-      tags: [],
-      addedAt: Date.now(),
-      lastActivity: null
-    }
+      addedAt: Date.now()
+    })
     config = { ...DEFAULT_CONFIG, ai: { ...DEFAULT_CONFIG.ai, apiKey: '' } }
   })
 
   afterEach(() => {
     database.close()
-    fs.rmSync(tempDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
   })
 
   describe('defense-in-depth path validation', () => {
@@ -307,7 +303,7 @@ describe('opencode-runner-service.ts', { timeout: 30_000 }, () => {
     const runner = new OpenCodeRunnerService(
       harnessService,
       () => config,
-      path.join(tempDir, 'data'),
+      path.join(tempDir(), 'data'),
       { stopWorkspaceProcesses }
     )
 
@@ -334,7 +330,7 @@ describe('opencode-runner-service.ts', { timeout: 30_000 }, () => {
     const runner = new OpenCodeRunnerService(
       harnessService,
       () => config,
-      path.join(tempDir, 'data'),
+      path.join(tempDir(), 'data'),
       {
         launch,
         fetchImpl,
@@ -463,7 +459,7 @@ describe('opencode-runner-service.ts', { timeout: 30_000 }, () => {
     const runner = new OpenCodeRunnerService(
       harnessService,
       () => config,
-      path.join(tempDir, 'data'),
+      path.join(tempDir(), 'data'),
       {
         launch: vi.fn().mockResolvedValue({ pid: 4242 }),
         fetchImpl,
@@ -535,7 +531,7 @@ describe('opencode-runner-service.ts', { timeout: 30_000 }, () => {
     const runner = new OpenCodeRunnerService(
       harnessService,
       () => config,
-      path.join(tempDir, 'data'),
+      path.join(tempDir(), 'data'),
       {
         launch: vi.fn().mockResolvedValue({ pid: 4243 }),
         fetchImpl,
@@ -600,7 +596,7 @@ describe('opencode-runner-service.ts', { timeout: 30_000 }, () => {
     const runner = new OpenCodeRunnerService(
       harnessService,
       () => config,
-      path.join(tempDir, 'data'),
+      path.join(tempDir(), 'data'),
       {
         launch,
         fetchImpl: fakeFetch([1]),
@@ -665,7 +661,7 @@ describe('opencode-runner-service.ts', { timeout: 30_000 }, () => {
     const runner = new OpenCodeRunnerService(
       harnessService,
       () => config,
-      path.join(tempDir, 'data'),
+      path.join(tempDir(), 'data'),
       {
         launch,
         fetchImpl: fakeFetch([1]),
@@ -706,7 +702,7 @@ describe('opencode-runner-service.ts', { timeout: 30_000 }, () => {
     const runner = new OpenCodeRunnerService(
       harnessService,
       () => config,
-      path.join(tempDir, 'data'),
+      path.join(tempDir(), 'data'),
       {
         launch,
         fetchImpl,
@@ -789,7 +785,7 @@ describe('opencode-runner-service.ts', { timeout: 30_000 }, () => {
     const runner = new OpenCodeRunnerService(
       harnessService,
       () => config,
-      path.join(tempDir, 'data'),
+      path.join(tempDir(), 'data'),
       {
         launch,
         fetchImpl: fakeFetch([1]),
@@ -870,7 +866,7 @@ describe('opencode-runner-service.ts', { timeout: 30_000 }, () => {
     const runner = new OpenCodeRunnerService(
       harnessService,
       () => config,
-      path.join(tempDir, 'data'),
+      path.join(tempDir(), 'data'),
       {
         launch,
         fetchImpl: fakeFetch([1]),
@@ -953,7 +949,7 @@ describe('opencode-runner-service.ts', { timeout: 30_000 }, () => {
     const runner = new OpenCodeRunnerService(
       harnessService,
       () => config,
-      path.join(tempDir, 'data'),
+      path.join(tempDir(), 'data'),
       {
         launch,
         fetchImpl: fakeFetch([1]),
@@ -1052,7 +1048,7 @@ describe('opencode-runner-service.ts', { timeout: 30_000 }, () => {
     const runner = new OpenCodeRunnerService(
       harnessService,
       () => config,
-      path.join(tempDir, 'data'),
+      path.join(tempDir(), 'data'),
       {
         ...DEFAULT_OPENCODE_RUNNER_DEPS,
         launch: vi.fn(),
@@ -1093,7 +1089,7 @@ describe('opencode-runner-service.ts', { timeout: 30_000 }, () => {
     const runner = new OpenCodeRunnerService(
       harnessService,
       () => customConfig,
-      path.join(tempDir, 'data'),
+      path.join(tempDir(), 'data'),
       {
         launch,
         fetchImpl: fakeFetch([1]),
@@ -1134,7 +1130,7 @@ describe('opencode-runner-service.ts', { timeout: 30_000 }, () => {
       return files
     }
 
-    const allWrittenFiles = getAllFiles(tempDir)
+    const allWrittenFiles = getAllFiles(tempDir())
     expect(allWrittenFiles.length).toBeGreaterThan(0)
 
     for (const filePath of allWrittenFiles) {
@@ -1156,7 +1152,7 @@ describe('opencode-runner-service.ts', { timeout: 30_000 }, () => {
     const runner = new OpenCodeRunnerService(
       harnessService,
       () => config,
-      path.join(tempDir, 'data'),
+      path.join(tempDir(), 'data'),
       {
         launch,
         fetchImpl: fakeFetch([1]),
@@ -1277,7 +1273,7 @@ describe('opencode-runner-service.ts', { timeout: 30_000 }, () => {
     const runner = new OpenCodeRunnerService(
       harnessService,
       () => config,
-      path.join(tempDir, 'data'),
+      path.join(tempDir(), 'data'),
       {
         launch: vi.fn().mockResolvedValue({ pid: 9090 }),
         fetchImpl,
@@ -1340,7 +1336,7 @@ describe('opencode-runner-service.ts', { timeout: 30_000 }, () => {
     const runner = new OpenCodeRunnerService(
       harnessService,
       () => config,
-      path.join(tempDir, 'data'),
+      path.join(tempDir(), 'data'),
       {
         launch,
         fetchImpl: fakeFetch([1]),
@@ -1414,7 +1410,7 @@ describe('opencode-runner-service.ts', { timeout: 30_000 }, () => {
     const runner = new OpenCodeRunnerService(
       harnessService,
       () => config,
-      path.join(tempDir, 'data'),
+      path.join(tempDir(), 'data'),
       {
         launch,
         fetchImpl: fakeFetch([1]),
@@ -1482,7 +1478,7 @@ describe('opencode-runner-service.ts', { timeout: 30_000 }, () => {
     const runner = new OpenCodeRunnerService(
       harnessService,
       () => config,
-      path.join(tempDir, 'data'),
+      path.join(tempDir(), 'data'),
       {
         launch: vi.fn().mockResolvedValue({ pid: 5151 }),
         fetchImpl: fakeFetch([1]),
@@ -1522,7 +1518,7 @@ describe('opencode-runner-service.ts', { timeout: 30_000 }, () => {
     const runner = new OpenCodeRunnerService(
       harnessService,
       () => config,
-      path.join(tempDir, 'data'),
+      path.join(tempDir(), 'data'),
       {
         launch: vi.fn().mockResolvedValue({ pid: 6161 }),
         fetchImpl: fakeFetch([1]),
@@ -1581,7 +1577,7 @@ describe('opencode-runner-service.ts', { timeout: 30_000 }, () => {
     const runner = new OpenCodeRunnerService(
       harnessService,
       () => config,
-      path.join(tempDir, 'data'),
+      path.join(tempDir(), 'data'),
       {
         launch,
         fetchImpl,

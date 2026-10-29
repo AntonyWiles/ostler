@@ -1,7 +1,7 @@
 import * as fs from 'fs'
-import * as os from 'os'
 import * as path from 'path'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { useTempDir } from '../helpers/temp-dir'
 
 vi.mock('../../electron/safe-storage', () => ({
   isEncryptionAvailable: () => true,
@@ -15,16 +15,11 @@ vi.mock('../../electron/safe-storage', () => ({
 const { ConfigStore, LATEST_CONFIG_VERSION } = await import('../../electron/config-store')
 
 describe('Triage new captures, config migration 34 (N4.3a)', () => {
-  let tempDir: string
+  const tempDir = useTempDir('ostler-triage-setting-')
   let configPath: string
 
   beforeEach(() => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-triage-setting-'))
-    configPath = path.join(tempDir, 'config.json')
-  })
-
-  afterEach(() => {
-    fs.rmSync(tempDir, { recursive: true, force: true })
+    configPath = path.join(tempDir(), 'config.json')
   })
 
   it('turns it off for every existing project, keeping one already set', () => {

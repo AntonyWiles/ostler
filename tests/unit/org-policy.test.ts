@@ -1,7 +1,6 @@
 import fs from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { ConfigStore } from '../../electron/config-store'
 import {
   policyFromJson,
@@ -9,6 +8,7 @@ import {
   policySummary,
   readPolicy
 } from '../../electron/services/policy'
+import { useTempDir } from '../helpers/temp-dir'
 
 const REG = String.raw`
 HKEY_LOCAL_MACHINE\Software\Policies\Ostler
@@ -20,15 +20,7 @@ HKEY_LOCAL_MACHINE\Software\Policies\Ostler
 `
 
 describe("an organisation's policy (integrations phase 7)", () => {
-  let root: string
-
-  beforeEach(() => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-policy-'))
-  })
-
-  afterEach(() => {
-    fs.rmSync(root, { recursive: true, force: true })
-  })
+  const root = useTempDir('ostler-policy-')
 
   it('reads registry values as Group Policy and Intune write them', () => {
     expect(policyFromRegistry(REG)).toEqual({
@@ -61,9 +53,9 @@ describe("an organisation's policy (integrations phase 7)", () => {
   })
 
   it('reads the file and the registry, and the registry wins', async () => {
-    fs.mkdirSync(path.join(root, 'Ostler'))
+    fs.mkdirSync(path.join(root(), 'Ostler'))
     fs.writeFileSync(
-      path.join(root, 'Ostler', 'policy.json'),
+      path.join(root(), 'Ostler', 'policy.json'),
       '﻿' +
         JSON.stringify({
           apps: { google: { clientId: 'google-client-1' } },
@@ -72,7 +64,7 @@ describe("an organisation's policy (integrations phase 7)", () => {
           disableAgents: false
         })
     )
-    const policy = await readPolicy({ programData: root, registry: async () => REG })
+    const policy = await readPolicy({ programData: root(), registry: async () => REG })
     expect(policy.apps.google?.clientId).toBe('google-client-1')
     expect(policy.apps.microsoft?.tenant).toBe('contoso.onmicrosoft.com')
     expect(policy.forbiddenProviders).toEqual(['google', 'dropbox'])
@@ -89,11 +81,11 @@ describe("an organisation's policy (integrations phase 7)", () => {
   })
 
   it('is nothing at all when neither place has one, or the file is broken', async () => {
-    fs.mkdirSync(path.join(root, 'Ostler'))
-    fs.writeFileSync(path.join(root, 'Ostler', 'policy.json'), '{ not json')
+    fs.mkdirSync(path.join(root(), 'Ostler'))
+    fs.writeFileSync(path.join(root(), 'Ostler', 'policy.json'), '{ not json')
     const logged: string[] = []
     const policy = await readPolicy({
-      programData: root,
+      programData: root(),
       registry: async () => {
         throw new Error('no key')
       },
@@ -104,7 +96,7 @@ describe("an organisation's policy (integrations phase 7)", () => {
   })
 
   it('turns AI and agents off over the saved settings, without saving over them', () => {
-    const file = path.join(root, 'config.json')
+    const file = path.join(root(), 'config.json')
     const store = new ConfigStore(file)
     store.update({ ai: { model: 'gpt-4o' }, harness: { enabled: true } })
     store.setPolicy({ disableAi: true, disableAgents: true })

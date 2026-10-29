@@ -1,6 +1,4 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import * as fs from 'fs'
-import * as os from 'os'
 import * as path from 'path'
 import { EventDatabase } from '../../electron/services/event-database'
 import { HarnessService } from '../../electron/services/harness-service'
@@ -12,6 +10,8 @@ import type { AgentEvent, HarnessGuidance, WatchedProject } from '../../src/shar
 import { createMigratedDatabase } from '../helpers/database'
 import { initProjectRepository, startTaskSession } from '../helpers/harness'
 import { startOnFreePort } from '../helpers/http-port'
+import { makeWatchedProject } from '../helpers/projects'
+import { useTempDir } from '../helpers/temp-dir'
 
 let HARNESS_PORT = 0
 let AUTOMATION_PORT = 0
@@ -24,7 +24,7 @@ interface EventPage {
 
 /** Guidance from the person (D41) and GET /events on both APIs. */
 describe('guidance and agent events over HTTP', () => {
-  let root: string
+  const root = useTempDir('ostler-guidance-events-')
   let project: WatchedProject
   let database: EventDatabase
   let harnessService: HarnessService
@@ -34,24 +34,17 @@ describe('guidance and agent events over HTTP', () => {
   let automationServer: AutomationHttpServer
 
   beforeEach(async () => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-guidance-events-'))
-    const projectPath = path.join(root, 'project')
+    const projectPath = path.join(root(), 'project')
     await initProjectRepository(projectPath)
-    project = {
+    project = makeWatchedProject({
       id: 'guidance-project',
       name: 'Guidance project',
       path: projectPath,
-      color: '#3b82f6',
-      enabled: true,
-      customIgnorePatterns: [],
-      notes: '',
-      tags: [],
       addedAt: Date.now(),
-      lastActivity: null,
       automationToken: 'automation-token'
-    }
-    database = new EventDatabase(await createMigratedDatabase(root))
-    harnessService = new HarnessService(path.join(root, 'data'), database)
+    })
+    database = new EventDatabase(await createMigratedDatabase(root()))
+    harnessService = new HarnessService(path.join(root(), 'data'), database)
     events = new AgentEventStream()
     harnessService.setAgentEventStream(events)
     guidance = new RunGuidanceService(
@@ -63,14 +56,14 @@ describe('guidance and agent events over HTTP', () => {
       () => [project],
       harnessService,
       () => {},
-      path.join(root, 'data'),
+      path.join(root(), 'data'),
       undefined,
       undefined,
       events
     )
     automationServer = new AutomationHttpServer(
       () => [project],
-      path.join(root, 'data'),
+      path.join(root(), 'data'),
       undefined,
       undefined,
       harnessService,
@@ -105,7 +98,6 @@ describe('guidance and agent events over HTTP', () => {
     harnessServer.stop()
     automationServer.stop()
     database.close()
-    fs.rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
   })
 
   function harness(method: string, urlPath: string, token: string, body?: unknown) {

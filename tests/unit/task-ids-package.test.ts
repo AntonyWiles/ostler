@@ -1,5 +1,3 @@
-import fs from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { ConfigStore } from '../../electron/config-store'
@@ -9,38 +7,37 @@ import { ProjectPackageService } from '../../electron/services/project-package-s
 import { validateProjectPackage } from '../../src/shared/project-package'
 import { allTaskCsvColumns, tasksToCsv } from '../../src/shared/export/task-csv'
 import { createMigratedDatabase } from '../helpers/database'
+import { useTempDir } from '../helpers/temp-dir'
 
 /** Task IDs (N9.8a) in and out: the project file keeps them, templates start afresh, CSV has them. */
 
-let tempDir: string
+const tempDir = useTempDir('ostler-task-ids-')
 let store: ConfigStore
 let planning: PlanningService
 let service: ProjectPackageService
 
 beforeEach(async () => {
-  tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-task-ids-'))
-  const databasePath = await createMigratedDatabase(tempDir)
-  store = new ConfigStore(path.join(tempDir, 'config.json'))
+  const databasePath = await createMigratedDatabase(tempDir())
+  store = new ConfigStore(path.join(tempDir(), 'config.json'))
   planning = new PlanningService(
     databasePath,
     () => store.getProjects().map((p) => p.id),
     undefined,
     (id) => store.getProjects().find((p) => p.id === id)?.taskPrefix ?? null
   )
-  const scaffold = new ProjectScaffoldService(store, () => tempDir)
+  const scaffold = new ProjectScaffoldService(store, () => tempDir())
   service = new ProjectPackageService({
     planning,
     registerProject: (request, fixed) => scaffold.createProject(request, fixed),
     getProject: (projectId) => store.getProjects().find((entry) => entry.id === projectId)!,
     projectNames: () => store.getProjects().map((p) => p.name),
-    dataDir: tempDir,
+    dataDir: tempDir(),
     appVersion: 'test'
   })
 })
 
 afterEach(() => {
   planning.close()
-  fs.rmSync(tempDir, { recursive: true, force: true })
 })
 
 /** A project "Shop" with prefix SHOP and tasks 1, 3 and 4 (2 deleted for good). */

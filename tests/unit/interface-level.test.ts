@@ -1,20 +1,12 @@
 import fs from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { CONFIG_MIGRATIONS, ConfigStore } from '../../electron/config-store'
+import { useTempDir } from '../helpers/temp-dir'
 
 /** How much to show (interface levels) was removed: one layout for everyone. */
 describe('config migration 40 (interface-level)', () => {
-  let dir: string
-
-  beforeEach(() => {
-    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-interface-level-'))
-  })
-
-  afterEach(() => {
-    fs.rmSync(dir, { recursive: true, force: true })
-  })
+  const dir = useTempDir('ostler-interface-level-')
 
   it('drops a saved level and keeps the rest of ui', () => {
     const migration = CONFIG_MIGRATIONS.find((entry) => entry.version === 40)
@@ -31,12 +23,12 @@ describe('config migration 40 (interface-level)', () => {
 
   it('applies through the config store', () => {
     fs.writeFileSync(
-      path.join(dir, 'old.json'),
+      path.join(dir(), 'old.json'),
       JSON.stringify({ configVersion: 39, ui: { interfaceLevel: 'standard' } })
     )
-    const old = new ConfigStore(path.join(dir, 'old.json'))
+    const old = new ConfigStore(path.join(dir(), 'old.json'))
     expect('interfaceLevel' in old.get().ui).toBe(false)
-    expect(new ConfigStore(path.join(dir, 'fresh.json')).get().ui).not.toHaveProperty(
+    expect(new ConfigStore(path.join(dir(), 'fresh.json')).get().ui).not.toHaveProperty(
       'interfaceLevel'
     )
   })

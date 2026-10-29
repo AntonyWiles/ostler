@@ -1,6 +1,3 @@
-import fs from 'node:fs'
-import os from 'node:os'
-import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { PlanningService } from '../../electron/services/planning-service'
 import type { PlanningStatusTransition } from '../../src/shared/ostler-api'
@@ -12,21 +9,20 @@ import {
 } from '../../src/shared/planning/iterations'
 import { matchesFilter, type TaskFilterContext } from '../../src/shared/task-filter'
 import { createMigratedDatabase } from '../helpers/database'
+import { useTempDir } from '../helpers/temp-dir'
 
 /** Iterations (R6.1, D44) as the planning service keeps them. */
 describe('PlanningService iterations', () => {
-  let tempDir: string
+  const tempDir = useTempDir('ostler-iterations-')
   let service: PlanningService
   const human = { kind: 'human' } as const
 
   beforeEach(async () => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-iterations-'))
-    service = new PlanningService(await createMigratedDatabase(tempDir), () => ['p1', 'p2'])
+    service = new PlanningService(await createMigratedDatabase(tempDir()), () => ['p1', 'p2'])
   })
 
   afterEach(() => {
     service.close()
-    fs.rmSync(tempDir, { recursive: true, force: true })
   })
 
   const make = (name: string, startDate: string, endDate: string, projectId = 'p1') =>

@@ -70,7 +70,7 @@ export interface NewTaskWindowResult {
 }
 
 /** Whether a value handed over by a window is a draft main may pass on: a plain object of bounded size. */
-export function isPassableDraft(value: unknown): boolean {
+export function isPassableDraft(value: unknown): value is NewTaskDraft {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return false
   try {
     return JSON.stringify(value).length <= NEW_TASK_DRAFT_MAX_CHARS

@@ -1,5 +1,3 @@
-import fs from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { AutomationHttpServer } from '../../electron/services/automation-http-server'
@@ -9,30 +7,25 @@ import type { WatchedProject } from '../../src/shared/ostler-api'
 import type { ReschedulePlan, RescheduleResult } from '../../src/shared/planning/reschedule'
 import { createMigratedDatabase } from '../helpers/database'
 import { startOnFreePort } from '../helpers/http-port'
+import { makeWatchedProject } from '../helpers/projects'
+import { useTempDir } from '../helpers/temp-dir'
 
 let PORT = 0
 const human = { kind: 'human' as const }
 const today = '2026-10-15'
 
 function watched(id: string, token: string): WatchedProject {
-  return {
+  return makeWatchedProject({
     id,
     name: id,
-    path: null,
-    color: '#3b82f6',
-    enabled: true,
-    customIgnorePatterns: [],
-    notes: '',
-    tags: [],
     addedAt: Date.now(),
-    lastActivity: null,
     automationToken: token,
     estimateUnit: 'hours'
-  }
+  })
 }
 
 describe('automation-http-server.ts reschedule routes (N1.3)', () => {
-  let root: string
+  const root = useTempDir('ostler-automation-reschedule-')
   let projects: WatchedProject[]
   let planning: PlanningService
   let people: PeopleService
@@ -40,15 +33,14 @@ describe('automation-http-server.ts reschedule routes (N1.3)', () => {
   let meId: string
 
   beforeEach(async () => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-automation-reschedule-'))
     projects = [watched('home-project', 'token-one'), watched('other-project', 'token-two')]
-    const databasePath = await createMigratedDatabase(root)
+    const databasePath = await createMigratedDatabase(root())
     planning = new PlanningService(databasePath, () => projects.map((project) => project.id))
     people = new PeopleService(databasePath)
     meId = people.ensureMe('Jordan').id
     server = new AutomationHttpServer(
       () => projects,
-      path.join(root, 'runtime'),
+      path.join(root(), 'runtime'),
       undefined,
       planning,
       undefined,
@@ -70,7 +62,6 @@ describe('automation-http-server.ts reschedule routes (N1.3)', () => {
     server?.stop()
     planning?.close()
     people?.close()
-    fs.rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
   })
 
   async function call<T = unknown>(

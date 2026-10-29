@@ -1,8 +1,6 @@
-import fs from 'node:fs'
-import os from 'node:os'
-import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { undoTextChanges } from '../../src/shared/planning/find-replace'
+import { useTempDir } from '../helpers/temp-dir'
 
 vi.mock('electron', () => ({
   Notification: class {
@@ -27,18 +25,16 @@ const query = (extra: object = {}) => ({
 })
 
 describe('FindReplaceService (N2.5)', () => {
-  let tempDir: string
+  const tempDir = useTempDir('ostler-find-replace-')
   let planning: InstanceType<typeof PlanningService>
 
   beforeEach(async () => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-find-replace-'))
-    const databasePath = await createMigratedDatabase(tempDir)
+    const databasePath = await createMigratedDatabase(tempDir())
     planning = new PlanningService(databasePath, () => ['p1', 'p2'])
   })
 
   afterEach(() => {
     planning.close()
-    fs.rmSync(tempDir, { recursive: true, force: true })
   })
 
   const service = () => new FindReplaceService(planning)

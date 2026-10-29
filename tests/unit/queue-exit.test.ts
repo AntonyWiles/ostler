@@ -1,11 +1,9 @@
-import fs from 'node:fs'
-import os from 'node:os'
-import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { PlanningService } from '../../electron/services/planning-service'
 import { updateWorkItemThroughQueue } from '../../electron/services/queue-exit'
 import { createMigratedDatabase } from '../helpers/database'
 import type { HarnessProjectState, PlanningWorkItem, WatchedProject } from '@shared/ostler-api'
+import { useTempDir } from '../helpers/temp-dir'
 
 const human = { kind: 'human' as const }
 const project = { id: 'p1', name: 'One' } as WatchedProject
@@ -36,20 +34,18 @@ function harnessWith(
 }
 
 describe('leaving the agent queue: one rule for every surface', () => {
-  let tempDir: string
+  const tempDir = useTempDir('ostler-queue-exit-')
   let planning: PlanningService
 
   beforeEach(async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date(2026, 9, 7, 10, 0))
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-queue-exit-'))
-    planning = new PlanningService(await createMigratedDatabase(tempDir), () => ['p1'])
+    planning = new PlanningService(await createMigratedDatabase(tempDir()), () => ['p1'])
   })
 
   afterEach(() => {
     planning.close()
     vi.useRealTimers()
-    fs.rmSync(tempDir, { recursive: true, force: true })
   })
 
   const queued = (title = 'Write the importer') => {

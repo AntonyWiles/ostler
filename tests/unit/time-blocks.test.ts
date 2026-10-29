@@ -1,6 +1,3 @@
-import fs from 'node:fs'
-import os from 'node:os'
-import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { TimeBlock, WatchedProject } from '../../src/shared/ostler-api'
 import {
@@ -16,6 +13,7 @@ import {
   workingMinutes
 } from '../../src/shared/planning/time-blocks'
 import { buildCalendarFile, calendarUid } from '../../src/shared/export/calendar-ics'
+import { useTempDir } from '../helpers/temp-dir'
 
 const { PlanningService } = await import('../../electron/services/planning-service')
 const { TimeBlockService } = await import('../../electron/services/time-block-service')
@@ -85,15 +83,14 @@ describe('time block rules (N3.4a)', () => {
 })
 
 describe('TimeBlockService (N3.4a)', () => {
-  let tempDir: string
+  const tempDir = useTempDir('ostler-time-blocks-')
   let planning: InstanceType<typeof PlanningService>
   let projects: WatchedProject[]
 
   beforeEach(async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date(2026, 9, 16, 8, 0))
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-time-blocks-'))
-    const databasePath = await createMigratedDatabase(tempDir)
+    const databasePath = await createMigratedDatabase(tempDir())
     projects = [project('p1', 'Website'), project('p2', 'Garden', 'points')]
     planning = new PlanningService(databasePath, () => projects.map((entry) => entry.id))
   })
@@ -101,7 +98,6 @@ describe('TimeBlockService (N3.4a)', () => {
   afterEach(() => {
     planning.close()
     vi.useRealTimers()
-    fs.rmSync(tempDir, { recursive: true, force: true })
   })
 
   const service = () =>

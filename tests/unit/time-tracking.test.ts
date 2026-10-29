@@ -1,6 +1,3 @@
-import fs from 'node:fs'
-import os from 'node:os'
-import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { PlanningService } from '../../electron/services/planning-service'
 import { PeopleService } from '../../electron/services/people-service'
@@ -22,6 +19,7 @@ import {
 } from '../../src/shared/time/timesheet'
 import { timeEntriesToCsv } from '../../src/shared/export/time-csv'
 import { createMigratedDatabase } from '../helpers/database'
+import { useTempDir } from '../helpers/temp-dir'
 
 describe('durations', () => {
   it('reads each form, with the region decimal separator', () => {
@@ -174,21 +172,19 @@ describe('time entries CSV', () => {
 })
 
 describe('PlanningService time tracking', () => {
-  let tempDir: string
+  const tempDir = useTempDir('ostler-time-')
   let dbPath: string
   let service: PlanningService
   const human = { kind: 'human' } as const
   const projectIds = ['p1', 'p2']
 
   beforeEach(async () => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-time-'))
-    dbPath = await createMigratedDatabase(tempDir)
+    dbPath = await createMigratedDatabase(tempDir())
     service = new PlanningService(dbPath, () => projectIds)
   })
 
   afterEach(() => {
     service.close()
-    fs.rmSync(tempDir, { recursive: true, force: true })
   })
 
   const task = (projectId = 'p1', title = 'T') =>

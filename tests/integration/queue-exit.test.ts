@@ -1,5 +1,3 @@
-import fs from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AutomationHttpServer } from '../../electron/services/automation-http-server'
@@ -12,29 +10,24 @@ import type {
 } from '../../src/shared/ostler-api'
 import { createMigratedDatabase } from '../helpers/database'
 import { startOnFreePort } from '../helpers/http-port'
+import { makeWatchedProject } from '../helpers/projects'
+import { useTempDir } from '../helpers/temp-dir'
 
 let PORT = 0
 const human = { kind: 'human' as const }
 
 function watched(id: string, token: string): WatchedProject {
-  return {
+  return makeWatchedProject({
     id,
     name: id,
-    path: null,
-    color: '#3b82f6',
-    enabled: true,
-    customIgnorePatterns: [],
-    notes: '',
-    tags: [],
     addedAt: Date.now(),
-    lastActivity: null,
     automationToken: token,
     estimateUnit: 'hours'
-  }
+  })
 }
 
 describe('a queued task leaving the queue on the automation API', () => {
-  let root: string
+  const root = useTempDir('ostler-automation-queue-exit-')
   let projects: WatchedProject[]
   let planning: PlanningService
   let server: AutomationHttpServer
@@ -43,9 +36,8 @@ describe('a queued task leaving the queue on the automation API', () => {
   const onHarnessStateChange = vi.fn()
 
   beforeEach(async () => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-automation-queue-exit-'))
     projects = [watched('home-project', 'token-one')]
-    planning = new PlanningService(await createMigratedDatabase(root), () =>
+    planning = new PlanningService(await createMigratedDatabase(root()), () =>
       projects.map((project) => project.id)
     )
     task = { id: 'h1', status: 'pending', hold: false, claimedBy: null }
@@ -69,7 +61,7 @@ describe('a queued task leaving the queue on the automation API', () => {
     }
     server = new AutomationHttpServer(
       () => projects,
-      path.join(root, 'runtime'),
+      path.join(root(), 'runtime'),
       undefined,
       planning,
       harness as HarnessService,
@@ -81,7 +73,6 @@ describe('a queued task leaving the queue on the automation API', () => {
   afterEach(() => {
     server?.stop()
     planning?.close()
-    fs.rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
   })
 
   async function call<T = unknown>(route: string, body: unknown, method = 'PATCH') {

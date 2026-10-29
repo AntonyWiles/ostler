@@ -1,13 +1,11 @@
 import Database from 'better-sqlite3'
-import fs from 'node:fs'
-import os from 'node:os'
-import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { attachChangeRecorder } from '../../electron/services/change-history/recorder'
 import { observeRemoteStamp, withSyncApplying } from '../../electron/services/sync/capture'
 import { recordChanges } from '../../electron/services/change-history/context'
 import { deleteProjectRows } from '../../electron/services/project-removal-service'
 import { createMigratedDatabase } from '../helpers/database'
+import { useTempDir } from '../helpers/temp-dir'
 
 const SHARED = 'shared-project'
 const OTHER = 'other-project'
@@ -31,12 +29,11 @@ interface OutboxRow {
 }
 
 describe('sync capture triggers', () => {
-  let tempDir: string
+  const tempDir = useTempDir('ostler-sync-capture-')
   let db: Database.Database
 
   beforeEach(async () => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-sync-capture-'))
-    const dbPath = await createMigratedDatabase(tempDir)
+    const dbPath = await createMigratedDatabase(tempDir())
     db = new Database(dbPath)
     db.prepare(
       `INSERT INTO sync_shares (project_id, share_id, folder, member_id, device_id, format_version, created_at)
@@ -47,7 +44,6 @@ describe('sync capture triggers', () => {
 
   afterEach(() => {
     db.close()
-    fs.rmSync(tempDir, { recursive: true, force: true })
   })
 
   const insertItem = (id: string, projectId: string, title: string) =>

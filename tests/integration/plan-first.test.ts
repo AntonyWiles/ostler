@@ -1,6 +1,4 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import * as fs from 'fs'
-import * as os from 'os'
 import * as path from 'path'
 import { EventDatabase } from '../../electron/services/event-database'
 import { HarnessService } from '../../electron/services/harness-service'
@@ -10,6 +8,8 @@ import type { AgentEvent, HarnessPlan, WatchedProject } from '../../src/shared/o
 import { createMigratedDatabase } from '../helpers/database'
 import { initProjectRepository } from '../helpers/harness'
 import { startOnFreePort } from '../helpers/http-port'
+import { makeWatchedProject } from '../helpers/projects'
+import { useTempDir } from '../helpers/temp-dir'
 
 /** Plan first (N9.3a), on as N9.3b will ship it: an external agent over the harness API. */
 vi.mock('../../src/shared/plan-first', async (importOriginal) => ({
@@ -31,7 +31,7 @@ interface SessionRead {
 }
 
 describe('plan first over the harness API', () => {
-  let root: string
+  const root = useTempDir('ostler-plan-first-http-')
   let project: WatchedProject
   let database: EventDatabase
   let harnessService: HarnessService
@@ -39,30 +39,23 @@ describe('plan first over the harness API', () => {
   let server: HarnessHttpServer
 
   beforeEach(async () => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-plan-first-http-'))
-    const projectPath = path.join(root, 'project')
+    const projectPath = path.join(root(), 'project')
     await initProjectRepository(projectPath)
-    project = {
+    project = makeWatchedProject({
       id: 'plan-project',
       name: 'Plan project',
       path: projectPath,
-      color: '#3b82f6',
-      enabled: true,
-      customIgnorePatterns: [],
-      notes: '',
-      tags: [],
-      addedAt: Date.now(),
-      lastActivity: null
-    }
-    database = new EventDatabase(await createMigratedDatabase(root))
-    harnessService = new HarnessService(path.join(root, 'data'), database)
+      addedAt: Date.now()
+    })
+    database = new EventDatabase(await createMigratedDatabase(root()))
+    harnessService = new HarnessService(path.join(root(), 'data'), database)
     events = new AgentEventStream()
     harnessService.setAgentEventStream(events)
     server = new HarnessHttpServer(
       () => [project],
       harnessService,
       () => {},
-      path.join(root, 'data'),
+      path.join(root(), 'data'),
       undefined,
       undefined,
       events
@@ -74,7 +67,6 @@ describe('plan first over the harness API', () => {
     server.stop()
     harnessService.stopAll()
     database.close()
-    fs.rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
   })
 
   function harness(method: string, urlPath: string, token: string, body?: unknown) {

@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import fs from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
 import { EventDatabase } from '../../electron/services/event-database'
 import { HarnessService } from '../../electron/services/harness-service'
@@ -8,31 +7,25 @@ import { PlanningService } from '../../electron/services/planning-service'
 import { ProjectRemovalService } from '../../electron/services/project-removal-service'
 import type { WatchedProject } from '../../src/shared/ostler-api'
 import { createMigratedDatabase } from '../helpers/database'
+import { makeWatchedProject } from '../helpers/projects'
+import { useTempDir } from '../helpers/temp-dir'
 
 /** Removal of a project that lives only in Ostler (D4): no folder to read or write. */
 describe('ProjectRemovalService for a project without a folder', () => {
-  let root: string
+  const root = useTempDir('ostler-removal-folderless-')
   let dataDir: string
   let database: EventDatabase
   let planning: PlanningService
   let removal: ProjectRemovalService
   let harness: HarnessService
-  const project: WatchedProject = {
+  const project: WatchedProject = makeWatchedProject({
     id: 'folderless',
     name: 'Wedding',
-    path: null,
-    color: '#ec4899',
-    enabled: true,
-    customIgnorePatterns: [],
-    notes: '',
-    tags: [],
-    addedAt: 0,
-    lastActivity: null
-  }
+    color: '#ec4899'
+  })
 
   beforeEach(async () => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-removal-folderless-'))
-    dataDir = path.join(root, 'data')
+    dataDir = path.join(root(), 'data')
     fs.mkdirSync(dataDir)
     const databasePath = await createMigratedDatabase(dataDir)
     database = new EventDatabase(databasePath)
@@ -52,7 +45,6 @@ describe('ProjectRemovalService for a project without a folder', () => {
   afterEach(() => {
     planning.close()
     database.close()
-    fs.rmSync(root, { recursive: true, force: true })
   })
 
   it('takes inventory with no folder and no archive location of its own', async () => {
@@ -101,7 +93,7 @@ describe('ProjectRemovalService for a project without a folder', () => {
   it('archives to the folder the human chose, and refuses without one', async () => {
     await expect(removal.writeArchive(project)).rejects.toThrow(/Choose a folder/)
 
-    const chosen = path.join(root, 'Documents', 'Ostler archives', 'Wedding')
+    const chosen = path.join(root(), 'Documents', 'Ostler archives', 'Wedding')
     const archive = await removal.writeArchive(project, chosen)
     expect(path.dirname(archive.archivePath)).toBe(chosen)
     expect(archive.files.map((file) => file.name)).toContain('planning_work_items.json')

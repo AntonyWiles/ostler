@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { HELP_ROUTES, type AutomationRoute } from '../../electron/services/automation-http-server'
+import { HELP_ROUTES } from '../../electron/services/automation-http-server'
+import type { AutomationRoute } from '../../electron/services/automation/route-table'
 import {
   AGENT_WORK_RESOURCES,
   mcpExclusion,

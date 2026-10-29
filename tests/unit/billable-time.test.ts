@@ -1,6 +1,4 @@
 import Database from 'better-sqlite3'
-import fs from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { ConfigStore } from '../../electron/config-store'
@@ -14,12 +12,13 @@ import { billableAmount, buildTimeReport, thisMonth } from '../../src/shared/tim
 import { validateProjectPackage, type ProjectPackage } from '../../src/shared/project-package'
 import { parseTimeReportHash, timeReportHashPath } from '../../src/shared/print-route'
 import { createMigratedDatabase } from '../helpers/database'
+import { useTempDir } from '../helpers/temp-dir'
 
 const TODAY = '2026-10-12'
 const MINUTE = 60
 const HOUR = 3600
 
-let tempDir: string
+const tempDir = useTempDir('ostler-billing-')
 let databasePath: string
 let store: ConfigStore
 let planning: PlanningService
@@ -51,13 +50,12 @@ const at = (day: number, hour: number, minute = 0, month = 9) =>
   new Date(2026, month, day, hour, minute).getTime()
 
 beforeEach(async () => {
-  tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-billing-'))
-  databasePath = await createMigratedDatabase(tempDir)
-  store = new ConfigStore(path.join(tempDir, 'config.json'))
+  databasePath = await createMigratedDatabase(tempDir())
+  store = new ConfigStore(path.join(tempDir(), 'config.json'))
   planning = new PlanningService(databasePath, () => store.getProjects().map((p) => p.id))
   people = new PeopleService(databasePath)
   people.ensureMe('Alex')
-  const scaffold = new ProjectScaffoldService(store, () => tempDir)
+  const scaffold = new ProjectScaffoldService(store, () => tempDir())
   service = new ProjectPackageService({
     planning,
     registerProject: async (request, fixed) => scaffold.createProject(request, fixed),
@@ -66,7 +64,7 @@ beforeEach(async () => {
       if (!project) throw new Error('Project not found')
       return project
     },
-    dataDir: tempDir,
+    dataDir: tempDir(),
     appVersion: 'test'
   })
 })
@@ -74,7 +72,6 @@ beforeEach(async () => {
 afterEach(() => {
   planning.close()
   people.close()
-  fs.rmSync(tempDir, { recursive: true, force: true })
 })
 
 async function studio() {

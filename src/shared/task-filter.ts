@@ -651,7 +651,6 @@ export const RELATIVE_DATE_LABELS: Record<RelativeDate, string> = {
 }
 
 export const CHECKLIST_VALUES = ['complete', 'incomplete'] as const
-export const ESTIMATE_PRESENCE = ['set', 'empty'] as const
 
 export function fieldSpec(field: TaskFilterField): FilterFieldSpec | undefined {
   return FIELD_SPECS.find((spec) => spec.field === field)

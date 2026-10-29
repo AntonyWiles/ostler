@@ -1,8 +1,8 @@
 import fs from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMigratedDatabase } from '../helpers/database'
+import { useTempDir } from '../helpers/temp-dir'
 
 // Library images get their thumbnails from Electron; under Vitest it cannot decode.
 vi.mock('electron', () => ({ nativeImage: { createFromBuffer: () => ({ isEmpty: () => true }) } }))
@@ -46,21 +46,19 @@ function fakeImage(width: number, height: number, crops: unknown[]): SnipImage {
   }
 }
 
-let tempDir: string
+const tempDir = useTempDir('ostler-snip-')
 let library: InstanceType<typeof LibraryService>
 let planning: InstanceType<typeof PlanningService>
 
 beforeEach(async () => {
-  tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-snip-'))
-  const dbPath = await createMigratedDatabase(tempDir)
-  library = new LibraryService(dbPath, tempDir)
+  const dbPath = await createMigratedDatabase(tempDir())
+  library = new LibraryService(dbPath, tempDir())
   planning = new PlanningService(dbPath, () => [PROJECT])
 })
 
 afterEach(() => {
   library.close()
   planning.close()
-  fs.rmSync(tempDir, { recursive: true, force: true })
 })
 
 function setUp() {
@@ -90,7 +88,7 @@ function setUp() {
     cursorPoint: () => ({ x: 2000, y: 100 }),
     deliver: (preview) => delivered.push(preview),
     save: (projectId, workItemId, fileName, png) =>
-      library.saveSnip(projectId, workItemId, fileName, png),
+      library.saveSnip(projectId, workItemId, fileName, png).then((saved) => saved.item),
     imageFromPng: () => null,
     now: () => new Date(2026, 2, 14, 9, 41),
     warn: () => {}
@@ -99,7 +97,7 @@ function setUp() {
 }
 
 function storedFiles(): string[] {
-  const root = path.join(tempDir, 'library')
+  const root = path.join(tempDir(), 'library')
   if (!fs.existsSync(root)) return []
   return fs.readdirSync(root, { recursive: true }).map(String)
 }
@@ -214,7 +212,7 @@ describe('Snip to task', () => {
       restoreMainWindow: () => events.push('restored'),
       cursorPoint: () => ({ x: 0, y: 0 }),
       deliver: () => {},
-      save: async () => null,
+      save: async () => null as never,
       imageFromPng: () => null,
       now: () => new Date(),
       warn: () => {}

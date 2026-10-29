@@ -1,6 +1,4 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import * as fs from 'fs'
-import * as os from 'os'
 import * as path from 'path'
 import { EventDatabase } from '../../electron/services/event-database'
 import { HarnessService } from '../../electron/services/harness-service'
@@ -19,12 +17,14 @@ import type {
 import { createMigratedDatabase } from '../helpers/database'
 import { initProjectRepository } from '../helpers/harness'
 import { startOnFreePort } from '../helpers/http-port'
+import { makeWatchedProject } from '../helpers/projects'
+import { useTempDir } from '../helpers/temp-dir'
 
 let AUTOMATION_PORT = 0
 
 /** Scheduled agent tasks (N9.7) over the automation API: goToAgents and scheduled: true. */
 describe('scheduled agent tasks over the automation API', { timeout: 30_000 }, () => {
-  let root: string
+  const root = useTempDir('ostler-scheduled-http-')
   let project: WatchedProject
   let database: EventDatabase
   let planning: PlanningService
@@ -33,30 +33,23 @@ describe('scheduled agent tasks over the automation API', { timeout: 30_000 }, (
   let config: OstlerConfig
 
   beforeEach(async () => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-scheduled-http-'))
-    const projectPath = path.join(root, 'project')
+    const projectPath = path.join(root(), 'project')
     await initProjectRepository(projectPath)
-    project = {
+    project = makeWatchedProject({
       id: 'scheduled-project',
       name: 'Scheduled project',
       path: projectPath,
-      color: '#3b82f6',
-      enabled: true,
-      customIgnorePatterns: [],
-      notes: '',
-      tags: [],
       addedAt: Date.now(),
-      lastActivity: null,
       automationToken: 'automation-token'
-    }
+    })
     config = { ...DEFAULT_CONFIG, harness: { ...DEFAULT_CONFIG.harness, enabled: true } }
-    const dbPath = await createMigratedDatabase(root)
+    const dbPath = await createMigratedDatabase(root())
     database = new EventDatabase(dbPath)
     planning = new PlanningService(dbPath, () => [project.id])
-    harnessService = new HarnessService(path.join(root, 'data'), database)
+    harnessService = new HarnessService(path.join(root(), 'data'), database)
     server = new AutomationHttpServer(
       () => [project],
-      path.join(root, 'data'),
+      path.join(root(), 'data'),
       undefined,
       planning,
       harnessService
@@ -70,7 +63,6 @@ describe('scheduled agent tasks over the automation API', { timeout: 30_000 }, (
     harnessService.stopAll()
     planning.close()
     database.close()
-    fs.rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
   })
 
   async function call<T>(method: string, urlPath: string, body?: unknown) {

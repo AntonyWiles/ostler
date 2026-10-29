@@ -1,12 +1,13 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import fs from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
 import { ConfigStore } from '../../electron/config-store'
 import { ProjectScaffoldService } from '../../electron/services/project-scaffold-service'
 import type { NewProjectRequest } from '../../src/shared/ostler-api'
+import { makeWatchedProject } from '../helpers/projects'
+import { useTempDir } from '../helpers/temp-dir'
 
-let tempDir: string
+const tempDir = useTempDir('ostler-create-project-')
 let store: ConfigStore
 let service: ProjectScaffoldService
 
@@ -18,18 +19,13 @@ const base: Omit<NewProjectRequest, 'folder'> = {
 }
 
 beforeEach(() => {
-  tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-create-project-'))
-  store = new ConfigStore(path.join(tempDir, 'config.json'))
-  service = new ProjectScaffoldService(store, () => tempDir)
-})
-
-afterEach(() => {
-  fs.rmSync(tempDir, { recursive: true, force: true })
+  store = new ConfigStore(path.join(tempDir(), 'config.json'))
+  service = new ProjectScaffoldService(store, () => tempDir())
 })
 
 describe('ProjectScaffoldService.createProject', () => {
   it('creates a project with no folder, touching nothing on disk', async () => {
-    const before = fs.readdirSync(tempDir)
+    const before = fs.readdirSync(tempDir())
     const result = await service.createProject({ ...base, folder: null })
     expect(result.project.path).toBeNull()
     expect(result.project).toMatchObject({
@@ -39,8 +35,8 @@ describe('ProjectScaffoldService.createProject', () => {
     })
     expect(result.project.tags).toEqual(['home'])
     expect(result.createdFiles).toEqual([])
-    expect(fs.readdirSync(tempDir)).toEqual(before)
-    expect(new ConfigStore(path.join(tempDir, 'config.json')).getProjects()[0].path).toBeNull()
+    expect(fs.readdirSync(tempDir())).toEqual(before)
+    expect(new ConfigStore(path.join(tempDir(), 'config.json')).getProjects()[0].path).toBeNull()
   })
 
   it('starts the project in the stage asked for, else Active', async () => {
@@ -51,7 +47,7 @@ describe('ProjectScaffoldService.createProject', () => {
   })
 
   it('creates a project with an existing folder and writes nothing into it', async () => {
-    const folder = path.join(tempDir, 'site')
+    const folder = path.join(tempDir(), 'site')
     fs.mkdirSync(folder)
     const result = await service.createProject({
       ...base,
@@ -66,7 +62,7 @@ describe('ProjectScaffoldService.createProject', () => {
       ...base,
       folder: {
         kind: 'new',
-        parentPath: tempDir,
+        parentPath: tempDir(),
         folderName: 'thesis',
         initGit: false,
         addReadme: true,
@@ -74,7 +70,7 @@ describe('ProjectScaffoldService.createProject', () => {
         initialCommit: false
       }
     })
-    const folder = path.join(tempDir, 'thesis')
+    const folder = path.join(tempDir(), 'thesis')
     expect(result.project.path).toBe(folder)
     expect(result.createdFiles).toEqual(['README.md', '.gitignore'])
     expect(fs.readFileSync(path.join(folder, 'README.md'), 'utf8')).toBe(
@@ -87,7 +83,7 @@ describe('ProjectScaffoldService.createProject', () => {
       ...base,
       folder: {
         kind: 'new',
-        parentPath: tempDir,
+        parentPath: tempDir(),
         folderName: 'timer',
         initGit: false,
         addReadme: false,
@@ -95,12 +91,12 @@ describe('ProjectScaffoldService.createProject', () => {
         initialCommit: false
       }
     })
-    const ignored = fs.readFileSync(path.join(tempDir, 'timer', '.gitignore'), 'utf8').split('\n')
+    const ignored = fs.readFileSync(path.join(tempDir(), 'timer', '.gitignore'), 'utf8').split('\n')
     expect(ignored).toEqual(expect.arrayContaining(['bin/', 'obj/', '.vs/']))
   })
 
   it('refuses a missing name, a missing folder and a file, registering nothing', async () => {
-    const file = path.join(tempDir, 'notes.txt')
+    const file = path.join(tempDir(), 'notes.txt')
     fs.writeFileSync(file, 'x')
     await expect(service.createProject({ ...base, name: ' ', folder: null })).rejects.toThrow(
       /name is required/
@@ -108,7 +104,7 @@ describe('ProjectScaffoldService.createProject', () => {
     await expect(
       service.createProject({
         ...base,
-        folder: { kind: 'existing', path: path.join(tempDir, 'nope') }
+        folder: { kind: 'existing', path: path.join(tempDir(), 'nope') }
       })
     ).rejects.toThrow(/does not exist/)
     await expect(
@@ -121,7 +117,7 @@ describe('ProjectScaffoldService.createProject', () => {
   })
 
   it('keeps the nesting rules for folders, and ignores projects without one', async () => {
-    const parent = path.join(tempDir, 'parent')
+    const parent = path.join(tempDir(), 'parent')
     const child = path.join(parent, 'child')
     fs.mkdirSync(child, { recursive: true })
     await service.createProject({ ...base, name: 'Folderless', folder: null })
@@ -156,40 +152,27 @@ describe('ProjectScaffoldService.createProject', () => {
   })
 
   it('suggests a parent folder from the last project that has one', async () => {
-    const folder = path.join(tempDir, 'projects', 'site')
+    const folder = path.join(tempDir(), 'projects', 'site')
     fs.mkdirSync(folder, { recursive: true })
     await service.createProject({ ...base, folder: { kind: 'existing', path: folder } })
     await service.createProject({ ...base, name: 'Later', folder: null })
-    expect((await service.getDefaults()).parentPath).toBe(path.join(tempDir, 'projects'))
+    expect((await service.getDefaults()).parentPath).toBe(path.join(tempDir(), 'projects'))
   })
 })
 
 describe('ConfigStore folder rules', () => {
   it('loads an empty legacy path as no folder', () => {
-    const configPath = path.join(tempDir, 'config.json')
+    const configPath = path.join(tempDir(), 'config.json')
     const raw = JSON.parse(fs.readFileSync(configPath, 'utf8'))
-    raw.projects = [
-      {
-        id: 'legacy',
-        name: 'Legacy',
-        path: '',
-        color: '#3b82f6',
-        enabled: true,
-        customIgnorePatterns: [],
-        notes: '',
-        tags: [],
-        addedAt: 0,
-        lastActivity: null
-      }
-    ]
+    raw.projects = [makeWatchedProject({ id: 'legacy', name: 'Legacy', path: '' })]
     fs.writeFileSync(configPath, JSON.stringify(raw))
     expect(new ConfigStore(configPath).getProjects()[0].path).toBeNull()
     expect(JSON.parse(fs.readFileSync(configPath, 'utf8')).projects[0].path).toBeNull()
   })
 
   it("lets a project keep or re-link its own folder, never another project's", () => {
-    const one = path.join(tempDir, 'one')
-    const two = path.join(tempDir, 'two')
+    const one = path.join(tempDir(), 'one')
+    const two = path.join(tempDir(), 'two')
     fs.mkdirSync(one)
     fs.mkdirSync(two)
     const first = store.registerProject({ name: 'One', folder: one })

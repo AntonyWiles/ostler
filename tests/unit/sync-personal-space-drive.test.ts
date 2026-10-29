@@ -1,6 +1,5 @@
 import Database from 'better-sqlite3'
 import fs from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { BRAND } from '@shared/brand'
@@ -15,6 +14,7 @@ import { SyncService } from '../../electron/services/sync/sync-service'
 import { PERSONAL_PROJECT_ID } from '../../electron/services/sync/synced-tables'
 import { createMigratedDatabase } from '../helpers/database'
 import { FakeDrive } from '../helpers/fake-drive'
+import { useTempDir } from '../helpers/temp-dir'
 
 // Sealing needs Electron's safeStorage; a reversible stand-in lets the services seal and open for real.
 vi.mock('electron', () => ({
@@ -51,12 +51,11 @@ describe('joinPlace and parentPlace', () => {
 })
 
 describe('the personal space in Google Drive (mobile plan, phase 5)', () => {
-  let tempDir: string
+  const tempDir = useTempDir('ostler-personal-drive-')
   let drive: FakeDrive
   const closers: (() => unknown)[] = []
 
   beforeEach(() => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-personal-drive-'))
     drive = new FakeDrive()
     drive.entries.set('root', {
       id: 'root',
@@ -70,11 +69,10 @@ describe('the personal space in Google Drive (mobile plan, phase 5)', () => {
 
   afterEach(async () => {
     for (const close of closers.splice(0).reverse()) await close()
-    fs.rmSync(tempDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
   })
 
   const pc = async (name: string) => {
-    const databasePath = await createMigratedDatabase(fs.mkdtempSync(path.join(tempDir, name)))
+    const databasePath = await createMigratedDatabase(fs.mkdtempSync(path.join(tempDir(), name)))
     const settings = new DriveSyncSettings({
       accountsWithDrive: () => [googleAccount],
       call: () => Promise.reject(new Error('unused')),
@@ -127,7 +125,9 @@ describe('the personal space in Google Drive (mobile plan, phase 5)', () => {
     await a.service.shareUnsharedProjects()
 
     // D3: the layout in Drive is the one in a folder, directly in the brand folder.
-    const brand = [...drive.entries.values()].find((e) => e.parent === 'root' && e.name === BRAND.name)!
+    const brand = [...drive.entries.values()].find(
+      (e) => e.parent === 'root' && e.name === BRAND.name
+    )!
     expect(namesIn(brand.id).sort()).toEqual(['Personal', 'Projects', 'devices'])
     expect(a.service.personalSpaceFolder()).toBe(root)
 

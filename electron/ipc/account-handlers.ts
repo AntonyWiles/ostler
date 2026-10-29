@@ -1,5 +1,4 @@
 import {
-  IPC_CHANNELS,
   type AccountAppInput,
   type AccountCapability,
   type AccountProvider,
@@ -21,7 +20,7 @@ import { AccountCallError } from '../services/accounts/account-fetch'
 import type { ContactsService } from '../services/contacts-service'
 import { Refusal } from '@shared/refusal'
 import { t } from '@shared/i18n'
-import { handleIpc } from './handle-ipc'
+import { handleApi } from './handle-ipc'
 
 /** A failed call to the provider as words the person can act on. */
 async function readable<T>(work: () => Promise<T>): Promise<T> {
@@ -58,26 +57,18 @@ export function registerAccountHandlers(
     contacts: () => ContactsService
   }
 ): void {
-  handleIpc(IPC_CHANNELS.LIST_ACCOUNTS, () => accounts.list())
-  handleIpc(IPC_CHANNELS.LIST_ACCOUNT_PROVIDERS, () => accounts.providers())
-  handleIpc(IPC_CHANNELS.CONNECT_ACCOUNT, (_event, input: ConnectAccountInput) =>
-    accounts.connect(input)
+  handleApi('listAccounts', () => accounts.list())
+  handleApi('listAccountProviders', () => accounts.providers())
+  handleApi('connectAccount', (_event, input: ConnectAccountInput) => accounts.connect(input))
+  handleApi('addAccountCapabilities', (_event, id: string, capabilities: AccountCapability[]) =>
+    accounts.addCapabilities(id, Array.isArray(capabilities) ? capabilities : [])
   )
-  handleIpc(
-    IPC_CHANNELS.ADD_ACCOUNT_CAPABILITIES,
-    (_event, id: string, capabilities: AccountCapability[]) =>
-      accounts.addCapabilities(id, Array.isArray(capabilities) ? capabilities : [])
-  )
-  handleIpc(IPC_CHANNELS.DISCONNECT_ACCOUNT, (_event, id: string) => accounts.disconnect(id))
-  handleIpc(IPC_CHANNELS.SET_ACCOUNT_APP, (_event, input: AccountAppInput) =>
-    accounts.setApp(input)
-  )
-  handleIpc(IPC_CHANNELS.REMOVE_ACCOUNT_APP, (_event, provider: AccountProvider) =>
-    accounts.removeApp(provider)
-  )
+  handleApi('disconnectAccount', (_event, id: string) => accounts.disconnect(id))
+  handleApi('setAccountApp', (_event, input: AccountAppInput) => accounts.setApp(input))
+  handleApi('removeAccountApp', (_event, provider: AccountProvider) => accounts.removeApp(provider))
 
   // Calendars from accounts (phase 1): listed and read in main, added like a link.
-  handleIpc(IPC_CHANNELS.LIST_ACCOUNT_CALENDARS, async (_event, accountId: string) => {
+  handleApi('listAccountCalendars', async (_event, accountId: string) => {
     const added = new Set(calendars.service.addedFromAccount(accountId))
     return (await readable(() => listAccountCalendars(accounts, accountId))).map((choice) => ({
       ...choice,
@@ -87,58 +78,49 @@ export function registerAccountHandlers(
 
   // Cloud file links (phase 3): the name a Library link's file has now. Each
   // account that picks files at that provider is tried until one can read it.
-  handleIpc(
-    IPC_CHANNELS.READ_CLOUD_FILE,
-    async (_event, url: unknown): Promise<CloudFileRead | null> => {
-      const link = typeof url === 'string' ? cloudFileOf(url) : null
-      if (!link || typeof url !== 'string') return null
-      const candidates = accounts
-        .accountsWith('files.pick')
-        .filter((account) => account.provider === link.provider)
-      let failure: CloudFileRead['failure'] = 'noAccount'
-      for (const account of candidates) {
-        try {
-          const file = await cloudFileName(accounts, account.id, url)
-          if (file) return { service: link.service, name: file.name, failure: null }
-          failure = 'server'
-        } catch (error) {
-          if (!(error instanceof AccountCallError)) throw error
-          failure = error.reason
-        }
+  handleApi('readCloudFile', async (_event, url: unknown): Promise<CloudFileRead | null> => {
+    const link = typeof url === 'string' ? cloudFileOf(url) : null
+    if (!link || typeof url !== 'string') return null
+    const candidates = accounts
+      .accountsWith('files.pick')
+      .filter((account) => account.provider === link.provider)
+    let failure: CloudFileRead['failure'] = 'noAccount'
+    for (const account of candidates) {
+      try {
+        const file = await cloudFileName(accounts, account.id, url)
+        if (file) return { service: link.service, name: file.name, failure: null }
+        failure = 'server'
+      } catch (error) {
+        if (!(error instanceof AccountCallError)) throw error
+        failure = error.reason
       }
-      return { service: link.service, name: null, failure }
     }
-  )
+    return { service: link.service, name: null, failure }
+  })
 
   // Time blocks into a calendar (phase 6).
-  handleIpc(IPC_CHANNELS.GET_CALENDAR_WRITE_TARGET, () => blockMirror?.target() ?? null)
-  handleIpc(
-    IPC_CHANNELS.SET_CALENDAR_WRITE_TARGET,
-    async (_event, input: SetCalendarWriteTargetInput | null) => {
-      if (!blockMirror) return null
-      if (input === null) await blockMirror.clearTarget()
-      else await readable(() => blockMirror.setTarget(input))
-      return blockMirror.target()
-    }
-  )
+  handleApi('getCalendarWriteTarget', () => blockMirror?.target() ?? null)
+  handleApi('setCalendarWriteTarget', async (_event, input: SetCalendarWriteTargetInput | null) => {
+    if (!blockMirror) return null
+    if (input === null) await blockMirror.clearTarget()
+    else await readable(() => blockMirror.setTarget(input))
+    return blockMirror.target()
+  })
 
   // My tasks into To Do or Google Tasks (phase 6).
-  handleIpc(IPC_CHANNELS.LIST_TASK_LISTS, (_event, accountId: string) =>
+  handleApi('listTaskLists', (_event, accountId: string) =>
     readable(() => listTaskLists(accounts, accountId))
   )
-  handleIpc(IPC_CHANNELS.GET_TASK_LIST_TARGET, () => taskMirror?.target() ?? null)
-  handleIpc(
-    IPC_CHANNELS.SET_TASK_LIST_TARGET,
-    async (_event, input: SetTaskListTargetInput | null) => {
-      if (!taskMirror) return null
-      if (input === null) await taskMirror.clearTarget()
-      else await readable(() => taskMirror.setTarget(input))
-      return taskMirror.target()
-    }
-  )
+  handleApi('getTaskListTarget', () => taskMirror?.target() ?? null)
+  handleApi('setTaskListTarget', async (_event, input: SetTaskListTargetInput | null) => {
+    if (!taskMirror) return null
+    if (input === null) await taskMirror.clearTarget()
+    else await readable(() => taskMirror.setTarget(input))
+    return taskMirror.target()
+  })
 
   // Contacts from accounts (phase 2): read in main, previewed and imported like a `.vcf`.
-  handleIpc(IPC_CHANNELS.READ_ACCOUNT_CONTACTS, async (_event, accountId: string) => {
+  handleApi('readAccountContacts', async (_event, accountId: string) => {
     const account = accounts.get(accountId)
     if (!account.capabilities.includes('contacts.read')) {
       throw new Refusal(t('errors:accounts.notAllowed'))
@@ -159,7 +141,7 @@ export function registerAccountHandlers(
       tooManyCards: read.tooManyCards
     }
   })
-  handleIpc(IPC_CHANNELS.ADD_ACCOUNT_CALENDAR, async (_event, input: AddAccountCalendarInput) => {
+  handleApi('addAccountCalendar', async (_event, input: AddAccountCalendarInput) => {
     const calendar = await calendars.service.addAccountCalendar(input)
     calendars.changed()
     return calendar

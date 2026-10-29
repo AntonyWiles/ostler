@@ -6,24 +6,20 @@ import {
   toRendererConfig,
   toRendererSession
 } from '../../src/shared/renderer-config'
+import { makeWatchedProject } from '../helpers/projects'
 
 const AI_KEY = 'sk-live-ABCDEFGHIJKL9876'
 const AUTOMATION_TOKEN = 'automation-token-secret-value'
 
 function configWithSecrets(): OstlerConfig {
-  const project = (id: string, automationToken?: string) => ({
-    id,
-    name: id,
-    path: `C:/projects/${id}`,
-    color: '#000000',
-    enabled: true,
-    customIgnorePatterns: [],
-    notes: '',
-    tags: [],
-    addedAt: 0,
-    lastActivity: null,
-    automationToken
-  })
+  const project = (id: string, automationToken?: string) =>
+    makeWatchedProject({
+      id,
+      name: id,
+      path: `C:/projects/${id}`,
+      color: '#000000',
+      automationToken
+    })
   return {
     ...DEFAULT_CONFIG,
     ai: { ...DEFAULT_CONFIG.ai, apiKey: AI_KEY },

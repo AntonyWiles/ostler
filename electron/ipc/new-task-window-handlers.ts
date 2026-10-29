@@ -1,12 +1,12 @@
-import { IPC_CHANNELS } from '@shared/ostler-api'
-import { handleIpc } from './handle-ipc'
+import type { NewTaskDraft } from '@shared/new-task-window'
+import { handleApi } from './handle-ipc'
 
 /** What the New task window channels need: the windows. */
 export interface NewTaskWindowHandlerDependencies {
   open(projectId: unknown, draft: unknown): boolean
-  takeOutgoing(sender: unknown): unknown
+  takeOutgoing(sender: unknown): NewTaskDraft | null
   giveBack(sender: unknown, draft: unknown): void
-  takeReturned(projectId: unknown): unknown
+  takeReturned(projectId: unknown): NewTaskDraft | null
 }
 
 /**
@@ -16,7 +16,7 @@ export interface NewTaskWindowHandlerDependencies {
 export function registerTaskWindowHandlers(deps: {
   open(projectId: unknown, taskId: unknown): boolean
 }): void {
-  handleIpc(IPC_CHANNELS.TASK_WINDOW_OPEN, (_event, projectId: unknown, taskId: unknown) => ({
+  handleApi('openTaskWindow', (_event, projectId: unknown, taskId: unknown) => ({
     opened: deps.open(projectId, taskId)
   }))
 }
@@ -26,15 +26,13 @@ export function registerTaskWindowHandlers(deps: {
  * main window, and take it back. Ids and the draft size are checked in main.
  */
 export function registerNewTaskWindowHandlers(deps: NewTaskWindowHandlerDependencies): void {
-  handleIpc(IPC_CHANNELS.NEW_TASK_WINDOW_OPEN, (_event, projectId: unknown, draft: unknown) => {
+  handleApi('openNewTaskWindow', (_event, projectId: unknown, draft: unknown) => {
     // Not opened: a window for the project was already open and came forward instead.
     return { opened: deps.open(projectId, draft) }
   })
-  handleIpc(IPC_CHANNELS.NEW_TASK_WINDOW_TAKE, (event) => deps.takeOutgoing(event.sender))
-  handleIpc(IPC_CHANNELS.NEW_TASK_WINDOW_RETURN, (event, draft: unknown) => {
+  handleApi('takeNewTaskDraft', (event) => deps.takeOutgoing(event.sender))
+  handleApi('returnNewTaskToMain', (event, draft: unknown) => {
     deps.giveBack(event.sender, draft)
   })
-  handleIpc(IPC_CHANNELS.NEW_TASK_WINDOW_TAKE_RETURNED, (_event, projectId: unknown) =>
-    deps.takeReturned(projectId)
-  )
+  handleApi('takeReturnedNewTask', (_event, projectId: unknown) => deps.takeReturned(projectId))
 }

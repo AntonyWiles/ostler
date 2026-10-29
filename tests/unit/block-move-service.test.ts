@@ -1,8 +1,6 @@
-import fs from 'node:fs'
-import os from 'node:os'
-import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { CalendarOccurrence, WatchedProject } from '../../src/shared/ostler-api'
+import { useTempDir } from '../helpers/temp-dir'
 
 const { PlanningService } = await import('../../electron/services/planning-service')
 const { TimeBlockService } = await import('../../electron/services/time-block-service')
@@ -37,15 +35,14 @@ function meeting(date: string, start: string, end: string): CalendarOccurrence {
 }
 
 describe('BlockMoveService (N3.4b)', () => {
-  let tempDir: string
+  const tempDir = useTempDir('ostler-block-moves-')
   let planning: InstanceType<typeof PlanningService>
   let clock: Date
   let events: CalendarOccurrence[]
   const projects = [project('p1'), project('p2')]
 
   beforeEach(async () => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-block-moves-'))
-    const databasePath = await createMigratedDatabase(tempDir)
+    const databasePath = await createMigratedDatabase(tempDir())
     planning = new PlanningService(databasePath, () => projects.map((entry) => entry.id))
     clock = new Date(2026, 9, 19, 10, 5)
     events = []
@@ -53,7 +50,6 @@ describe('BlockMoveService (N3.4b)', () => {
 
   afterEach(() => {
     planning.close()
-    fs.rmSync(tempDir, { recursive: true, force: true })
   })
 
   const parts = () => {

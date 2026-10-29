@@ -2,14 +2,14 @@ import { app } from 'electron'
 import { readFile } from 'fs/promises'
 import { join } from 'path'
 import * as os from 'os'
-import { IPC_CHANNELS, type RendererErrorReport } from '@shared/ostler-api'
+import { type RendererErrorReport } from '@shared/ostler-api'
 import { BRAND } from '@shared/brand'
 import type { ConfigStore } from '../config-store'
 import { LATEST_SCHEMA_VERSION } from '../services/database/migrations'
 import { appLog, getLog } from '../app/logging'
 import { buildDiagnosticsText, configSecrets } from '../app/diagnostics'
 import { openExternalUrl } from '../app/security'
-import { handleIpc } from './handle-ipc'
+import { handleApi } from './handle-ipc'
 import { copyText } from '../app/clipboard'
 
 export interface DiagnosticsHandlerDependencies {
@@ -61,7 +61,7 @@ const clip = (text: unknown, max: number): string => {
 export function registerDiagnosticsHandlers({ configStore }: DiagnosticsHandlerDependencies): void {
   const gate = createRendererErrorGate()
 
-  handleIpc(IPC_CHANNELS.LOG_RENDERER_ERROR, (_event, report: RendererErrorReport) => {
+  handleApi('logRendererError', (_event, report: RendererErrorReport) => {
     const admitted = gate.admit()
     if (!admitted.ok) return
     if (admitted.dropped > 0) {
@@ -95,17 +95,17 @@ export function registerDiagnosticsHandlers({ configStore }: DiagnosticsHandlerD
     appLog.info('Diagnostics copied to the clipboard')
   }
 
-  handleIpc(IPC_CHANNELS.COPY_DIAGNOSTICS, copyDiagnostics)
+  handleApi('copyDiagnostics', copyDiagnostics)
   // Help › Report a problem (P8.1): the diagnostics go to the clipboard, never
   // into the page; the person decides whether to paste them.
-  handleIpc(IPC_CHANNELS.REPORT_PROBLEM, async () => {
+  handleApi('reportProblem', async () => {
     copyDiagnostics()
     await openExternalUrl(`${BRAND.issuesUrl}/new`)
   })
-  handleIpc(IPC_CHANNELS.GET_APP_VERSION, () => app.getVersion())
+  handleApi('getAppVersion', () => app.getVersion())
   // The installer ships the notices beside the app (extraResources); a
   // development run reads the copy `npm run dev` or `npm run build` wrote to out/.
-  handleIpc(IPC_CHANNELS.GET_THIRD_PARTY_NOTICES, () =>
+  handleApi('getThirdPartyNotices', () =>
     readFile(
       app.isPackaged
         ? join(process.resourcesPath, 'THIRD_PARTY_NOTICES.md')

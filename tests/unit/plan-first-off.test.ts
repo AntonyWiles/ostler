@@ -1,6 +1,4 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import * as fs from 'fs'
-import * as os from 'os'
 import * as path from 'path'
 import { EventDatabase } from '../../electron/services/event-database'
 import { HarnessService } from '../../electron/services/harness-service'
@@ -10,6 +8,8 @@ import { generateOstlerAgentInstructionsMd } from '../../electron/services/openc
 import type { WatchedProject } from '../../src/shared/ostler-api'
 import { PLAN_FIRST_AVAILABLE } from '../../src/shared/plan-first'
 import { createMigratedDatabase } from '../helpers/database'
+import { makeWatchedProject } from '../helpers/projects'
+import { useTempDir } from '../helpers/temp-dir'
 
 // N9.3b turned plans on; this file keeps checking the hidden state the
 // constant still guards, so it turns the constant off.
@@ -23,33 +23,25 @@ vi.mock('../../src/shared/plan-first', async (importOriginal) => ({
  * about plans, and nothing can make a task plan-first.
  */
 describe('plan first, while plans are unavailable', () => {
-  let tempDir: string
+  const tempDir = useTempDir('ostler-plan-first-off-')
   let database: EventDatabase
   let service: HarnessService
   let project: WatchedProject
 
   beforeEach(async () => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-plan-first-off-'))
-    database = new EventDatabase(await createMigratedDatabase(tempDir))
-    service = new HarnessService(path.join(tempDir, 'data'), database)
-    project = {
+    database = new EventDatabase(await createMigratedDatabase(tempDir()))
+    service = new HarnessService(path.join(tempDir(), 'data'), database)
+    project = makeWatchedProject({
       id: 'project-1',
       name: 'Test project',
-      path: null,
       color: '#fff',
-      enabled: true,
-      customIgnorePatterns: [],
-      notes: '',
-      tags: [],
-      addedAt: Date.now(),
-      lastActivity: null
-    } as unknown as WatchedProject
+      addedAt: Date.now()
+    }) as unknown as WatchedProject
   })
 
   afterEach(() => {
     service.stopAll()
     database.close()
-    fs.rmSync(tempDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
   })
 
   it('is off', () => {

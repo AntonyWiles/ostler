@@ -1,6 +1,3 @@
-import fs from 'node:fs'
-import os from 'node:os'
-import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { WatchedProject } from '../../src/shared/ostler-api'
 import {
@@ -11,6 +8,7 @@ import {
   parseProjectStage,
   type ProjectStage
 } from '../../src/shared/project-stages'
+import { useTempDir } from '../helpers/temp-dir'
 
 vi.mock('electron', () => ({ Notification: class {}, BrowserWindow: class {} }))
 
@@ -68,7 +66,7 @@ function project(id: string, name: string, stage: ProjectStage = 'active'): Watc
 }
 
 describe('On hold and Done projects leave the daily lists (N5.3)', () => {
-  let tempDir: string
+  const tempDir = useTempDir('ostler-stages-')
   let planning: InstanceType<typeof PlanningService>
   let people: InstanceType<typeof PeopleService>
   let projects: WatchedProject[]
@@ -77,8 +75,7 @@ describe('On hold and Done projects leave the daily lists (N5.3)', () => {
   beforeEach(async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date(2026, 9, 7, 8, 0))
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-stages-'))
-    const databasePath = await createMigratedDatabase(tempDir)
+    const databasePath = await createMigratedDatabase(tempDir())
     projects = [project('p1', 'Website'), project('p2', 'Garden'), project('p3', 'Taxes')]
     planning = new PlanningService(databasePath, () => projects.map((entry) => entry.id))
     people = new PeopleService(databasePath)
@@ -89,7 +86,6 @@ describe('On hold and Done projects leave the daily lists (N5.3)', () => {
     planning.close()
     people.close()
     vi.useRealTimers()
-    fs.rmSync(tempDir, { recursive: true, force: true })
   })
 
   const home = () =>

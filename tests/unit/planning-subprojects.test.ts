@@ -1,7 +1,5 @@
-import fs from 'node:fs'
-import os from 'node:os'
-import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { useTempDir } from '../helpers/temp-dir'
 
 vi.mock('electron', () => ({ Notification: class {}, BrowserWindow: class {} }))
 
@@ -18,14 +16,13 @@ const human = { kind: 'human' } as const
 
 /** Sub-projects (shown as workstreams) as the planning service keeps them. */
 describe('PlanningService sub-projects', () => {
-  let tempDir: string
+  const tempDir = useTempDir('ostler-subprojects-')
   let dbPath: string
   let service: InstanceType<typeof PlanningService>
   let people: InstanceType<typeof PeopleService>
 
   beforeEach(async () => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-subprojects-'))
-    dbPath = await createMigratedDatabase(tempDir)
+    dbPath = await createMigratedDatabase(tempDir())
     service = new PlanningService(dbPath, () => [P1, P2])
     people = new PeopleService(dbPath)
   })
@@ -33,7 +30,6 @@ describe('PlanningService sub-projects', () => {
   afterEach(() => {
     people.close()
     service.close()
-    fs.rmSync(tempDir, { recursive: true, force: true })
   })
 
   it('creates workstreams in order, trimming names and filling defaults', () => {

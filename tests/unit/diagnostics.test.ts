@@ -6,25 +6,20 @@ import {
   countLogErrors,
   redactDiagnostics
 } from '../../electron/app/diagnostics'
+import { makeWatchedProject } from '../helpers/projects'
 
 const AI_KEY = 'plain-provider-key-0000'
 const config: OstlerConfig = {
   ...DEFAULT_CONFIG,
   ai: { ...DEFAULT_CONFIG.ai, apiKey: AI_KEY, provider: 'anthropic', model: 'm' },
   projects: [
-    {
+    makeWatchedProject({
       id: 'p1',
       name: 'Secret Project Name',
       path: 'C:\\Users\\jordan\\code\\secret-project',
       color: '#000',
-      enabled: true,
-      customIgnorePatterns: [],
-      notes: '',
-      tags: [],
-      addedAt: 0,
-      lastActivity: null,
       automationToken: 'automation-token-2222'
-    }
+    })
   ]
 }
 

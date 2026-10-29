@@ -1,29 +1,25 @@
-import fs from 'node:fs'
-import os from 'node:os'
-import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { PlanningService } from '../../electron/services/planning-service'
 import { createWorkItemBatch } from '../../electron/services/planning-batch'
 import { MAX_ORDER_KEY_LENGTH } from '../../src/shared/planning/order-key'
 import { createMigratedDatabase } from '../helpers/database'
+import { useTempDir } from '../helpers/temp-dir'
 
 /** The manual order (D31) as the service keeps it. */
 describe('PlanningService manual order', () => {
-  let tempDir: string
+  const tempDir = useTempDir('ostler-order-')
   let databasePath: string
   let service: PlanningService
   const human = { kind: 'human' } as const
   const projectIds = ['project-one', 'project-two']
 
   beforeEach(async () => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-order-'))
-    databasePath = await createMigratedDatabase(tempDir)
+    databasePath = await createMigratedDatabase(tempDir())
     service = new PlanningService(databasePath, () => projectIds)
   })
 
   afterEach(() => {
     service.close()
-    fs.rmSync(tempDir, { recursive: true, force: true })
   })
 
   const make = (title: string, status: 'backlog' | 'ready' | 'done' = 'ready') =>

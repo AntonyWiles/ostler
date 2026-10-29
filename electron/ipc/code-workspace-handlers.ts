@@ -1,11 +1,10 @@
-import { IPC_CHANNELS } from '@shared/ostler-api'
 import {
   CommandRunner,
   listDirectory,
   readWorkspaceFile,
   writeWorkspaceFile
 } from '../services/code-workspace-service'
-import { handleIpc } from './handle-ipc'
+import { handleApi } from './handle-ipc'
 
 interface CommandOutput {
   runId: string
@@ -29,32 +28,32 @@ export function registerCodeWorkspaceHandlers({
   const commandRunner = new CommandRunner()
   const cancelledRuns = new Set<string>()
 
-  handleIpc(
-    IPC_CHANNELS.CODE_LIST_DIRECTORY,
+  handleApi(
+    'listCodeDirectory',
     async (_event, projectId: string, rootPath: string, relativePath: string) => {
       assertWorkspaceRoot(projectId, rootPath)
       return listDirectory(rootPath, relativePath)
     }
   )
 
-  handleIpc(
-    IPC_CHANNELS.CODE_READ_FILE,
+  handleApi(
+    'readCodeFile',
     async (_event, projectId: string, rootPath: string, relativePath: string) => {
       assertWorkspaceRoot(projectId, rootPath)
       return readWorkspaceFile(rootPath, relativePath)
     }
   )
 
-  handleIpc(
-    IPC_CHANNELS.CODE_WRITE_FILE,
+  handleApi(
+    'writeCodeFile',
     async (_event, projectId: string, rootPath: string, relativePath: string, content: string) => {
       assertWorkspaceRoot(projectId, rootPath)
       writeWorkspaceFile(rootPath, relativePath, content)
     }
   )
 
-  handleIpc(
-    IPC_CHANNELS.CODE_RUN_COMMAND,
+  handleApi(
+    'runCodeCommand',
     async (_event, projectId: string, rootPath: string, runId: string, command: string) => {
       assertWorkspaceRoot(projectId, rootPath)
       commandRunner.run(
@@ -72,7 +71,7 @@ export function registerCodeWorkspaceHandlers({
     }
   )
 
-  handleIpc(IPC_CHANNELS.CODE_CANCEL_COMMAND, (_event, runId: string) => {
+  handleApi('cancelCodeCommand', (_event, runId: string) => {
     cancelledRuns.add(runId)
     commandRunner.cancel(runId)
   })

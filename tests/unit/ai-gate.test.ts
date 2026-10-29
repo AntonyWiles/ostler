@@ -3,6 +3,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { OstlerConfig, Result, WatchedProject } from '../../src/shared/ostler-api'
+import { makeWatchedProject } from '../helpers/projects'
 
 /**
  * Every Ostler AI request passes one gate, `requireAi` (P7.1). This test
@@ -133,19 +134,7 @@ const NOT_GATED: Partial<Record<ChannelKey, string>> = {
 const AI_CHANNEL_NAME =
   /(?:^|_)AI(?:_|$)|BREAK_DOWN|IMPROVE|TASK_REVIEW|REVIEW_TASK_STATUS|CONVERSATION|SEND_MESSAGE|MASTER_PLAN|TASK_SPLIT/
 
-const project: WatchedProject = {
-  id: P,
-  name: 'Project',
-  path: null,
-  color: '#3b82f6',
-  enabled: true,
-  customIgnorePatterns: [],
-  notes: '',
-  tags: [],
-  addedAt: 0,
-  lastActivity: null,
-  aiProfile: 'auto'
-}
+const project: WatchedProject = makeWatchedProject({ id: P, name: 'Project', aiProfile: 'auto' })
 
 function configured(): OstlerConfig {
   const config = structuredClone(DEFAULT_CONFIG)

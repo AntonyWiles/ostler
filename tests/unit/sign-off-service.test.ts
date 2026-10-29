@@ -1,12 +1,10 @@
 import Database from 'better-sqlite3'
-import fs from 'node:fs'
-import os from 'node:os'
-import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { PlanningService } from '../../electron/services/planning-service'
 import { deleteProjectRows } from '../../electron/services/project-removal-service'
 import { SignOffService } from '../../electron/services/sign-off-service'
 import { createMigratedDatabase } from '../helpers/database'
+import { useTempDir } from '../helpers/temp-dir'
 
 /*
  * Sign-offs (D9): any of a task, decision or milestone can be put to a named person; only they
@@ -20,15 +18,14 @@ const ANA = 'person-ana'
 const human = { kind: 'human' } as const
 
 describe('sign-offs', () => {
-  let tempDir: string
+  const tempDir = useTempDir('ostler-sign-offs-')
   let databasePath: string
   let planning: PlanningService
   let signOffs: SignOffService
   let raw: Database.Database
 
   beforeEach(async () => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-sign-offs-'))
-    databasePath = await createMigratedDatabase(tempDir)
+    databasePath = await createMigratedDatabase(tempDir())
     raw = new Database(databasePath)
     raw
       .prepare(
@@ -48,7 +45,6 @@ describe('sign-offs', () => {
     signOffs.close()
     planning.close()
     raw.close()
-    fs.rmSync(tempDir, { recursive: true, force: true })
   })
 
   const task = (title = 'Paint hall') => planning.createWorkItem(PROJECT, { title }, human)

@@ -1,5 +1,3 @@
-import * as fs from 'fs'
-import * as os from 'os'
 import * as path from 'path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -23,13 +21,14 @@ import type { ProjectLesson, WatchedProject } from '../../src/shared/ostler-api'
 import { createMigratedDatabase } from '../helpers/database'
 import { initProjectRepository } from '../helpers/harness'
 import { startOnFreePort } from '../helpers/http-port'
+import { useTempDir } from '../helpers/temp-dir'
 
 let AUTOMATION_PORT = 0
 let HARNESS_PORT = 0
 const TOKEN = 'lessons-token'
 
 describe('lessons over the automation API and to connected agents (N9.6a)', () => {
-  let root: string
+  const root = useTempDir('ostler-lessons-routes-')
   let store: ConfigStore
   let projectId: string
   let database: EventDatabase
@@ -42,16 +41,15 @@ describe('lessons over the automation API and to connected agents (N9.6a)', () =
     store.getProjects().map((project) => ({ ...project, automationToken: TOKEN }))
 
   beforeEach(async () => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-lessons-routes-'))
-    const folder = path.join(root, 'project')
+    const folder = path.join(root(), 'project')
     await initProjectRepository(folder)
-    store = new ConfigStore(path.join(root, 'config.json'))
+    store = new ConfigStore(path.join(root(), 'config.json'))
     projectId = store.registerProject({ name: 'Lessons', folder }).id
     store.updateProject(projectId, { agentConventions: '# Rules\n\nUse tabs.' })
-    const db = await createMigratedDatabase(root)
+    const db = await createMigratedDatabase(root())
     database = new EventDatabase(db)
     planning = new PlanningService(db, () => [projectId])
-    harnessService = new HarnessService(path.join(root, 'data'), database)
+    harnessService = new HarnessService(path.join(root(), 'data'), database)
     // The conventions writers as electron/app/services.ts wires them.
     const conventions = {
       update: (id: string, text: string) =>
@@ -66,7 +64,7 @@ describe('lessons over the automation API and to connected agents (N9.6a)', () =
     }
     automation = new AutomationHttpServer(
       projects,
-      path.join(root, 'runtime'),
+      path.join(root(), 'runtime'),
       undefined,
       planning,
       undefined,
@@ -91,7 +89,7 @@ describe('lessons over the automation API and to connected agents (N9.6a)', () =
       () => store.getProjects(),
       harnessService,
       () => {},
-      path.join(root, 'data')
+      path.join(root(), 'data')
     )
     HARNESS_PORT = await startOnFreePort((port) => harness.start(port))
   })
@@ -102,7 +100,6 @@ describe('lessons over the automation API and to connected agents (N9.6a)', () =
     harnessService.stopAll()
     planning.close()
     database.close()
-    fs.rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
   })
 
   function api(method: string, urlPath: string, body?: unknown) {

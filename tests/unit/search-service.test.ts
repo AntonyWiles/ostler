@@ -1,13 +1,11 @@
 import Database from 'better-sqlite3'
-import * as fs from 'fs'
-import * as os from 'os'
-import * as path from 'path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { LibraryItem, SearchResult } from '../../src/shared/ostler-api'
 import { PlanningService } from '../../electron/services/planning-service'
 import { LibraryRepository } from '../../electron/services/database/library-repository'
 import { SearchService, likeSnippet } from '../../electron/services/search-service'
 import { createMigratedDatabase } from '../helpers/database'
+import { useTempDir } from '../helpers/temp-dir'
 
 const HUMAN = { kind: 'human' } as const
 const ids = (results: SearchResult[]) => results.map((result) => `${result.type}:${result.id}`)
@@ -15,20 +13,18 @@ const marked = (result: SearchResult | undefined) =>
   (result?.snippet ?? []).filter((part) => part.match).map((part) => part.text.toLowerCase())
 
 describe('SearchService', () => {
-  let tempDir: string
+  const tempDir = useTempDir('ostler-search-')
   let databasePath: string
   let service: PlanningService
   const projectIds = ['project-one', 'project-two']
 
   beforeEach(async () => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-search-'))
-    databasePath = await createMigratedDatabase(tempDir)
+    databasePath = await createMigratedDatabase(tempDir())
     service = new PlanningService(databasePath, () => projectIds)
   })
 
   afterEach(() => {
     service.close()
-    fs.rmSync(tempDir, { recursive: true, force: true })
   })
 
   const search = (query: string, options = {}) => service.search.search(query, options)

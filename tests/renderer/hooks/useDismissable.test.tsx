@@ -1,9 +1,36 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen } from '@testing-library/react'
-import { useLayoutEffect } from 'react'
+import { useLayoutEffect, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { ModalBackdrop } from '@renderer/components/ModalBackdrop'
-import { __resetDismissableStackForTests } from '@renderer/hooks/useDismissable'
+import {
+  __resetDismissableStackForTests,
+  DismissableScope,
+  useDismissable
+} from '@renderer/hooks/useDismissable'
+
+/** A portalled backdrop with the hook attached, as an overlay uses it. */
+function ModalBackdrop({
+  className,
+  onClose,
+  canDismiss = true,
+  closeOnBackdrop = true,
+  children
+}: {
+  className: string
+  onClose: () => void
+  canDismiss?: boolean
+  closeOnBackdrop?: boolean
+  children: ReactNode
+}) {
+  const backdropProps = useDismissable(onClose, { canDismiss, closeOnBackdrop })
+  return createPortal(
+    <div className={className} role="presentation" {...backdropProps}>
+      <DismissableScope of={backdropProps.ref}>{children}</DismissableScope>
+    </div>,
+    document.body
+  )
+}
 
 function pressEscape() {
   fireEvent.keyDown(window, { key: 'Escape' })

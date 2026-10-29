@@ -1,6 +1,3 @@
-import fs from 'node:fs'
-import os from 'node:os'
-import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { PlanningService } from '../../electron/services/planning-service'
 import { queueWorkItemForHarness } from '../../electron/services/task-intake'
@@ -24,6 +21,7 @@ import {
 import { allTaskCsvColumns, tasksToCsv } from '../../src/shared/export/task-csv'
 import { analyzeCsv, decodeCsv } from '../../src/shared/import/csv-import'
 import type { PlanningWorkItem, WatchedProject } from '../../src/shared/ostler-api'
+import { useTempDir } from '../helpers/temp-dir'
 
 const TODAY = '2026-10-07'
 const human = { kind: 'human' as const }
@@ -162,20 +160,18 @@ describe('the Show from and Someday filters (N1.1a)', () => {
 })
 
 describe('show-from dates and Someday on tasks (N1.1a)', () => {
-  let tempDir: string
+  const tempDir = useTempDir('ostler-show-from-')
   let planning: PlanningService
 
   beforeEach(async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date(2026, 9, 7, 10, 0))
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-show-from-'))
-    planning = new PlanningService(await createMigratedDatabase(tempDir), () => ['p1'])
+    planning = new PlanningService(await createMigratedDatabase(tempDir()), () => ['p1'])
   })
 
   afterEach(() => {
     planning.close()
     vi.useRealTimers()
-    fs.rmSync(tempDir, { recursive: true, force: true })
   })
 
   it('creates and updates both fields, refusing what is not a date or a flag', () => {
@@ -206,7 +202,7 @@ describe('show-from dates and Someday on tasks (N1.1a)', () => {
   })
 
   it('refuses to queue a hidden task for an agent, with the reason', () => {
-    const project = { id: 'p1', name: 'One', path: tempDir } as unknown as WatchedProject
+    const project = { id: 'p1', name: 'One', path: tempDir() } as unknown as WatchedProject
     const harness = {} as HarnessService
     const someday = planning.createWorkItem(
       'p1',

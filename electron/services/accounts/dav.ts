@@ -194,37 +194,6 @@ export async function addressBookCards(send: DavSend, bookUrl: string): Promise<
   return report(send, bookUrl, body, 'address-data')
 }
 
-/**
- * Writes one event (phase 6). `etag` makes it an update of what Ostler wrote
- * before; without one, it only creates. Returns the new etag when the server
- * gives one.
- */
-export async function putEvent(
-  send: DavSend,
-  url: string,
-  ics: string,
-  etag: string | null
-): Promise<string | null> {
-  const response = await send(url, {
-    method: 'PUT',
-    headers: {
-      'Content-Type': 'text/calendar; charset=utf-8',
-      ...(etag ? { 'If-Match': etag } : { 'If-None-Match': '*' })
-    },
-    body: ics
-  })
-  return response.headers.get('etag')
-}
-
-export async function deleteEvent(send: DavSend, url: string, etag: string | null): Promise<void> {
-  try {
-    await send(url, { method: 'DELETE', headers: etag ? { 'If-Match': etag } : {} })
-  } catch (error) {
-    // Already gone: nothing to delete.
-    if (!(error instanceof AccountCallError && error.status === 404)) throw error
-  }
-}
-
 // ─── Requests ─────────────────────────────────────────────────────────
 
 async function propfind(

@@ -1,9 +1,14 @@
-import { handleIpc, projectIpcHandlers } from './handle-ipc'
+import {
+  API_CHANNELS,
+  type ApiInvokeMethod,
+  type ApiProjectArgs,
+  type ApiValue
+} from '@shared/ostler-api/api-channels'
+import { handleIpc, projectIpcHandlers, handleApi } from './handle-ipc'
 import { copyPromptWithSecrets } from './agent-prompt-handlers'
 import { syncAgentWorkItemStatus } from '../services/agent-status-sync'
 import { updateWorkItemThroughQueue } from '../services/queue-exit'
 import { buildHarnessSessionPrompt } from '@shared/agent-prompts'
-import { IPC_CHANNELS } from '@shared/ostler-api'
 import { projectFolder } from '@shared/project-folder'
 import { agentColumnsLocked } from '@shared/board-columns'
 import { Refusal } from '@shared/refusal'
@@ -133,41 +138,37 @@ export function registerPlanningHandlers({
 }: PlanningHandlerDependencies): void {
   // Resolving the project is the access check on every one of these channels,
   // so it is done by the wrapper rather than left to each handler to remember.
-  const { projectIpc, mutatingIpc } = projectIpcHandlers(getProject, notifyHarnessState)
+  const { projectApi, mutatingApi } = projectIpcHandlers(getProject, notifyHarnessState)
   // Every change made from the desktop app is the human's, and the human is Me (P5.2).
   const human = () => planningService.humanActor()
 
-  projectIpc(IPC_CHANNELS.GET_PLANNING_GOALS, (project) => planningService.listGoals(project.id))
-  projectIpc(IPC_CHANNELS.CREATE_PLANNING_GOAL, (project, input: CreatePlanningGoalInput) =>
+  projectApi('getPlanningGoals', (project) => planningService.listGoals(project.id))
+  projectApi('createPlanningGoal', (project, input: CreatePlanningGoalInput) =>
     planningService.createGoal(project.id, input)
   )
-  handleIpc(
-    IPC_CHANNELS.UPDATE_PLANNING_GOAL,
+  handleApi(
+    'updatePlanningGoal',
     async (_event, goalId: string, updates: UpdatePlanningGoalInput) => {
       return planningService.updateGoal(goalId, updates)
     }
   )
-  handleIpc(IPC_CHANNELS.DELETE_PLANNING_GOAL, async (_event, goalId: string) => {
+  handleApi('deletePlanningGoal', async (_event, goalId: string) => {
     getProject(planningService.getGoal(goalId).projectId)
     planningService.deleteGoal(goalId)
     return undefined
   })
-  projectIpc(IPC_CHANNELS.GET_PLANNING_MILESTONES, (project) =>
-    planningService.listMilestones(project.id)
+  projectApi('getPlanningMilestones', (project) => planningService.listMilestones(project.id))
+  projectApi('createPlanningMilestone', (project, input: CreatePlanningMilestoneInput) =>
+    planningService.createMilestone(project.id, input)
   )
-  projectIpc(
-    IPC_CHANNELS.CREATE_PLANNING_MILESTONE,
-    (project, input: CreatePlanningMilestoneInput) =>
-      planningService.createMilestone(project.id, input)
-  )
-  handleIpc(
-    IPC_CHANNELS.UPDATE_PLANNING_MILESTONE,
+  handleApi(
+    'updatePlanningMilestone',
     async (_event, milestoneId: string, updates: UpdatePlanningMilestoneInput) => {
       return planningService.updateMilestone(milestoneId, updates)
     }
   )
-  handleIpc(
-    IPC_CHANNELS.DELETE_PLANNING_MILESTONE,
+  handleApi(
+    'deletePlanningMilestone',
     async (_event, milestoneId: string, options?: { detachTasks?: boolean }) => {
       // deleteMilestone resolves the milestone and checks its project is still
       // registered. Archived tasks are left without it; live ones too once
@@ -177,144 +178,121 @@ export function registerPlanningHandlers({
     }
   )
   // Repeating rounds (N5.7a): the service resolves the milestone and checks its project.
-  handleIpc(
-    IPC_CHANNELS.SET_MILESTONE_REPEAT,
-    async (_event, milestoneId: string, input: unknown) =>
-      input === null
-        ? planningService.rounds.stopRepeating(milestoneId)
-        : planningService.rounds.setRepeat(milestoneId, input)
+  handleApi('setMilestoneRepeat', async (_event, milestoneId: string, input: unknown) =>
+    input === null
+      ? planningService.rounds.stopRepeating(milestoneId)
+      : planningService.rounds.setRepeat(milestoneId, input)
   )
-  handleIpc(
-    IPC_CHANNELS.PREVIEW_MILESTONE_ROUND,
-    async (_event, milestoneId: string, input: unknown) =>
-      planningService.rounds.preview(milestoneId, input)
+  handleApi('previewMilestoneRound', async (_event, milestoneId: string, input: unknown) =>
+    planningService.rounds.preview(milestoneId, input)
   )
-  handleIpc(IPC_CHANNELS.START_NEXT_MILESTONE_ROUND, async (_event, milestoneId: string) =>
+  handleApi('startNextMilestoneRound', async (_event, milestoneId: string) =>
     planningService.rounds.startNextRound(milestoneId, human())
   )
   // Iterations (R6.1): the service resolves each id and checks its project.
-  projectIpc(IPC_CHANNELS.GET_PLANNING_ITERATIONS, (project) =>
-    planningService.iterations.list(project.id)
+  projectApi('getPlanningIterations', (project) => planningService.iterations.list(project.id))
+  projectApi('createPlanningIteration', (project, input: CreatePlanningIterationInput) =>
+    planningService.iterations.create(project.id, input)
   )
-  projectIpc(
-    IPC_CHANNELS.CREATE_PLANNING_ITERATION,
-    (project, input: CreatePlanningIterationInput) =>
-      planningService.iterations.create(project.id, input)
-  )
-  handleIpc(
-    IPC_CHANNELS.UPDATE_PLANNING_ITERATION,
+  handleApi(
+    'updatePlanningIteration',
     (_event, iterationId: string, updates: UpdatePlanningIterationInput) =>
       planningService.iterations.update(iterationId, updates)
   )
-  handleIpc(IPC_CHANNELS.START_PLANNING_ITERATION, (_event, iterationId: string) =>
+  handleApi('startPlanningIteration', (_event, iterationId: string) =>
     planningService.iterations.start(iterationId)
   )
-  handleIpc(
-    IPC_CHANNELS.FINISH_PLANNING_ITERATION,
+  handleApi(
+    'finishPlanningIteration',
     (_event, iterationId: string, carryOver: PlanningIterationCarryOver) =>
       planningService.iterations.finish(iterationId, carryOver, planningService.humanActor())
   )
-  handleIpc(IPC_CHANNELS.DELETE_PLANNING_ITERATION, (_event, iterationId: string) =>
+  handleApi('deletePlanningIteration', (_event, iterationId: string) =>
     planningService.iterations.delete(iterationId)
   )
-  handleIpc(
-    IPC_CHANNELS.RESTORE_PLANNING_ITERATION,
-    (_event, deletion: PlanningIterationDeletion) => planningService.iterations.restore(deletion)
+  handleApi('restorePlanningIteration', (_event, deletion: PlanningIterationDeletion) =>
+    planningService.iterations.restore(deletion)
   )
   // Task types (N2.7a): the service resolves each id and checks its project.
-  projectIpc(IPC_CHANNELS.GET_PLANNING_TASK_TYPES, (project) =>
-    planningService.taskTypes.list(project.id)
+  projectApi('getPlanningTaskTypes', (project) => planningService.taskTypes.list(project.id))
+  projectApi('createPlanningTaskType', (project, input: CreatePlanningTaskTypeInput) =>
+    planningService.taskTypes.create(project.id, input)
   )
-  projectIpc(
-    IPC_CHANNELS.CREATE_PLANNING_TASK_TYPE,
-    (project, input: CreatePlanningTaskTypeInput) =>
-      planningService.taskTypes.create(project.id, input)
-  )
-  handleIpc(
-    IPC_CHANNELS.UPDATE_PLANNING_TASK_TYPE,
+  handleApi(
+    'updatePlanningTaskType',
     (_event, typeId: string, updates: UpdatePlanningTaskTypeInput) =>
       planningService.taskTypes.update(typeId, updates)
   )
-  projectIpc(IPC_CHANNELS.REORDER_PLANNING_TASK_TYPES, (project, typeIds: string[]) =>
+  projectApi('reorderPlanningTaskTypes', (project, typeIds: string[]) =>
     planningService.taskTypes.reorder(project.id, typeIds)
   )
-  handleIpc(IPC_CHANNELS.DELETE_PLANNING_TASK_TYPE, (_event, typeId: string) =>
+  handleApi('deletePlanningTaskType', (_event, typeId: string) =>
     planningService.taskTypes.delete(typeId)
   )
-  handleIpc(IPC_CHANNELS.RESTORE_PLANNING_TASK_TYPE, (_event, deletion: PlanningTaskTypeDeletion) =>
+  handleApi('restorePlanningTaskType', (_event, deletion: PlanningTaskTypeDeletion) =>
     planningService.taskTypes.restore(deletion)
   )
   // Workstreams (sub-projects): the service resolves each id and checks its project.
-  projectIpc(IPC_CHANNELS.LIST_SUBPROJECTS, (project) =>
-    planningService.subprojects.list(project.id)
-  )
-  projectIpc(IPC_CHANNELS.CREATE_SUBPROJECT, (project, input: CreatePlanningSubprojectInput) =>
+  projectApi('listSubprojects', (project) => planningService.subprojects.list(project.id))
+  projectApi('createSubproject', (project, input: CreatePlanningSubprojectInput) =>
     planningService.subprojects.create(project.id, {
       ...input,
       color: input?.color ?? project.color
     })
   )
-  handleIpc(
-    IPC_CHANNELS.UPDATE_SUBPROJECT,
-    (_event, id: string, input: UpdatePlanningSubprojectInput) =>
-      planningService.subprojects.update(id, input)
+  handleApi('updateSubproject', (_event, id: string, input: UpdatePlanningSubprojectInput) =>
+    planningService.subprojects.update(id, input)
   )
-  handleIpc(IPC_CHANNELS.MOVE_SUBPROJECT, (_event, id: string, direction: -1 | 1) =>
+  handleApi('moveSubproject', (_event, id: string, direction: -1 | 1) =>
     planningService.subprojects.move(id, direction)
   )
-  handleIpc(IPC_CHANNELS.ARCHIVE_SUBPROJECT, (_event, id: string, archived: boolean) =>
+  handleApi('archiveSubproject', (_event, id: string, archived: boolean) =>
     planningService.subprojects.archive(id, archived)
   )
-  handleIpc(IPC_CHANNELS.DELETE_SUBPROJECT, (_event, id: string) =>
-    planningService.subprojects.delete(id)
-  )
+  handleApi('deleteSubproject', (_event, id: string) => planningService.subprojects.delete(id))
   // Rules (R6.2): the service resolves each id and checks its project.
-  projectIpc(IPC_CHANNELS.GET_PLANNING_RULES, (project) => planningService.rules.list(project.id))
-  projectIpc(IPC_CHANNELS.CREATE_PLANNING_RULE, (project, input: CreatePlanningRuleInput) =>
+  projectApi('getPlanningRules', (project) => planningService.rules.list(project.id))
+  projectApi('createPlanningRule', (project, input: CreatePlanningRuleInput) =>
     planningService.rules.create(project.id, input)
   )
-  handleIpc(
-    IPC_CHANNELS.UPDATE_PLANNING_RULE,
-    (_event, ruleId: string, updates: UpdatePlanningRuleInput) =>
-      planningService.rules.update(ruleId, updates)
+  handleApi('updatePlanningRule', (_event, ruleId: string, updates: UpdatePlanningRuleInput) =>
+    planningService.rules.update(ruleId, updates)
   )
-  handleIpc(IPC_CHANNELS.DELETE_PLANNING_RULE, (_event, ruleId: string) =>
-    planningService.rules.delete(ruleId)
-  )
-  handleIpc(IPC_CHANNELS.RESTORE_PLANNING_RULE, (_event, deletion: PlanningRuleDeletion) =>
+  handleApi('deletePlanningRule', (_event, ruleId: string) => planningService.rules.delete(ruleId))
+  handleApi('restorePlanningRule', (_event, deletion: PlanningRuleDeletion) =>
     planningService.rules.restore(deletion)
   )
-  projectIpc(
-    IPC_CHANNELS.PREVIEW_PLANNING_RULE,
+  projectApi(
+    'previewPlanningRule',
     (project, rule: Pick<CreatePlanningRuleInput, 'conditions' | 'actions'>, workItemId: string) =>
       planningService.rules.preview(project.id, rule, workItemId)
   )
   // The views get the planned tasks: a task in To triage counts nowhere (N4.3a).
-  projectIpc(IPC_CHANNELS.GET_PLANNING_WORK_ITEMS, (project, scope?: PlanningWorkItemScope) =>
+  projectApi('getPlanningWorkItems', (project, scope?: PlanningWorkItemScope) =>
     planningService.listWorkItems(
       project.id,
       scope === 'archived' || scope === 'deleted' || scope === 'triage' ? scope : 'planned'
     )
   )
-  handleIpc(IPC_CHANNELS.GET_PLANNING_WORK_ITEM_METRICS, async (_event, workItemId: string) => {
+  handleApi('getPlanningWorkItemMetrics', async (_event, workItemId: string) => {
     return planningService.getWorkItemMetrics(workItemId)
   })
-  projectIpc(IPC_CHANNELS.GET_WORK_ITEM_COMMITS, (project, workItemId: string) =>
+  projectApi('getWorkItemCommits', (project, workItemId: string) =>
     planningService.commitLinks.listForWorkItem(project.id, workItemId)
   )
-  projectIpc(IPC_CHANNELS.GET_PLANNING_PROJECT_WORK_ITEM_METRICS, (project) =>
+  projectApi('getPlanningProjectWorkItemMetrics', (project) =>
     planningService.getProjectWorkItemMetrics(project.id)
   )
-  handleIpc(IPC_CHANNELS.GET_PLANNING_STATUS_TRANSITIONS, async (_event, workItemId: string) => {
+  handleApi('getPlanningStatusTransitions', async (_event, workItemId: string) => {
     return planningService.listStatusTransitions(workItemId)
   })
-  projectIpc(IPC_CHANNELS.GET_PLANNING_LATEST_STATUS_CHANGES, (project) =>
+  projectApi('getPlanningLatestStatusChanges', (project) =>
     planningService.latestStatusChanges(project.id)
   )
-  handleIpc(IPC_CHANNELS.GET_PLANNING_MILESTONE_METRICS, async (_event, milestoneId: string) => {
+  handleApi('getPlanningMilestoneMetrics', async (_event, milestoneId: string) => {
     return planningService.getMilestoneMetrics(milestoneId)
   })
-  handleIpc(IPC_CHANNELS.GET_PLANNING_READINESS, async (_event, milestoneId: string) => {
+  handleApi('getPlanningReadiness', async (_event, milestoneId: string) => {
     const milestone = configStore
       .get()
       .projects.flatMap((project) => planningService.listMilestones(project.id))
@@ -346,27 +324,24 @@ export function registerPlanningHandlers({
       gitConflicted: git.workingTreeStatus.conflicted
     })
   })
-  projectIpc(IPC_CHANNELS.GET_PLANNING_PROJECT_METRICS, (project) =>
+  projectApi('getPlanningProjectMetrics', (project) =>
     planningService.getProjectMetrics(project.id)
   )
   // Quick add and other surfaces create tasks outside the Board, so tell it.
-  projectIpc(
-    IPC_CHANNELS.CREATE_PLANNING_WORK_ITEM,
-    (project, input: CreatePlanningWorkItemInput) => {
-      const workItem = planningService.createWorkItem(project.id, input, human())
-      notifyPlanningChanged(project)
-      return workItem
-    }
-  )
+  projectApi('createPlanningWorkItem', (project, input: CreatePlanningWorkItemInput) => {
+    const workItem = planningService.createWorkItem(project.id, input, human())
+    notifyPlanningChanged(project)
+    return workItem
+  })
   // Task templates (N2.1): the service checks every id, scope and body.
   const templates = planningService.taskTemplates
-  projectIpc(IPC_CHANNELS.GET_TASK_TEMPLATES, (project) => templates.listForProject(project.id))
-  handleIpc(IPC_CHANNELS.GET_ALL_TASK_TEMPLATES, () => templates.listAll())
+  projectApi('getTaskTemplates', (project) => templates.listForProject(project.id))
+  handleApi('getAllTaskTemplates', () => templates.listAll())
   // A playbook's model and effort (N9.6b) are checked as Settings checks them.
   const scopeProject = (projectId: string | null) =>
     projectId === null ? null : getProject(projectId)
-  handleIpc(
-    IPC_CHANNELS.SAVE_TASK_TEMPLATE_FROM_WORK_ITEM,
+  handleApi(
+    'saveTaskTemplateFromWorkItem',
     async (_event, workItemId: string, input: SaveTaskTemplateFromWorkItemInput) => {
       if (input?.agent !== undefined) {
         const item = planningService.getWorkItem(workItemId)
@@ -379,8 +354,8 @@ export function registerPlanningHandlers({
       return templates.saveFromWorkItem(workItemId, input)
     }
   )
-  handleIpc(
-    IPC_CHANNELS.UPDATE_TASK_TEMPLATE,
+  handleApi(
+    'updateTaskTemplate',
     async (_event, templateId: string, updates: UpdateTaskTemplateInput) => {
       if (updates?.body !== undefined) {
         const scope =
@@ -394,14 +369,12 @@ export function registerPlanningHandlers({
       return templates.update(templateId, updates)
     }
   )
-  handleIpc(IPC_CHANNELS.DELETE_TASK_TEMPLATE, (_event, templateId: string) =>
-    templates.delete(templateId)
-  )
-  handleIpc(IPC_CHANNELS.RESTORE_TASK_TEMPLATE, (_event, deletion: TaskTemplateDeletion) =>
+  handleApi('deleteTaskTemplate', (_event, templateId: string) => templates.delete(templateId))
+  handleApi('restoreTaskTemplate', (_event, deletion: TaskTemplateDeletion) =>
     templates.restore(deletion)
   )
-  projectIpc(
-    IPC_CHANNELS.USE_TASK_TEMPLATE,
+  projectApi(
+    'useTaskTemplate',
     (project, templateId: string, overrides?: TaskTemplateOverrides) => {
       const made = templates.use(project.id, templateId, human(), overrides ?? {})
       notifyPlanningChanged(project)
@@ -409,36 +382,33 @@ export function registerPlanningHandlers({
     }
   )
   // Run playbook (N9.6b): makes the task and queues it, through N2.1's function and the queue path.
-  mutatingIpc(
-    IPC_CHANNELS.RUN_PLAYBOOK,
-    async (project, templateId: string, input?: RunPlaybookInput) => {
-      const run = await runPlaybook(
-        {
-          config: configStore.get(),
-          planning: planningService,
-          harness: harnessService,
-          actor: human(),
-          attachmentsFor: agentAttachmentsFor
-        },
-        project,
-        templateId,
-        input ?? {}
-      )
-      notifyPlanningChanged(project)
-      return run
-    }
-  )
+  mutatingApi('runPlaybook', async (project, templateId: string, input?: RunPlaybookInput) => {
+    const run = await runPlaybook(
+      {
+        config: configStore.get(),
+        planning: planningService,
+        harness: harnessService,
+        actor: human(),
+        attachmentsFor: agentAttachmentsFor
+      },
+      project,
+      templateId,
+      input ?? {}
+    )
+    notifyPlanningChanged(project)
+    return run
+  })
   // A whole plan from the plan grid: one transaction, refused as a whole.
-  projectIpc(IPC_CHANNELS.CREATE_PLANNING_WORK_ITEM_BATCH, (project, rows: unknown) => {
+  projectApi('createPlanningWorkItemBatch', (project, rows: unknown) => {
     const workItems = createWorkItemBatch(planningService, project.id, batchRowsFrom(rows), human())
     notifyPlanningChanged(project)
     return workItems
   })
-  projectIpc(IPC_CHANNELS.CHECK_PLANNING_WORK_ITEM_BATCH, (project, rows: unknown) =>
+  projectApi('checkPlanningWorkItemBatch', (project, rows: unknown) =>
     checkWorkItemBatch(planningService, project.id, batchRowsFrom(rows), human())
   )
-  handleIpc(
-    IPC_CHANNELS.UPDATE_PLANNING_WORK_ITEM,
+  handleApi(
+    'updatePlanningWorkItem',
     async (_event, workItemId: string, updates: UpdatePlanningWorkItemInput) => {
       const linkedBefore = planningService.getWorkItem(workItemId).linkedHarnessTaskId
       // A queued task's move out of Ready or into Someday goes through the queue.
@@ -478,8 +448,8 @@ export function registerPlanningHandlers({
     }
   )
   // A drop on the Board or List, or Alt and an arrow key: one row written (D31).
-  handleIpc(
-    IPC_CHANNELS.MOVE_PLANNING_WORK_ITEM,
+  handleApi(
+    'movePlanningWorkItem',
     async (_event, workItemId: string, placement: PlanningWorkItemPlacement) => {
       if (typeof workItemId !== 'string' || !placement || typeof placement !== 'object')
         throw new Refusal('A task and where it goes are required')
@@ -515,7 +485,7 @@ export function registerPlanningHandlers({
       return workItem
     }
   )
-  handleIpc(IPC_CHANNELS.DELETE_PLANNING_WORK_ITEM, async (_event, workItemId: string) => {
+  handleApi('deletePlanningWorkItem', async (_event, workItemId: string) => {
     const project = getProject(planningService.getWorkItem(workItemId).projectId)
     const { clearedHandoff } = deleteWorkItem(
       planningService,
@@ -529,15 +499,15 @@ export function registerPlanningHandlers({
   })
   const workItemProject = (workItemId: string) =>
     getProject(planningService.getWorkItem(workItemId).projectId)
-  handleIpc(
-    IPC_CHANNELS.SET_PLANNING_CHECKLIST_ITEM_CHECKED,
+  handleApi(
+    'setPlanningChecklistItemChecked',
     async (_event, workItemId: string, criterionText: string, checked: boolean) => {
       workItemProject(workItemId)
       return planningService.setChecklistItemChecked(workItemId, criterionText, checked, human())
     }
   )
-  handleIpc(
-    IPC_CHANNELS.SET_PLANNING_CHECKLIST_ITEM_DETAILS,
+  handleApi(
+    'setPlanningChecklistItemDetails',
     async (
       _event,
       workItemId: string,
@@ -548,88 +518,82 @@ export function registerPlanningHandlers({
       return planningService.setChecklistItemDetails(workItemId, criterionText, details, human())
     }
   )
-  handleIpc(
-    IPC_CHANNELS.RENAME_PLANNING_CHECKLIST_ITEM,
+  handleApi(
+    'renamePlanningChecklistItem',
     async (_event, workItemId: string, from: string, to: string) => {
       workItemProject(workItemId)
       return planningService.renameChecklistItem(workItemId, from, to, human())
     }
   )
-  projectIpc(IPC_CHANNELS.GET_PLANNING_LABELS, (project) =>
-    planningService.listProjectLabels(project.id)
-  )
+  projectApi('getPlanningLabels', (project) => planningService.listProjectLabels(project.id))
   // Label changes reach tasks the Board may be showing, so each one tells it.
-  const labelIpc = <TArgs extends unknown[], TValue>(
-    channel: string,
-    handler: (project: WatchedProject, ...args: TArgs) => TValue
+  const labelIpc = <M extends ApiInvokeMethod>(
+    method: M,
+    handler: (project: WatchedProject, ...args: ApiProjectArgs<M>) => ApiValue<M>
   ) =>
-    projectIpc(channel, (project, ...args: TArgs) => {
+    projectApi(method, (project, ...args) => {
       const value = handler(project, ...args)
       notifyPlanningChanged(project)
       return value
     })
-  labelIpc(IPC_CHANNELS.SET_PLANNING_LABEL_COLOR, (project, name: string, color: string) =>
+  labelIpc('setPlanningLabelColor', (project, name: string, color: string) =>
     planningService.setLabelColor(project.id, name, color)
   )
-  labelIpc(IPC_CHANNELS.RENAME_PLANNING_LABEL, (project, from: string, to: string) =>
+  labelIpc('renamePlanningLabel', (project, from: string, to: string) =>
     planningService.renameLabel(project.id, from, to, human())
   )
-  labelIpc(IPC_CHANNELS.DELETE_PLANNING_LABEL, (project, name: string) =>
+  labelIpc('deletePlanningLabel', (project, name: string) =>
     planningService.deleteLabel(project.id, name, human())
   )
-  labelIpc(IPC_CHANNELS.RESTORE_PLANNING_LABEL, (project, deletion: PlanningLabelDeletion) =>
+  labelIpc('restorePlanningLabel', (project, deletion: PlanningLabelDeletion) =>
     planningService.restoreLabel(project.id, deletion, human())
   )
   // Custom fields (R2.2): a change reaches every task view, so each one tells it.
-  projectIpc(IPC_CHANNELS.GET_PLANNING_FIELDS, (project) => planningService.listFields(project.id))
-  labelIpc(IPC_CHANNELS.CREATE_PLANNING_FIELD, (project, input: CreatePlanningFieldInput) =>
+  projectApi('getPlanningFields', (project) => planningService.listFields(project.id))
+  labelIpc('createPlanningField', (project, input: CreatePlanningFieldInput) =>
     planningService.createField(project.id, input)
   )
-  labelIpc(
-    IPC_CHANNELS.UPDATE_PLANNING_FIELD,
-    (project, fieldId: string, input: UpdatePlanningFieldInput) =>
-      planningService.updateField(project.id, fieldId, input)
+  labelIpc('updatePlanningField', (project, fieldId: string, input: UpdatePlanningFieldInput) =>
+    planningService.updateField(project.id, fieldId, input)
   )
-  labelIpc(IPC_CHANNELS.REORDER_PLANNING_FIELDS, (project, fieldIds: string[]) =>
+  labelIpc('reorderPlanningFields', (project, fieldIds: string[]) =>
     planningService.reorderFields(project.id, fieldIds)
   )
-  labelIpc(IPC_CHANNELS.DELETE_PLANNING_FIELD, (project, fieldId: string) =>
+  labelIpc('deletePlanningField', (project, fieldId: string) =>
     planningService.deleteField(project.id, fieldId)
   )
-  labelIpc(IPC_CHANNELS.RESTORE_PLANNING_FIELD, (project, deletion: PlanningFieldDeletion) =>
+  labelIpc('restorePlanningField', (project, deletion: PlanningFieldDeletion) =>
     planningService.restoreField(project.id, deletion)
   )
   // AI fields (N8.4, N58 choice A). Suggest passes the AI gate first and
   // saves nothing; the field and task are read after it. Apply is the
   // person's Fill with AI: it saves the suggestions and makes no AI call.
-  projectIpc(
-    IPC_CHANNELS.SUGGEST_AI_FIELD_VALUE,
-    (project, workItemId: unknown, fieldId: unknown) =>
-      aiPlanningService.suggestAiFieldValue(project.id, () => {
-        if (typeof workItemId !== 'string' || typeof fieldId !== 'string')
-          throw new Error('Send a task id and a field id')
-        const item = planningService.getWorkItem(workItemId)
-        if (item.projectId !== project.id)
-          throw new Error('That task belongs to a different project.')
-        const field = planningService.getField(project.id, fieldId)
-        const type = taskTypeOf(planningService.taskTypes.list(project.id), item.typeId)
-        if (!typeShowsField(type, field.id))
-          throw new Error(t('errors:aiFields.hiddenByType', { name: field.name }))
-        return { field, item }
-      })
+  projectApi('suggestAiFieldValue', (project, workItemId: unknown, fieldId: unknown) =>
+    aiPlanningService.suggestAiFieldValue(project.id, () => {
+      if (typeof workItemId !== 'string' || typeof fieldId !== 'string')
+        throw new Error('Send a task id and a field id')
+      const item = planningService.getWorkItem(workItemId)
+      if (item.projectId !== project.id)
+        throw new Error('That task belongs to a different project.')
+      const field = planningService.getField(project.id, fieldId)
+      const type = taskTypeOf(planningService.taskTypes.list(project.id), item.typeId)
+      if (!typeShowsField(type, field.id))
+        throw new Error(t('errors:aiFields.hiddenByType', { name: field.name }))
+      return { field, item }
+    })
   )
   labelIpc(
-    IPC_CHANNELS.APPLY_AI_FIELD_FILLS,
+    'applyAiFieldFills',
     (project, fieldId: string, fills: AiFieldFillInput[], options?: unknown) =>
       planningService.applyAiFieldFills(project.id, fieldId, fills, {
         replacePersonValues:
           (options as { replacePersonValues?: unknown } | undefined)?.replacePersonValues === true
       })
   )
-  labelIpc(IPC_CHANNELS.RESTORE_AI_FIELD_FILLS, (project, undo: AiFieldFillUndo) =>
+  labelIpc('restoreAiFieldFills', (project, undo: AiFieldFillUndo) =>
     planningService.restoreAiFieldFills(project.id, undo)
   )
-  handleIpc(IPC_CHANNELS.ARCHIVE_PLANNING_WORK_ITEM, async (_event, workItemId: string) =>
+  handleApi('archivePlanningWorkItem', async (_event, workItemId: string) =>
     archiveWorkItem(
       planningService,
       harnessService,
@@ -638,8 +602,8 @@ export function registerPlanningHandlers({
       human()
     )
   )
-  handleIpc(
-    IPC_CHANNELS.WONT_DO_PLANNING_WORK_ITEM,
+  handleApi(
+    'closePlanningWorkItemAsWontDo',
     async (_event, workItemId: string, options: unknown) => {
       const project = workItemProject(workItemId)
       const result = closeAsWontDo(
@@ -654,63 +618,60 @@ export function registerPlanningHandlers({
       return result
     }
   )
-  handleIpc(IPC_CHANNELS.UNARCHIVE_PLANNING_WORK_ITEM, async (_event, workItemId: string) => {
+  handleApi('unarchivePlanningWorkItem', async (_event, workItemId: string) => {
     workItemProject(workItemId)
     return planningService.unarchiveWorkItem(workItemId, human())
   })
-  handleIpc(IPC_CHANNELS.RESTORE_PLANNING_WORK_ITEM, async (_event, workItemId: string) => {
+  handleApi('restorePlanningWorkItem', async (_event, workItemId: string) => {
     workItemProject(workItemId)
     return planningService.restoreWorkItem(workItemId, human())
   })
-  handleIpc(IPC_CHANNELS.DELETE_PLANNING_WORK_ITEM_FOREVER, async (_event, workItemId: string) => {
+  handleApi('deletePlanningWorkItemForever', async (_event, workItemId: string) => {
     deleteWorkItemForever(planningService, workItemProject(workItemId), workItemId, human())
     return undefined
   })
   // ─── Description history (N2.6) ───
-  handleIpc(IPC_CHANNELS.GET_PLANNING_DESCRIPTION_VERSIONS, async (_event, workItemId: string) => {
+  handleApi('getPlanningDescriptionVersions', async (_event, workItemId: string) => {
     workItemProject(workItemId)
     return planningService.listDescriptionVersions(workItemId)
   })
-  handleIpc(
-    IPC_CHANNELS.RESTORE_PLANNING_DESCRIPTION_VERSION,
+  handleApi(
+    'restorePlanningDescriptionVersion',
     async (_event, workItemId: string, versionId: unknown) => {
       workItemProject(workItemId)
       return planningService.restoreDescriptionVersion(workItemId, versionId, human())
     }
   )
   // ─── Links in texts and backlinks (N4.4a) ───
-  handleIpc(IPC_CHANNELS.RESOLVE_ITEM_LINKS, async (_event, refs: unknown) =>
+  handleApi('resolveItemLinks', async (_event, refs: unknown) =>
     planningService.resolveItemLinks(refs)
   )
-  handleIpc(IPC_CHANNELS.GET_LINKED_FROM, async (_event, kind: unknown, id: unknown) =>
+  handleApi('getLinkedFrom', async (_event, kind: unknown, id: unknown) =>
     planningService.listLinkedFrom(kind, id)
   )
   // ─── Live lists in notes (N4.4c) ───
-  projectIpc(IPC_CHANNELS.QUERY_LIVE_LISTS, (project, blocks: unknown) =>
+  projectApi('queryLiveLists', (project, blocks: unknown) =>
     queryLiveLists(planningService, project.id, blocks, harnessService.getState(project))
   )
   // ─── Links between tasks (N2.4) ───
-  handleIpc(IPC_CHANNELS.GET_PLANNING_WORK_ITEM_LINKS, async (_event, workItemId: string) => {
+  handleApi('getPlanningWorkItemLinks', async (_event, workItemId: string) => {
     workItemProject(workItemId)
     return planningService.listWorkItemLinks(workItemId)
   })
-  handleIpc(
-    IPC_CHANNELS.ADD_PLANNING_WORK_ITEM_LINK,
+  handleApi(
+    'addPlanningWorkItemLink',
     async (_event, workItemId: string, toWorkItemId: unknown, kind: unknown) => {
       workItemProject(workItemId)
       return planningService.addWorkItemLink(workItemId, toWorkItemId, kind, human())
     }
   )
-  handleIpc(
-    IPC_CHANNELS.REMOVE_PLANNING_WORK_ITEM_LINK,
-    async (_event, workItemId: string, linkId: unknown) => {
-      workItemProject(workItemId)
-      planningService.removeWorkItemLink(workItemId, linkId, human())
-      return undefined
-    }
-  )
-  handleIpc(
-    IPC_CHANNELS.MARK_PLANNING_WORK_ITEM_DUPLICATE,
+  handleApi('removePlanningWorkItemLink', async (_event, workItemId: string, linkId: unknown) => {
+    workItemProject(workItemId)
+    planningService.removeWorkItemLink(workItemId, linkId, human())
+    return undefined
+  })
+  handleApi(
+    'markPlanningWorkItemDuplicate',
     async (_event, workItemId: string, originalId: unknown) => {
       const project = workItemProject(workItemId)
       const result = markAsDuplicate(
@@ -725,29 +686,30 @@ export function registerPlanningHandlers({
       return result
     }
   )
-  handleIpc(IPC_CHANNELS.COPY_PLANNING_WORK_ITEM, async (_event, workItemId: string) => {
+  handleApi('copyPlanningWorkItem', async (_event, workItemId: string) => {
     workItemProject(workItemId)
     return planningService.copyWorkItem(workItemId, human())
   })
   // ─── Comments and activity (P5.2) ───
-  projectIpc(
-    IPC_CHANNELS.GET_PLANNING_ACTIVITY,
-    (project, workItemId: string, query?: ActivityQuery) =>
-      planningService.listActivity(project.id, workItemId, query ?? {})
+  projectApi('getPlanningActivity', (project, workItemId: string, query?: ActivityQuery) =>
+    planningService.listActivity(project.id, workItemId, query ?? {})
   )
-  projectIpc(IPC_CHANNELS.GET_PLANNING_PROJECT_ACTIVITY, (project, query?: ActivityQuery) =>
+  projectApi('getPlanningProjectActivity', (project, query?: ActivityQuery) =>
     planningService.listProjectActivity(project.id, query ?? {})
   )
-  projectIpc(IPC_CHANNELS.GET_PLANNING_COMMENT_COUNTS, (project) =>
-    planningService.commentCounts(project.id)
-  )
+  projectApi('getPlanningCommentCounts', (project) => planningService.commentCounts(project.id))
   // A comment changes a card's count, so each write tells the Board.
   const commentIpc = (
-    channel: string,
+    method:
+      | 'addPlanningComment'
+      | 'updatePlanningComment'
+      | 'deletePlanningComment'
+      | 'pinPlanningComment'
+      | 'restorePlanningComment',
     write: (id: string, body: string) => PlanningComment,
     projectOf: (id: string) => WatchedProject
   ) =>
-    handleIpc(channel, async (_event, id: string, body: string) => {
+    handleIpc(API_CHANNELS[method], async (_event, id: string, body: string) => {
       const project = projectOf(id)
       const comment = write(id, body)
       notifyPlanningChanged(project)
@@ -756,80 +718,72 @@ export function registerPlanningHandlers({
   const commentProject = (commentId: string) =>
     getProject(planningService.getComment(commentId).projectId)
   commentIpc(
-    IPC_CHANNELS.ADD_PLANNING_COMMENT,
+    'addPlanningComment',
     (workItemId, body) => planningService.addComment(workItemId, body, human()),
     workItemProject
   )
   commentIpc(
-    IPC_CHANNELS.UPDATE_PLANNING_COMMENT,
+    'updatePlanningComment',
     (commentId, body) => planningService.updateComment(commentId, body, human()),
     commentProject
   )
   commentIpc(
-    IPC_CHANNELS.DELETE_PLANNING_COMMENT,
+    'deletePlanningComment',
     (commentId) => planningService.deleteComment(commentId, human()),
     commentProject
   )
   commentIpc(
-    IPC_CHANNELS.PIN_PLANNING_COMMENT,
+    'pinPlanningComment',
     (commentId, pinned) =>
       planningService.pinComment(commentId, (pinned as unknown) === true, human()),
     commentProject
   )
   commentIpc(
-    IPC_CHANNELS.RESTORE_PLANNING_COMMENT,
+    'restorePlanningComment',
     (commentId) => planningService.restoreComment(commentId, human()),
     commentProject
   )
-  projectIpc(IPC_CHANNELS.GET_PLANNING_DECISIONS, (project) =>
-    planningService.listDecisions(project.id)
-  )
-  projectIpc(IPC_CHANNELS.CREATE_PLANNING_DECISION, (project, input: CreatePlanningDecisionInput) =>
+  projectApi('getPlanningDecisions', (project) => planningService.listDecisions(project.id))
+  projectApi('createPlanningDecision', (project, input: CreatePlanningDecisionInput) =>
     planningService.createDecision(project.id, input)
   )
-  handleIpc(
-    IPC_CHANNELS.UPDATE_PLANNING_DECISION,
+  handleApi(
+    'updatePlanningDecision',
     async (_event, decisionId: string, updates: UpdatePlanningDecisionInput) => {
       return planningService.updateDecision(decisionId, updates)
     }
   )
-  handleIpc(IPC_CHANNELS.DELETE_PLANNING_DECISION, async (_event, decisionId: string) => {
+  handleApi('deletePlanningDecision', async (_event, decisionId: string) => {
     planningService.deleteDecision(decisionId)
     return undefined
   })
-  projectIpc(IPC_CHANNELS.GET_PLANNING_WIP_LIMITS, (project) =>
-    planningService.getWipLimits(project.id)
-  )
-  projectIpc(
-    IPC_CHANNELS.SET_PLANNING_WIP_LIMIT,
+  projectApi('getPlanningWipLimits', (project) => planningService.getWipLimits(project.id))
+  projectApi(
+    'setPlanningWipLimit',
     (project, status: PlanningWorkItemStatus, limit: number | null) =>
       planningService.setWipLimit(project.id, status, limit)
   )
-  handleIpc(IPC_CHANNELS.GET_PLANNING_COLUMN_SETTINGS, () => planningService.columns.all())
-  projectIpc(
-    IPC_CHANNELS.UPDATE_PLANNING_COLUMN_SETTINGS,
-    (project, change: UpdatePlanningColumnSettingsInput) =>
-      planningService.columns.update(project.id, change, {
-        agentsLocked: agentColumnsLocked(
-          configStore.get().harness.enabled,
-          projectFolder(project) !== null
-        )
-      })
+  handleApi('getPlanningColumnSettings', () => planningService.columns.all())
+  projectApi('updatePlanningColumnSettings', (project, change: UpdatePlanningColumnSettingsInput) =>
+    planningService.columns.update(project.id, change, {
+      agentsLocked: agentColumnsLocked(
+        configStore.get().harness.enabled,
+        projectFolder(project) !== null
+      )
+    })
   )
-  mutatingIpc(
-    IPC_CHANNELS.QUEUE_PLANNING_WORK_ITEM,
-    async (project, workItemId: string, runChoice?: unknown) =>
-      // Queuing is not starting: work joins the queue now and every claim path
-      // re-checks its dependencies before an agent is given it. A model chosen
-      // for this run is checked as the automation API checks it (D42).
-      queueWorkItemForHarness(project, workItemId, {
-        allowUnmetDependencies: true,
-        ...(runChoice !== undefined && runChoice !== null
-          ? { runChoice: await validateAgentRunChoice(configStore.get(), project, runChoice) }
-          : {})
-      })
+  mutatingApi('queuePlanningWorkItem', async (project, workItemId: string, runChoice?: unknown) =>
+    // Queuing is not starting: work joins the queue now and every claim path
+    // re-checks its dependencies before an agent is given it. A model chosen
+    // for this run is checked as the automation API checks it (D42).
+    queueWorkItemForHarness(project, workItemId, {
+      allowUnmetDependencies: true,
+      ...(runChoice !== undefined && runChoice !== null
+        ? { runChoice: await validateAgentRunChoice(configStore.get(), project, runChoice) }
+        : {})
+    })
   )
-  mutatingIpc(IPC_CHANNELS.QUEUE_PLANNING_WORK_ITEMS, (project, workItemIds: string[]) => {
+  mutatingApi('queuePlanningWorkItems', (project, workItemIds: string[]) => {
     const projectId = project.id
     const requested = Array.isArray(workItemIds) ? [...new Set(workItemIds)] : []
     // Everything Ready is queued now, including work whose dependencies are
@@ -873,55 +827,44 @@ export function registerPlanningHandlers({
   // Copy for an external agent (§2.3): claims the task for a new session in
   // the task's copy, and copies that session's own password. Built and copied
   // here so the password never reaches the renderer.
-  handleIpc(
-    IPC_CHANNELS.COPY_PLANNING_AGENT_HANDOFF,
-    async (_event, projectId: string, workItemId: string) => {
-      const project = getProject(projectId)
-      const item = planningService.getWorkItem(workItemId)
-      if (item.projectId !== projectId) throw new Error('That task belongs to a different project.')
-      if (!item.linkedHarnessTaskId)
-        throw new Error(t('errors:planningHandlers.queueTaskAgentBefore'))
-      const task = harnessService
-        .getState(project)
-        .taskQueue.find((candidate) => candidate.id === item.linkedHarnessTaskId)
-      if (!task || task.status === 'cancelled')
-        throw new Error(t('errors:planningHandlers.agentRunTaskNo'))
-      if (task.status !== 'pending' || task.claimedBy)
-        throw new Error(t('errors:planningHandlers.linkedTaskHasAlready'))
-      const session = await harnessService.startSessionForTask(project, task.id)
-      syncAgentWorkItemStatus(planningService, projectId, task.id, 'active')
-      notifyHarnessState(project)
-      notifyPlanningChanged(project)
-      const prompt = buildHarnessSessionPrompt(
-        configStore.get().harness.port,
-        project.id,
-        session,
-        {
-          title: task.title,
-          details: task.details ?? null
-        }
-      )
-      return copyPromptWithSecrets(prompt, [session.token])
-    }
-  )
-  projectIpc(
-    IPC_CHANNELS.BREAK_DOWN_PLANNING_GOAL,
-    (project, goalId: string, selectedItemIds?: string[]) => {
-      const goal = planningService.getGoal(goalId)
-      if (goal.projectId !== project.id) throw new Error('Planning goal belongs to another project')
-      return aiPlanningService.breakDownGoal(
-        project.id,
-        project.name,
-        goal,
-        planningService.listWorkItems(project.id),
-        libraryItemIds(selectedItemIds)
-      )
-    }
-  )
+  handleApi('copyPlanningAgentHandoff', async (_event, projectId: string, workItemId: string) => {
+    const project = getProject(projectId)
+    const item = planningService.getWorkItem(workItemId)
+    if (item.projectId !== projectId) throw new Error('That task belongs to a different project.')
+    if (!item.linkedHarnessTaskId)
+      throw new Error(t('errors:planningHandlers.queueTaskAgentBefore'))
+    const task = harnessService
+      .getState(project)
+      .taskQueue.find((candidate) => candidate.id === item.linkedHarnessTaskId)
+    if (!task || task.status === 'cancelled')
+      throw new Error(t('errors:planningHandlers.agentRunTaskNo'))
+    if (task.status !== 'pending' || task.claimedBy)
+      throw new Error(t('errors:planningHandlers.linkedTaskHasAlready'))
+    const session = await harnessService.startSessionForTask(project, task.id)
+    syncAgentWorkItemStatus(planningService, projectId, task.id, 'active')
+    notifyHarnessState(project)
+    notifyPlanningChanged(project)
+    const prompt = buildHarnessSessionPrompt(configStore.get().harness.port, project.id, session, {
+      title: task.title,
+      details: task.details ?? null
+    })
+    return copyPromptWithSecrets(prompt, [session.token])
+  })
+  projectApi('breakDownPlanningGoal', (project, goalId: string, selectedItemIds?: string[]) => {
+    const goal = planningService.getGoal(goalId)
+    if (goal.projectId !== project.id) throw new Error('Planning goal belongs to another project')
+    return aiPlanningService.breakDownGoal(
+      project.id,
+      project.name,
+      goal,
+      planningService.listWorkItems(project.id),
+      libraryItemIds(selectedItemIds)
+    )
+  })
   // The work item drawer's AI re-draft. Its handler went missing with the
   // AI Review removal; the drawer and preload still call it.
-  handleIpc(
-    IPC_CHANNELS.IMPROVE_PLANNING_WORK_ITEM,
+  handleApi(
+    'improvePlanningWorkItem',
     async (_event, projectId: string, workItemId: string, selectedItemIds?: string[]) => {
       const project = getProject(projectId)
       const item = planningService.getWorkItem(workItemId)
@@ -937,8 +880,8 @@ export function registerPlanningHandlers({
       )
     }
   )
-  handleIpc(
-    IPC_CHANNELS.APPROVE_AI_PLANNING_DRAFT,
+  handleApi(
+    'approveAIPlanningDraft',
     async (
       _event,
       projectId: string,
@@ -994,8 +937,8 @@ export function registerPlanningHandlers({
       return created
     }
   )
-  handleIpc(
-    IPC_CHANNELS.REVIEW_AI_MILESTONE,
+  handleApi(
+    'reviewAIMilestone',
     async (_event, projectId: string, milestoneId: string, selectedItemIds?: string[]) => {
       const project = getProject(projectId)
       // The AI gate before any evidence is gathered.
@@ -1071,89 +1014,83 @@ export function registerPlanningHandlers({
       )
     }
   )
-  projectIpc(IPC_CHANNELS.GET_AI_MILESTONE_ADVISORY, (project, milestoneId: string) =>
+  projectApi('getAIMilestoneAdvisory', (project, milestoneId: string) =>
     aiPlanningService.getMilestoneAdvisory(project.id, milestoneId)
   )
-  handleIpc(
-    IPC_CHANNELS.DRAFT_AI_DECISION,
-    async (_event, projectId: string, workItemId?: string) => {
-      const project = getProject(projectId)
-      aiPlanningService.assertAiAvailable(projectId)
-      const windowDays = 14
-      const since = Date.now() - windowDays * 24 * 60 * 60 * 1000
-      const targetWorkItem = workItemId ? planningService.getWorkItem(workItemId) : null
-      if (targetWorkItem && targetWorkItem.projectId !== projectId) {
-        throw new Error('Planning work item belongs to another project')
-      }
-      const gitCommits = database
-        .getGitEvents(projectId, 30)
-        .filter((commit) => Date.parse(commit.date) >= since)
-        .slice(0, 15)
-      const recentWorkItems = planningService.listWorkItems(projectId).slice(0, 50)
-      const evidence = {
-        projectName: project.name,
-        projectNotes: project.notes || '',
-        targetWorkItem: targetWorkItem
-          ? {
-              id: targetWorkItem.id,
-              title: targetWorkItem.title,
-              description: targetWorkItem.description,
-              status: targetWorkItem.status,
-              priority: targetWorkItem.priority,
-              acceptanceCriteria: targetWorkItem.acceptanceCriteria
-            }
-          : null,
-        existingDecisions: planningService
-          .listDecisions(projectId)
-          .slice(0, 20)
-          .map(({ id, title, decision, date }) => ({ id, title, decision, date })),
-        planningSummary: {
-          goals: planningService
-            .listGoals(projectId)
-            .slice(0, 15)
-            .map(({ id, title, outcome }) => ({ id, title, outcome })),
-          milestones: planningService
-            .listMilestones(projectId)
-            .slice(0, 15)
-            .map(({ id, name, outcome }) => ({ id, name, outcome })),
-          recentWorkItems: recentWorkItems.map(({ id, title, status, priority }) => ({
-            id,
-            title,
-            status,
-            priority
-          }))
-        },
-        recentActivity: {
-          fileChanges: database.getEventStats(projectId, windowDays * 24 * 60 * 60 * 1000)
-            .totalEvents,
-          recentCommits: gitCommits.map((c) => ({ hash: c.abbreviatedHash, message: c.message }))
-        }
-      }
-      // The draft may link only the tasks the model was shown.
-      const shownWorkItemIds = [
-        ...(targetWorkItem ? [targetWorkItem.id] : []),
-        ...recentWorkItems.map((item) => item.id)
-      ]
-      return await aiPlanningService.draftDecision(
-        projectId,
-        project.name,
-        evidence,
-        shownWorkItemIds
-      )
+  handleApi('draftAIDecision', async (_event, projectId: string, workItemId?: string) => {
+    const project = getProject(projectId)
+    aiPlanningService.assertAiAvailable(projectId)
+    const windowDays = 14
+    const since = Date.now() - windowDays * 24 * 60 * 60 * 1000
+    const targetWorkItem = workItemId ? planningService.getWorkItem(workItemId) : null
+    if (targetWorkItem && targetWorkItem.projectId !== projectId) {
+      throw new Error('Planning work item belongs to another project')
     }
-  )
-  mutatingIpc(
-    IPC_CHANNELS.APPROVE_AI_DECISION,
-    (project, draftId: string, approval: AIDecisionApproval) => {
-      const draft = aiPlanningService.getDecisionDraft(project.id, draftId)
-      if (draft.projectId !== project.id) {
-        throw new Error('AI decision draft belongs to another project')
+    const gitCommits = database
+      .getGitEvents(projectId, 30)
+      .filter((commit) => Date.parse(commit.date) >= since)
+      .slice(0, 15)
+    const recentWorkItems = planningService.listWorkItems(projectId).slice(0, 50)
+    const evidence = {
+      projectName: project.name,
+      projectNotes: project.notes || '',
+      targetWorkItem: targetWorkItem
+        ? {
+            id: targetWorkItem.id,
+            title: targetWorkItem.title,
+            description: targetWorkItem.description,
+            status: targetWorkItem.status,
+            priority: targetWorkItem.priority,
+            acceptanceCriteria: targetWorkItem.acceptanceCriteria
+          }
+        : null,
+      existingDecisions: planningService
+        .listDecisions(projectId)
+        .slice(0, 20)
+        .map(({ id, title, decision, date }) => ({ id, title, decision, date })),
+      planningSummary: {
+        goals: planningService
+          .listGoals(projectId)
+          .slice(0, 15)
+          .map(({ id, title, outcome }) => ({ id, title, outcome })),
+        milestones: planningService
+          .listMilestones(projectId)
+          .slice(0, 15)
+          .map(({ id, name, outcome }) => ({ id, name, outcome })),
+        recentWorkItems: recentWorkItems.map(({ id, title, status, priority }) => ({
+          id,
+          title,
+          status,
+          priority
+        }))
+      },
+      recentActivity: {
+        fileChanges: database.getEventStats(projectId, windowDays * 24 * 60 * 60 * 1000)
+          .totalEvents,
+        recentCommits: gitCommits.map((c) => ({ hash: c.abbreviatedHash, message: c.message }))
       }
-      return planningService.createDecision(project.id, approval, 'ai-approved')
     }
-  )
-  handleIpc(
-    IPC_CHANNELS.GENERATE_AI_NEXT_TASKS,
+    // The draft may link only the tasks the model was shown.
+    const shownWorkItemIds = [
+      ...(targetWorkItem ? [targetWorkItem.id] : []),
+      ...recentWorkItems.map((item) => item.id)
+    ]
+    return await aiPlanningService.draftDecision(
+      projectId,
+      project.name,
+      evidence,
+      shownWorkItemIds
+    )
+  })
+  mutatingApi('approveAIDecision', (project, draftId: string, approval: AIDecisionApproval) => {
+    const draft = aiPlanningService.getDecisionDraft(project.id, draftId)
+    if (draft.projectId !== project.id) {
+      throw new Error('AI decision draft belongs to another project')
+    }
+    return planningService.createDecision(project.id, approval, 'ai-approved')
+  })
+  handleApi(
+    'generateAINextTasks',
     async (_event, projectId: string, selectedItemIds?: string[]) => {
       const project = getProject(projectId)
       // The AI gate before any evidence is gathered.
@@ -1261,8 +1198,8 @@ export function registerPlanningHandlers({
       )
     }
   )
-  handleIpc(
-    IPC_CHANNELS.APPROVE_AI_NEXT_TASKS,
+  handleApi(
+    'approveAINextTasks',
     async (_event, projectId: string, draftId: string, suggestions: AINextTaskApproval[]) => {
       getProject(projectId)
       if (!Array.isArray(suggestions) || suggestions.length === 0) {
@@ -1317,8 +1254,8 @@ export function registerPlanningHandlers({
       return created
     }
   )
-  handleIpc(
-    IPC_CHANNELS.GENERATE_AI_PROJECT_BRIEF,
+  handleApi(
+    'generateAIProjectBrief',
     async (_event, projectId: string, selectedItemIds?: string[]) => {
       const project = getProject(projectId)
       // The AI gate before any evidence is gathered.
@@ -1369,11 +1306,9 @@ export function registerPlanningHandlers({
       )
     }
   )
-  projectIpc(IPC_CHANNELS.GET_AI_PROJECT_BRIEF, (project) =>
-    aiPlanningService.getProjectBrief(project.id)
-  )
-  projectIpc(
-    IPC_CHANNELS.REVIEW_AI_PROJECT_BRIEF_ACTION,
+  projectApi('getAIProjectBrief', (project) => aiPlanningService.getProjectBrief(project.id))
+  projectApi(
+    'reviewAIProjectBriefAction',
     (project, actionId: string, reviewStatus: 'approved' | 'rejected', reviewNotes: string) => {
       if (reviewStatus !== 'approved' && reviewStatus !== 'rejected')
         throw new Error('Invalid review status')
@@ -1385,18 +1320,11 @@ export function registerPlanningHandlers({
       )
     }
   )
-  projectIpc(
-    IPC_CHANNELS.REGENERATE_AI_PROJECT_BRIEF_ACTION,
-    (project, actionId: string, reviewNotes: string) =>
-      aiPlanningService.regenerateProjectBriefAction(
-        project.id,
-        project.name,
-        actionId,
-        reviewNotes
-      )
+  projectApi('regenerateAIProjectBriefAction', (project, actionId: string, reviewNotes: string) =>
+    aiPlanningService.regenerateProjectBriefAction(project.id, project.name, actionId, reviewNotes)
   )
-  handleIpc(
-    IPC_CHANNELS.RECORD_AI_PROJECT_BRIEF_ACTION_CREATION,
+  handleApi(
+    'recordAIProjectBriefActionCreation',
     async (
       _event,
       projectId: string,
@@ -1417,8 +1345,8 @@ export function registerPlanningHandlers({
       return aiPlanningService.recordProjectBriefActionCreation(projectId, actionId, type, recordId)
     }
   )
-  handleIpc(
-    IPC_CHANNELS.UNDO_AI_PROJECT_BRIEF_ACTION_CREATION,
+  handleApi(
+    'undoAIProjectBriefActionCreation',
     async (_event, projectId: string, actionId: string) => {
       const project = getProject(projectId)
       const brief = aiPlanningService.getProjectBrief(projectId)

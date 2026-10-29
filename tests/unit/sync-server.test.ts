@@ -3,7 +3,6 @@ import { generateKeyPairSync, sign } from 'node:crypto'
 import fs from 'node:fs'
 import http from 'node:http'
 import type { AddressInfo } from 'node:net'
-import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { attachChangeRecorder } from '../../electron/services/change-history/recorder'
@@ -16,6 +15,7 @@ import { SyncServerSettings } from '../../electron/services/sync/sync-server-set
 // @ts-expect-error: the reference server is plain JavaScript with no types.
 import { checkJwt, createSyncServer } from '../../server/sync-server/server.mjs'
 import { createMigratedDatabase } from '../helpers/database'
+import { useTempDir } from '../helpers/temp-dir'
 
 const KEY = 'a-long-random-access-key'
 const PROJECT = 'house-project'
@@ -26,15 +26,14 @@ const noLibrary: LibraryFileStore = {
 }
 
 describe('sharing through a sync server (integrations phase 7)', () => {
-  let root: string
+  const root = useTempDir('ostler-sync-server-')
   let server: http.Server
   let base: string
   const closers: (() => unknown)[] = []
 
   beforeEach(async () => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-sync-server-'))
     server = http.createServer(
-      createSyncServer({ dataDir: path.join(root, 'server'), keys: [KEY], log: () => undefined })
+      createSyncServer({ dataDir: path.join(root(), 'server'), keys: [KEY], log: () => undefined })
     )
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
     base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
@@ -44,7 +43,6 @@ describe('sharing through a sync server (integrations phase 7)', () => {
     for (const close of closers.splice(0).reverse()) await close()
     server.closeAllConnections()
     await new Promise((resolve) => server.close(resolve))
-    fs.rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
   })
 
   const transport = (key = KEY, space = 'space-0001') =>
@@ -84,7 +82,7 @@ describe('sharing through a sync server (integrations phase 7)', () => {
 
   it('shares and joins with no folder, and only ever signs in to its own server', async () => {
     const pc = async (name: string) => {
-      const databasePath = await createMigratedDatabase(fs.mkdtempSync(path.join(root, name)))
+      const databasePath = await createMigratedDatabase(fs.mkdtempSync(path.join(root(), name)))
       const settings = new SyncServerSettings(databasePath, {
         seal: (secret) => `sealed:${secret}`,
         open: (sealed) => sealed.replace(/^sealed:/, ''),

@@ -1,6 +1,3 @@
-import fs from 'node:fs'
-import os from 'node:os'
-import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { BRAND } from '../../src/shared/brand'
 import {
@@ -10,6 +7,7 @@ import {
 } from '../../src/shared/note-line-tasks'
 import type { QuickAddContext } from '../../src/shared/quick-add'
 import { createMigratedDatabase } from '../helpers/database'
+import { useTempDir } from '../helpers/temp-dir'
 
 vi.mock('electron', () => ({ ipcMain: { handle: vi.fn() } }))
 
@@ -105,21 +103,19 @@ describe('rewriteLinesAsLinks', () => {
 
 describe('makeLineTasks and undoLineTasks', () => {
   const PROJECT = '10000000-0000-4000-8000-000000000001'
-  let tempDir: string
+  const tempDir = useTempDir('ostler-line-tasks-')
   let library: InstanceType<typeof LibraryService>
   let planning: InstanceType<typeof PlanningService>
 
   beforeEach(async () => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-line-tasks-'))
-    const dbPath = await createMigratedDatabase(tempDir)
-    library = new LibraryService(dbPath, tempDir)
+    const dbPath = await createMigratedDatabase(tempDir())
+    library = new LibraryService(dbPath, tempDir())
     planning = new PlanningService(dbPath, () => [PROJECT])
   })
 
   afterEach(() => {
     library.close()
     planning.close()
-    fs.rmSync(tempDir, { recursive: true, force: true })
   })
 
   function note(body: string) {

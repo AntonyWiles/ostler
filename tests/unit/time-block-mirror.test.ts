@@ -1,12 +1,10 @@
-import fs from 'node:fs'
-import os from 'node:os'
-import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ConnectedAccount, TimeBlock } from '../../src/shared/ostler-api'
 import { TimeBlockMirror } from '../../electron/services/accounts/time-block-mirror'
 import { AccountCallError } from '../../electron/services/accounts/account-fetch'
 import { mergeCalendars } from '../../electron/services/accounts/account-calendars'
 import { createMigratedDatabase } from '../helpers/database'
+import { useTempDir } from '../helpers/temp-dir'
 
 const account = (provider: ConnectedAccount['provider']): ConnectedAccount => ({
   id: 'a1',
@@ -34,7 +32,7 @@ const block = (id: string, overrides: Partial<TimeBlock> = {}): TimeBlock => ({
 })
 
 describe('time blocks copied into an account calendar (integrations phase 6)', () => {
-  let root: string
+  const root = useTempDir('ostler-block-mirror-')
   let databasePath: string
   let blocks: TimeBlock[]
   let mirror: TimeBlockMirror
@@ -63,14 +61,12 @@ describe('time blocks copied into an account calendar (integrations phase 6)', (
   }
 
   beforeEach(async () => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-block-mirror-'))
-    databasePath = await createMigratedDatabase(root)
+    databasePath = await createMigratedDatabase(root())
     blocks = [block('b1')]
   })
 
   afterEach(() => {
     mirror.close()
-    fs.rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
   })
 
   it('creates a Google event once, updates it when the block moves, and deletes it when the block goes', async () => {

@@ -1,10 +1,10 @@
-import fs from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ProjectAiSettings, Result, WatchedProject } from '../../src/shared/ostler-api'
 import { IPC_CHANNELS } from '../../src/shared/ostler-api'
 import { startOnFreePort } from '../helpers/http-port'
+import { makeWatchedProject } from '../helpers/projects'
+import { useTempDir } from '../helpers/temp-dir'
 
 const handlers = new Map<string, (...args: unknown[]) => Promise<unknown>>()
 vi.mock('electron', () => ({
@@ -25,26 +25,18 @@ let PORT = 0
 
 /** One rule for every surface: Settings (IPC) and the automation API read and change the same settings. */
 describe('project AI settings: IPC and /ai-settings', () => {
-  let root: string
+  const root = useTempDir('ostler-ai-settings-')
   let project: WatchedProject
   let server: InstanceType<typeof AutomationHttpServer>
 
   beforeEach(async () => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-ai-settings-'))
-    project = {
+    project = makeWatchedProject({
       id: 'ai-project',
       name: 'AI project',
-      path: null,
-      color: '#3b82f6',
-      enabled: true,
-      customIgnorePatterns: [],
-      notes: '',
-      tags: [],
       addedAt: Date.now(),
-      lastActivity: null,
       automationToken: 'automation-token',
       aiProfile: 'auto'
-    }
+    })
     const getProject = (id: string) => {
       if (id !== project.id) throw new Error('Project not found')
       return project
@@ -56,7 +48,7 @@ describe('project AI settings: IPC and /ai-settings', () => {
     })
     handlers.clear()
     registerAiHandlers({
-      dataDir: root,
+      dataDir: root(),
       configStore: { get: () => ({ projects: [project] }) } as never,
       database: {} as never,
       planningService: {} as never,
@@ -75,7 +67,7 @@ describe('project AI settings: IPC and /ai-settings', () => {
     const unused = undefined
     server = new AutomationHttpServer(
       () => [project],
-      path.join(root, 'runtime'),
+      path.join(root(), 'runtime'),
       unused,
       unused,
       unused,
@@ -99,7 +91,6 @@ describe('project AI settings: IPC and /ai-settings', () => {
 
   afterEach(() => {
     server?.stop()
-    fs.rmSync(root, { recursive: true, force: true })
   })
 
   const http = async (method: string, body?: unknown) => {

@@ -1,6 +1,3 @@
-import fs from 'node:fs'
-import os from 'node:os'
-import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { GithubClient } from '../../electron/services/github/github-client'
 import { ImportService } from '../../electron/services/import-service'
@@ -9,6 +6,7 @@ import type { GithubImportPreview, ImportResult, WatchedProject } from '../../sr
 import { analyzeGithubIssues, type GithubImportIssue } from '../../src/shared/import/github-import'
 import { createMigratedDatabase } from '../helpers/database'
 import { RECORDED, recordedGithub } from '../helpers/github'
+import { useTempDir } from '../helpers/temp-dir'
 
 const issue = (number: number, extra: Partial<GithubImportIssue> = {}): GithubImportIssue => ({
   number,
@@ -75,15 +73,14 @@ describe('analyzeGithubIssues (R4.4)', () => {
 })
 
 describe('ImportService from GitHub issues (R4.4)', () => {
-  let tempDir: string
+  const tempDir = useTempDir('ostler-github-import-')
   let planning: PlanningService
   let imports: ImportService
   const project = { id: 'p1', name: 'Site', githubRepository: 'acme/site' } as WatchedProject
   let issues: unknown[]
 
   beforeEach(async () => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-github-import-'))
-    planning = new PlanningService(await createMigratedDatabase(tempDir), () => ['p1'])
+    planning = new PlanningService(await createMigratedDatabase(tempDir()), () => ['p1'])
     issues = [RECORDED.openIssue, { ...RECORDED.closedIssue, state: 'open' }, RECORDED.mergedPull]
     const recorded = recordedGithub({
       '/repos/acme/site/issues': () => ({ status: 200, body: issues })
@@ -99,7 +96,6 @@ describe('ImportService from GitHub issues (R4.4)', () => {
 
   afterEach(() => {
     planning.close()
-    fs.rmSync(tempDir, { recursive: true, force: true })
   })
 
   const importOnce = async () => {

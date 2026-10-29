@@ -1,9 +1,8 @@
-import fs from 'node:fs'
-import os from 'node:os'
-import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_CONFIG, type OstlerConfig } from '../../src/shared/ostler-api'
 import { createMigratedDatabase } from '../helpers/database'
+import { makeWatchedProject } from '../helpers/projects'
+import { useTempDir } from '../helpers/temp-dir'
 
 const chat = vi.fn()
 
@@ -25,19 +24,12 @@ const HUMAN = { kind: 'human' } as const
 function configured(apiKey = 'encrypted-key-loaded-in-memory'): OstlerConfig {
   const config = structuredClone(DEFAULT_CONFIG)
   config.projects = [
-    {
+    makeWatchedProject({
       id: PROJECT,
       name: 'Secret project name',
-      path: null,
-      color: '#3b82f6',
-      enabled: true,
-      customIgnorePatterns: [],
       notes: 'Secret project notes',
-      tags: [],
-      addedAt: 0,
-      lastActivity: null,
       aiProfile: 'auto'
-    }
+    })
   ]
   config.ai.provider = 'openai'
   config.ai.apiKey = apiKey
@@ -51,18 +43,16 @@ function answer(text: string): AsyncGenerator<string> {
   })()
 }
 
-let tempDir: string
+const tempDir = useTempDir('ostler-release-notes-ai-')
 let planning: InstanceType<typeof PlanningService>
 
 beforeEach(async () => {
   chat.mockReset()
-  tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-release-notes-ai-'))
-  planning = new PlanningService(await createMigratedDatabase(tempDir), () => [PROJECT])
+  planning = new PlanningService(await createMigratedDatabase(tempDir()), () => [PROJECT])
 })
 
 afterEach(() => {
   planning.close()
-  fs.rmSync(tempDir, { recursive: true, force: true })
 })
 
 function seed() {
@@ -102,7 +92,7 @@ describe('Polish with AI', () => {
         { groupBy: 'none', descriptions: true, subtasks: false }
       )
     chat.mockReturnValue(answer('# Release notes: Version 2\n\nWe added **Dark mode**.'))
-    const result = await new AIPlanningService(tempDir, () => configured()).polishReleaseNotes(
+    const result = await new AIPlanningService(tempDir(), () => configured()).polishReleaseNotes(
       PROJECT,
       build
     )
@@ -125,7 +115,7 @@ describe('Polish with AI', () => {
   it('names the tasks a suggestion leaves out', async () => {
     const milestone = seed()
     chat.mockReturnValue(answer('# Release notes\n\nLots of small fixes.'))
-    const result = await new AIPlanningService(tempDir, () => configured()).polishReleaseNotes(
+    const result = await new AIPlanningService(tempDir(), () => configured()).polishReleaseNotes(
       PROJECT,
       () =>
         releaseNotesFor(
@@ -141,11 +131,11 @@ describe('Polish with AI', () => {
   it('refuses before reading anything while Ostler AI is not set up, and with nothing finished', async () => {
     const build = vi.fn(() => ({ title: 'T', markdown: '# T\n', taskTitles: [] as string[] }))
     await expect(
-      new AIPlanningService(tempDir, () => configured('')).polishReleaseNotes(PROJECT, build)
+      new AIPlanningService(tempDir(), () => configured('')).polishReleaseNotes(PROJECT, build)
     ).rejects.toThrow()
     expect(build).not.toHaveBeenCalled()
     await expect(
-      new AIPlanningService(tempDir, () => configured()).polishReleaseNotes(PROJECT, build)
+      new AIPlanningService(tempDir(), () => configured()).polishReleaseNotes(PROJECT, build)
     ).rejects.toThrow(/no finished tasks/)
     expect(chat).not.toHaveBeenCalled()
   })

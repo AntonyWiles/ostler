@@ -1,12 +1,10 @@
-import fs from 'node:fs'
-import os from 'node:os'
-import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_CONFIG, type OstlerConfig, type WatchedProject } from '../../src/shared/ostler-api'
 import { PlanningService } from '../../electron/services/planning-service'
 import { ReminderService, reminderTaskReader } from '../../electron/services/reminder-service'
 import { inQuietHours } from '../../src/shared/reminder-settings'
 import { createMigratedDatabase } from '../helpers/database'
+import { useTempDir } from '../helpers/temp-dir'
 
 const human = { kind: 'human' as const }
 
@@ -15,7 +13,7 @@ function project(id: string, enabled = true): WatchedProject {
 }
 
 describe('reminders (P5.6)', () => {
-  let tempDir: string
+  const tempDir = useTempDir('ostler-reminders-')
   let databasePath: string
   let planning: PlanningService
   let settings: OstlerConfig['notifications']
@@ -40,8 +38,7 @@ describe('reminders (P5.6)', () => {
     vi.useFakeTimers()
     // Wednesday 7 October 2026, 08:00 local time.
     vi.setSystemTime(new Date(2026, 9, 7, 8, 0))
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-reminders-'))
-    databasePath = await createMigratedDatabase(tempDir)
+    databasePath = await createMigratedDatabase(tempDir())
     settings = { ...DEFAULT_CONFIG.notifications }
     projects = [project('p1'), project('p2')]
     planning = new PlanningService(
@@ -57,7 +54,6 @@ describe('reminders (P5.6)', () => {
   afterEach(() => {
     planning.close()
     vi.useRealTimers()
-    fs.rmSync(tempDir, { recursive: true, force: true })
   })
 
   it('holds reminders while paused from the tray, and delivers them when the pause ends (P8.2)', () => {

@@ -1,5 +1,5 @@
 import { Refusal } from '@shared/refusal'
-import type { AutomationRoute } from '../automation-http-server'
+import type { AutomationRoute } from '../automation/route-table'
 
 /**
  * The MCP tools (D39), made from the automation API's route table and never

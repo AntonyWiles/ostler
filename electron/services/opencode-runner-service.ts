@@ -1,4 +1,3 @@
-import { parseReportExtras } from '@shared/agent-report-extras'
 import { formatReviewCommentsForAgent, latestReviewComments } from '@shared/review-comments'
 import { createServer as createNetServer } from 'net'
 import {
@@ -12,13 +11,7 @@ import { Agent } from 'undici'
 import * as path from 'path'
 import { execFile, spawn } from 'child_process'
 import { respondJson } from './loopback-http'
-import {
-  checkWorkEvidence,
-  parseReportedUsage,
-  reportFiles,
-  reportHasBlockers,
-  reportText
-} from './harness/report-rules'
+import { reportHasBlockers } from './harness/report-rules'
 import { stopWorkspaceProcesses } from './harness/workspace-processes'
 import {
   inheritableEnvironment,
@@ -38,14 +31,12 @@ import {
 } from 'fs'
 import type {
   AgentRunRecordOutcome,
-  AIEffortLevel,
   HarnessGuidance,
   HarnessPlan,
   HarnessQuestion,
   HarnessSession,
   HarnessTask,
   HarnessReviewOf,
-  HarnessReportedUsage,
   HarnessTaskReport,
   OstlerConfig,
   SessionTranscriptEntry,
@@ -56,14 +47,8 @@ import type { HarnessService } from './harness-service'
 import { GuidanceRefusal } from './harness/guidance'
 import { agentLimitMessage } from '@shared/agent-run-history'
 import { t } from '@shared/i18n'
-import { resolveAgentModel, type AgentRunChoice } from '@shared/agent-model'
 import { isSandboxSupported } from './sandbox-service'
 import { getRuntimeApiKey } from './runtime-credentials'
-import {
-  resolveCustomProviderEndpointStyle,
-  resolveCustomProviderModelId,
-  type CustomProviderEndpointStyle
-} from './ai-provider'
 import { logAiCall } from './ai-call-logger'
 import {
   generateOstlerPluginJs,
@@ -73,7 +58,7 @@ import {
   generateOstlerSubmitPlanToolTs
 } from './opencode/ostler-plugin-template'
 import { PLAN_FIRST_AVAILABLE, PLAN_FIRST_EMBEDDED_PROMPT } from '@shared/plan-first'
-import { REVIEW_RUN_REFUSAL, REVIEWER_RUNS_AVAILABLE } from '@shared/reviewer-runs'
+import { REVIEWER_RUNS_AVAILABLE } from '@shared/reviewer-runs'
 import { PROJECT_CONVENTIONS_FILE, resolveProjectConventions } from './project-conventions'
 import {
   TASK_ATTACHMENTS_FILE,
@@ -82,6 +67,25 @@ import {
   taskAttachmentsDir,
   type TaskAttachmentReader
 } from './opencode/task-attachments'
+import {
+  CUSTOM_PROVIDER_API_KEY_ENV,
+  CUSTOM_PROVIDER_ID,
+  PROVIDER_ENV_VAR,
+  openCodeProviderConfig,
+  resolveOpenCodeTarget,
+  slotPermissions
+} from './opencode/slot-config'
+import {
+  TOOL_CALL_RATE_WINDOW_MS,
+  bridgeRoute,
+  readJsonBody,
+  type BridgeHost
+} from './opencode/bridge-routes'
+import type {
+  PendingQuestion,
+  RunningEmbeddedSession,
+  SessionOutcomeSubject
+} from './opencode/running-session'
 
 /**
  * Phase 2 (H2) embedded-session runner: owns the lifecycle of one opencode
@@ -101,28 +105,6 @@ import {
  */
 
 export const OPENCODE_VERSION = '1.18.23'
-
-/** Provider -> the environment variable opencode's own auth resolution reads. Per H0, env-sourced keys are never persisted to opencode's on-disk config. */
-const PROVIDER_ENV_VAR: Partial<Record<OstlerConfig['ai']['provider'], string>> = {
-  openai: 'OPENAI_API_KEY',
-  anthropic: 'ANTHROPIC_API_KEY',
-  google: 'GOOGLE_GENERATIVE_AI_API_KEY'
-}
-
-/**
- * providerID synthesized into the slot's opencode.json for a "custom"
- * Ostler AI provider (see writeCustomProviderConfig). Distinct from
- * opencode's own built-in "opencode-go" identity, which points at
- * opencode's separate hosted zen marketplace and requires its own
- * device-login credential that Ostler never provisions into the sandboxed
- * slot -- routing a user's actual configured baseUrl/apiKey through it
- * silently fell back to whatever opencode-go's free tier allowed and
- * failed (HTTP 500) on anything else, even though the exact same
- * baseUrl/model/key work fine everywhere else in Ostler (AI Chat, the
- * connection test, task drafting).
- */
-export const CUSTOM_PROVIDER_ID = 'ostler-custom'
-export const CUSTOM_PROVIDER_API_KEY_ENV = 'OSTLER_CUSTOM_PROVIDER_API_KEY'
 
 /**
  * How far a failed embedded run got. `start()` only settles when the whole run
@@ -154,127 +136,6 @@ export function embeddedFailureNote(error: unknown): string {
   return embeddedRunPhase(error) === 'run'
     ? `Embedded opencode session stopped before it finished: ${message}. Work already done is left in the workspace for review.`
     : `Embedded opencode session failed to start: ${message}`
-}
-
-export function resolveOpenCodeTarget(
-  config: OstlerConfig,
-  project: WatchedProject,
-  run?: Partial<AgentRunChoice> | null
-): {
-  providerID: string
-  modelID: string
-  provider: OstlerConfig['ai']['provider']
-  /** The run's effort, in D42's order (`resolveAgentModel`); none is the provider's default. */
-  effort?: AIEffortLevel
-} {
-  // The run's own choice, then the project's default, then Settings › Agents
-  // (whose "Same as Ostler AI" uses Ostler AI's) -- D42, one rule for every run.
-  const resolved = resolveAgentModel(config, project.autoDispatch, run)
-  const provider = resolved.provider
-  const model = resolved.model
-  const effort = resolved.effort || undefined
-
-  switch (provider) {
-    case 'openai':
-      return { providerID: 'openai', modelID: model, provider, effort }
-    case 'anthropic':
-      return { providerID: 'anthropic', modelID: model, provider, effort }
-    case 'google':
-      return { providerID: 'google', modelID: model, provider, effort }
-    default: {
-      if (config.ai.baseUrl && model) {
-        return {
-          providerID: CUSTOM_PROVIDER_ID,
-          modelID: resolveCustomProviderModelId(config.ai.baseUrl, model),
-          provider,
-          effort
-        }
-      }
-      // No custom endpoint configured at all: fall back to opencode's own
-      // free-tier catalog rather than failing outright.
-      return { providerID: 'opencode-go', modelID: model || 'hy3-free', provider }
-    }
-  }
-}
-
-function customProviderNpmPackage(style: CustomProviderEndpointStyle): string {
-  switch (style) {
-    case 'responses':
-      return '@ai-sdk/openai'
-    case 'messages':
-      return '@ai-sdk/anthropic'
-    default:
-      return '@ai-sdk/openai-compatible'
-  }
-}
-
-/**
- * Writes a `provider` block into the slot's opencode.json so the local
- * opencode server routes the CUSTOM_PROVIDER_ID target at the user's
- * actual configured baseUrl, using the same wire-format detection
- * (chat-completions/responses/messages) ai-provider.ts already uses for
- * direct calls. The API key is referenced via `{env:...}` and supplied
- * through the process environment only -- per H0, it is never written to
- * disk here either.
- */
-function buildCustomProviderConfig(
-  baseUrl: string,
-  modelID: string,
-  modelOptions?: Record<string, unknown>
-): Record<string, unknown> {
-  const style = resolveCustomProviderEndpointStyle(baseUrl, modelID)
-  return {
-    [CUSTOM_PROVIDER_ID]: {
-      npm: customProviderNpmPackage(style),
-      name: 'Ostler Custom Provider',
-      options: {
-        baseURL: baseUrl,
-        apiKey: `{env:${CUSTOM_PROVIDER_API_KEY_ENV}}`
-      },
-      models: {
-        [modelID]: modelOptions ? { options: modelOptions } : {}
-      }
-    }
-  }
-}
-
-/**
- * The effort as the AI SDK package opencode uses for the target takes it, as
- * a model's `options` in opencode.json: `effort` for @ai-sdk/anthropic (sent
- * as `output_config.effort`), `thinkingConfig.thinkingLevel` for
- * @ai-sdk/google, and `reasoningEffort` for @ai-sdk/openai and
- * @ai-sdk/openai-compatible (sent as `reasoning_effort`).
- */
-export function openCodeEffortOptions(
-  target: { provider: OstlerConfig['ai']['provider']; modelID: string; effort?: AIEffortLevel },
-  baseUrl: string
-): Record<string, unknown> | undefined {
-  const { effort } = target
-  if (!effort) return undefined
-  if (target.provider === 'google') return { thinkingConfig: { thinkingLevel: effort } }
-  const anthropicStyle =
-    target.provider === 'anthropic' ||
-    (target.provider === 'custom' &&
-      resolveCustomProviderEndpointStyle(baseUrl, target.modelID) === 'messages')
-  return anthropicStyle ? { effort } : { reasoningEffort: effort }
-}
-
-/** opencode.json's `provider` block for the target, or none when nothing needs saying. */
-export function openCodeProviderConfig(
-  target: {
-    providerID: string
-    provider: OstlerConfig['ai']['provider']
-    modelID: string
-    effort?: AIEffortLevel
-  },
-  baseUrl: string
-): Record<string, unknown> | undefined {
-  const options = openCodeEffortOptions(target, baseUrl)
-  if (target.providerID === CUSTOM_PROVIDER_ID && baseUrl) {
-    return buildCustomProviderConfig(baseUrl, target.modelID, options)
-  }
-  if (!options || target.providerID === 'opencode-go') return undefined
-  return { [target.providerID]: { models: { [target.modelID]: { options } } } }
 }
 
 export interface OpenCodeLaunchHandle {
@@ -430,14 +291,6 @@ export interface OpenCodeRunnerDeps {
   longTurnDispatcher?: unknown
 }
 
-const TOOL_CALL_RATE_WINDOW_MS = 60_000
-
-/** The embedded plan-first tool (N9.3a). */
-const PLAN_TOOL = 'ostler_submit_plan'
-
-/** opencode's tools that change files: refused before a plan-first task's plan is approved. */
-export const FILE_EDITING_TOOLS = new Set(['edit', 'write', 'patch', 'multiedit', 'apply_patch'])
-
 /** See the `launch` doc comment on `OpenCodeRunnerDeps` for why this replaced the Low-Integrity launcher. */
 async function defaultLaunch(
   command: string,
@@ -557,161 +410,6 @@ function providerErrorMessage(error: unknown): string | null {
 }
 
 /**
- * opencode's own permission rules for a slot. Its default for any path outside
- * the project is "ask", and nothing answers that prompt in a headless server,
- * so the tool call waited until the stall watchdog killed it -- every agent
- * that opened its attachments, which Ostler deliberately keeps outside the
- * worktree, lost five minutes per try. Allow that one folder and refuse the
- * rest outright, so a wrong path fails at once instead of hanging. The plugin's
- * own fence still decides what each tool may touch.
- */
-export function slotPermissions(attachmentsDir: string): Record<string, unknown> {
-  const backslashed = attachmentsDir.replace(/\//g, '\\')
-  const slashed = attachmentsDir.replace(/\\/g, '/')
-  return {
-    // Last matching rule wins, so the catch-all comes first.
-    external_directory: {
-      '*': 'deny',
-      [`${backslashed}\\*`]: 'allow',
-      [`${slashed}/*`]: 'allow'
-    },
-    // Another prompt nobody can answer; Ostler has its own repeat detection.
-    doom_loop: 'deny'
-  }
-}
-
-/** What deciding a session's outcome needs, which a session Ostler is no longer running still has. */
-type SessionOutcomeSubject = Pick<
-  RunningEmbeddedSession,
-  'project' | 'sessionId' | 'taskId' | 'modelResponded' | 'completionReport' | 'endedExternally'
->
-
-interface RunningEmbeddedSession {
-  project: WatchedProject
-  /** The provider and model this run started with; every later turn uses the same. */
-  target: { providerID: string; modelID: string; effort?: AIEffortLevel }
-  sessionId: string
-  taskId: string | null
-  pid: number
-  port: number
-  password: string
-  openCodeSessionId: string
-  pollTimer: NodeJS.Timeout | null
-  stopped: boolean
-  lastMessageCount?: number
-  slotPath: string
-  bridgeSecret: string
-  toolCallCount: number
-  /** Timestamps (ms) of tool calls within the current rolling rate-limit window, oldest first. */
-  toolCallTimestamps: number[]
-  /** The previous call's tool+arguments fingerprint, for consecutive-repeat detection. */
-  lastToolCallFingerprint: string | null
-  /** How many times in a row that same fingerprint has been called. */
-  consecutiveToolCallRepeats: number
-  turnCount: number
-  maxToolCallsPerMinute: number
-  /** True while the initial sendMessage() HTTP call is still in flight. A `session.status: idle` event can arrive over the plugin bridge before that call's own HTTP response comes back (they race over the same underlying request), so an idle event received while this is true does not yet mean the turn genuinely succeeded -- see deferredFinishReason. */
-  initialMessagePending: boolean
-  /** Set instead of calling finish() when an idle/error event arrives while initialMessagePending is still true. Resolved once sendMessage() settles: applied if it succeeded, discarded (in favor of the real failure) if it didn't. */
-  deferredFinishReason: string | null
-  /** True while a continuation nudge's own sendMessage() is in flight; defers finishing for exactly the same reason initialMessagePending does. */
-  nudgePending: boolean
-  /** Continuation nudges sent so far, capped by `maxContinuationNudges`. */
-  nudgeCount: number
-  /**
-   * Messages from the person (D41) whose post into the session is still in
-   * flight. Defers finishing like a nudge does, and never counts as a nudge.
-   */
-  guidancePending: number
-  /**
-   * True once the model has actually produced something in this session --
-   * assistant text or a tool call. Until then nothing has run, whatever else
-   * the session looks like: opencode accepting a request, going idle, and
-   * ending is indistinguishable from an agent that worked unless this is
-   * checked, which is how a session where the AI never answered came to be
-   * recorded as a completed task.
-   */
-  modelResponded: boolean
-  /** Last sign of life (ms): any bridge call from the plugin -- tool call, tool result or event. */
-  lastProgressAt: number
-  /** The tool call that has started and not yet returned, if any. */
-  toolInFlight: { tool: string; startedAt: number; declaredTimeoutMs: number | null } | null
-  stallTimer: NodeJS.Timeout | null
-  /** Guards the async stall check against overlapping itself. */
-  stallCheckRunning: boolean
-  /** Set while the watchdog considers the session stuck; cleared on the next sign of life. */
-  stall: { since: string; reason: string } | null
-  stallAborts: number
-  /** When the watchdog last asked opencode to abort; cleared on the next sign of life. */
-  abortRequestedAt: number | null
-  /**
-   * True from a stall abort until the nudge that follows it is sent. An
-   * aborted turn surfaces as an error or a failed send, which would otherwise
-   * end the session; this marks it as Ostler's own intervention instead.
-   */
-  abortedForStall: boolean
-  /** What the watchdog aborted, for the nudge that tells the agent about it. */
-  stallNote: string | null
-  usage?: {
-    inputTokens?: number
-    outputTokens?: number
-    totalTokens?: number
-  }
-  /**
-   * Tokens per assistant message, as opencode reports them. A message's
-   * tokens grow as it streams, so each message keeps its latest count and the
-   * run's usage is their sum across every turn (R5.3).
-   */
-  messageUsage: Map<string, { input: number; output: number }>
-  /**
-   * Set once the run crosses a token limit (D43): the note it ends with. The
-   * run is stopped at its next turn boundary through the ordinary end path.
-   */
-  limitStop: string | null
-  /** When Ostler asked opencode to end the turn for the limit. */
-  limitAbortAt: number | null
-  /**
-   * Plan first (N9.3a): when the open `ostler_submit_plan` wait began, or
-   * null when none is open. Waiting on the person is not the agent stalling,
-   * and does not count against the turn's budget.
-   */
-  planWaitStartedAt?: number | null
-  /** Time spent on finished plan waits so far, in ms. */
-  planWaitedMs?: number
-  completionReport?: {
-    summary: string
-    filesChanged: string[]
-    verification: string
-    blockers: string
-    /** The token usage the agent reported (R5.3), when it did. */
-    usage?: HarnessReportedUsage
-    /** Pictures and a walkthrough (N9.1), read by the same rule as the harness API's. */
-    extras?: ReturnType<typeof parseReportExtras>
-  }
-  /**
-   * The model provider's error on the latest turn (e.g. "The backend is
-   * temporarily overloaded"), cleared by any real output after it. A turn that
-   * ends on one did not end because the agent stopped working.
-   */
-  providerError?: string | null
-  /**
-   * The session ended for a reason outside the agent's control -- a provider
-   * failure, Ostler itself going away -- so its task goes back to the queue
-   * instead of being held as abandoned.
-   */
-  endedExternally?: boolean
-}
-
-interface PendingQuestion {
-  questionId: string
-  sessionId: string
-  resolve: (answer: string) => void
-  reject: (err: Error) => void
-  /** Fires when the human has not answered in time; cleared on answer or session stop. */
-  timer: NodeJS.Timeout
-}
-
-/**
  * The opening message for an embedded session: this task's scope, and the
  * workspace it happens in.
  *
@@ -765,30 +463,6 @@ function buildReviewPrompt(task: HarnessTask, reviewOf: HarnessReviewOf): string
 }
 
 /**
- * What `ostler_submit_plan` answers (N9.3a): the person's decision on the plan
- * version the agent sent, or word that it still waits. Text for agents.
- */
-export function planDecisionMessage(plan: HarnessPlan | null, version: number): string {
-  if (!plan || plan.status === 'cancelled') {
-    return 'CANCELLED: the person cancelled this task. Stop now: change nothing more and end your turn.'
-  }
-  if (plan.version !== version) {
-    return `Your plan is now at version ${plan.version}. Call ostler_submit_plan again with the plan you want the person to decide on.`
-  }
-  if (plan.status === 'approved') {
-    return `APPROVED: the person approved your plan (version ${plan.version}). Carry on now: do the task as planned, commit your changes, then call ostler_complete_task as your final action. If the work turns out to need something the plan did not say, ask with ostler_ask_question first.`
-  }
-  if (plan.status === 'changes-requested') {
-    return [
-      `CHANGES REQUESTED: the person asked for changes to your plan (version ${plan.version}). Their note:`,
-      plan.changesNote ?? '',
-      'Revise the plan and call ostler_submit_plan again with the new plan. Do not change files yet.'
-    ].join('\n')
-  }
-  return `STILL WAITING: your plan (version ${plan.version}) still awaits the person's approval. Do not change files. Call ostler_submit_plan again with the same plan to keep waiting.`
-}
-
-/**
  * An assistant message's tokens from an opencode event, or null. opencode
  * reports `info.tokens` (input, output, reasoning, cache) on each message;
  * reasoning is billed as output.
@@ -820,35 +494,6 @@ export function assistantMessageTokens(
  */
 export function embeddedGuidanceMessage(guidance: HarnessGuidance): string {
   return `[Guidance from ${guidance.from}, the person you are working for, sent through Ostler]\n${guidance.text}`
-}
-
-/**
- * The argument that says what a call actually did, per tool. "Executed tool:
- * bash" was true of every shell command the agent ever ran and told the reader
- * nothing; the command itself is the thing worth showing.
- */
-const TOOL_HEADLINE_ARGS = [
-  'command',
-  'filePath',
-  'path',
-  'file',
-  'pattern',
-  'query',
-  'url',
-  'description'
-]
-
-/** Renders one tool call as `bash · npm test`, falling back to the tool name. */
-function describeToolCall(tool: string, args: Record<string, unknown> | undefined): string {
-  if (!args || typeof args !== 'object') return tool
-  const headline = TOOL_HEADLINE_ARGS.map((key) => args[key]).find(
-    (value) => typeof value === 'string' && value.trim()
-  )
-  const rest = Object.entries(args)
-    .filter(([, value]) => value !== headline && typeof value === 'string' && value.trim())
-    .map(([key, value]) => `${key}: ${String(value)}`)
-  const parts = [headline ? `${tool} · ${String(headline).trim()}` : tool, ...rest]
-  return parts.join('\n').slice(0, 4000)
 }
 
 interface OpenCodeMessage {
@@ -950,16 +595,6 @@ function excludeOstlerPathsFromGit(slotPath: string): void {
   }
 }
 
-async function readJsonBody(req: IncomingMessage): Promise<Record<string, unknown>> {
-  const chunks: Buffer[] = []
-  for await (const chunk of req) {
-    chunks.push(typeof chunk === 'string' ? Buffer.from(chunk) : chunk)
-  }
-  const raw = Buffer.concat(chunks).toString('utf8').trim()
-  if (!raw) return {}
-  return JSON.parse(raw) as Record<string, unknown>
-}
-
 export class OpenCodeRunnerService {
   private readonly deps: OpenCodeRunnerDeps
   private readonly running = new Map<string, RunningEmbeddedSession>()
@@ -972,6 +607,8 @@ export class OpenCodeRunnerService {
   private readonly openCodeTranscripts = new Map<string, SessionTranscriptEntry[]>()
   private bridgeServer: HttpServer | null = null
   private bridgePort: number | null = null
+  /** What the bridge routes (opencode/bridge-routes.ts) may use of this runner. */
+  private readonly bridgeHost: BridgeHost
 
   constructor(
     private readonly harnessService: HarnessService,
@@ -980,6 +617,20 @@ export class OpenCodeRunnerService {
     deps: Partial<OpenCodeRunnerDeps> = {}
   ) {
     this.deps = { ...DEFAULT_OPENCODE_RUNNER_DEPS, ...deps }
+    this.bridgeHost = {
+      harnessService,
+      deps: this.deps,
+      pendingQuestions: this.pendingQuestions,
+      log: (message) => this.log(message),
+      recordTranscript: (sessionId, entry) => this.recordTranscript(sessionId, entry),
+      syncSessionRuntimeStats: (running, overrides) =>
+        this.syncSessionRuntimeStats(running, overrides),
+      stopForRateLimit: (running, respond, capDescription) =>
+        this.stopForRateLimit(running, respond, capDescription),
+      abortTurnForLimit: (running) => this.abortTurnForLimit(running),
+      handlePluginEvent: (running, event) => this.handlePluginEvent(running, event),
+      waitForPlanDecision: (running, version) => this.waitForPlanDecision(running, version)
+    }
   }
 
   /** Where one session's opencode process writes its own stdout/stderr. */
@@ -1200,341 +851,17 @@ export class OpenCodeRunnerService {
     // live turn, which is exactly the sign of life the stall watchdog needs.
     this.markProgress(running)
 
-    if (url.pathname === '/tool-call') {
-      running.toolCallCount += 1
-      running.modelResponded = true
-      running.providerError = null
-      const now = Date.now()
-      running.toolCallTimestamps.push(now)
-      const windowStart = now - TOOL_CALL_RATE_WINDOW_MS
-      while (running.toolCallTimestamps.length && running.toolCallTimestamps[0] < windowStart) {
-        running.toolCallTimestamps.shift()
-      }
-      const callsInWindow = running.toolCallTimestamps.length
-      const tool = String(body.tool ?? 'unknown')
-      const args = (body.args ?? undefined) as Record<string, unknown> | undefined
-      this.log(
-        `${sessionId}: tool call #${running.toolCallCount} (${tool}) intercepted (${callsInWindow}/${running.maxToolCallsPerMinute} in the last minute)`
-      )
-
-      this.recordTranscript(sessionId, {
-        role: 'tool',
-        content: describeToolCall(tool, args),
-        timestamp: new Date().toISOString()
-      })
-
-      this.harnessService.touchSessionConnection(running.project, running.sessionId)
-      this.syncSessionRuntimeStats(running, { toolCallsInLastMinute: callsInWindow })
-
-      // A review run (N9.5a) changes nothing. A guard, not a sandbox: whatever
-      // it does change is thrown away with its copy.
-      if (
-        REVIEWER_RUNS_AVAILABLE &&
-        FILE_EDITING_TOOLS.has(tool) &&
-        this.harnessService.sessionReviewOf(running.project, running.sessionId)
-      ) {
-        this.recordTranscript(sessionId, {
-          role: 'system',
-          content: `[Ostler] Refused ${tool}: a review run changes nothing.`,
-          timestamp: new Date().toISOString()
-        })
-        respondJson(res, 200, { ok: true, reviewRefused: REVIEW_RUN_REFUSAL })
-        return
-      }
-
-      // Plan first (N9.3a): no file edits until the plan is approved. A guard,
-      // not a sandbox: the check at approval records what really changed.
-      if (
-        PLAN_FIRST_AVAILABLE &&
-        FILE_EDITING_TOOLS.has(tool) &&
-        !this.harnessService.sessionMayChangeFiles(running.project, running.sessionId)
-      ) {
-        this.recordTranscript(sessionId, {
-          role: 'system',
-          content: `[Ostler] Refused ${tool}: the plan is not approved yet.`,
-          timestamp: new Date().toISOString()
-        })
-        respondJson(res, 200, {
-          ok: true,
-          refused:
-            'this task asks for a plan first, and no plan of yours is approved yet. Do not change files: send your plan with ostler_submit_plan and wait for the decision.'
-        })
-        return
-      }
-
-      // Soft tier, checked before the hard caps: refuse just this one call and
-      // tell the agent it is looping. Cheap, recoverable, and costs no slot.
-      //
-      // Consecutive repeats only. A loop is the same call back-to-back; the same
-      // `git status` run three times across a long session is just ordinary
-      // work, and counting those would refuse calls that were never a problem.
-      const fingerprint = `${tool}::${JSON.stringify(args ?? {})}`
-      // Sending the same plan again is how an agent keeps waiting on the person.
-      const repeats =
-        running.lastToolCallFingerprint === fingerprint && tool !== PLAN_TOOL
-          ? running.consecutiveToolCallRepeats + 1
-          : 1
-      running.lastToolCallFingerprint = fingerprint
-      running.consecutiveToolCallRepeats = repeats
-      if (repeats >= this.deps.repeatedToolCallLimit) {
-        // Reset so the next run of identical calls has to earn its own warning,
-        // rather than every subsequent call being refused forever.
-        running.consecutiveToolCallRepeats = 0
-        this.log(
-          `${sessionId}: refused a repeated identical ${tool} call (${repeats} times) and warned the agent`
-        )
-        this.recordTranscript(sessionId, {
-          role: 'system',
-          content: `[Ostler] Refused a repeated identical call to ${tool} (${repeats} times in a row) and told the agent to change approach.`,
-          timestamp: new Date().toISOString()
-        })
-        respondJson(res, 200, {
-          ok: false,
-          warn: `You have now called ${tool} with identical arguments ${repeats} times in a row. Repeating it will not produce a different result, so Ostler refused this call. Change approach: use what you already learned, try a different tool or different arguments, or -- if you are genuinely stuck on something only a human can resolve -- call ostler_ask_question. If the task cannot be completed, call ostler_complete_task and say so in \`blockers\`.`
-        })
-        return
-      }
-
-      if (running.toolCallCount > this.deps.maxToolCallsPerSession) {
-        this.log(
-          `[SESSION CAP EXCEEDED] Session ${sessionId} made ${running.toolCallCount} tool calls (lifetime limit ${this.deps.maxToolCallsPerSession}). Stopping for human review.`
-        )
-        await this.stopForRateLimit(
-          running,
-          () => {
-            respondJson(res, 200, {
-              ok: false,
-              blocked: true,
-              error: `Session exceeded its lifetime tool-call budget of ${this.deps.maxToolCallsPerSession} calls.`
-            })
-          },
-          `exceeded its lifetime tool-call budget of ${this.deps.maxToolCallsPerSession} calls`
-        )
-        return
-      }
-
-      if (callsInWindow >= running.maxToolCallsPerMinute) {
-        this.log(
-          `[RATE LIMIT EXCEEDED] Session ${sessionId} made ${callsInWindow} tool calls in the last minute (limit ${running.maxToolCallsPerMinute}). Stopping for human review.`
-        )
-        // The agent still gets its "blocked" answer, but only once the session
-        // has actually been torn down and marked for review -- and just before
-        // its process is killed. Answering first left a window where the
-        // caller had been told it was blocked while the session still counted
-        // as running.
-        await this.stopForRateLimit(running, () => {
-          respondJson(res, 200, {
-            ok: false,
-            blocked: true,
-            error: `Session exceeded the configured tool-call rate limit of ${running.maxToolCallsPerMinute} calls/minute.`
-          })
-        })
-        return
-      }
-
-      // Ostler's own tools are exempt: ostler_ask_question legitimately blocks
-      // for as long as a human takes to answer, under its own timeout.
-      if (!tool.startsWith('ostler_')) {
-        const declared = Number(args?.timeout)
-        running.toolInFlight = {
-          tool,
-          startedAt: now,
-          declaredTimeoutMs: Number.isFinite(declared) && declared > 0 ? declared : null
-        }
-      }
-
-      respondJson(res, 200, { ok: true })
+    const route = bridgeRoute(url.pathname)
+    if (!route) {
+      respondJson(res, 404, { ok: false, error: 'Unknown bridge endpoint' })
       return
     }
-
-    if (url.pathname === '/tool-result') {
-      running.toolInFlight = null
-      // A run past its token limit ends here, between calls, never inside one.
-      if (running.limitStop && running.limitAbortAt === null) void this.abortTurnForLimit(running)
-      const tool = String(body.tool ?? 'unknown')
-      const title = typeof body.title === 'string' ? body.title.trim() : ''
-      const output = typeof body.output === 'string' ? body.output.trim() : ''
-      // A call with no output to speak of would only pad the feed between the
-      // command and whatever the agent did next.
-      if (title || output) {
-        this.recordTranscript(sessionId, {
-          role: 'tool',
-          content: [`${tool} →`, title, output].filter(Boolean).join('\n').slice(0, 4000),
-          timestamp: new Date().toISOString()
-        })
-      }
-      respondJson(res, 200, { ok: true })
-      return
-    }
-
-    if (url.pathname === '/event') {
-      await this.handlePluginEvent(
-        running,
-        body.event as { id?: string; type?: string; properties?: Record<string, unknown> }
-      )
-      respondJson(res, 200, { ok: true })
-      return
-    }
-
-    if (url.pathname === '/ask') {
-      const questionText = typeof body.question === 'string' ? body.question.trim() : ''
-      if (!questionText) {
-        respondJson(res, 400, { ok: false, error: 'Question text is required' })
-        return
-      }
-
-      this.log(`${sessionId}: agent asked question via tool: ${questionText}`)
-      this.recordTranscript(sessionId, {
-        role: 'assistant',
-        content: `[Question to human] ${questionText}`,
-        timestamp: new Date().toISOString()
-      })
-      const question = this.harnessService.askQuestion(
-        running.project,
-        running.sessionId,
-        questionText
-      )
-
-      try {
-        // Bounded on purpose. This HTTP response is held open for the whole
-        // wait, and it is held open *inside* the agent's turn -- so an
-        // unanswered question used to burn the entire sendMessageTimeoutMs
-        // budget, abort the turn, and kill the session with its work
-        // uncommitted, at which point the human's answer arrived to a dead
-        // process. Timing the question out instead keeps the session alive and
-        // lets the agent proceed on its own judgment.
-        const answer = await new Promise<string>((resolve, reject) => {
-          const timer = setTimeout(() => {
-            this.pendingQuestions.delete(question.id)
-            this.log(`${sessionId}: question ${question.id} went unanswered; releasing the agent`)
-            this.recordTranscript(sessionId, {
-              role: 'system',
-              content: `[Ostler] No human answer within ${Math.round(
-                this.deps.questionTimeoutMs / 60_000
-              )} minutes. The agent was told to proceed on its own judgment and record the assumption.`,
-              timestamp: new Date().toISOString()
-            })
-            resolve(
-              [
-                'NO ANSWER YET: nobody answered within the time limit, and waiting longer would end this session with your work unfinished.',
-                'Proceed on your best judgment now. State the assumption you made in your commit message, and repeat it in the `blockers` field of ostler_complete_task so a human can revisit it.',
-                'Do not ask this question again.'
-              ].join('\n')
-            )
-          }, this.deps.questionTimeoutMs)
-          this.pendingQuestions.set(question.id, {
-            questionId: question.id,
-            sessionId,
-            resolve,
-            reject,
-            timer
-          })
-        })
-
-        this.log(`${sessionId}: question ${question.id} answered: ${answer}`)
-        respondJson(res, 200, { ok: true, answer })
-      } catch (err) {
-        respondJson(res, 500, {
-          ok: false,
-          error: err instanceof Error ? err.message : String(err)
-        })
-      }
-      return
-    }
-
-    if (url.pathname === '/plan' && PLAN_FIRST_AVAILABLE) {
-      let plan: HarnessPlan
-      try {
-        plan = this.harnessService.submitPlan(running.project, running.sessionId, {
-          steps: body.steps,
-          files: body.files,
-          risks: body.risks
-        })
-      } catch (error) {
-        respondJson(res, 400, {
-          ok: false,
-          error: error instanceof Error ? error.message : String(error)
-        })
-        return
-      }
-      this.recordTranscript(sessionId, {
-        role: 'assistant',
-        content: `[Plan, version ${plan.version}]\n${plan.steps.map((step, index) => `${index + 1}. ${step}`).join('\n')}`,
-        timestamp: new Date().toISOString()
-      })
-      const decided = await this.waitForPlanDecision(running, plan.version)
-      respondJson(res, 200, { ok: true, message: planDecisionMessage(decided, plan.version) })
-      return
-    }
-
-    if (url.pathname === '/complete') {
-      // Read by the same rules as an external agent's report (report-rules.ts).
-      const summary = reportText(body.summary)
-      const filesChanged = reportFiles(body.filesChanged)
-      const verification = reportText(body.verification)
-      const blockers = reportText(body.blockers)
-      const usage = parseReportedUsage(body.usage)
-      if (!summary || !verification || !blockers) {
-        respondJson(res, 400, {
-          ok: false,
-          error: 'summary, verification, and blockers are required'
-        })
-        return
-      }
-      // An agent can call this as its very first action with a summary it
-      // invented, which recorded the task complete before it had touched
-      // anything. The branch is the check (`checkWorkEvidence`). An unreadable
-      // diff is not proof of idleness, so it lets the report through.
-      const diff = await this.harnessService
-        .getSessionDiff(running.project, running.sessionId)
-        .catch(() => null)
-      const refusal = diff && checkWorkEvidence(diff, { filesChanged })
-      if (refusal) {
-        this.log(`${sessionId}: completion report refused -- no work on the branch`)
-        this.recordTranscript(sessionId, {
-          role: 'system',
-          content:
-            '[Ostler] Completion refused: the report claims changed files, but this workspace has no commits and no edits.',
-          timestamp: new Date().toISOString()
-        })
-        respondJson(res, 409, { ok: false, error: refusal })
-        return
-      }
-      running.completionReport = {
-        summary,
-        filesChanged,
-        verification,
-        blockers,
-        ...(usage ? { usage } : {}),
-        extras: parseReportExtras(body)
-      }
-      this.log(`${sessionId}: structured completion report received`)
-      this.recordTranscript(sessionId, {
-        role: 'assistant',
-        content: `[Structured completion] ${summary}\nVerification: ${verification}\nBlockers: ${blockers}`,
-        timestamp: new Date().toISOString()
-      })
-      respondJson(res, 200, { ok: true })
-      return
-    }
-
-    if (url.pathname === '/security-violation') {
-      const tool = String(body.tool ?? 'unknown')
-      const targetPath = String(body.targetPath ?? 'unknown')
-      const reason = String(body.reason ?? 'defense-in-depth check failed')
-      this.log(
-        `[SECURITY VIOLATION] Session ${sessionId} tool ${tool} blocked on target ${targetPath}: ${reason}`
-      )
-      this.recordTranscript(sessionId, {
-        role: 'system',
-        content: `[Defense-in-depth blocked] Tool ${tool} on target ${targetPath}: ${reason}`,
-        timestamp: new Date().toISOString()
-      })
-      respondJson(res, 200, { ok: true })
-      return
-    }
-
-    respondJson(res, 404, { ok: false, error: 'Unknown bridge endpoint' })
+    await route({
+      host: this.bridgeHost,
+      running,
+      body,
+      respond: (status, payload) => respondJson(res, status, payload)
+    })
   }
 
   private async handlePluginEvent(

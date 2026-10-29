@@ -1,6 +1,5 @@
 import Database from 'better-sqlite3'
 import fs from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { attachChangeRecorder } from '../../electron/services/change-history/recorder'
@@ -15,6 +14,7 @@ import {
 import { FolderTransport } from '../../electron/services/sync/folder-transport'
 import { pullChanges, pushChanges } from '../../electron/services/sync/sync-runner'
 import { createMigratedDatabase } from '../helpers/database'
+import { useTempDir } from '../helpers/temp-dir'
 
 const SHARED = 'shared-project'
 
@@ -33,7 +33,7 @@ const asPerson = (write: () => void) => recordChanges('test.person-edit', async 
 
 /** Two PCs of one shared project, each with its Me and the other people it knows. */
 describe('activity for received changes (people and devices, D10, D11)', () => {
-  let tempDir: string
+  const tempDir = useTempDir('ostler-sync-activity-')
   let folder: string
   let dbA: Database.Database
   let dbB: Database.Database
@@ -60,7 +60,7 @@ describe('activity for received changes (people and devices, D10, D11)', () => {
     me: string,
     others: string[]
   ) => {
-    const dir = fs.mkdtempSync(path.join(tempDir, `${name}-`))
+    const dir = fs.mkdtempSync(path.join(tempDir(), `${name}-`))
     const db = new Database(await createMigratedDatabase(dir))
     db.prepare(
       `INSERT INTO sync_shares (project_id, share_id, folder, member_id, device_id, format_version, created_at)
@@ -126,8 +126,7 @@ describe('activity for received changes (people and devices, D10, D11)', () => {
   const pull = (db: Database.Database) => pullChanges(db, transport(), SHARED, { projectKey })
 
   beforeEach(async () => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-sync-activity-'))
-    folder = path.join(tempDir, 'shared')
+    folder = path.join(tempDir(), 'shared')
     fs.mkdirSync(folder)
     projectKey = newProjectKey()
     keysA = newIdentityKeys()
@@ -139,7 +138,6 @@ describe('activity for received changes (people and devices, D10, D11)', () => {
   afterEach(() => {
     dbA.close()
     dbB.close()
-    fs.rmSync(tempDir, { recursive: true, force: true })
   })
 
   it('(a) a received edit writes activity that names the sender, and creation does too', async () => {

@@ -1,5 +1,3 @@
-import fs from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { GitCommit } from '../../src/shared/ostler-api'
@@ -10,6 +8,7 @@ import { InboxService } from '../../electron/services/inbox-service'
 import { commitFixSource } from '../../electron/services/inbox-sources'
 import { deleteWorkItemForever } from '../../electron/services/planning-deletion'
 import { createMigratedDatabase } from '../helpers/database'
+import { useTempDir } from '../helpers/temp-dir'
 
 /**
  * Smart commits (N9.8b): commits link the tasks their messages name, on
@@ -17,7 +16,7 @@ import { createMigratedDatabase } from '../helpers/database'
  * task offer Mark as done in the Inbox, once each.
  */
 
-let tempDir: string
+const tempDir = useTempDir('ostler-commit-links-')
 let store: ConfigStore
 let planning: PlanningService
 let events: EventDatabase
@@ -27,9 +26,8 @@ let clock = 1_000
 const prefixOf = (id: string) => store.getProjects().find((p) => p.id === id)?.taskPrefix ?? null
 
 beforeEach(async () => {
-  tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-commit-links-'))
-  const databasePath = await createMigratedDatabase(tempDir)
-  store = new ConfigStore(path.join(tempDir, 'config.json'))
+  const databasePath = await createMigratedDatabase(tempDir())
+  store = new ConfigStore(path.join(tempDir(), 'config.json'))
   projectId = store.registerProject({ name: 'Shop', folder: null }).id
   store.updateProject(projectId, { taskPrefix: 'SHOP' })
   planning = new PlanningService(
@@ -44,7 +42,6 @@ beforeEach(async () => {
 afterEach(() => {
   events.close()
   planning.close()
-  fs.rmSync(tempDir, { recursive: true, force: true })
 })
 
 const actor = () => planning.humanActor()

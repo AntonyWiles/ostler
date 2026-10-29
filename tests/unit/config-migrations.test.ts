@@ -1,8 +1,7 @@
 import * as fs from 'fs'
 import { fromRendererProjectUpdate } from '../../src/shared/renderer-config'
-import * as os from 'os'
 import * as path from 'path'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 // A reversible stand-in for safeStorage, so the test can prove an encrypted
 // key survives a config upgrade byte for byte and still decrypts.
@@ -25,22 +24,19 @@ vi.mock('../../electron/safe-storage', () => ({
 
 import { CONFIG_MIGRATIONS, ConfigStore, LATEST_CONFIG_VERSION } from '../../electron/config-store'
 import { DEFAULT_BACKUP_SETTINGS, assertValidDesktopUpdate } from '../../src/shared/ostler-api'
+import { makeWatchedProject } from '../helpers/projects'
+import { useTempDir } from '../helpers/temp-dir'
 
 const ENCRYPTED_KEY = `ostler-secure:v1:${Buffer.from('sk-secret').toString('base64')}`
 
 describe('config migrations', () => {
-  let tempDir: string
+  const tempDir = useTempDir('ostler-config-migrations-')
   let configPath: string
   let backupDir: string
 
   beforeEach(() => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-config-migrations-'))
-    configPath = path.join(tempDir, 'config.json')
-    backupDir = path.join(tempDir, 'backups')
-  })
-
-  afterEach(() => {
-    fs.rmSync(tempDir, { recursive: true, force: true })
+    configPath = path.join(tempDir(), 'config.json')
+    backupDir = path.join(tempDir(), 'backups')
   })
 
   const onDisk = () => JSON.parse(fs.readFileSync(configPath, 'utf-8'))
@@ -262,20 +258,7 @@ describe('config migrations', () => {
         configPath,
         JSON.stringify({
           configVersion: 5,
-          projects: [
-            {
-              id: 'p1',
-              name: 'One',
-              path: null,
-              color: '#3b82f6',
-              enabled: true,
-              customIgnorePatterns: [],
-              notes: '',
-              tags: [],
-              addedAt: 1,
-              lastActivity: null
-            }
-          ]
+          projects: [makeWatchedProject({ id: 'p1', name: 'One', addedAt: 1 })]
         })
       )
       const store = new ConfigStore(configPath)
@@ -287,20 +270,7 @@ describe('config migrations', () => {
       fs.writeFileSync(
         configPath,
         JSON.stringify({
-          projects: [
-            {
-              id: 'p1',
-              name: 'One',
-              path: null,
-              color: '#3b82f6',
-              enabled: true,
-              customIgnorePatterns: [],
-              notes: '',
-              tags: [],
-              addedAt: 1,
-              lastActivity: null
-            }
-          ]
+          projects: [makeWatchedProject({ id: 'p1', name: 'One', addedAt: 1 })]
         })
       )
       const store = new ConfigStore(configPath)
@@ -380,19 +350,7 @@ describe('config migrations', () => {
         JSON.stringify({
           configVersion: 7,
           projects: [
-            {
-              id: 'p1',
-              name: 'One',
-              path: null,
-              color: '#3b82f6',
-              enabled: true,
-              customIgnorePatterns: [],
-              notes: '',
-              tags: [],
-              addedAt: 1,
-              lastActivity: null,
-              estimateUnit: 'points'
-            }
+            makeWatchedProject({ id: 'p1', name: 'One', addedAt: 1, estimateUnit: 'points' })
           ]
         })
       )

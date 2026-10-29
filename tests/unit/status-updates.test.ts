@@ -1,5 +1,3 @@
-import fs from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
 import Database from 'better-sqlite3'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -23,6 +21,7 @@ import {
   type UpdateReminder
 } from '../../src/shared/status-updates'
 import { buildShareReport } from '../../src/shared/export/share-report'
+import { useTempDir } from '../helpers/temp-dir'
 
 const P1 = '0f8fad5b-d9cb-469f-a165-70867728950e'
 const P2 = '1b9d6bcd-bbfd-4b2d-9b5d-ab8dfbbd4bed'
@@ -31,14 +30,13 @@ const DAY = 86_400_000
 const MONDAY = new Date(2026, 9, 12, 10, 0).getTime()
 
 describe('status updates (N5.5)', () => {
-  let tempDir: string
+  const tempDir = useTempDir('ostler-status-updates-')
   let dbPath: string
   let planning: PlanningService
   let now: number
 
   beforeEach(async () => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-status-updates-'))
-    dbPath = await createMigratedDatabase(tempDir)
+    dbPath = await createMigratedDatabase(tempDir())
     planning = new PlanningService(dbPath, () => [P1, P2])
     now = MONDAY
     // The service's clock, for posting times.
@@ -47,7 +45,6 @@ describe('status updates (N5.5)', () => {
 
   afterEach(() => {
     planning.close()
-    fs.rmSync(tempDir, { recursive: true, force: true })
   })
 
   const updates = () => planning.statusUpdates
@@ -206,8 +203,8 @@ describe('status updates (N5.5)', () => {
 
   describe('the migration', () => {
     it('adds status_updates to a version 34 database and keeps its tasks', async () => {
-      const file = path.join(tempDir, 'old.db')
-      const options = { backupDir: path.join(tempDir, 'backups'), appVersion: 'test' }
+      const file = path.join(tempDir(), 'old.db')
+      const options = { backupDir: path.join(tempDir(), 'backups'), appVersion: 'test' }
       await migrateOstlerDatabase(
         file,
         options,

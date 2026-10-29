@@ -28,17 +28,15 @@ export function registerWhiteboardHandlers({
       data: null
     })
   }
-  const { projectIpc, mutatingIpc } = projectIpcHandlers(getProject, notifyLibrary)
+  const { projectApi, mutatingApi } = projectIpcHandlers(getProject, notifyLibrary)
 
-  mutatingIpc(IPC_CHANNELS.WHITEBOARD_CREATE, (project, input: CreateWhiteboardInput) =>
+  mutatingApi('createWhiteboard', (project, input: CreateWhiteboardInput) =>
     libraryService.whiteboards.create(project.id, input)
   )
-  projectIpc(IPC_CHANNELS.WHITEBOARD_GET, (project, whiteboardId: string) =>
+  projectApi('getWhiteboard', (project, whiteboardId: string) =>
     libraryService.whiteboards.get(project.id, whiteboardId)
   )
-  projectIpc(
-    IPC_CHANNELS.WHITEBOARD_SAVE,
-    (project, whiteboardId: string, input: WhiteboardSaveInput) =>
-      libraryService.whiteboards.save(project.id, whiteboardId, input)
+  projectApi('saveWhiteboard', (project, whiteboardId: string, input: WhiteboardSaveInput) =>
+    libraryService.whiteboards.save(project.id, whiteboardId, input)
   )
 }

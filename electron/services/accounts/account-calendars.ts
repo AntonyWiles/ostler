@@ -24,9 +24,6 @@ export interface AccountCalendarChoice {
   color: string | null
 }
 
-/** Days before and after today that an account calendar keeps. */
-export const ACCOUNT_CALENDAR_PAST_DAYS = 60
-export const ACCOUNT_CALENDAR_FUTURE_DAYS = 365
 const MAX_EVENTS = 5000
 const MAX_PAGES = 20
 

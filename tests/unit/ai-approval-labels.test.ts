@@ -1,9 +1,7 @@
-import fs from 'node:fs'
-import os from 'node:os'
-import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AINextTaskApproval, Result, WatchedProject } from '../../src/shared/ostler-api'
 import { createMigratedDatabase } from '../helpers/database'
+import { useTempDir } from '../helpers/temp-dir'
 
 const handlers = new Map<string, (...args: unknown[]) => Promise<unknown>>()
 vi.mock('electron', () => ({
@@ -23,12 +21,11 @@ const DRAFT = 'draft-next-1'
 // R1.3: an approved AI suggestion carries no internal label; its origin and
 // the draft id in its history say where it came from.
 describe('approving Ostler AI suggestions', () => {
-  let tempDir: string
+  const tempDir = useTempDir('ostler-ai-approval-')
   let planning: InstanceType<typeof PlanningService>
 
   beforeEach(async () => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-ai-approval-'))
-    planning = new PlanningService(await createMigratedDatabase(tempDir), () => [PROJECT])
+    planning = new PlanningService(await createMigratedDatabase(tempDir()), () => [PROJECT])
     handlers.clear()
     registerPlanningHandlers({
       configStore: {} as never,
@@ -55,7 +52,6 @@ describe('approving Ostler AI suggestions', () => {
 
   afterEach(() => {
     planning.close()
-    fs.rmSync(tempDir, { recursive: true, force: true })
   })
 
   const approval = (suggestionIndex: number, title: string): AINextTaskApproval => ({

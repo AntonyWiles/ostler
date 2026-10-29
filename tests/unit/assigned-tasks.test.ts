@@ -1,8 +1,6 @@
-import fs from 'node:fs'
-import os from 'node:os'
-import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { WatchedProject } from '../../src/shared/ostler-api'
+import { useTempDir } from '../helpers/temp-dir'
 
 vi.mock('electron', () => ({ Notification: class {}, BrowserWindow: class {} }))
 
@@ -20,7 +18,7 @@ function project(id: string, name: string, enabled = true): WatchedProject {
 }
 
 describe('My work: the assigned tasks query (R3.1)', () => {
-  let tempDir: string
+  const tempDir = useTempDir('ostler-my-work-')
   let planning: InstanceType<typeof PlanningService>
   let people: InstanceType<typeof PeopleService>
   let projects: WatchedProject[]
@@ -28,8 +26,7 @@ describe('My work: the assigned tasks query (R3.1)', () => {
   let bobId: string
 
   beforeEach(async () => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-my-work-'))
-    const databasePath = await createMigratedDatabase(tempDir)
+    const databasePath = await createMigratedDatabase(tempDir())
     projects = [project('p1', 'Website'), project('p2', 'Garden'), project('p3', 'Old', false)]
     planning = new PlanningService(databasePath, () => projects.map((entry) => entry.id))
     people = new PeopleService(databasePath)
@@ -40,7 +37,6 @@ describe('My work: the assigned tasks query (R3.1)', () => {
   afterEach(() => {
     planning.close()
     people.close()
-    fs.rmSync(tempDir, { recursive: true, force: true })
   })
 
   const home = () =>

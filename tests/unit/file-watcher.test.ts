@@ -1,10 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import * as fs from 'fs'
-import * as os from 'os'
 import * as path from 'path'
 import { FileWatcherService } from '../../electron/services/file-watcher'
 import type { FSWatcher } from 'chokidar'
 import type { WatchedProject, WatchEvent } from '../../src/shared/ostler-api'
+import { makeWatchedProject } from '../helpers/projects'
+import { useTempDir } from '../helpers/temp-dir'
 
 function delay(milliseconds: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, milliseconds))
@@ -28,32 +29,25 @@ function waitForWatchEvent(service: FileWatcherService): Promise<WatchEvent> {
 }
 
 describe('file-watcher.ts', () => {
-  let tempDir: string
+  const tempDir = useTempDir('ostler-file-watcher-')
   let project: WatchedProject
   let service: FileWatcherService
 
   beforeEach(() => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-file-watcher-'))
-    fs.mkdirSync(path.join(tempDir, 'src'), { recursive: true })
-    project = {
+    fs.mkdirSync(path.join(tempDir(), 'src'), { recursive: true })
+    project = makeWatchedProject({
       id: 'project-1',
       name: 'Test project',
-      path: tempDir,
+      path: tempDir(),
       color: '#fff',
-      enabled: true,
-      customIgnorePatterns: [],
-      notes: '',
-      tags: [],
-      addedAt: Date.now(),
-      lastActivity: null
-    }
+      addedAt: Date.now()
+    })
     service = new FileWatcherService()
   })
 
   afterEach(async () => {
     service.stopAll()
     await delay(100)
-    fs.rmSync(tempDir, { recursive: true, force: true })
   })
 
   it('emits classified events and exposes watcher state', async () => {
@@ -61,7 +55,7 @@ describe('file-watcher.ts', () => {
     await delay(250)
 
     const eventPromise = waitForWatchEvent(service)
-    const filePath = path.join(tempDir, 'src', 'feature.ts')
+    const filePath = path.join(tempDir(), 'src', 'feature.ts')
     fs.writeFileSync(filePath, 'export const feature = true\n')
     const event = await eventPromise
 
@@ -87,8 +81,8 @@ describe('file-watcher.ts', () => {
   })
 
   it('does not recurse into ignored directories', async () => {
-    fs.mkdirSync(path.join(tempDir, 'node_modules', 'dependency'), { recursive: true })
-    fs.mkdirSync(path.join(tempDir, 'out', 'generated'), { recursive: true })
+    fs.mkdirSync(path.join(tempDir(), 'node_modules', 'dependency'), { recursive: true })
+    fs.mkdirSync(path.join(tempDir(), 'out', 'generated'), { recursive: true })
 
     service.startWatching(project, ['node_modules/**', 'out/**'], 10)
     await delay(250)
@@ -100,19 +94,19 @@ describe('file-watcher.ts', () => {
       directory.replace(/\\/g, '/')
     )
 
-    expect(watchedDirectories).not.toContain(`${tempDir.replace(/\\/g, '/')}/node_modules`)
-    expect(watchedDirectories).not.toContain(`${tempDir.replace(/\\/g, '/')}/out`)
+    expect(watchedDirectories).not.toContain(`${tempDir().replace(/\\/g, '/')}/node_modules`)
+    expect(watchedDirectories).not.toContain(`${tempDir().replace(/\\/g, '/')}/out`)
 
     fs.writeFileSync(
-      path.join(tempDir, 'node_modules', 'dependency', 'index.js'),
+      path.join(tempDir(), 'node_modules', 'dependency', 'index.js'),
       'module.exports = {}\n'
     )
-    fs.writeFileSync(path.join(tempDir, 'out', 'generated', 'bundle.js'), 'console.log(1)\n')
+    fs.writeFileSync(path.join(tempDir(), 'out', 'generated', 'bundle.js'), 'console.log(1)\n')
     await delay(150)
     expect(service.getEventCount(project.id)).toBe(0)
 
     const eventPromise = waitForWatchEvent(service)
-    fs.writeFileSync(path.join(tempDir, 'src', 'feature.ts'), 'export const feature = true\n')
+    fs.writeFileSync(path.join(tempDir(), 'src', 'feature.ts'), 'export const feature = true\n')
     await expect(eventPromise).resolves.toMatchObject({ relativePath: 'src/feature.ts' })
   })
 
@@ -121,7 +115,7 @@ describe('file-watcher.ts', () => {
     await delay(250)
 
     const firstEventPromise = waitForWatchEvent(service)
-    fs.writeFileSync(path.join(tempDir, 'first.ts'), 'first\n')
+    fs.writeFileSync(path.join(tempDir(), 'first.ts'), 'first\n')
     await firstEventPromise
 
     service.pauseProject(project.id)
@@ -131,13 +125,13 @@ describe('file-watcher.ts', () => {
       eventCount: 1
     })
 
-    fs.writeFileSync(path.join(tempDir, 'paused.ts'), 'paused\n')
+    fs.writeFileSync(path.join(tempDir(), 'paused.ts'), 'paused\n')
     await delay(250)
     expect(service.getEventCount(project.id)).toBe(1)
 
     service.resumeProject(project.id, project, [], 10)
     const resumedEventPromise = waitForWatchEvent(service)
-    fs.writeFileSync(path.join(tempDir, 'resumed.ts'), 'resumed\n')
+    fs.writeFileSync(path.join(tempDir(), 'resumed.ts'), 'resumed\n')
     const resumedEvent = await resumedEventPromise
 
     expect(resumedEvent.relativePath).toBe('resumed.ts')
@@ -157,7 +151,7 @@ describe('file-watcher.ts', () => {
     service.startWatching(project, [], 10)
     await delay(250)
     const eventPromise = waitForWatchEvent(service)
-    fs.writeFileSync(path.join(tempDir, 'file.ts'), 'file\n')
+    fs.writeFileSync(path.join(tempDir(), 'file.ts'), 'file\n')
     await eventPromise
     expect(changes).toEqual([project.id])
 

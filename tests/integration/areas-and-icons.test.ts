@@ -1,21 +1,19 @@
-import fs from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { AutomationHttpServer, HELP_ROUTES } from '../../electron/services/automation-http-server'
 import { ConfigStore } from '../../electron/config-store'
 import { startOnFreePort } from '../helpers/http-port'
+import { useTempDir } from '../helpers/temp-dir'
 
 let PORT = 0
 
 describe('automation-http-server.ts areas and project icons (N5.1)', () => {
-  let root: string
+  const root = useTempDir('ostler-automation-areas-')
   let store: ConfigStore
   let server: AutomationHttpServer
 
   beforeEach(async () => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-automation-areas-'))
-    store = new ConfigStore(path.join(root, 'config.json'))
+    store = new ConfigStore(path.join(root(), 'config.json'))
     store.registerProject({ name: 'Garden', folder: null, id: 'garden' })
     store.registerProject({ name: 'Taxes', folder: null, id: 'taxes' })
     store.updateProject('garden', { automationToken: 'token-garden' })
@@ -24,7 +22,7 @@ describe('automation-http-server.ts areas and project icons (N5.1)', () => {
       { id: 'work', name: 'Work' }
     ])
     store.updateProject('taxes', { areaId: 'work', icon: 'landmark' })
-    server = new AutomationHttpServer(() => store.getProjects(), path.join(root, 'runtime'))
+    server = new AutomationHttpServer(() => store.getProjects(), path.join(root(), 'runtime'))
     // As main wires it (services.ts): one validation, the config store's.
     server.appearance = {
       areas: () => store.getAreas(),
@@ -38,7 +36,6 @@ describe('automation-http-server.ts areas and project icons (N5.1)', () => {
 
   afterEach(() => {
     server?.stop()
-    fs.rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
   })
 
   async function call<T = unknown>(

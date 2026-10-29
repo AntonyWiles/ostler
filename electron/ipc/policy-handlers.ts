@@ -1,7 +1,7 @@
-import { IPC_CHANNELS, type OrgPolicy, type SetSyncServerInput } from '@shared/ostler-api'
+import { type OrgPolicy, type SetSyncServerInput } from '@shared/ostler-api'
 import { policySummary } from '../services/policy'
 import type { SyncServerSettings } from '../services/sync/sync-server-settings'
-import { handleIpc } from './handle-ipc'
+import { handleApi } from './handle-ipc'
 
 /**
  * The organisation's policy and the sync server (docs/plans/integrations/overview.md,
@@ -15,11 +15,11 @@ export function registerPolicyHandlers({
   policy(): OrgPolicy
   syncServer: SyncServerSettings | null
 }): void {
-  handleIpc(IPC_CHANNELS.GET_POLICY, () => policySummary(policy()))
-  handleIpc(IPC_CHANNELS.GET_SYNC_SERVER, () => syncServer?.state() ?? null)
-  handleIpc(IPC_CHANNELS.SET_SYNC_SERVER, (_event, input: SetSyncServerInput) => {
+  handleApi('getPolicy', () => policySummary(policy()))
+  handleApi('getSyncServer', () => syncServer?.state() ?? null)
+  handleApi('setSyncServer', (_event, input: SetSyncServerInput) => {
     if (!syncServer) return null
     return syncServer.set(input)
   })
-  handleIpc(IPC_CHANNELS.CLEAR_SYNC_SERVER, () => syncServer?.clear() ?? null)
+  handleApi('clearSyncServer', () => syncServer?.clear() ?? null)
 }

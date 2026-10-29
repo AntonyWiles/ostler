@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import * as fs from 'fs'
-import * as os from 'os'
 import * as path from 'path'
 import simpleGit from 'simple-git'
 import { EventDatabase } from '../../electron/services/event-database'
@@ -17,11 +16,13 @@ import { createMigratedDatabase } from '../helpers/database'
 import { initProjectRepository, startTaskSession } from '../helpers/harness'
 import { resolveProjectConventions } from '../../electron/services/project-conventions'
 import { startOnFreePort } from '../helpers/http-port'
+import { makeWatchedProject } from '../helpers/projects'
+import { useTempDir } from '../helpers/temp-dir'
 
 let PORT = 0
 
 describe('harness-http-server.ts', () => {
-  let root: string
+  const root = useTempDir('ostler-harness-http-')
   let project: WatchedProject
   let database: EventDatabase
   let harnessService: HarnessService
@@ -30,29 +31,22 @@ describe('harness-http-server.ts', () => {
   let agent: HarnessSession
 
   beforeEach(async () => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-harness-http-'))
-    const projectPath = path.join(root, 'project')
+    const projectPath = path.join(root(), 'project')
     await initProjectRepository(projectPath)
-    project = {
+    project = makeWatchedProject({
       id: 'http-project',
       name: 'HTTP project',
       path: projectPath,
-      color: '#3b82f6',
-      enabled: true,
-      customIgnorePatterns: [],
-      notes: '',
-      tags: [],
-      addedAt: Date.now(),
-      lastActivity: null
-    }
-    database = new EventDatabase(await createMigratedDatabase(root))
-    harnessService = new HarnessService(path.join(root, 'data'), database)
+      addedAt: Date.now()
+    })
+    database = new EventDatabase(await createMigratedDatabase(root()))
+    harnessService = new HarnessService(path.join(root(), 'data'), database)
     agent = await startTaskSession(harnessService, project, 'Agent session', 'Working the queue')
     server = new HarnessHttpServer(
       () => [project],
       harnessService,
       () => {},
-      path.join(root, 'data')
+      path.join(root(), 'data')
     )
     PORT = await startOnFreePort((port) => server.start(port))
   })
@@ -61,7 +55,6 @@ describe('harness-http-server.ts', () => {
     server.stop()
     harnessService.stopAll()
     database.close()
-    fs.rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
   })
 
   function call(method: string, urlPath: string, body?: unknown, token: string = agent.token) {
@@ -147,7 +140,7 @@ describe('harness-http-server.ts', () => {
     })
     expect(response.status).toBe(200)
 
-    const auditLog = fs.readFileSync(path.join(root, 'data', 'logs', 'harness-audit.log'), 'utf8')
+    const auditLog = fs.readFileSync(path.join(root(), 'data', 'logs', 'harness-audit.log'), 'utf8')
     expect(auditLog).toContain('"endpoint":"/harness/:project/tasks"')
     expect(auditLog).toContain('"authentication":"valid"')
     expect(auditLog).toContain('"status":200')
@@ -516,7 +509,7 @@ describe('harness-http-server.ts', () => {
 
     beforeEach(async () => {
       planningService = new PlanningService(
-        await createMigratedDatabase(root, 'planning.db'),
+        await createMigratedDatabase(root(), 'planning.db'),
         () => [project.id]
       )
       server.stop()
@@ -524,7 +517,7 @@ describe('harness-http-server.ts', () => {
         () => [project],
         harnessService,
         () => {},
-        path.join(root, 'data'),
+        path.join(root(), 'data'),
         planningService
       )
       PORT = await startOnFreePort((port) => server.start(port))

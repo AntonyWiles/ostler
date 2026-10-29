@@ -1,5 +1,3 @@
-import fs from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ConfigStore } from '../../electron/config-store'
@@ -12,11 +10,12 @@ import { roundSource } from '../../electron/services/inbox-sources'
 import { validateProjectPackage, type ProjectPackage } from '../../src/shared/project-package'
 import type { RecurrenceRule } from '../../src/shared/recurrence'
 import { createMigratedDatabase } from '../helpers/database'
+import { useTempDir } from '../helpers/temp-dir'
 
 const MONTHLY: RecurrenceRule = { every: 'month', interval: 1, monthDay: 1 }
 const TODAY = '2027-04-20'
 
-let tempDir: string
+const tempDir = useTempDir('ostler-round-schedule-')
 let store: ConfigStore
 let planning: PlanningService
 let people: PeopleService
@@ -54,13 +53,12 @@ async function repeatingProject() {
 beforeEach(async () => {
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(new Date(2027, 3, 20, 10, 0))
-  tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-round-schedule-'))
-  const databasePath = await createMigratedDatabase(tempDir)
-  store = new ConfigStore(path.join(tempDir, 'config.json'))
+  const databasePath = await createMigratedDatabase(tempDir())
+  store = new ConfigStore(path.join(tempDir(), 'config.json'))
   planning = new PlanningService(databasePath, () => store.getProjects().map((p) => p.id))
   people = new PeopleService(databasePath)
   people.ensureMe('Alex')
-  const scaffold = new ProjectScaffoldService(store, () => tempDir)
+  const scaffold = new ProjectScaffoldService(store, () => tempDir())
   service = new ProjectPackageService({
     planning,
     registerProject: async (request, fixed) => scaffold.createProject(request, fixed),
@@ -69,7 +67,7 @@ beforeEach(async () => {
       if (!project) throw new Error('Project not found')
       return project
     },
-    dataDir: tempDir,
+    dataDir: tempDir(),
     appVersion: 'test'
   })
 })
@@ -78,7 +76,6 @@ afterEach(() => {
   planning.close()
   people.close()
   vi.useRealTimers()
-  fs.rmSync(tempDir, { recursive: true, force: true })
 })
 
 describe('the hourly check makes a round on its start date (N5.7a)', () => {

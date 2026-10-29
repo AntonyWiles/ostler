@@ -19,6 +19,7 @@ vi.mock('../../electron/services/ai-provider', async (importActual) => ({
 }))
 
 import { AIPlanningService } from '../../electron/services/ai-planning-service'
+import { makeWatchedProject } from '../helpers/projects'
 
 const goal: PlanningGoal = {
   id: '10000000-0000-4000-8000-000000000001',
@@ -65,19 +66,7 @@ const existingItem: PlanningWorkItem = {
 
 function withProject(config: OstlerConfig): OstlerConfig {
   config.projects = [
-    {
-      id: 'project-one',
-      name: 'Project One',
-      path: null,
-      color: '#3b82f6',
-      enabled: true,
-      customIgnorePatterns: [],
-      notes: '',
-      tags: [],
-      addedAt: 0,
-      lastActivity: null,
-      aiProfile: 'auto'
-    }
+    makeWatchedProject({ id: 'project-one', name: 'Project One', aiProfile: 'auto' })
   ]
   return config
 }

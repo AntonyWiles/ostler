@@ -42,6 +42,7 @@ import {
 import { PERSONAL_PROJECT_ID } from '../../electron/services/sync/synced-tables'
 import { SyncService } from '../../electron/services/sync/sync-service'
 import { createMigratedDatabase } from '../helpers/database'
+import { useTempDir } from '../helpers/temp-dir'
 
 // Sealing needs Electron's safeStorage; a reversible stand-in lets the test seal and open for real.
 vi.mock('electron', () => ({
@@ -56,7 +57,7 @@ const PROJECT = 'house-project'
 const SETTINGS = { name: 'House', color: '#336699', notes: 'Our house', tags: ['home'] }
 
 describe('the personal space: pairing a device with a code, and removing one', () => {
-  let tempDir: string
+  const tempDir = useTempDir('ostler-personal-space-')
   let root: string
   let projectFolder: string
   let dbA: Database.Database
@@ -69,7 +70,9 @@ describe('the personal space: pairing a device with a code, and removing one', (
   const projectTransport = (): FolderTransport => new FolderTransport(projectFolder)
 
   const openPc = async (name: string): Promise<Database.Database> => {
-    const db = new Database(await createMigratedDatabase(fs.mkdtempSync(path.join(tempDir, name))))
+    const db = new Database(
+      await createMigratedDatabase(fs.mkdtempSync(path.join(tempDir(), name)))
+    )
     attachChangeRecorder(db)
     return db
   }
@@ -135,10 +138,9 @@ describe('the personal space: pairing a device with a code, and removing one', (
     ).share_id
 
   beforeEach(async () => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-personal-space-'))
-    root = path.join(tempDir, 'root')
+    root = path.join(tempDir(), 'root')
     fs.mkdirSync(root)
-    projectFolder = path.join(tempDir, 'project')
+    projectFolder = path.join(tempDir(), 'project')
     fs.mkdirSync(projectFolder)
     dbA = await openPc('pc-a')
     dbB = await openPc('pc-b')
@@ -149,7 +151,6 @@ describe('the personal space: pairing a device with a code, and removing one', (
     dbA.close()
     dbB.close()
     dbC.close()
-    fs.rmSync(tempDir, { recursive: true, force: true })
   })
 
   it('pairs B with a code: both show the same code, B becomes a member with the same person key, and My Day arrives', async () => {
@@ -430,12 +431,12 @@ describe('the personal space: pairing a device with a code, and removing one', (
     })
     service.start()
     try {
-      await service.createPersonalSpace(path.join(tempDir, 'root-f'), 'Ann laptop')
-      expect(service.personalSpaceFolder()).toBe(path.join(tempDir, 'root-f', 'Ostler'))
+      await service.createPersonalSpace(path.join(tempDir(), 'root-f'), 'Ann laptop')
+      expect(service.personalSpaceFolder()).toBe(path.join(tempDir(), 'root-f', 'Ostler'))
       expect(service.isShared(PERSONAL_PROJECT_ID)).toBe(true)
       expect(onProjectChanged).not.toHaveBeenCalledWith(PERSONAL_PROJECT_ID)
       expect(onStateChanged).not.toHaveBeenCalledWith(PERSONAL_PROJECT_ID)
-      expect(findPersonalSpace([tempDir])).toBe(path.join(tempDir, 'root-f', 'Ostler'))
+      expect(findPersonalSpace([tempDir()])).toBe(path.join(tempDir(), 'root-f', 'Ostler'))
     } finally {
       await service.stop()
     }

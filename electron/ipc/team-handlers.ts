@@ -1,7 +1,7 @@
-import { IPC_CHANNELS } from '@shared/ostler-api'
 import type { CreateTeamInput, UpdateTeamInput } from '@shared/ostler-api'
 import type { TeamService } from '../services/team-service'
-import { handleIpc } from './handle-ipc'
+import type { ApiArgs, ApiInvokeMethod, ApiValue } from '@shared/ostler-api/api-channels'
+import { handleApi } from './handle-ipc'
 
 export interface TeamHandlerDependencies {
   teamService: TeamService
@@ -14,27 +14,27 @@ export interface TeamHandlerDependencies {
  * nothing here checks a role; the service validates every id and field.
  */
 export function registerTeamHandlers({ teamService, notifyTeamsChanged }: TeamHandlerDependencies) {
-  const mutating = <TArgs extends unknown[], TResult>(
-    channel: string,
-    handler: (...args: TArgs) => TResult
+  const mutating = <M extends ApiInvokeMethod>(
+    method: M,
+    handler: (...args: ApiArgs<M>) => ApiValue<M> | Promise<ApiValue<M>>
   ) =>
-    handleIpc(channel, async (_event, ...args: TArgs) => {
+    handleApi(method, async (_event, ...args) => {
       const result = handler(...args)
       notifyTeamsChanged()
       return result
     })
 
-  handleIpc(IPC_CHANNELS.LIST_TEAMS, async (_event, options?: { includeArchived?: boolean }) =>
+  handleApi('listTeams', async (_event, options?: { includeArchived?: boolean }) =>
     teamService.list({ includeArchived: options?.includeArchived === true })
   )
-  mutating(IPC_CHANNELS.CREATE_TEAM, (input: CreateTeamInput) => teamService.create(input))
-  mutating(IPC_CHANNELS.UPDATE_TEAM, (teamId: string, updates: UpdateTeamInput) =>
+  mutating('createTeam', (input: CreateTeamInput) => teamService.create(input))
+  mutating('updateTeam', (teamId: string, updates: UpdateTeamInput) =>
     teamService.update(teamId, updates)
   )
-  mutating(IPC_CHANNELS.SET_TEAM_MEMBERS, (teamId: string, personIds: string[]) =>
+  mutating('setTeamMembers', (teamId: string, personIds: string[]) =>
     teamService.setMembers(teamId, personIds)
   )
-  mutating(IPC_CHANNELS.ARCHIVE_TEAM, (teamId: string) => teamService.archive(teamId))
-  mutating(IPC_CHANNELS.RESTORE_TEAM, (teamId: string) => teamService.restore(teamId))
-  mutating(IPC_CHANNELS.DELETE_TEAM, (teamId: string) => teamService.delete(teamId))
+  mutating('archiveTeam', (teamId: string) => teamService.archive(teamId))
+  mutating('restoreTeam', (teamId: string) => teamService.restore(teamId))
+  mutating('deleteTeam', (teamId: string) => teamService.delete(teamId))
 }

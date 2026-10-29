@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import * as fs from 'fs'
-import * as os from 'os'
 import * as path from 'path'
 import { createHash } from 'crypto'
 import simpleGit from 'simple-git'
@@ -10,6 +9,8 @@ import { LegacyAgentMigration } from '../../electron/services/harness/legacy-mig
 import type { WatchedProject } from '../../src/shared/ostler-api'
 import { createMigratedDatabase } from '../helpers/database'
 import { initProjectRepository } from '../helpers/harness'
+import { makeWatchedProject } from '../helpers/projects'
+import { useTempDir } from '../helpers/temp-dir'
 
 /**
  * The once-per-project move from the old agent setup (simplify pass §6): a
@@ -17,7 +18,7 @@ import { initProjectRepository } from '../helpers/harness'
  * copies in the person's own repository, with nothing lost.
  */
 describe('LegacyAgentMigration', () => {
-  let root: string
+  const root = useTempDir('ostler-legacy-')
   let dataDir: string
   let folder: string
   let projectDir: string
@@ -91,26 +92,19 @@ describe('LegacyAgentMigration', () => {
   }
 
   beforeEach(async () => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-legacy-'))
-    dataDir = path.join(root, 'data')
-    folder = path.join(root, 'project')
+    dataDir = path.join(root(), 'data')
+    folder = path.join(root(), 'project')
     fs.mkdirSync(folder, { recursive: true })
     fs.writeFileSync(path.join(folder, 'a.txt'), 'a\n')
     fs.writeFileSync(path.join(folder, 'b.txt'), 'b\n')
     fs.writeFileSync(path.join(folder, 'c.txt'), 'c\n')
     await initProjectRepository(folder)
-    project = {
+    project = makeWatchedProject({
       id: 'legacy-project',
       name: 'Legacy project',
       path: folder,
-      color: '#fff',
-      enabled: true,
-      customIgnorePatterns: [],
-      notes: '',
-      tags: [],
-      addedAt: 0,
-      lastActivity: null
-    }
+      color: '#fff'
+    })
 
     // The old setup: a private clone of the folder on nexus/control.
     projectDir = path.join(
@@ -157,12 +151,11 @@ describe('LegacyAgentMigration', () => {
         ]
       })
     )
-    database = new EventDatabase(await createMigratedDatabase(root))
+    database = new EventDatabase(await createMigratedDatabase(root()))
   })
 
   afterEach(() => {
     database.close()
-    fs.rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
   })
 
   it('moves running, waiting and merged agent work into the folder without changing a file', async () => {

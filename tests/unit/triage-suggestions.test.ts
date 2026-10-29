@@ -1,9 +1,8 @@
-import fs from 'node:fs'
-import os from 'node:os'
-import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_CONFIG, type OstlerConfig, type WatchedProject } from '../../src/shared/ostler-api'
 import { createMigratedDatabase } from '../helpers/database'
+import { makeWatchedProject } from '../helpers/projects'
+import { useTempDir } from '../helpers/temp-dir'
 
 const chat = vi.fn()
 
@@ -27,19 +26,12 @@ const human = { kind: 'human' } as const
 const DAY = 24 * 60 * 60 * 1000
 
 function project(id: string): WatchedProject {
-  return {
+  return makeWatchedProject({
     id,
     name: `Secret name ${id}`,
-    path: null,
-    color: '#3b82f6',
-    enabled: true,
-    customIgnorePatterns: [],
     notes: 'Secret project notes',
-    tags: [],
-    addedAt: 0,
-    lastActivity: null,
     aiProfile: 'auto'
-  }
+  })
 }
 
 function configured(apiKey = 'encrypted-key-loaded-in-memory'): OstlerConfig {
@@ -57,22 +49,20 @@ function answer(text: string): AsyncGenerator<string> {
   })()
 }
 
-let tempDir: string
+const tempDir = useTempDir('ostler-triage-suggest-')
 let planning: InstanceType<typeof PlanningService>
 
 beforeEach(async () => {
   chat.mockReset()
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(new Date(2026, 9, 17, 10, 0))
-  tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-triage-suggest-'))
-  planning = new PlanningService(await createMigratedDatabase(tempDir), () => ['p1', 'p2'])
+  planning = new PlanningService(await createMigratedDatabase(tempDir()), () => ['p1', 'p2'])
   planning.setTriageSetting((projectId) => projectId === 'p1')
 })
 
 afterEach(() => {
   planning.close()
   vi.useRealTimers()
-  fs.rmSync(tempDir, { recursive: true, force: true })
 })
 
 const capture = (title: string, description = '') =>
@@ -234,7 +224,7 @@ describe('Suggest', () => {
       )
     )
     const before = planning.listWorkItems('p1')
-    const suggestion = await new AIPlanningService(tempDir, () => configured()).suggestForTriage(
+    const suggestion = await new AIPlanningService(tempDir(), () => configured()).suggestForTriage(
       'p1',
       () => triageSuggestionInput(planning, project('p1'), waiting.id)
     )
@@ -258,7 +248,7 @@ describe('Suggest', () => {
   it('reads nothing and sends nothing while Ostler AI is not set up', async () => {
     const build = vi.fn()
     await expect(
-      new AIPlanningService(tempDir, () => configured('')).suggestForTriage('p1', build)
+      new AIPlanningService(tempDir(), () => configured('')).suggestForTriage('p1', build)
     ).rejects.toThrow()
     expect(build).not.toHaveBeenCalled()
     expect(chat).not.toHaveBeenCalled()
@@ -268,7 +258,7 @@ describe('Suggest', () => {
     const waiting = capture('Something')
     chat.mockReturnValue(answer('Sure! High priority.'))
     await expect(
-      new AIPlanningService(tempDir, () => configured()).suggestForTriage('p1', () =>
+      new AIPlanningService(tempDir(), () => configured()).suggestForTriage('p1', () =>
         triageSuggestionInput(planning, project('p1'), waiting.id)
       )
     ).rejects.toThrow('couldn’t read')

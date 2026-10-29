@@ -1,6 +1,3 @@
-import fs from 'node:fs'
-import os from 'node:os'
-import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { LibraryService } from '../../electron/services/library-service'
 import {
@@ -10,6 +7,7 @@ import {
 } from '../../electron/services/task-attachments'
 import type { LibraryItem } from '../../src/shared/ostler-api'
 import { createMigratedDatabase } from '../helpers/database'
+import { useTempDir } from '../helpers/temp-dir'
 
 /**
  * A whiteboard attached to a task reaches a coding agent as one Markdown file: its outline, said
@@ -20,17 +18,15 @@ const PROJECT = 'b2c09364-5133-4ddf-9131-2b30cd9fa0d9'
 const WHITEBOARD_LINE =
   "Whiteboard: this outline is written from the board's notes, shapes, arrows and mind maps."
 
-let tempDir: string
+const tempDir = useTempDir('ostler-whiteboard-attachments-')
 let library: LibraryService
 
 beforeEach(async () => {
-  tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-whiteboard-attachments-'))
-  library = new LibraryService(await createMigratedDatabase(tempDir), tempDir)
+  library = new LibraryService(await createMigratedDatabase(tempDir()), tempDir())
 })
 
 afterEach(() => {
   library.close()
-  fs.rmSync(tempDir, { recursive: true, force: true })
 })
 
 function board(): LibraryItem {

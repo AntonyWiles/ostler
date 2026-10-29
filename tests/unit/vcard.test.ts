@@ -1,10 +1,8 @@
-import fs from 'node:fs'
-import os from 'node:os'
-import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { readVCards, VCARD_LIMITS, VCardError } from '../../src/shared/vcard'
 import { PlanningService } from '../../electron/services/planning-service'
 import { createMigratedDatabase } from '../helpers/database'
+import { useTempDir } from '../helpers/temp-dir'
 
 const utf8 = (text: string) => new TextEncoder().encode(text)
 const latin1 = (text: string) => Uint8Array.from([...text].map((char) => char.charCodeAt(0)))
@@ -163,15 +161,13 @@ describe('reading vCards (N6.5)', () => {
 })
 
 describe('importing cards (N6.5)', () => {
-  let tempDir: string
+  const tempDir = useTempDir('ostler-vcard-')
   let planning: PlanningService
   beforeEach(async () => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-vcard-'))
-    planning = new PlanningService(await createMigratedDatabase(tempDir), () => [])
+    planning = new PlanningService(await createMigratedDatabase(tempDir()), () => [])
   })
   afterEach(() => {
     planning.close()
-    fs.rmSync(tempDir, { recursive: true, force: true })
   })
 
   it('offers a card whose email matches as an update, and fills in what the contact lacks', () => {

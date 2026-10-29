@@ -1,6 +1,3 @@
-import fs from 'node:fs'
-import os from 'node:os'
-import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { LibraryService, libraryContextBudget } from '../../electron/services/library-service'
 import {
@@ -8,6 +5,7 @@ import {
   LIBRARY_PLANNING_CONTEXT_BUDGET_CHARS
 } from '../../src/shared/ostler-api'
 import { createMigratedDatabase } from '../helpers/database'
+import { useTempDir } from '../helpers/temp-dir'
 
 /**
  * How much of the Library goes with one Ostler AI request. The chat sends it
@@ -17,18 +15,16 @@ import { createMigratedDatabase } from '../helpers/database'
  * other items fill what is left; what does not fit is named, not sent.
  */
 
-let tempDir: string
+const tempDir = useTempDir('ostler-context-budget-')
 let library: LibraryService
 const PROJECT = 'b2c09364-5133-4ddf-9131-2b30cd9fa0d9'
 
 beforeEach(async () => {
-  tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-context-budget-'))
-  library = new LibraryService(await createMigratedDatabase(tempDir), tempDir)
+  library = new LibraryService(await createMigratedDatabase(tempDir()), tempDir())
 })
 
 afterEach(() => {
   library.close()
-  fs.rmSync(tempDir, { recursive: true, force: true })
 })
 
 const text = (chars: number) => 'x'.repeat(chars)

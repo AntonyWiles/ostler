@@ -1,7 +1,4 @@
 import Database from 'better-sqlite3'
-import fs from 'node:fs'
-import os from 'node:os'
-import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { newIdentityKeys, newProjectKey } from '../../electron/services/sync/change-file'
 import {
@@ -16,6 +13,7 @@ import {
   verifyDeviceCertificate
 } from '../../electron/services/sync/sync-keys'
 import { createMigratedDatabase } from '../helpers/database'
+import { useTempDir } from '../helpers/temp-dir'
 
 // A stand-in for Windows encryption, switched on per test, so sealing can be seen.
 const encryption = vi.hoisted(() => ({ available: false }))
@@ -30,13 +28,12 @@ vi.mock('electron', () => ({
 const SHARED = 'shared-project'
 
 describe('sync keys', () => {
-  let tempDir: string
+  const tempDir = useTempDir('ostler-sync-keys-')
   let db: Database.Database
 
   beforeEach(async () => {
     encryption.available = false
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-sync-keys-'))
-    const dbPath = await createMigratedDatabase(tempDir)
+    const dbPath = await createMigratedDatabase(tempDir())
     db = new Database(dbPath)
     db.prepare(
       `INSERT INTO sync_shares (project_id, share_id, folder, member_id, device_id, format_version, created_at)
@@ -46,7 +43,6 @@ describe('sync keys', () => {
 
   afterEach(() => {
     db.close()
-    fs.rmSync(tempDir, { recursive: true, force: true })
   })
 
   const storedIdentity = () =>

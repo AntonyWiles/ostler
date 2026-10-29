@@ -1,9 +1,7 @@
-import fs from 'node:fs'
-import os from 'node:os'
-import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { LibraryService } from '../../electron/services/library-service'
 import { createMigratedDatabase } from '../helpers/database'
+import { useTempDir } from '../helpers/temp-dir'
 
 /**
  * What Ostler AI reads of a whiteboard (plan `docs/plans/whiteboards/`, prompt 18b): its outline,
@@ -14,17 +12,15 @@ const PROJECT = 'b2c09364-5133-4ddf-9131-2b30cd9fa0d9'
 const OUTLINE_LINE =
   "Whiteboard outline, written from the board's notes, shapes, arrows and mind maps (a drawing; positions and pictures are not included):"
 
-let tempDir: string
+const tempDir = useTempDir('ostler-whiteboard-ai-')
 let library: LibraryService
 
 beforeEach(async () => {
-  tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-whiteboard-ai-'))
-  library = new LibraryService(await createMigratedDatabase(tempDir), tempDir)
+  library = new LibraryService(await createMigratedDatabase(tempDir()), tempDir())
 })
 
 afterEach(() => {
   library.close()
-  fs.rmSync(tempDir, { recursive: true, force: true })
 })
 
 const note = (id: string, text: string, x = 0) => ({

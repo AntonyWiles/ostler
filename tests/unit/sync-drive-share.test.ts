@@ -1,6 +1,5 @@
 import Database from 'better-sqlite3'
 import fs from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { BRAND } from '@shared/brand'
@@ -14,6 +13,7 @@ import { formatInvite, parseInvite, SharingError } from '../../electron/services
 import { SyncService } from '../../electron/services/sync/sync-service'
 import { createMigratedDatabase } from '../helpers/database'
 import { FakeDrive } from '../helpers/fake-drive'
+import { useTempDir } from '../helpers/temp-dir'
 
 const PROJECT = 'house-project'
 const SETTINGS = { name: 'House', color: '#336699', notes: '', tags: [] }
@@ -24,12 +24,11 @@ const noLibrary: LibraryFileStore = {
 const googleAccount = { id: 'account-1', provider: 'google' } as ConnectedAccount
 
 describe('sharing through Google Drive (mobile plan, phase 3)', () => {
-  let tempDir: string
+  const tempDir = useTempDir('ostler-sync-drive-')
   let drive: FakeDrive
   const closers: (() => unknown)[] = []
 
   beforeEach(() => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-sync-drive-'))
     drive = new FakeDrive()
     // My Drive's root, which the real API calls `root`.
     drive.entries.set('root', {
@@ -44,7 +43,6 @@ describe('sharing through Google Drive (mobile plan, phase 3)', () => {
 
   afterEach(async () => {
     for (const close of closers.splice(0).reverse()) await close()
-    fs.rmSync(tempDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
   })
 
   const driveSync = (accounts: ConnectedAccount[] = [googleAccount]) =>
@@ -55,7 +53,7 @@ describe('sharing through Google Drive (mobile plan, phase 3)', () => {
     })
 
   const pc = async (name: string, openDrive = true) => {
-    const databasePath = await createMigratedDatabase(fs.mkdtempSync(path.join(tempDir, name)))
+    const databasePath = await createMigratedDatabase(fs.mkdtempSync(path.join(tempDir(), name)))
     const settings = driveSync()
     const service = new SyncService({
       databasePath,

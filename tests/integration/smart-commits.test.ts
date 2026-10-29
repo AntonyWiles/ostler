@@ -1,5 +1,3 @@
-import fs from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { AutomationHttpServer, HELP_ROUTES } from '../../electron/services/automation-http-server'
@@ -9,23 +7,23 @@ import { ConfigStore } from '../../electron/config-store'
 import type { GitCommit, PlanningWorkItem, TaskCommit } from '../../src/shared/ostler-api'
 import { createMigratedDatabase } from '../helpers/database'
 import { startOnFreePort } from '../helpers/http-port'
+import { useTempDir } from '../helpers/temp-dir'
 
 let PORT = 0
 
 describe('automation-http-server.ts smart commits (N9.8b)', () => {
-  let root: string
+  const root = useTempDir('ostler-automation-smart-commits-')
   let store: ConfigStore
   let planning: PlanningService
   let events: EventDatabase
   let server: AutomationHttpServer
 
   beforeEach(async () => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-automation-smart-commits-'))
-    store = new ConfigStore(path.join(root, 'config.json'))
+    store = new ConfigStore(path.join(root(), 'config.json'))
     store.registerProject({ name: 'Shop', folder: null, id: 'shop' })
     store.registerProject({ name: 'Garden', folder: null, id: 'garden' })
     store.updateProject('shop', { automationToken: 'token-shop', taskPrefix: 'SHOP' })
-    const databasePath = await createMigratedDatabase(root)
+    const databasePath = await createMigratedDatabase(root())
     planning = new PlanningService(
       databasePath,
       () => store.getProjects().map((project) => project.id),
@@ -35,7 +33,7 @@ describe('automation-http-server.ts smart commits (N9.8b)', () => {
     events = new EventDatabase(databasePath)
     server = new AutomationHttpServer(
       () => store.getProjects(),
-      path.join(root, 'runtime'),
+      path.join(root(), 'runtime'),
       undefined,
       planning
     )
@@ -46,7 +44,6 @@ describe('automation-http-server.ts smart commits (N9.8b)', () => {
     server?.stop()
     events?.close()
     planning?.close()
-    fs.rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
   })
 
   async function call<T = unknown>(

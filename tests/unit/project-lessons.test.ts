@@ -1,7 +1,6 @@
 import * as fs from 'fs'
-import * as os from 'os'
 import * as path from 'path'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 vi.mock('../../electron/safe-storage', () => ({
   isEncryptionAvailable: () => true,
@@ -29,16 +28,9 @@ import {
   removeLesson
 } from '../../src/shared/project-lessons'
 import type { ProjectLesson } from '../../src/shared/ostler-api'
+import { useTempDir } from '../helpers/temp-dir'
 
-let tempDir: string
-
-beforeEach(() => {
-  tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-lessons-'))
-})
-
-afterEach(() => {
-  fs.rmSync(tempDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
-})
+const tempDir = useTempDir('ostler-lessons-')
 
 const day = (iso: string) => new Date(`${iso}T12:00:00`).getTime()
 
@@ -48,7 +40,7 @@ function lesson(id: string, text: string, addedAt: number, enabled = true): Proj
 
 describe('config migration 32: lessons', () => {
   it('gives every project an empty list of lessons and keeps one it has', () => {
-    const configPath = path.join(tempDir, 'config.json')
+    const configPath = path.join(tempDir(), 'config.json')
     const kept = lesson('l1', 'Keep it', day('2026-10-03'))
     fs.writeFileSync(
       configPath,
@@ -71,7 +63,7 @@ describe('config migration 32: lessons', () => {
   })
 
   it('starts a new project with none', () => {
-    const store = new ConfigStore(path.join(tempDir, 'config.json'))
+    const store = new ConfigStore(path.join(tempDir(), 'config.json'))
     expect(store.registerProject({ name: 'P', folder: null }).agentLessons).toEqual([])
   })
 })
@@ -126,7 +118,7 @@ describe('lesson limits', () => {
   })
 
   it('checks every list saved through the config store', () => {
-    const store = new ConfigStore(path.join(tempDir, 'config.json'))
+    const store = new ConfigStore(path.join(tempDir(), 'config.json'))
     const project = store.registerProject({ name: 'P', folder: null })
     expect(() => store.updateProject(project.id, { agentLessons: [lesson('a', '', 1)] })).toThrow(
       /Write the lesson/
@@ -225,11 +217,11 @@ describe('Move into conventions', () => {
 
 describe('lessons go where conventions go', () => {
   it('stay with the project in config and are cleared with it, as the conventions are', () => {
-    const store = new ConfigStore(path.join(tempDir, 'config.json'))
+    const store = new ConfigStore(path.join(tempDir(), 'config.json'))
     const project = store.registerProject({ name: 'P', folder: null })
     store.updateProject(project.id, { agentConventions: 'Use tabs.' })
     store.addProjectLesson(project.id, { text: 'Rule' })
-    const reopened = new ConfigStore(path.join(tempDir, 'config.json'))
+    const reopened = new ConfigStore(path.join(tempDir(), 'config.json'))
     const [saved] = reopened.getProjects()
     expect(saved.agentConventions).toBe('Use tabs.')
     expect(saved.agentLessons?.map((entry) => entry.text)).toEqual(['Rule'])

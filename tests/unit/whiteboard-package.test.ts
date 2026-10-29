@@ -1,5 +1,4 @@
 import fs from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ConfigStore } from '../../electron/config-store'
@@ -17,6 +16,7 @@ import {
 } from '../../src/shared/project-package'
 import type { WhiteboardObject, WhiteboardObjectInput } from '../../src/shared/whiteboard/model'
 import { createMigratedDatabase } from '../helpers/database'
+import { useTempDir } from '../helpers/temp-dir'
 
 /** Whiteboards in project files and templates (whiteboards plan, prompt 18a, D21). */
 
@@ -179,7 +179,7 @@ describe('whiteboards in the project file format', () => {
 
 // --- Export and import ----------------------------------------------------------
 
-let tempDir: string
+const tempDir = useTempDir('ostler-whiteboard-package-')
 let store: ConfigStore
 let planning: PlanningService
 let library: LibraryService
@@ -192,18 +192,17 @@ const PNG = Buffer.from(
 )
 
 beforeEach(async () => {
-  tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-whiteboard-package-'))
-  const databasePath = await createMigratedDatabase(tempDir)
-  store = new ConfigStore(path.join(tempDir, 'config.json'))
+  const databasePath = await createMigratedDatabase(tempDir())
+  store = new ConfigStore(path.join(tempDir(), 'config.json'))
   planning = new PlanningService(databasePath, () => store.getProjects().map((p) => p.id))
-  library = new LibraryService(databasePath, tempDir)
-  const scaffold = new ProjectScaffoldService(store, () => tempDir)
+  library = new LibraryService(databasePath, tempDir())
+  const scaffold = new ProjectScaffoldService(store, () => tempDir())
   packages = new ProjectPackageService({
     planning,
     registerProject: (request, fixed) => scaffold.createProject(request, fixed),
     getProject: (projectId) => store.getProjects().find((entry) => entry.id === projectId)!,
     projectNames: () => store.getProjects().map((entry) => entry.name),
-    dataDir: tempDir,
+    dataDir: tempDir(),
     appVersion: 'test',
     libraryFilePath: (projectId, itemId) => library.originalFilePath(projectId, itemId)
   })
@@ -220,14 +219,13 @@ beforeEach(async () => {
       library.whiteboards.setPictures(projectId, whiteboardId, pictures)
     },
     locale: () => 'en-GB',
-    unpackDir: path.join(tempDir, 'unpack')
+    unpackDir: path.join(tempDir(), 'unpack')
   })
 })
 
 afterEach(() => {
   planning.close()
   library.close()
-  fs.rmSync(tempDir, { recursive: true, force: true })
 })
 
 const link = (kind: 'task' | 'library', projectId: string, id: string) =>
@@ -376,7 +374,7 @@ describe('whiteboards in exported projects', () => {
       whiteboard.objects.filter((object) => object.kind === 'image').map((object) => object.data)
     ).toEqual([{ imageItemId: null }, { imageItemId: null }])
 
-    const target = path.join(tempDir, 'out.ostler-project')
+    const target = path.join(tempDir(), 'out.ostler-project')
     packages.exportProjectFile(projectId, target)
     const file = imports.readFile(target)
     const result = await imports.runImport(file.fileId, { kind: 'package' }, { kind: 'new' })
@@ -395,7 +393,7 @@ describe('whiteboards in exported projects', () => {
 
 /** A folder holding `Logo.png`. */
 function writePng(): string {
-  const folder = fs.mkdtempSync(path.join(tempDir, 'files-'))
+  const folder = fs.mkdtempSync(path.join(tempDir(), 'files-'))
   fs.writeFileSync(path.join(folder, 'Logo.png'), PNG)
   return folder
 }

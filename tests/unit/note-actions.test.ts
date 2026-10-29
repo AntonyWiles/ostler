@@ -1,9 +1,8 @@
-import fs from 'node:fs'
-import os from 'node:os'
-import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_CONFIG, type OstlerConfig } from '../../src/shared/ostler-api'
 import { createMigratedDatabase } from '../helpers/database'
+import { makeWatchedProject } from '../helpers/projects'
+import { useTempDir } from '../helpers/temp-dir'
 
 const chat = vi.fn()
 
@@ -26,21 +25,7 @@ const DRAFT = '30000000-0000-4000-8000-000000000001'
 
 function configured(withAi = true): OstlerConfig {
   const config = structuredClone(DEFAULT_CONFIG)
-  config.projects = [
-    {
-      id: PROJECT,
-      name: 'Project One',
-      path: null,
-      color: '#3b82f6',
-      enabled: true,
-      customIgnorePatterns: [],
-      notes: '',
-      tags: [],
-      addedAt: 0,
-      lastActivity: null,
-      aiProfile: 'auto'
-    }
-  ]
+  config.projects = [makeWatchedProject({ id: PROJECT, name: 'Project One', aiProfile: 'auto' })]
   if (withAi) {
     config.ai.provider = 'openai'
     config.ai.apiKey = 'encrypted-key-loaded-in-memory'
@@ -55,27 +40,25 @@ function answer(value: unknown): AsyncGenerator<string> {
   })()
 }
 
-let tempDir: string
+const tempDir = useTempDir('ostler-note-actions-')
 let library: InstanceType<typeof LibraryService>
 let planning: InstanceType<typeof PlanningService>
 
 beforeEach(async () => {
   chat.mockReset()
-  tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-note-actions-'))
-  const dbPath = await createMigratedDatabase(tempDir)
-  library = new LibraryService(dbPath, tempDir)
+  const dbPath = await createMigratedDatabase(tempDir())
+  library = new LibraryService(dbPath, tempDir())
   planning = new PlanningService(dbPath, () => [PROJECT])
 })
 
 afterEach(() => {
   library.close()
   planning.close()
-  fs.rmSync(tempDir, { recursive: true, force: true })
 })
 
 function service(withAi = true) {
   return new AIPlanningService(
-    tempDir,
+    tempDir(),
     () => configured(withAi),
     () => library
   )

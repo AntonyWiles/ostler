@@ -1,4 +1,3 @@
-import { IPC_CHANNELS } from '@shared/ostler-api'
 import type {
   AssignedTasksQuery,
   WorkloadTasksQuery,
@@ -28,7 +27,7 @@ import {
   type RescheduleRequest
 } from '../services/reschedule-service'
 import { reviewSteps, type WeeklyReviewService } from '../services/weekly-review-service'
-import { handleIpc } from './handle-ipc'
+import { handleApi } from './handle-ipc'
 
 export interface HomeHandlerDependencies {
   homeService: HomeService
@@ -211,98 +210,92 @@ export function registerHomeHandlers({
     return item
   }
 
-  handleIpc(IPC_CHANNELS.GET_MY_WORK, async (_event, today: string) =>
-    homeService.getMyWork({ today })
-  )
-  handleIpc(IPC_CHANNELS.GET_ASSIGNED_TASKS, async (_event, raw: unknown) =>
+  handleApi('getMyWork', async (_event, today: string) => homeService.getMyWork({ today }))
+  handleApi('getAssignedTasks', async (_event, raw: unknown) =>
     homeService.getAssignedTasks(assignedTasksQuery(raw, getProject))
   )
-  handleIpc(IPC_CHANNELS.GET_ASSIGNED_CHECKLIST_ITEMS, async (_event, raw: unknown) => {
+  handleApi('getAssignedChecklistItems', async (_event, raw: unknown) => {
     const { personId, projectId, today } = assignedTasksQuery(raw, getProject)
     return homeService.getAssignedChecklistItems({ personId, projectId, today })
   })
-  handleIpc(IPC_CHANNELS.GET_WORKLOAD_TASKS, async (_event, raw: unknown) =>
+  handleApi('getWorkloadTasks', async (_event, raw: unknown) =>
     homeService.getWorkloadTasks(workloadTasksQuery(raw, getProject))
   )
-  handleIpc(IPC_CHANNELS.GET_TEAM_OVERVIEW, async (_event, raw: unknown) =>
+  handleApi('getTeamOverview', async (_event, raw: unknown) =>
     homeService.getTeamOverview(teamOverviewQuery(raw, getProject))
   )
-  handleIpc(IPC_CHANNELS.GET_TIMELINE_OVERVIEW, async () => homeService.getTimelineOverview())
+  handleApi('getTimelineOverview', async () => homeService.getTimelineOverview())
   const myDayChange = <T>(change: () => T): T => {
     const result = change()
     notifyHomeChanged()
     return result
   }
-  handleIpc(IPC_CHANNELS.GET_PLAN_MY_DAY, async (_event, today: string) =>
-    homeService.getPlanMyDay({ today })
-  )
-  handleIpc(IPC_CHANNELS.ADD_TO_MY_DAY, async (_event, workItemId: string, placement: unknown) =>
+  handleApi('getPlanMyDay', async (_event, today: string) => homeService.getPlanMyDay({ today }))
+  handleApi('addToMyDay', async (_event, workItemId: string, placement: unknown) =>
     myDayChange(() =>
       myDayService.add(task(workItemId).id, myDayPlacement(placement), planningService.humanActor())
     )
   )
-  handleIpc(IPC_CHANNELS.MOVE_IN_MY_DAY, async (_event, workItemId: string, placement: unknown) =>
+  handleApi('moveInMyDay', async (_event, workItemId: string, placement: unknown) =>
     myDayChange(() => myDayService.move(task(workItemId).id, myDayPlacement(placement)))
   )
-  handleIpc(IPC_CHANNELS.REMOVE_FROM_MY_DAY, async (_event, workItemId: string, date: string) =>
+  handleApi('removeFromMyDay', async (_event, workItemId: string, date: string) =>
     myDayChange(() => myDayService.remove(workItemId, date))
   )
-  handleIpc(IPC_CHANNELS.START_MY_DAY, async (_event, date: string, workItemIds: unknown) =>
+  handleApi('startMyDay', async (_event, date: string, workItemIds: unknown) =>
     myDayChange(() => myDayService.start(date, workItemIds, planningService.humanActor()))
   )
-  handleIpc(IPC_CHANNELS.LET_GO_MY_DAY, async (_event, date: string, workItemIds: unknown) =>
+  handleApi('letGoMyDay', async (_event, date: string, workItemIds: unknown) =>
     myDayChange(() =>
       myDayService.release(date, workItemIds === undefined ? undefined : (workItemIds as string[]))
     )
   )
-  handleIpc(IPC_CHANNELS.PREVIEW_RESCHEDULE, async (_event, raw: unknown) =>
+  handleApi('previewReschedule', async (_event, raw: unknown) =>
     rescheduleService.preview(rescheduleQuery(raw))
   )
-  handleIpc(IPC_CHANNELS.APPLY_RESCHEDULE, async (_event, changes: unknown) => {
+  handleApi('applyReschedule', async (_event, changes: unknown) => {
     const result = rescheduleService.apply(rescheduleChanges(changes), planningService.humanActor())
     notifyHomeChanged()
     return result
   })
-  handleIpc(IPC_CHANNELS.PREVIEW_MOVE_DEPENDENTS, async (_event, moves: unknown) =>
+  handleApi('previewMoveDependents', async (_event, moves: unknown) =>
     rescheduleService.planDependents(dependentMoves(moves))
   )
-  handleIpc(IPC_CHANNELS.GET_NEEDS_YOU, async () => homeService.getNeedsYou())
-  handleIpc(IPC_CHANNELS.GET_WEEKLY_REVIEW, async (_event, today: string) =>
+  handleApi('getNeedsYou', async () => homeService.getNeedsYou())
+  handleApi('getWeeklyReview', async (_event, today: string) =>
     weeklyReviewService.getReview({ today })
   )
-  handleIpc(IPC_CHANNELS.FINISH_WEEKLY_REVIEW, async (_event, steps: unknown) => {
+  handleApi('finishWeeklyReview', async (_event, steps: unknown) => {
     const record = weeklyReviewService.finish(reviewSteps(steps))
     // Home's "Last review" and the reminder's Inbox entry change.
     notifyHomeChanged()
     return record
   })
-  handleIpc(IPC_CHANNELS.GET_LAST_WEEKLY_REVIEW, async () => weeklyReviewService.last())
-  handleIpc(IPC_CHANNELS.GET_BRIEFING, async (_event, since: unknown) =>
+  handleApi('getLastWeeklyReview', async () => weeklyReviewService.last())
+  handleApi('getBriefing', async (_event, since: unknown) =>
     briefingService.build({ since: briefingTime(since), until: Date.now() })
   )
-  handleIpc(IPC_CHANNELS.WRITE_BRIEFING, async (_event, since: unknown, until: unknown) => {
+  handleApi('writeBriefing', async (_event, since: unknown, until: unknown) => {
     const end = Math.min(briefingTime(until), Date.now())
     return writeBriefing(briefingService.build({ since: briefingTime(since), until: end }))
   })
-  handleIpc(IPC_CHANNELS.GET_GETTING_STARTED, async () => gettingStartedService.read())
-  handleIpc(IPC_CHANNELS.RECORD_GETTING_STARTED, async (_event, activity: unknown) =>
+  handleApi('getGettingStarted', async () => gettingStartedService.read())
+  handleApi('recordGettingStarted', async (_event, activity: unknown) =>
     gettingStartedService.record(activity as GettingStartedActivity)
   )
-  handleIpc(IPC_CHANNELS.DISMISS_GETTING_STARTED, async () => gettingStartedService.dismiss())
-  handleIpc(IPC_CHANNELS.GET_INBOX, async () => inboxService.list())
-  handleIpc(IPC_CHANNELS.SET_INBOX_READ, async (_event, list: string[], read: boolean) =>
+  handleApi('dismissGettingStarted', async () => gettingStartedService.dismiss())
+  handleApi('getInbox', async () => inboxService.list())
+  handleApi('setInboxRead', async (_event, list: string[], read: boolean) =>
     inboxChange(() => inboxService.setRead(keys(list), read === true))
   )
-  handleIpc(IPC_CHANNELS.ARCHIVE_INBOX_ITEMS, async (_event, list: string[]) =>
+  handleApi('archiveInboxItems', async (_event, list: string[]) =>
     inboxChange(() => inboxService.archive(keys(list)))
   )
-  handleIpc(IPC_CHANNELS.UNARCHIVE_INBOX_ITEMS, async (_event, list: string[]) =>
+  handleApi('unarchiveInboxItems', async (_event, list: string[]) =>
     inboxChange(() => inboxService.unarchive(keys(list)))
   )
-  handleIpc(IPC_CHANNELS.MARK_ALL_INBOX_READ, async () =>
-    inboxChange(() => inboxService.markAllRead())
-  )
-  handleIpc(IPC_CHANNELS.SNOOZE_INBOX_REMINDER, async (_event, key: string, until: InboxSnooze) => {
+  handleApi('markAllInboxRead', async () => inboxChange(() => inboxService.markAllRead()))
+  handleApi('snoozeInboxReminder', async (_event, key: string, until: InboxSnooze) => {
     if (!SNOOZES.includes(until)) throw new Error('Snooze for an hour or until tomorrow')
     const match = typeof key === 'string' ? /^reminder:(.+)$/.exec(key) : null
     const reminder = match ? planningService.reminders.get(match[1]) : null
@@ -318,7 +311,7 @@ export function registerHomeHandlers({
     })
   })
 
-  handleIpc(IPC_CHANNELS.QUEUE_SCHEDULED_TASK_NOW, async (_event, workItemId: string) => {
+  handleApi('queueScheduledTaskNow', async (_event, workItemId: string) => {
     const id = task(String(workItemId)).id
     try {
       queueScheduledTaskNow(id)
@@ -328,11 +321,11 @@ export function registerHomeHandlers({
     }
     return inboxService.list()
   })
-  handleIpc(IPC_CHANNELS.GET_PLANNING_RECURRENCE, async (_event, workItemId: string) =>
+  handleApi('getPlanningRecurrence', async (_event, workItemId: string) =>
     planningService.getRecurrence(task(workItemId).id)
   )
-  handleIpc(
-    IPC_CHANNELS.SET_PLANNING_RECURRENCE,
+  handleApi(
+    'setPlanningRecurrence',
     async (_event, workItemId: string, input: PlanningRecurrenceInput | null) =>
       planningService.setRecurrence(
         task(workItemId).id,
@@ -340,24 +333,19 @@ export function registerHomeHandlers({
         planningService.humanActor()
       )
   )
-  handleIpc(IPC_CHANNELS.GET_PLANNING_REMINDERS, async (_event, workItemId: string) =>
+  handleApi('getPlanningReminders', async (_event, workItemId: string) =>
     planningService.listReminders(task(workItemId).id)
   )
-  handleIpc(
-    IPC_CHANNELS.ADD_PLANNING_REMINDER,
+  handleApi(
+    'addPlanningReminder',
     async (_event, workItemId: string, remindAt: number, options: unknown) =>
       planningService.addReminder(task(workItemId).id, remindAt, reminderOptions(options))
   )
-  handleIpc(
-    IPC_CHANNELS.STOP_PLANNING_REMINDER,
-    async (_event, workItemId: string, reminderId: string) =>
-      planningService.stopReminder(task(workItemId).id, String(reminderId))
+  handleApi('stopPlanningReminder', async (_event, workItemId: string, reminderId: string) =>
+    planningService.stopReminder(task(workItemId).id, String(reminderId))
   )
-  handleIpc(
-    IPC_CHANNELS.DELETE_PLANNING_REMINDER,
-    async (_event, workItemId: string, reminderId: string) => {
-      planningService.deleteReminder(task(workItemId).id, reminderId)
-      return undefined
-    }
-  )
+  handleApi('deletePlanningReminder', async (_event, workItemId: string, reminderId: string) => {
+    planningService.deleteReminder(task(workItemId).id, reminderId)
+    return undefined
+  })
 }

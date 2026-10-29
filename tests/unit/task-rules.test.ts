@@ -1,6 +1,3 @@
-import fs from 'node:fs'
-import os from 'node:os'
-import path from 'node:path'
 import Database from 'better-sqlite3'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { PlanningService } from '../../electron/services/planning-service'
@@ -27,6 +24,7 @@ import {
 } from '../../src/shared/planning/rules'
 import { shiftIsoDate, todayIsoDate } from '../../src/shared/dates'
 import { createMigratedDatabase } from '../helpers/database'
+import { useTempDir } from '../helpers/temp-dir'
 
 const human = { kind: 'human' } as const
 
@@ -251,14 +249,13 @@ describe('rules engine', () => {
 
 /** Rules as the planning service applies them, in the change's own transaction. */
 describe('PlanningService rules', () => {
-  let tempDir: string
+  const tempDir = useTempDir('ostler-rules-')
   let service: PlanningService
   let people: PeopleService
   let databasePath: string
 
   beforeEach(async () => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-rules-'))
-    databasePath = await createMigratedDatabase(tempDir)
+    databasePath = await createMigratedDatabase(tempDir())
     service = new PlanningService(databasePath, () => ['p1', 'p2'])
     people = new PeopleService(databasePath)
   })
@@ -266,7 +263,6 @@ describe('PlanningService rules', () => {
   afterEach(() => {
     service.close()
     people.close()
-    fs.rmSync(tempDir, { recursive: true, force: true })
   })
 
   const rule = (

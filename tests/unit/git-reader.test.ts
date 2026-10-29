@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import * as fs from 'fs'
-import * as os from 'os'
 import * as path from 'path'
 import simpleGit from 'simple-git'
 import {
@@ -9,32 +8,27 @@ import {
   parseGitGraphRefs
 } from '../../electron/services/git-reader'
 import type { WatchedProject } from '../../src/shared/ostler-api'
+import { makeWatchedProject } from '../helpers/projects'
+import { useTempDir } from '../helpers/temp-dir'
 
 describe('git-reader.ts', () => {
-  let tempDir: string
+  const tempDir = useTempDir('ostler-git-reader-')
   let project: WatchedProject
   let service: GitReaderService
 
   beforeEach(() => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-git-reader-'))
-    project = {
+    project = makeWatchedProject({
       id: 'project-1',
       name: 'Test project',
-      path: path.join(tempDir, 'missing-project'),
+      path: path.join(tempDir(), 'missing-project'),
       color: '#fff',
-      enabled: true,
-      customIgnorePatterns: [],
-      notes: '',
-      tags: [],
-      addedAt: Date.now(),
-      lastActivity: null
-    }
+      addedAt: Date.now()
+    })
     service = new GitReaderService()
   })
 
   afterEach(() => {
     service.stopAll()
-    fs.rmSync(tempDir, { recursive: true, force: true })
   })
 
   it('returns a safe empty state for missing or non-Git projects', async () => {
@@ -63,14 +57,14 @@ describe('git-reader.ts', () => {
   })
 
   it('keeps read failures isolated from the caller', async () => {
-    const state = await service.getState('unknown-project', path.join(tempDir, 'nowhere'), 10)
+    const state = await service.getState('unknown-project', path.join(tempDir(), 'nowhere'), 10)
 
     expect(state.isGitRepo).toBe(false)
     expect(await service.getLog('unknown-project', 10)).toEqual([])
   })
 
   it('reads both the commit subject and body without writing to the repository', async () => {
-    const repoPath = path.join(tempDir, 'repository')
+    const repoPath = path.join(tempDir(), 'repository')
     fs.mkdirSync(repoPath)
     const git = simpleGit(repoPath)
     await git.init()
@@ -91,7 +85,7 @@ describe('git-reader.ts', () => {
   })
 
   it('returns the unified diff for a single file at a single commit, read-only', async () => {
-    const repoPath = path.join(tempDir, 'diff-repository')
+    const repoPath = path.join(tempDir(), 'diff-repository')
     fs.mkdirSync(repoPath)
     const git = simpleGit(repoPath)
     await git.init()
@@ -124,7 +118,7 @@ describe('git-reader.ts', () => {
   it('returns null when the project/commit cannot be read', async () => {
     const diff = await service.getFileDiff(
       'unknown-project',
-      path.join(tempDir, 'nowhere'),
+      path.join(tempDir(), 'nowhere'),
       'deadbeef',
       'file.txt'
     )
@@ -206,7 +200,7 @@ describe('git-reader.ts', () => {
   })
 
   it('shapes a real diverged repository into a branch graph, read-only', async () => {
-    const repoPath = path.join(tempDir, 'graph-repository')
+    const repoPath = path.join(tempDir(), 'graph-repository')
     fs.mkdirSync(repoPath)
     const git = simpleGit(repoPath)
     await git.init()

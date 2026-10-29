@@ -32,7 +32,12 @@ import type {
 } from '@shared/ostler-api'
 import type { AgentRunChoice } from '@shared/agent-model'
 import type { EventDatabase } from './event-database'
-import { abortAllWorkspaceSetups, abortWorkspaceSetup, HarnessContextImpl } from './harness/context'
+import {
+  abortAllWorkspaceSetups,
+  abortWorkspaceSetup,
+  HarnessContextImpl,
+  stopWorkspaceSetup
+} from './harness/context'
 import * as sessions from './harness/sessions'
 import * as taskQueue from './harness/task-queue'
 import * as taskCopies from './harness/task-copies'
@@ -808,6 +813,10 @@ export class HarnessService {
       return []
     }
     const kept: string[] = []
+    // A copy still being prepared has an installer holding files open in it.
+    for (const task of stored.tasks) {
+      if (task.copy) await stopWorkspaceSetup(this.ctx, taskCopies.copySetupKey(task.id))
+    }
     const copies = [
       ...stored.tasks.flatMap((task) => (task.copy ? [task.copy] : [])),
       ...stored.sessions.flatMap((session) =>

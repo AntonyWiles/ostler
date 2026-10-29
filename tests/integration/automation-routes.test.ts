@@ -10,11 +10,8 @@ vi.mock('../../electron/app/logging', async (importOriginal) => ({
 }))
 
 import type { WatchedProject } from '../../src/shared/ostler-api'
-import {
-  AutomationHttpServer,
-  HELP_ROUTES,
-  type AutomationRoute
-} from '../../electron/services/automation-http-server'
+import { AutomationHttpServer, HELP_ROUTES } from '../../electron/services/automation-http-server'
+import type { AutomationRoute } from '../../electron/services/automation/route-table'
 import {
   AGENT_WORK_RESOURCES,
   mcpExclusion,
@@ -24,6 +21,7 @@ import {
 import { PlanningService } from '../../electron/services/planning-service'
 import { createMigratedDatabase } from '../helpers/database'
 import { startOnFreePort } from '../helpers/http-port'
+import { makeWatchedProject } from '../helpers/projects'
 
 /**
  * The route table (`HELP_ROUTES`) against the router itself: every route the
@@ -99,19 +97,12 @@ describe('the automation route table and the router', () => {
   let root: string
   let server: AutomationHttpServer
   let port = 0
-  const project: WatchedProject = {
+  const project: WatchedProject = makeWatchedProject({
     id: 'routes-project',
     name: 'Routes',
-    path: null,
-    color: '#3b82f6',
-    enabled: true,
-    customIgnorePatterns: [],
-    notes: '',
-    tags: [],
     addedAt: Date.now(),
-    lastActivity: null,
     automationToken: 'routes-token'
-  }
+  })
 
   /** The answer to one request, as a comparable key; null when the router has no such route. */
   const answers = new Map<string, string | null>()
@@ -467,19 +458,12 @@ describe('the router refuses a path it does not know', () => {
   let root: string
   let planning: PlanningService
   let server: AutomationHttpServer
-  const project: WatchedProject = {
+  const project: WatchedProject = makeWatchedProject({
     id: 'unknown-paths',
     name: 'Unknown paths',
-    path: null,
-    color: '#3b82f6',
-    enabled: true,
-    customIgnorePatterns: [],
-    notes: '',
-    tags: [],
     addedAt: Date.now(),
-    lastActivity: null,
     automationToken: 'unknown-paths-token'
-  }
+  })
 
   beforeAll(async () => {
     root = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-unknown-paths-'))
@@ -567,19 +551,8 @@ describe('workstreams (sub-projects) in the automation API', () => {
   let root: string
   let planning: PlanningService
   let server: AutomationHttpServer
-  const make = (id: string): WatchedProject => ({
-    id,
-    name: id,
-    path: null,
-    color: '#3b82f6',
-    enabled: true,
-    customIgnorePatterns: [],
-    notes: '',
-    tags: [],
-    addedAt: Date.now(),
-    lastActivity: null,
-    automationToken: `${id}-token`
-  })
+  const make = (id: string): WatchedProject =>
+    makeWatchedProject({ id, name: id, addedAt: Date.now(), automationToken: `${id}-token` })
   const project = make('workstreams-a')
   const other = make('workstreams-b')
 
