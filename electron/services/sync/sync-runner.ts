@@ -296,7 +296,7 @@ export async function pullChanges(
               )
       const allowed = byRole.filter(
         (change) =>
-          (change.table !== 'shared_away' || isOwnAway(db, change, senderId)) &&
+          (change.table !== 'shared_away' || isOwnAway(db, change, senderId, batch.changes)) &&
           isAllowedSignOffChange(db, change, senderId, batch.changes)
       )
       if (allowed.length < batch.changes.length) {
@@ -409,12 +409,25 @@ function isOwnComment(db: Database.Database, change: SyncChange, personId: strin
  * Whether a change to `shared_away` is to a row of the sender's own (D6): the stored row, if
  * any, is theirs, and so is the incoming one. Applies to every role, Owners included.
  */
-function isOwnAway(db: Database.Database, change: SyncChange, personId: string | null): boolean {
+function isOwnAway(
+  db: Database.Database,
+  change: SyncChange,
+  personId: string | null,
+  batch: SyncChange[]
+): boolean {
   if (personId === null) return false
   const id = commentId(change.rowKey)
   if (id === null) return false
-  const stored = db.prepare('SELECT person_id FROM shared_away WHERE id = @id').get({ id }) as
-    { person_id: string } | undefined
+  // A row inserted earlier in this same batch is not stored yet, so it counts as stored here.
+  const inserted = batch
+    .slice(0, batch.indexOf(change))
+    .find((earlier) => earlier.op === 'upsert' && earlier.rowKey === change.rowKey)
+  const stored =
+    (db.prepare('SELECT person_id FROM shared_away WHERE id = @id').get({ id }) as
+      { person_id: string } | undefined) ??
+    (typeof inserted?.columns.person_id === 'string'
+      ? { person_id: inserted.columns.person_id }
+      : undefined)
   if (stored && stored.person_id !== personId) return false
   if (change.op === 'delete') return stored !== undefined
   const owner = change.columns.person_id
