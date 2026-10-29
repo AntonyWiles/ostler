@@ -1,4 +1,4 @@
-import { parseReportExtras, REPORT_EXTRAS_GUIDANCE } from '@shared/agent-report-extras'
+import { REPORT_EXTRAS_GUIDANCE } from '@shared/agent-report-extras'
 import { COMMENT_ANSWERS_GUIDANCE } from '@shared/comment-answers'
 import { latestReviewComments, REVIEW_COMMENTS_GUIDANCE } from '@shared/review-comments'
 import {
@@ -28,6 +28,7 @@ import type {
 import type { HarnessTaskAction, HarnessService } from './harness-service'
 import type { PlanningService } from './planning-service'
 import { logRouteFailure, readJsonRecord, respondJson, routeFailureBody } from './loopback-http'
+import { checkWorkEvidence, parseTaskReport } from './harness/report-rules'
 import { isFolderRequiredError, requireProjectFolder } from '@shared/project-folder'
 import { Refusal } from '@shared/refusal'
 import {
@@ -326,11 +327,8 @@ export class HarnessHttpServer {
       // strand honest work. Let it through.
       return
     }
-    if (diff.committedFilesChanged > 0 || diff.hasUncommittedChanges) return
-    if (report && report.filesChanged.length === 0) return
-    throw new Refusal(
-      'Your session workspace has no commits and no uncommitted edits, so this task shows no work at all. Do the work in your workspace and commit it, then complete the task. If it genuinely needs no code change, complete it with a report whose `filesChanged` is empty and say why in the summary.'
-    )
+    const refusal = checkWorkEvidence(diff, report)
+    if (refusal) throw new Refusal(refusal)
   }
 
   /**
@@ -1058,67 +1056,6 @@ function endpointSignature(requestUrl: string | undefined): string {
 
 function str(value: unknown): string {
   return typeof value === 'string' ? value : ''
-}
-
-const MAX_REPORT_FILES = 200
-const MAX_REPORT_FILE_LENGTH = 500
-const MAX_REPORT_SUMMARY_LENGTH = 2000
-
-/**
- * Validates an agent-submitted completion report from `session/:id/update`.
- * Both fields are required and non-empty -- a report is only ever attached
- * when the agent actually supplied one, never synthesized by Ostler.
- */
-function parseTaskReport(value: unknown): import('@shared/ostler-api').HarnessTaskReport | null {
-  if (!value || typeof value !== 'object') return null
-  const candidate = value as Record<string, unknown>
-  const filesChanged = Array.isArray(candidate.filesChanged)
-    ? candidate.filesChanged
-        .filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
-        .map((item) => item.trim().slice(0, MAX_REPORT_FILE_LENGTH))
-        .slice(0, MAX_REPORT_FILES)
-    : []
-  const summary = str(candidate.summary).trim().slice(0, MAX_REPORT_SUMMARY_LENGTH)
-  // An empty `filesChanged` used to void the whole report. That threw away the
-  // one report a human most needs to read -- "this task needed no code change,
-  // because ..." -- and left the agent no way to say so at all. A summary is
-  // what makes a report a report.
-  if (!summary) return null
-  const usage = parseReportedUsage(candidate.usage)
-  return {
-    filesChanged,
-    summary,
-    submittedAt: new Date().toISOString(),
-    ...(usage ? { usage } : {}),
-    ...parseReportExtras(candidate)
-  }
-}
-
-const MAX_REPORTED_TOKENS = 1_000_000_000_000
-
-/**
- * The optional token usage an agent reports with its completion (R5.3, D43).
- * Self-reported and never checked: the app labels it as reported by the
- * agent. Anything that is not a number of tokens is left out.
- */
-function parseReportedUsage(
-  value: unknown
-): import('@shared/ostler-api').HarnessReportedUsage | null {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return null
-  const candidate = value as Record<string, unknown>
-  const tokens = (raw: unknown): number | undefined =>
-    typeof raw === 'number' && Number.isFinite(raw) && raw >= 0 && raw <= MAX_REPORTED_TOKENS
-      ? Math.round(raw)
-      : undefined
-  const inputTokens = tokens(candidate.inputTokens)
-  const outputTokens = tokens(candidate.outputTokens)
-  const model = str(candidate.model).trim().slice(0, 200)
-  if (inputTokens === undefined && outputTokens === undefined) return null
-  return {
-    ...(inputTokens !== undefined ? { inputTokens } : {}),
-    ...(outputTokens !== undefined ? { outputTokens } : {}),
-    ...(model ? { model } : {})
-  }
 }
 
 function optionalTaskPriority(value: unknown): PlanningPriority {

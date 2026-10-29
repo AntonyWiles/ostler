@@ -27,6 +27,7 @@ const CORE = [
   'sync-keys',
   'sync-runner',
   'synced-tables',
+  'task-numbers',
   'http-transport',
   'drive-client',
   'drive-transport',
@@ -45,7 +46,9 @@ function allowed(specifier) {
 
 /** Blanks comments so a quoted `from '…'` inside one is not read as an import. */
 function withoutComments(source) {
-  return source.replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, ' ')).replace(/(^|[^:'"`])\/\/.*$/gm, '$1')
+  return source
+    .replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, ' '))
+    .replace(/(^|[^:'"`])\/\/.*$/gm, '$1')
 }
 
 /** True for `import type …`, `export type …` and `{ type A, type B }` (erased at run time). */
@@ -54,7 +57,10 @@ function typeOnly(clause) {
   if (/^type\s/.test(text)) return true
   const named = /^\{([\s\S]*)\}$/.exec(text)
   if (!named) return false
-  const parts = named[1].split(',').map((part) => part.trim()).filter(Boolean)
+  const parts = named[1]
+    .split(',')
+    .map((part) => part.trim())
+    .filter(Boolean)
   return parts.length > 0 && parts.every((part) => /^type\s/.test(part))
 }
 

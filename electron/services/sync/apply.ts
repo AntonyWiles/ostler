@@ -28,6 +28,7 @@ import { quote, tableShape, type TableShape } from '../change-history/table-shap
 import { sealSecret } from './platform'
 import { localStamp, observeRemoteStamp, withSyncApplying } from './capture'
 import type { SyncChange } from './change-file'
+import { advanceTaskCounter, takeTaskNumber } from './task-numbers'
 import {
   PERSONAL_TABLES,
   SYNCED_TABLES,
@@ -753,7 +754,7 @@ function resolveNumberClash(ctx: Context, change: Change): Outcome {
         )
         .get({ table: WORK_ITEMS, key: clashKey }) as { stamp: string } | undefined
     )?.stamp ?? ''
-  const free = nextTaskNumber(ctx.db, ctx.projectId)
+  const free = takeTaskNumber(ctx.db, ctx.projectId)
   const device = deviceOf(ctx)
 
   if (compareStamps(change.stamp, clashStamp) > 0) {
@@ -857,30 +858,6 @@ function renumbered(
       metadata: JSON.stringify({ reason: 'sync-renumber' }),
       now: Date.now()
     })
-}
-
-/** Takes the project's next free task number, as PlanningService does; the counter moves past it. */
-function nextTaskNumber(db: Database.Database, projectId: string): number {
-  advanceTaskCounter(db, projectId)
-  const { next_number: next } = db
-    .prepare('SELECT next_number FROM project_task_counters WHERE project_id = @projectId')
-    .get({ projectId }) as { next_number: number }
-  db.prepare(
-    'UPDATE project_task_counters SET next_number = @after WHERE project_id = @projectId'
-  ).run({ after: next + 1, projectId })
-  return next
-}
-
-/** Moves the project's task counter past every number its tasks have, so a new task here never clashes. */
-export function advanceTaskCounter(db: Database.Database, projectId: string): void {
-  db.prepare(
-    `INSERT INTO project_task_counters (project_id, next_number)
-     VALUES (@projectId, COALESCE((SELECT MAX(number) FROM planning_work_items WHERE project_id = @projectId), 0) + 1)
-     ON CONFLICT (project_id) DO UPDATE SET next_number = MAX(
-       next_number,
-       COALESCE((SELECT MAX(number) FROM planning_work_items WHERE project_id = @projectId), 0) + 1
-     )`
-  ).run({ projectId })
 }
 
 function deviceOf(ctx: Context): string {

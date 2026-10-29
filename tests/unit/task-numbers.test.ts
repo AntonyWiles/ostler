@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { ConfigStore, CONFIG_MIGRATIONS } from '../../electron/config-store'
 import { PlanningService } from '../../electron/services/planning-service'
 import { deleteWorkItemForever } from '../../electron/services/planning-deletion'
+import { takeTaskNumber } from '../../electron/services/sync/task-numbers'
 import { MIGRATIONS, migrateOstlerDatabase } from '../../electron/services/database/migrations'
 import { createMigratedDatabase } from '../helpers/database'
 
@@ -134,6 +135,30 @@ describe('task numbers', () => {
       expect(results[0]).toMatchObject({ type: 'task', id: two.id, key: 'OS-2' })
     }
     expect(planning.search.search('login')[0].key).toBe('OS-1')
+  })
+})
+
+describe('takeTaskNumber (shared by the PC, received sync changes and the phone)', () => {
+  it('moves past a number already in use even when the counter is behind it', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-take-number-'))
+    const db = new Database(await createMigratedDatabase(dir))
+    try {
+      db.prepare(
+        "INSERT INTO project_task_counters (project_id, next_number) VALUES ('p1', 2)"
+      ).run()
+      // A task that arrived without moving the counter on, as an old phone build could leave it.
+      db.prepare(
+        `INSERT INTO planning_work_items (id, project_id, title, status, priority, origin, number, created_at, updated_at)
+         VALUES ('t5', 'p1', 'Arrived', 'ready', 'medium', 'human', 5, 0, 0)`
+      ).run()
+      expect(takeTaskNumber(db, 'p1')).toBe(6)
+      expect(takeTaskNumber(db, 'p1', 3)).toBe(3)
+      expect(takeTaskNumber(db, 'p1', 5)).toBe(7)
+      expect(takeTaskNumber(db, 'p1')).toBe(8)
+    } finally {
+      db.close()
+      fs.rmSync(dir, { recursive: true, force: true })
+    }
   })
 })
 

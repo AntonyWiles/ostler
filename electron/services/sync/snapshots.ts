@@ -18,7 +18,7 @@ import type Database from 'better-sqlite3'
 import { formatStamp } from '@shared/sync/clock'
 import { openSecret, sealSecret } from './platform'
 import { quote, tableShape, type TableShape } from '../change-history/table-shape'
-import { advanceTaskCounter } from './apply'
+import { advanceTaskCounter } from './task-numbers'
 import { observeRemoteStamp, withSyncApplying } from './capture'
 import type { SyncTransport } from './folder-transport'
 import {

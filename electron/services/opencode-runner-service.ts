@@ -11,7 +11,14 @@ import { randomBytes } from 'crypto'
 import { Agent } from 'undici'
 import * as path from 'path'
 import { execFile, spawn } from 'child_process'
-import { reportHasBlockers } from './harness/report-rules'
+import { respondJson } from './loopback-http'
+import {
+  checkWorkEvidence,
+  parseReportedUsage,
+  reportFiles,
+  reportHasBlockers,
+  reportText
+} from './harness/report-rules'
 import { stopWorkspaceProcesses } from './harness/workspace-processes'
 import {
   inheritableEnvironment,
@@ -38,6 +45,7 @@ import type {
   HarnessSession,
   HarnessTask,
   HarnessReviewOf,
+  HarnessReportedUsage,
   HarnessTaskReport,
   OstlerConfig,
   SessionTranscriptEntry,
@@ -675,6 +683,8 @@ interface RunningEmbeddedSession {
     filesChanged: string[]
     verification: string
     blockers: string
+    /** The token usage the agent reported (R5.3), when it did. */
+    usage?: HarnessReportedUsage
     /** Pictures and a walkthrough (N9.1), read by the same rule as the harness API's. */
     extras?: ReturnType<typeof parseReportExtras>
   }
@@ -1135,8 +1145,7 @@ export class OpenCodeRunnerService {
         this.handleBridgeRequest(req, res).catch((err) => {
           this.log(`Bridge server error handling ${req.url}: ${String(err)}`)
           if (!res.headersSent) {
-            res.writeHead(500, { 'Content-Type': 'application/json' })
-            res.end(JSON.stringify({ ok: false, error: String(err) }))
+            respondJson(res, 500, { ok: false, error: String(err) })
           }
         })
       })
@@ -1168,8 +1177,7 @@ export class OpenCodeRunnerService {
     const token = authHeader.startsWith('Bearer ') ? authHeader.slice('Bearer '.length) : ''
 
     if (req.method !== 'POST') {
-      res.writeHead(405, { 'Content-Type': 'application/json' })
-      res.end(JSON.stringify({ ok: false, error: 'Method not allowed' }))
+      respondJson(res, 405, { ok: false, error: 'Method not allowed' })
       return
     }
 
@@ -1177,16 +1185,14 @@ export class OpenCodeRunnerService {
     try {
       body = await readJsonBody(req)
     } catch {
-      res.writeHead(400, { 'Content-Type': 'application/json' })
-      res.end(JSON.stringify({ ok: false, error: 'Invalid JSON body' }))
+      respondJson(res, 400, { ok: false, error: 'Invalid JSON body' })
       return
     }
 
     const sessionId = typeof body.sessionId === 'string' ? body.sessionId : ''
     const running = this.running.get(sessionId)
     if (!running || running.bridgeSecret !== token) {
-      res.writeHead(401, { 'Content-Type': 'application/json' })
-      res.end(JSON.stringify({ ok: false, error: 'Unauthorized bridge request' }))
+      respondJson(res, 401, { ok: false, error: 'Unauthorized bridge request' })
       return
     }
 
@@ -1232,8 +1238,7 @@ export class OpenCodeRunnerService {
           content: `[Ostler] Refused ${tool}: a review run changes nothing.`,
           timestamp: new Date().toISOString()
         })
-        res.writeHead(200, { 'Content-Type': 'application/json' })
-        res.end(JSON.stringify({ ok: true, reviewRefused: REVIEW_RUN_REFUSAL }))
+        respondJson(res, 200, { ok: true, reviewRefused: REVIEW_RUN_REFUSAL })
         return
       }
 
@@ -1249,14 +1254,11 @@ export class OpenCodeRunnerService {
           content: `[Ostler] Refused ${tool}: the plan is not approved yet.`,
           timestamp: new Date().toISOString()
         })
-        res.writeHead(200, { 'Content-Type': 'application/json' })
-        res.end(
-          JSON.stringify({
-            ok: true,
-            refused:
-              'this task asks for a plan first, and no plan of yours is approved yet. Do not change files: send your plan with ostler_submit_plan and wait for the decision.'
-          })
-        )
+        respondJson(res, 200, {
+          ok: true,
+          refused:
+            'this task asks for a plan first, and no plan of yours is approved yet. Do not change files: send your plan with ostler_submit_plan and wait for the decision.'
+        })
         return
       }
 
@@ -1286,13 +1288,10 @@ export class OpenCodeRunnerService {
           content: `[Ostler] Refused a repeated identical call to ${tool} (${repeats} times in a row) and told the agent to change approach.`,
           timestamp: new Date().toISOString()
         })
-        res.writeHead(200, { 'Content-Type': 'application/json' })
-        res.end(
-          JSON.stringify({
-            ok: false,
-            warn: `You have now called ${tool} with identical arguments ${repeats} times in a row. Repeating it will not produce a different result, so Ostler refused this call. Change approach: use what you already learned, try a different tool or different arguments, or -- if you are genuinely stuck on something only a human can resolve -- call ostler_ask_question. If the task cannot be completed, call ostler_complete_task and say so in \`blockers\`.`
-          })
-        )
+        respondJson(res, 200, {
+          ok: false,
+          warn: `You have now called ${tool} with identical arguments ${repeats} times in a row. Repeating it will not produce a different result, so Ostler refused this call. Change approach: use what you already learned, try a different tool or different arguments, or -- if you are genuinely stuck on something only a human can resolve -- call ostler_ask_question. If the task cannot be completed, call ostler_complete_task and say so in \`blockers\`.`
+        })
         return
       }
 
@@ -1303,14 +1302,11 @@ export class OpenCodeRunnerService {
         await this.stopForRateLimit(
           running,
           () => {
-            res.writeHead(200, { 'Content-Type': 'application/json' })
-            res.end(
-              JSON.stringify({
-                ok: false,
-                blocked: true,
-                error: `Session exceeded its lifetime tool-call budget of ${this.deps.maxToolCallsPerSession} calls.`
-              })
-            )
+            respondJson(res, 200, {
+              ok: false,
+              blocked: true,
+              error: `Session exceeded its lifetime tool-call budget of ${this.deps.maxToolCallsPerSession} calls.`
+            })
           },
           `exceeded its lifetime tool-call budget of ${this.deps.maxToolCallsPerSession} calls`
         )
@@ -1327,14 +1323,11 @@ export class OpenCodeRunnerService {
         // caller had been told it was blocked while the session still counted
         // as running.
         await this.stopForRateLimit(running, () => {
-          res.writeHead(200, { 'Content-Type': 'application/json' })
-          res.end(
-            JSON.stringify({
-              ok: false,
-              blocked: true,
-              error: `Session exceeded the configured tool-call rate limit of ${running.maxToolCallsPerMinute} calls/minute.`
-            })
-          )
+          respondJson(res, 200, {
+            ok: false,
+            blocked: true,
+            error: `Session exceeded the configured tool-call rate limit of ${running.maxToolCallsPerMinute} calls/minute.`
+          })
         })
         return
       }
@@ -1350,8 +1343,7 @@ export class OpenCodeRunnerService {
         }
       }
 
-      res.writeHead(200, { 'Content-Type': 'application/json' })
-      res.end(JSON.stringify({ ok: true }))
+      respondJson(res, 200, { ok: true })
       return
     }
 
@@ -1371,8 +1363,7 @@ export class OpenCodeRunnerService {
           timestamp: new Date().toISOString()
         })
       }
-      res.writeHead(200, { 'Content-Type': 'application/json' })
-      res.end(JSON.stringify({ ok: true }))
+      respondJson(res, 200, { ok: true })
       return
     }
 
@@ -1381,16 +1372,14 @@ export class OpenCodeRunnerService {
         running,
         body.event as { id?: string; type?: string; properties?: Record<string, unknown> }
       )
-      res.writeHead(200, { 'Content-Type': 'application/json' })
-      res.end(JSON.stringify({ ok: true }))
+      respondJson(res, 200, { ok: true })
       return
     }
 
     if (url.pathname === '/ask') {
       const questionText = typeof body.question === 'string' ? body.question.trim() : ''
       if (!questionText) {
-        res.writeHead(400, { 'Content-Type': 'application/json' })
-        res.end(JSON.stringify({ ok: false, error: 'Question text is required' }))
+        respondJson(res, 400, { ok: false, error: 'Question text is required' })
         return
       }
 
@@ -1443,13 +1432,12 @@ export class OpenCodeRunnerService {
         })
 
         this.log(`${sessionId}: question ${question.id} answered: ${answer}`)
-        res.writeHead(200, { 'Content-Type': 'application/json' })
-        res.end(JSON.stringify({ ok: true, answer }))
+        respondJson(res, 200, { ok: true, answer })
       } catch (err) {
-        res.writeHead(500, { 'Content-Type': 'application/json' })
-        res.end(
-          JSON.stringify({ ok: false, error: err instanceof Error ? err.message : String(err) })
-        )
+        respondJson(res, 500, {
+          ok: false,
+          error: err instanceof Error ? err.message : String(err)
+        })
       }
       return
     }
@@ -1463,13 +1451,10 @@ export class OpenCodeRunnerService {
           risks: body.risks
         })
       } catch (error) {
-        res.writeHead(400, { 'Content-Type': 'application/json' })
-        res.end(
-          JSON.stringify({
-            ok: false,
-            error: error instanceof Error ? error.message : String(error)
-          })
-        )
+        respondJson(res, 400, {
+          ok: false,
+          error: error instanceof Error ? error.message : String(error)
+        })
         return
       }
       this.recordTranscript(sessionId, {
@@ -1478,59 +1463,49 @@ export class OpenCodeRunnerService {
         timestamp: new Date().toISOString()
       })
       const decided = await this.waitForPlanDecision(running, plan.version)
-      res.writeHead(200, { 'Content-Type': 'application/json' })
-      res.end(JSON.stringify({ ok: true, message: planDecisionMessage(decided, plan.version) }))
+      respondJson(res, 200, { ok: true, message: planDecisionMessage(decided, plan.version) })
       return
     }
 
     if (url.pathname === '/complete') {
-      const summary = typeof body.summary === 'string' ? body.summary.trim() : ''
-      const filesChanged = Array.isArray(body.filesChanged)
-        ? body.filesChanged.filter(
-            (file): file is string => typeof file === 'string' && file.trim().length > 0
-          )
-        : []
-      const verification = typeof body.verification === 'string' ? body.verification.trim() : ''
-      const blockers = typeof body.blockers === 'string' ? body.blockers.trim() : ''
+      // Read by the same rules as an external agent's report (report-rules.ts).
+      const summary = reportText(body.summary)
+      const filesChanged = reportFiles(body.filesChanged)
+      const verification = reportText(body.verification)
+      const blockers = reportText(body.blockers)
+      const usage = parseReportedUsage(body.usage)
       if (!summary || !verification || !blockers) {
-        res.writeHead(400, { 'Content-Type': 'application/json' })
-        res.end(
-          JSON.stringify({ ok: false, error: 'summary, verification, and blockers are required' })
-        )
+        respondJson(res, 400, {
+          ok: false,
+          error: 'summary, verification, and blockers are required'
+        })
         return
       }
       // An agent can call this as its very first action with a summary it
       // invented, which recorded the task complete before it had touched
-      // anything. The branch is the check: if it claims changed files and the
-      // workspace shows neither commits nor edits, the claim is refused and the
-      // agent is told to do the work. A genuinely change-free task reports an
-      // empty filesChanged and is still accepted.
-      if (filesChanged.length > 0) {
-        const work = await this.inspectWork(running)
-        if (work && !work.hasCommits && work.uncommittedFiles.length === 0) {
-          this.log(`${sessionId}: completion report refused -- no work on the branch`)
-          this.recordTranscript(sessionId, {
-            role: 'system',
-            content:
-              '[Ostler] Completion refused: the report claims changed files, but this workspace has no commits and no edits.',
-            timestamp: new Date().toISOString()
-          })
-          res.writeHead(409, { 'Content-Type': 'application/json' })
-          res.end(
-            JSON.stringify({
-              ok: false,
-              error:
-                'Your workspace has no commits and no uncommitted edits, so the files you listed do not exist. Do the task in this workspace, commit the result, then call ostler_complete_task again. If the task genuinely needs no code change, call it with an empty filesChanged and explain why in `summary`.'
-            })
-          )
-          return
-        }
+      // anything. The branch is the check (`checkWorkEvidence`). An unreadable
+      // diff is not proof of idleness, so it lets the report through.
+      const diff = await this.harnessService
+        .getSessionDiff(running.project, running.sessionId)
+        .catch(() => null)
+      const refusal = diff && checkWorkEvidence(diff, { filesChanged })
+      if (refusal) {
+        this.log(`${sessionId}: completion report refused -- no work on the branch`)
+        this.recordTranscript(sessionId, {
+          role: 'system',
+          content:
+            '[Ostler] Completion refused: the report claims changed files, but this workspace has no commits and no edits.',
+          timestamp: new Date().toISOString()
+        })
+        respondJson(res, 409, { ok: false, error: refusal })
+        return
       }
       running.completionReport = {
         summary,
         filesChanged,
         verification,
         blockers,
+        ...(usage ? { usage } : {}),
         extras: parseReportExtras(body)
       }
       this.log(`${sessionId}: structured completion report received`)
@@ -1539,8 +1514,7 @@ export class OpenCodeRunnerService {
         content: `[Structured completion] ${summary}\nVerification: ${verification}\nBlockers: ${blockers}`,
         timestamp: new Date().toISOString()
       })
-      res.writeHead(200, { 'Content-Type': 'application/json' })
-      res.end(JSON.stringify({ ok: true }))
+      respondJson(res, 200, { ok: true })
       return
     }
 
@@ -1556,13 +1530,11 @@ export class OpenCodeRunnerService {
         content: `[Defense-in-depth blocked] Tool ${tool} on target ${targetPath}: ${reason}`,
         timestamp: new Date().toISOString()
       })
-      res.writeHead(200, { 'Content-Type': 'application/json' })
-      res.end(JSON.stringify({ ok: true }))
+      respondJson(res, 200, { ok: true })
       return
     }
 
-    res.writeHead(404, { 'Content-Type': 'application/json' })
-    res.end(JSON.stringify({ ok: false, error: 'Unknown bridge endpoint' }))
+    respondJson(res, 404, { ok: false, error: 'Unknown bridge endpoint' })
   }
 
   private async handlePluginEvent(
@@ -3198,7 +3170,8 @@ ${serverLog}`,
               }. Read the transcript before accepting this report.`
             }
           : {}),
-        blockers: structured.blockers.slice(0, 2000),
+        blockers: structured.blockers,
+        ...(structured.usage ? { usage: structured.usage } : {}),
         outcome: 'reported',
         ...structured.extras
       }

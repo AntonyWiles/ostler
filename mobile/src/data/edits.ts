@@ -20,6 +20,7 @@ import { continuesSitting } from '@shared/planning/sitting'
 import { MAX_COMMENT_LENGTH } from '@shared/ostler-api/activity-types'
 import { TASK_STATUSES } from '@shared/task-labels'
 import type { PlanningWorkItemStatus } from '@shared/ostler-api'
+import { takeTaskNumber } from '../../../electron/services/sync/task-numbers'
 
 /** What the edits need of a database; `OstlerDatabase` and better-sqlite3 both fit. */
 export interface EditDb {
@@ -393,23 +394,6 @@ function nextOrderKey(db: EditDb, projectId: string): string {
   const write = db.prepare('UPDATE planning_work_items SET order_key = ? WHERE id = ?')
   rows.forEach((row, index) => write.run(keys[index], row.id))
   return orderKeyBetween(lastOrderKey(db, projectId), null)
-}
-
-/** The project's next task number, taken (`PlanningService.takeTaskNumber`). */
-function takeTaskNumber(db: EditDb, projectId: string): number {
-  db.prepare(
-    `INSERT INTO project_task_counters (project_id, next_number)
-     VALUES (?, COALESCE((SELECT MAX(number) FROM planning_work_items WHERE project_id = ?), 0) + 1)
-     ON CONFLICT (project_id) DO NOTHING`
-  ).run(projectId, projectId)
-  const { next_number: next } = db
-    .prepare('SELECT next_number FROM project_task_counters WHERE project_id = ?')
-    .get(projectId) as { next_number: number }
-  db.prepare('UPDATE project_task_counters SET next_number = ? WHERE project_id = ?').run(
-    next + 1,
-    projectId
-  )
-  return next
 }
 
 /**

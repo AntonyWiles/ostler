@@ -153,6 +153,7 @@ import { PLAN_FIRST_CHOICES, type PlanFirstChoice } from '@shared/plan-first'
 import { taskKey } from '@shared/task-key'
 import { attachChangeRecorder } from './change-history/recorder'
 import { myRoleOf } from './sync/roles'
+import { takeTaskNumber } from './sync/task-numbers'
 import { autoFollowTask } from './follow-service'
 import { statusUpdateHealthLabel } from '@shared/status-updates'
 import type { TeamEvent } from './webhook-service'
@@ -1587,7 +1588,7 @@ export class PlanningService {
       // A new task goes to the end: the order is the person's, not the clock's.
       item.orderKey = this.order.nextKey(projectId)
       // Its number (N9.8a) is given here, in the same transaction, and only here.
-      item.number = this.takeTaskNumber(projectId, options.number)
+      item.number = takeTaskNumber(this.db, projectId, options.number)
       item.key = taskKey(this.getTaskPrefix(projectId), item.number)
       this.db
         .prepare(
@@ -3888,37 +3889,6 @@ export class PlanningService {
       MilestoneRow | undefined
     if (!row) throw new Refusal('Planning milestone not found')
     return this.toMilestone(row)
-  }
-
-  /**
-   * The project's next task number (N9.8a), taken: the counter moves on and
-   * never goes back, so a number is never reused, even after a task is
-   * deleted for good. `wanted` (a project file's number) is kept when no task
-   * of the project has it; the counter then continues after it.
-   */
-  private takeTaskNumber(projectId: string, wanted?: number | null): number {
-    this.db
-      .prepare(
-        `INSERT INTO project_task_counters (project_id, next_number)
-         VALUES (?, COALESCE((SELECT MAX(number) FROM planning_work_items WHERE project_id = ?), 0) + 1)
-         ON CONFLICT (project_id) DO NOTHING`
-      )
-      .run(projectId, projectId)
-    const { next_number: next } = this.db
-      .prepare('SELECT next_number FROM project_task_counters WHERE project_id = ?')
-      .get(projectId) as { next_number: number }
-    const keep =
-      typeof wanted === 'number' &&
-      Number.isSafeInteger(wanted) &&
-      wanted >= 1 &&
-      !this.db
-        .prepare('SELECT 1 FROM planning_work_items WHERE project_id = ? AND number = ?')
-        .get(projectId, wanted)
-    const number = keep ? wanted : next
-    this.db
-      .prepare('UPDATE project_task_counters SET next_number = ? WHERE project_id = ?')
-      .run(Math.max(next, number + 1), projectId)
-    return number
   }
 
   /** The project's next task number (N9.8a), without taking it. */
