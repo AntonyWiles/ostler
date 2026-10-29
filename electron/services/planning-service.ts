@@ -9,7 +9,6 @@ import type {
   GithubLink,
   PlanningBlocker,
   PlanningBlockerReportedBy,
-  PlanningBlockerStatus,
   PlanningBlockerWithWorkItem,
   PlanningDecision,
   PlanningDecisionOrigin,
@@ -18,7 +17,6 @@ import type {
   PlanningMilestone,
   PlanningMilestoneStatus,
   PlanningPriority,
-  PlanningResolution,
   PlanningVerificationStatus,
   PlanningVerifiedBy,
   PlanningWipLimits,
@@ -57,14 +55,12 @@ import type {
   AiFieldFillResult,
   AiFieldFillUndo,
   UpdatePlanningFieldInput,
-  PlanningDependencyLink,
-  PlanningDependencyType
+  PlanningDependencyLink
 } from '@shared/ostler-api'
 import {
   DEFAULT_CONFIG,
   MAX_DEPENDENCY_LAG_DAYS,
   PLANNING_DEPENDENCY_TYPES,
-  MAX_ESTIMATE,
   MAX_RESOLUTION_REASON_LENGTH,
   RECYCLE_BIN_RETENTION_DAYS,
   TRIAGE_CAPTURES
@@ -76,13 +72,7 @@ import {
   isDependencyType,
   normalisedDependencyLink
 } from '@shared/planning/dependency-links'
-import {
-  compareIsoDates,
-  isIsoDate,
-  isoDaysBetween,
-  shiftIsoDate,
-  todayIsoDate
-} from '@shared/dates'
+import { isoDaysBetween, shiftIsoDate, todayIsoDate } from '@shared/dates'
 import {
   advanceRecurrence,
   nextOccurrenceDate,
@@ -115,18 +105,12 @@ import { BillingService } from './billing-service'
 import { ContactsService } from './contacts-service'
 import { GoalCheckInService } from './goal-check-in-service'
 import { PersonalGoalService } from './personal-goal-service'
-import {
-  goalProgress,
-  parseGoalMeasure,
-  type GoalGlance,
-  type GoalMeasure,
-  type GoalMeasureDirection
-} from '@shared/goal-measures'
+import { goalProgress, type GoalGlance, type GoalMeasure } from '@shared/goal-measures'
 import { t } from '@shared/i18n'
 import { customColumns } from '@shared/board-columns'
 import { Refusal } from '@shared/refusal'
 import { commentPermissions } from '@shared/comment-permissions'
-import { MilestoneRounds, roundFields, type RoundColumns } from './milestone-rounds'
+import { MilestoneRounds } from './milestone-rounds'
 import { taskCopyInput } from './task-copy'
 import { LINK_TARGET_KINDS, rewriteItemLinks, type ItemLinkIdMaps } from '@shared/item-links'
 import { BRAND } from '@shared/brand'
@@ -148,8 +132,6 @@ import { PlanningRules } from './planning-rules'
 import { TaskTemplates } from './task-templates'
 import type { RuleChange } from '@shared/planning/rules'
 import { currentIteration } from '@shared/planning/iterations'
-import { readScore, type ScoreField } from '@shared/planning/idea-scores'
-import { PLAN_FIRST_CHOICES, type PlanFirstChoice } from '@shared/plan-first'
 import { taskKey } from '@shared/task-key'
 import { attachChangeRecorder } from './change-history/recorder'
 import { myRoleOf } from './sync/roles'
@@ -158,6 +140,38 @@ import { autoFollowTask } from './follow-service'
 import { statusUpdateHealthLabel } from '@shared/status-updates'
 import type { TeamEvent } from './webhook-service'
 import { startMilestoneIfPlanned, writeChecklistCheck } from '@shared/planning/task-writes'
+import {
+  toRecurrence,
+  toGoal,
+  toMilestone,
+  toDecision,
+  toBlocker,
+  jsonStringList,
+  dependencyLinkFromRow,
+  type GoalRow,
+  type MilestoneRow,
+  type WorkItemRow,
+  type RecurrenceRow,
+  type ChecklistCheckRow,
+  type DependencyRow,
+  type BlockerRow,
+  type DecisionRow
+} from './planning-rows'
+import {
+  measureValue,
+  requiredText,
+  optionalText,
+  textList,
+  uniqueIds,
+  targetDate,
+  planFirstChoice,
+  flag,
+  score,
+  calendarDate,
+  validateDateRange,
+  estimate,
+  enumValue
+} from './planning-work-item-input'
 
 const GOAL_STATUSES: PlanningGoalStatus[] = ['active', 'achieved', 'archived']
 const MILESTONE_STATUSES: PlanningMilestoneStatus[] = ['planned', 'active', 'complete', 'archived']
@@ -170,144 +184,6 @@ const WORK_ITEM_STATUSES: PlanningWorkItemStatus[] = [
   'done'
 ]
 const PRIORITIES: PlanningPriority[] = ['low', 'medium', 'high', 'critical']
-
-interface GoalRow {
-  id: string
-  project_id: string
-  title: string
-  outcome: string
-  status: PlanningGoalStatus
-  measure_unit: string | null
-  measure_start_value: number | null
-  measure_target_value: number | null
-  measure_start_date: string | null
-  measure_target_date: string | null
-  measure_direction: GoalMeasureDirection | null
-  created_at: number
-  updated_at: number
-}
-
-interface MilestoneRow extends Partial<RoundColumns> {
-  id: string
-  project_id: string
-  goal_id: string | null
-  subproject_id?: string | null
-  name: string
-  outcome: string
-  target_date: string | null
-  success_criteria: string
-  status: PlanningMilestoneStatus
-  created_at: number
-  updated_at: number
-}
-
-interface WorkItemRow {
-  id: string
-  import_batch_id?: string | null
-  project_id: string
-  milestone_id: string | null
-  title: string
-  description: string
-  status: PlanningWorkItemStatus
-  priority: PlanningPriority
-  labels: string
-  acceptance_criteria: string
-  target_date: string | null
-  start_date: string | null
-  assignee_id: string | null
-  estimate: number | null
-  origin: PlanningWorkItem['origin']
-  linked_harness_task_id: string | null
-  auto_queue: number
-  plan_first?: PlanFirstChoice
-  scheduled_queue?: PlanningScheduledQueueOutcome | null
-  scheduled_queue_at?: number | null
-  scheduled_queue_note?: string | null
-  number?: number | null
-  rating: number
-  rating_note: string
-  parent_work_item_id: string | null
-  task_code: string
-  phase_code: string
-  phase_name: string
-  subtask_phase_number: number | null
-  subtask_phase_name: string
-  verification_status: PlanningVerificationStatus
-  verified_by: PlanningVerifiedBy | null
-  verified_at: number | null
-  verification_notes: string
-  created_at: number
-  updated_at: number
-  order_key?: string
-  archived_at: number | null
-  deleted_at: number | null
-  recurred_to_id?: string | null
-  iteration_id?: string | null
-  type_id?: string | null
-  subproject_id?: string | null
-  round_source_id?: string | null
-  resolution?: PlanningResolution | null
-  resolution_reason?: string
-  show_from?: string | null
-  someday?: number
-  impact?: number | null
-  effort?: number | null
-  in_triage?: number
-  captured_by?: TriageCapture | null
-  column_id?: string | null
-}
-
-interface RecurrenceRow {
-  work_item_id: string
-  project_id: string
-  rule: string
-  ends_on: string | null
-  remaining: number | null
-  rotation: string | null
-  next_index: number
-  go_to_agents?: number
-}
-
-interface ChecklistCheckRow {
-  work_item_id: string
-  criterion_text: string
-}
-
-interface DependencyRow {
-  work_item_id: string
-  depends_on_id: string
-  type: PlanningDependencyType
-  lag_days: number
-}
-
-interface BlockerRow {
-  id: string
-  work_item_id: string
-  description: string
-  reported_by: PlanningBlockerReportedBy
-  reported_at: number
-  status: PlanningBlockerStatus
-  resolution_options: string
-  resolution_choice: string | null
-  resolution_note: string
-  resolved_at: number | null
-  resolved_by: string | null
-}
-
-interface DecisionRow {
-  id: string
-  project_id: string
-  title: string
-  context: string
-  decision: string
-  alternatives_considered: string
-  consequences: string
-  date: string
-  linked_work_item_ids: string
-  origin: PlanningDecisionOrigin
-  created_at: number
-  updated_at: number
-}
 
 /**
  * Owns human-authored planning records. It deliberately has no HarnessService
@@ -1024,7 +900,7 @@ export class PlanningService {
     const rows = this.db
       .prepare('SELECT * FROM planning_goals WHERE project_id = ? ORDER BY updated_at DESC')
       .all(projectId) as GoalRow[]
-    return rows.map((row) => this.toGoal(row))
+    return rows.map((row) => toGoal(row))
   }
 
   /**
@@ -1045,7 +921,7 @@ export class PlanningService {
       .all(JSON.stringify(ids)) as GoalRow[]
     const checkIns = this.goalCheckIns.listForProjects(ids)
     const result: Record<string, GoalGlance[]> = {}
-    for (const goal of rows.map((row) => this.toGoal(row))) {
+    for (const goal of rows.map((row) => toGoal(row))) {
       if (!goal.measure) continue
       ;(result[goal.projectId] ??= []).push({
         goalId: goal.id,
@@ -1070,10 +946,10 @@ export class PlanningService {
     const goal: PlanningGoal = {
       id: uuidv4(),
       projectId,
-      title: this.requiredText(input.title, 'Goal title', 160),
-      outcome: this.optionalText(input.outcome, 'Goal outcome', 4000),
+      title: requiredText(input.title, 'Goal title', 160),
+      outcome: optionalText(input.outcome, 'Goal outcome', 4000),
       status: 'active',
-      measure: this.measureValue(input.measure),
+      measure: measureValue(input.measure),
       createdAt: now,
       updatedAt: now
     }
@@ -1106,16 +982,16 @@ export class PlanningService {
       title:
         updates.title === undefined
           ? current.title
-          : this.requiredText(updates.title, 'Goal title', 160),
+          : requiredText(updates.title, 'Goal title', 160),
       outcome:
         updates.outcome === undefined
           ? current.outcome
-          : this.optionalText(updates.outcome, 'Goal outcome', 4000),
+          : optionalText(updates.outcome, 'Goal outcome', 4000),
       status:
         updates.status === undefined
           ? current.status
-          : this.enumValue(updates.status, GOAL_STATUSES, 'goal status'),
-      measure: updates.measure === undefined ? current.measure : this.measureValue(updates.measure),
+          : enumValue(updates.status, GOAL_STATUSES, 'goal status'),
+      measure: updates.measure === undefined ? current.measure : measureValue(updates.measure),
       updatedAt: Date.now()
     }
     return this.withIndex('goal', () => {
@@ -1150,7 +1026,7 @@ export class PlanningService {
     const rows = this.db
       .prepare('SELECT * FROM planning_milestones WHERE project_id = ? ORDER BY updated_at DESC')
       .all(projectId) as MilestoneRow[]
-    return rows.map((row) => this.toMilestone(row))
+    return rows.map((row) => toMilestone(row))
   }
 
   createMilestone(projectId: string, input: CreatePlanningMilestoneInput): PlanningMilestone {
@@ -1165,10 +1041,10 @@ export class PlanningService {
       projectId,
       goalId,
       subprojectId,
-      name: this.requiredText(input.name, 'Milestone name', 160),
-      outcome: this.optionalText(input.outcome, 'Milestone outcome', 4000),
-      targetDate: this.targetDate(input.targetDate),
-      successCriteria: this.textList(input.successCriteria, 'Success criteria', 25, 500),
+      name: requiredText(input.name, 'Milestone name', 160),
+      outcome: optionalText(input.outcome, 'Milestone outcome', 4000),
+      targetDate: targetDate(input.targetDate),
+      successCriteria: textList(input.successCriteria, 'Success criteria', 25, 500),
       status: 'planned',
       createdAt: now,
       updatedAt: now
@@ -1212,21 +1088,21 @@ export class PlanningService {
       name:
         updates.name === undefined
           ? current.name
-          : this.requiredText(updates.name, 'Milestone name', 160),
+          : requiredText(updates.name, 'Milestone name', 160),
       outcome:
         updates.outcome === undefined
           ? current.outcome
-          : this.optionalText(updates.outcome, 'Milestone outcome', 4000),
+          : optionalText(updates.outcome, 'Milestone outcome', 4000),
       targetDate:
-        updates.targetDate === undefined ? current.targetDate : this.targetDate(updates.targetDate),
+        updates.targetDate === undefined ? current.targetDate : targetDate(updates.targetDate),
       successCriteria:
         updates.successCriteria === undefined
           ? current.successCriteria
-          : this.textList(updates.successCriteria, 'Success criteria', 25, 500),
+          : textList(updates.successCriteria, 'Success criteria', 25, 500),
       status:
         updates.status === undefined
           ? current.status
-          : this.enumValue(updates.status, MILESTONE_STATUSES, 'milestone status'),
+          : enumValue(updates.status, MILESTONE_STATUSES, 'milestone status'),
       updatedAt: Date.now()
     }
     const finished = current.status !== 'complete' && milestone.status === 'complete'
@@ -1407,7 +1283,7 @@ export class PlanningService {
         recurring.has(row.id)
       ),
       checklistDetails: detailsInOrder(
-        this.jsonStringList(row.acceptance_criteria),
+        jsonStringList(row.acceptance_criteria),
         details.get(row.id)
       ),
       fieldValues: fieldValues.get(row.id) ?? {},
@@ -1501,9 +1377,7 @@ export class PlanningService {
     if (subprojectId) this.subprojects.requireInProject(subprojectId, projectId)
     // A quick capture waits in To triage when the project asks (N4.3a).
     const capture =
-      input.capture === undefined
-        ? null
-        : this.enumValue(input.capture, [...TRIAGE_CAPTURES], 'capture')
+      input.capture === undefined ? null : enumValue(input.capture, [...TRIAGE_CAPTURES], 'capture')
     const inTriage = options.triage !== undefined || (capture !== null && this.triageOn(projectId))
     const now = Date.now()
     const id = uuidv4()
@@ -1520,37 +1394,37 @@ export class PlanningService {
       id,
       projectId,
       milestoneId,
-      title: this.requiredText(input.title, 'Work item title', 200),
-      description: this.optionalText(input.description, 'Work item description', 8000),
+      title: requiredText(input.title, 'Work item title', 200),
+      description: optionalText(input.description, 'Work item description', 8000),
       ...this.columnPlace(
         projectId,
-        this.enumValue(input.status ?? 'backlog', WORK_ITEM_STATUSES, 'work item status'),
+        enumValue(input.status ?? 'backlog', WORK_ITEM_STATUSES, 'work item status'),
         input.columnId ?? null
       ),
-      priority: this.enumValue(input.priority ?? 'medium', PRIORITIES, 'work item priority'),
-      labels: this.textList(input.labels, 'Labels', 20, 80),
-      acceptanceCriteria: this.textList(input.acceptanceCriteria, 'Acceptance criteria', 30, 500),
+      priority: enumValue(input.priority ?? 'medium', PRIORITIES, 'work item priority'),
+      labels: textList(input.labels, 'Labels', 20, 80),
+      acceptanceCriteria: textList(input.acceptanceCriteria, 'Acceptance criteria', 30, 500),
       ...this.dependencyLinksInput(input.dependencyLinks, input.dependencyIds, []),
-      targetDate: this.targetDate(input.targetDate),
-      startDate: this.calendarDate(input.startDate, 'Start date'),
-      showFrom: this.calendarDate(input.showFrom, 'Show from date'),
-      someday: this.flag(input.someday, 'Someday') ?? false,
-      impact: this.score(input.impact, 'impact') ?? null,
-      effort: this.score(input.effort, 'effort') ?? null,
+      targetDate: targetDate(input.targetDate),
+      startDate: calendarDate(input.startDate, 'Start date'),
+      showFrom: calendarDate(input.showFrom, 'Show from date'),
+      someday: flag(input.someday, 'Someday') ?? false,
+      impact: score(input.impact, 'impact') ?? null,
+      effort: score(input.effort, 'effort') ?? null,
       inTriage,
       capturedBy: inTriage ? (options.triage ?? capture) : null,
       assigneeId: this.assigneeId(input.assigneeId, projectId),
-      estimate: this.estimate(input.estimate),
+      estimate: estimate(input.estimate),
       checkedCriteria: [],
       checklistDetails: [],
       origin,
       linkedHarnessTaskId: null,
       autoQueue: Boolean(input.autoQueue),
-      planFirst: this.planFirstChoice(input.planFirst) ?? 'default',
+      planFirst: planFirstChoice(input.planFirst) ?? 'default',
       parentWorkItemId,
-      taskCode: this.optionalText(input.taskCode, 'Task code', 40),
-      phaseCode: this.optionalText(input.phaseCode, 'Phase code', 40),
-      phaseName: this.optionalText(input.phaseName, 'Phase name', 160),
+      taskCode: optionalText(input.taskCode, 'Task code', 40),
+      phaseCode: optionalText(input.phaseCode, 'Phase code', 40),
+      phaseName: optionalText(input.phaseName, 'Phase name', 160),
       subtaskPhaseNumber,
       subtaskPhaseName,
       verificationStatus: 'unverified',
@@ -1578,7 +1452,7 @@ export class PlanningService {
         item.fieldValues![fieldId] = value
         item.fieldFills![fieldId] = { filledBy: 'person', sourceHash: null }
       }
-    onField('dueDate', () => this.validateDateRange(item.startDate, item.targetDate))
+    onField('dueDate', () => validateDateRange(item.startDate, item.targetDate))
     onField('dependencyIds', () =>
       this.validateDependencies(item.id, projectId, item.dependencyIds, {
         parentWorkItemId: item.parentWorkItemId,
@@ -1689,7 +1563,7 @@ export class PlanningService {
     const status =
       placement.status === undefined
         ? undefined
-        : this.enumValue(placement.status, WORK_ITEM_STATUSES, 'work item status')
+        : enumValue(placement.status, WORK_ITEM_STATUSES, 'work item status')
     // A move into a column (MOP-26) names it; a move to a status alone is its own column.
     const columnId = status === undefined ? undefined : (placement.columnId ?? null)
     let item = current
@@ -1736,7 +1610,7 @@ export class PlanningService {
       status:
         placement.status === undefined
           ? item.status
-          : this.enumValue(placement.status, WORK_ITEM_STATUSES, 'work item status')
+          : enumValue(placement.status, WORK_ITEM_STATUSES, 'work item status')
     }
   }
 
@@ -1887,16 +1761,16 @@ export class PlanningService {
       title:
         updates.title === undefined
           ? current.title
-          : this.requiredText(updates.title, 'Work item title', 200),
+          : requiredText(updates.title, 'Work item title', 200),
       description:
         updates.description === undefined
           ? current.description
-          : this.optionalText(updates.description, 'Work item description', 8000),
+          : optionalText(updates.description, 'Work item description', 8000),
       ...this.columnPlace(
         current.projectId,
         updates.status === undefined
           ? current.status
-          : this.enumValue(updates.status, WORK_ITEM_STATUSES, 'work item status'),
+          : enumValue(updates.status, WORK_ITEM_STATUSES, 'work item status'),
         // A new status without a column is that status's own column.
         updates.columnId !== undefined
           ? updates.columnId
@@ -1907,45 +1781,39 @@ export class PlanningService {
       priority:
         updates.priority === undefined
           ? current.priority
-          : this.enumValue(updates.priority, PRIORITIES, 'work item priority'),
+          : enumValue(updates.priority, PRIORITIES, 'work item priority'),
       labels:
-        updates.labels === undefined
-          ? current.labels
-          : this.textList(updates.labels, 'Labels', 20, 80),
+        updates.labels === undefined ? current.labels : textList(updates.labels, 'Labels', 20, 80),
       acceptanceCriteria:
         updates.acceptanceCriteria === undefined
           ? current.acceptanceCriteria
-          : this.textList(updates.acceptanceCriteria, 'Acceptance criteria', 30, 500),
+          : textList(updates.acceptanceCriteria, 'Acceptance criteria', 30, 500),
       dependencyIds,
       dependencyLinks,
       targetDate:
-        updates.targetDate === undefined ? current.targetDate : this.targetDate(updates.targetDate),
+        updates.targetDate === undefined ? current.targetDate : targetDate(updates.targetDate),
       startDate:
         updates.startDate === undefined
           ? current.startDate
-          : this.calendarDate(updates.startDate, 'Start date'),
+          : calendarDate(updates.startDate, 'Start date'),
       showFrom:
         updates.showFrom === undefined
           ? (current.showFrom ?? null)
-          : this.calendarDate(updates.showFrom, 'Show from date'),
-      someday: this.flag(updates.someday, 'Someday') ?? Boolean(current.someday),
-      inTriage: this.flag(updates.inTriage, 'In triage') ?? Boolean(current.inTriage),
+          : calendarDate(updates.showFrom, 'Show from date'),
+      someday: flag(updates.someday, 'Someday') ?? Boolean(current.someday),
+      inTriage: flag(updates.inTriage, 'In triage') ?? Boolean(current.inTriage),
       capturedBy: current.capturedBy ?? null,
       impact:
-        updates.impact === undefined
-          ? (current.impact ?? null)
-          : this.score(updates.impact, 'impact'),
+        updates.impact === undefined ? (current.impact ?? null) : score(updates.impact, 'impact'),
       effort:
-        updates.effort === undefined
-          ? (current.effort ?? null)
-          : this.score(updates.effort, 'effort'),
+        updates.effort === undefined ? (current.effort ?? null) : score(updates.effort, 'effort'),
       assigneeId:
         updates.assigneeId === undefined
           ? current.assigneeId
           : this.assigneeId(updates.assigneeId, current.projectId),
-      estimate: updates.estimate === undefined ? current.estimate : this.estimate(updates.estimate),
+      estimate: updates.estimate === undefined ? current.estimate : estimate(updates.estimate),
       autoQueue: updates.autoQueue === undefined ? current.autoQueue : Boolean(updates.autoQueue),
-      planFirst: this.planFirstChoice(updates.planFirst) ?? current.planFirst ?? 'default',
+      planFirst: planFirstChoice(updates.planFirst) ?? current.planFirst ?? 'default',
       updatedAt: Date.now()
     }
     // Parking a task in Someday is one of triage's decisions (N4.3a).
@@ -1966,7 +1834,7 @@ export class PlanningService {
       item.fieldValues = merged
       item.fieldFills = fills
     }
-    onField('dueDate', () => this.validateDateRange(item.startDate, item.targetDate))
+    onField('dueDate', () => validateDateRange(item.startDate, item.targetDate))
     // Ticks belong to texts: a tick whose text left the list goes with it.
     item.checkedCriteria = item.acceptanceCriteria.filter((text) => wasChecked.has(text))
     // So do an item's date and person (N2.2), and a rename carries them.
@@ -2391,21 +2259,17 @@ export class PlanningService {
     const current = this.requireWorkItem(workItemId)
     this.requireProject(current.projectId)
     const who = this.activity.requireActor(actor)
-    const verificationStatus = this.enumValue(
+    const verificationStatus = enumValue(
       updates.verificationStatus,
       ['unverified', 'pending', 'passed', 'failed', 'needs-rework'] as PlanningVerificationStatus[],
       'verification status'
     )
-    const verifiedBy = this.enumValue(
+    const verifiedBy = enumValue(
       updates.verifiedBy,
       ['human', 'ai-review'] as PlanningVerifiedBy[],
       'verified by'
     )
-    const verificationNotes = this.optionalText(
-      updates.verificationNotes,
-      'Verification notes',
-      4000
-    )
+    const verificationNotes = optionalText(updates.verificationNotes, 'Verification notes', 4000)
     const verifiedAt = Date.now()
     this.db.transaction(() => {
       this.db
@@ -2441,7 +2305,7 @@ export class PlanningService {
     const rows = this.db
       .prepare('SELECT * FROM planning_blockers WHERE work_item_id = ? ORDER BY reported_at ASC')
       .all(workItemId) as BlockerRow[]
-    return rows.map((row) => this.toBlocker(row))
+    return rows.map((row) => toBlocker(row))
   }
 
   listOpenBlockers(projectId: string): PlanningBlockerWithWorkItem[] {
@@ -2456,7 +2320,7 @@ export class PlanningService {
       )
       .all(projectId) as (BlockerRow & { work_item_title: string; work_item_code: string })[]
     return rows.map((row) => ({
-      ...this.toBlocker(row),
+      ...toBlocker(row),
       workItemTitle: row.work_item_title,
       workItemCode: row.work_item_code
     }))
@@ -2473,15 +2337,15 @@ export class PlanningService {
     const blocker: PlanningBlocker = {
       id: uuidv4(),
       workItemId,
-      description: this.requiredText(description, 'Blocker description', 2000),
-      reportedBy: this.enumValue(
+      description: requiredText(description, 'Blocker description', 2000),
+      reportedBy: enumValue(
         reportedBy,
         ['agent', 'human', 'ai-review'] as PlanningBlockerReportedBy[],
         'blocker reporter'
       ),
       reportedAt: Date.now(),
       status: 'open',
-      resolutionOptions: this.textList(resolutionOptions, 'Resolution options', 10, 300),
+      resolutionOptions: textList(resolutionOptions, 'Resolution options', 10, 300),
       resolutionChoice: null,
       resolutionNote: '',
       resolvedAt: null,
@@ -2523,12 +2387,12 @@ export class PlanningService {
     const row = this.db.prepare('SELECT * FROM planning_blockers WHERE id = ?').get(blockerId) as
       BlockerRow | undefined
     if (!row) throw new Refusal(t('errors:planningService.blockerWasNotFound'))
-    const current = this.toBlocker(row)
+    const current = toBlocker(row)
     if (current.status === 'resolved')
       throw new Refusal(t('errors:planningService.blockerAlreadyResolved'))
     const resolvedAt = Date.now()
-    const resolutionChoice = this.requiredText(choice, 'Resolution choice', 300)
-    const resolutionNote = this.optionalText(note, 'Resolution note', 2000)
+    const resolutionChoice = requiredText(choice, 'Resolution choice', 300)
+    const resolutionNote = optionalText(note, 'Resolution note', 2000)
     this.db
       .prepare(
         `UPDATE planning_blockers
@@ -2589,7 +2453,7 @@ export class PlanningService {
         'SELECT * FROM planning_decisions WHERE project_id = ? ORDER BY date DESC, updated_at DESC'
       )
       .all(projectId) as DecisionRow[]
-    return rows.map((row) => this.toDecision(row))
+    return rows.map((row) => toDecision(row))
   }
 
   getDecision(decisionId: string): PlanningDecision {
@@ -2605,22 +2469,22 @@ export class PlanningService {
   ): PlanningDecision {
     this.requireProject(projectId)
     const now = Date.now()
-    const linkedWorkItemIds = this.uniqueIds(input.linkedWorkItemIds)
+    const linkedWorkItemIds = uniqueIds(input.linkedWorkItemIds)
     this.validateLinkedWorkItems(projectId, linkedWorkItemIds)
     const today = todayIsoDate()
     const decision: PlanningDecision = {
       id: uuidv4(),
       projectId,
-      title: this.requiredText(input.title, 'Decision title', 200),
-      context: this.optionalText(input.context, 'Decision context', 8000),
-      decision: this.requiredText(input.decision, 'Decision summary', 8000),
-      alternativesConsidered: this.optionalText(
+      title: requiredText(input.title, 'Decision title', 200),
+      context: optionalText(input.context, 'Decision context', 8000),
+      decision: requiredText(input.decision, 'Decision summary', 8000),
+      alternativesConsidered: optionalText(
         input.alternativesConsidered,
         'Alternatives considered',
         8000
       ),
-      consequences: this.optionalText(input.consequences, 'Consequences', 8000),
-      date: this.targetDate(input.date) ?? today,
+      consequences: optionalText(input.consequences, 'Consequences', 8000),
+      date: targetDate(input.date) ?? today,
       linkedWorkItemIds,
       origin,
       createdAt: now,
@@ -2657,32 +2521,31 @@ export class PlanningService {
     const linkedWorkItemIds =
       updates.linkedWorkItemIds === undefined
         ? current.linkedWorkItemIds
-        : this.uniqueIds(updates.linkedWorkItemIds)
+        : uniqueIds(updates.linkedWorkItemIds)
     this.validateLinkedWorkItems(current.projectId, linkedWorkItemIds)
     const decision: PlanningDecision = {
       ...current,
       title:
         updates.title === undefined
           ? current.title
-          : this.requiredText(updates.title, 'Decision title', 200),
+          : requiredText(updates.title, 'Decision title', 200),
       context:
         updates.context === undefined
           ? current.context
-          : this.optionalText(updates.context, 'Decision context', 8000),
+          : optionalText(updates.context, 'Decision context', 8000),
       decision:
         updates.decision === undefined
           ? current.decision
-          : this.requiredText(updates.decision, 'Decision summary', 8000),
+          : requiredText(updates.decision, 'Decision summary', 8000),
       alternativesConsidered:
         updates.alternativesConsidered === undefined
           ? current.alternativesConsidered
-          : this.optionalText(updates.alternativesConsidered, 'Alternatives considered', 8000),
+          : optionalText(updates.alternativesConsidered, 'Alternatives considered', 8000),
       consequences:
         updates.consequences === undefined
           ? current.consequences
-          : this.optionalText(updates.consequences, 'Consequences', 8000),
-      date:
-        updates.date === undefined ? current.date : (this.targetDate(updates.date) ?? current.date),
+          : optionalText(updates.consequences, 'Consequences', 8000),
+      date: updates.date === undefined ? current.date : (targetDate(updates.date) ?? current.date),
       linkedWorkItemIds,
       updatedAt: Date.now()
     }
@@ -2846,7 +2709,7 @@ export class PlanningService {
     const dueDate =
       input.dueDate === undefined
         ? (before?.dueDate ?? null)
-        : this.calendarDate(input.dueDate, 'Checklist item due date')
+        : calendarDate(input.dueDate, 'Checklist item due date')
     const assigneeId =
       input.assigneeId === undefined
         ? (before?.assigneeId ?? null)
@@ -3418,7 +3281,7 @@ export class PlanningService {
           .prepare('SELECT labels FROM planning_work_items WHERE id = ? AND project_id = ?')
           .get(id, projectId) as { labels: string } | undefined
         if (!row) continue
-        const labels = this.jsonStringList(row.labels)
+        const labels = jsonStringList(row.labels)
         if (!labels.includes(label) && labels.length < 20)
           this.writeLabels({ id, projectId, labels }, [...labels, label], who)
       }
@@ -3471,7 +3334,7 @@ export class PlanningService {
   }
 
   private labelName(value: unknown): string {
-    return this.requiredText(value, 'Label', 80)
+    return requiredText(value, 'Label', 80)
   }
 
   /** Runs a multi-record planning workflow atomically on this service's connection. */
@@ -3482,7 +3345,7 @@ export class PlanningService {
     const row = this.db
       .prepare('SELECT * FROM planning_recurrences WHERE work_item_id = ?')
       .get(item.id) as RecurrenceRow | undefined
-    return row ? this.toRecurrence(row) : null
+    return row ? toRecurrence(row) : null
   }
 
   /** Sets or (with null) removes a task's repeat. */
@@ -3585,21 +3448,6 @@ export class PlanningService {
       )
   }
 
-  private toRecurrence(row: RecurrenceRow): PlanningRecurrence {
-    return {
-      workItemId: row.work_item_id,
-      projectId: row.project_id,
-      ...normalizeRecurrence({
-        rule: JSON.parse(row.rule) as unknown,
-        endsOn: row.ends_on,
-        remaining: row.remaining,
-        rotation: row.rotation ? (JSON.parse(row.rotation) as unknown) : null,
-        nextIndex: row.next_index
-      }),
-      goToAgents: row.go_to_agents === 1
-    }
-  }
-
   /**
    * A recurring task just reached Done: make its next occurrence, once. Runs
    * inside `updateWorkItem`'s transaction. `recurred_to_id` on the done task
@@ -3623,7 +3471,7 @@ export class PlanningService {
       .prepare('SELECT * FROM planning_recurrences WHERE work_item_id = ?')
       .get(done.id) as RecurrenceRow | undefined
     if (!recurrence) return null
-    const settings = this.toRecurrence(recurrence)
+    const settings = toRecurrence(recurrence)
     const today = todayIsoDate()
     const dueDate = nextOccurrenceDate(settings, done.targetDate, today)
     if (!dueDate) {
@@ -3856,21 +3704,21 @@ export class PlanningService {
     const row = this.db.prepare('SELECT * FROM planning_decisions WHERE id = ?').get(id) as
       DecisionRow | undefined
     if (!row) throw new Refusal('Planning decision not found')
-    return this.toDecision(row)
+    return toDecision(row)
   }
 
   private requireGoal(id: string): PlanningGoal {
     const row = this.db.prepare('SELECT * FROM planning_goals WHERE id = ?').get(id) as
       GoalRow | undefined
     if (!row) throw new Refusal('Planning goal not found')
-    return this.toGoal(row)
+    return toGoal(row)
   }
 
   private requireMilestone(id: string): PlanningMilestone {
     const row = this.db.prepare('SELECT * FROM planning_milestones WHERE id = ?').get(id) as
       MilestoneRow | undefined
     if (!row) throw new Refusal('Planning milestone not found')
-    return this.toMilestone(row)
+    return toMilestone(row)
   }
 
   /** The project's next task number (N9.8a), without taking it. */
@@ -3921,7 +3769,7 @@ export class PlanningService {
         recurring
       ),
       checklistDetails: detailsInOrder(
-        this.jsonStringList(row.acceptance_criteria),
+        jsonStringList(row.acceptance_criteria),
         this.checklistDetails.forWorkItem(id)
       ),
       fieldValues: this.fields.valuesForWorkItem(row.project_id, id),
@@ -3995,7 +3843,7 @@ export class PlanningService {
     if (!Number.isInteger(number) || number < 1 || number > 20) {
       throw new Refusal(t('errors:planningService.subtaskPhaseNumberMust'))
     }
-    const name = this.optionalText(subtaskPhaseNameInput, 'Subtask phase name', 160)
+    const name = optionalText(subtaskPhaseNameInput, 'Subtask phase name', 160)
     const sibling = this.db
       .prepare(
         `SELECT subtask_phase_name FROM planning_work_items
@@ -4131,7 +3979,7 @@ export class PlanningService {
   ): { dependencyIds: string[]; dependencyLinks: PlanningDependencyLink[] } {
     if (links === undefined) {
       const kept = new Map(previous.map((link) => [link.id, link]))
-      const dependencyLinks = this.uniqueIds(ids).map(
+      const dependencyLinks = uniqueIds(ids).map(
         (id) => kept.get(id) ?? normalisedDependencyLink({ id })
       )
       return { dependencyIds: dependencyLinks.map((link) => link.id), dependencyLinks }
@@ -4149,23 +3997,13 @@ export class PlanningService {
         throw new Refusal(
           `Dependency lag must be a whole number of days from -${MAX_DEPENDENCY_LAG_DAYS} to ${MAX_DEPENDENCY_LAG_DAYS}`
         )
-      const [checked] = this.uniqueIds([id])
+      const [checked] = uniqueIds([id])
       if (dependencyLinks.some((other) => other.id === checked)) continue
       dependencyLinks.push(normalisedDependencyLink({ id: checked, type, lagDays }))
     }
     // The same checks and limit as a list of ids.
-    const dependencyIds = this.uniqueIds(dependencyLinks.map((link) => link.id))
+    const dependencyIds = uniqueIds(dependencyLinks.map((link) => link.id))
     return { dependencyIds, dependencyLinks }
-  }
-
-  /** A measure as sent (N5.6a), checked by the one parser; null takes it away. */
-  private measureValue(value: unknown): GoalMeasure | null {
-    if (value === undefined || value === null) return null
-    try {
-      return parseGoalMeasure(value)
-    } catch (error) {
-      throw new Refusal(error instanceof Error ? error.message : String(error))
-    }
   }
 
   private writeMeasure(goalId: string, measure: GoalMeasure | null): void {
@@ -4187,50 +4025,6 @@ export class PlanningService {
       )
   }
 
-  private toGoal(row: GoalRow): PlanningGoal {
-    return {
-      id: row.id,
-      projectId: row.project_id,
-      title: row.title,
-      outcome: row.outcome,
-      status: row.status,
-      measure:
-        row.measure_direction === null ||
-        row.measure_start_value === null ||
-        row.measure_target_value === null ||
-        row.measure_start_date === null ||
-        row.measure_target_date === null
-          ? null
-          : {
-              unit: row.measure_unit ?? '',
-              startValue: row.measure_start_value,
-              targetValue: row.measure_target_value,
-              startDate: row.measure_start_date,
-              targetDate: row.measure_target_date,
-              direction: row.measure_direction
-            },
-      createdAt: row.created_at,
-      updatedAt: row.updated_at
-    }
-  }
-
-  private toMilestone(row: MilestoneRow): PlanningMilestone {
-    return {
-      id: row.id,
-      projectId: row.project_id,
-      goalId: row.goal_id,
-      subprojectId: row.subproject_id ?? null,
-      name: row.name,
-      outcome: row.outcome,
-      targetDate: row.target_date,
-      successCriteria: this.jsonStringList(row.success_criteria),
-      status: row.status,
-      createdAt: row.created_at,
-      updatedAt: row.updated_at,
-      ...roundFields(row)
-    }
-  }
-
   private validateLinkedWorkItems(projectId: string, workItemIds: string[]): void {
     if (workItemIds.length === 0) return
     const items = this.listKeptWorkItems(projectId)
@@ -4243,23 +4037,6 @@ export class PlanningService {
         if (other) throw new Refusal('Planning decisions cannot link work items across projects')
         throw new Refusal('Linked planning work item not found')
       }
-    }
-  }
-
-  private toDecision(row: DecisionRow): PlanningDecision {
-    return {
-      id: row.id,
-      projectId: row.project_id,
-      title: row.title,
-      context: row.context,
-      decision: row.decision,
-      alternativesConsidered: row.alternatives_considered,
-      consequences: row.consequences,
-      date: row.date,
-      linkedWorkItemIds: this.jsonStringList(row.linked_work_item_ids),
-      origin: row.origin,
-      createdAt: row.created_at,
-      updatedAt: row.updated_at
     }
   }
 
@@ -4288,7 +4065,7 @@ export class PlanningService {
     checkedTexts: string[],
     recurring = false
   ): PlanningWorkItem {
-    const acceptanceCriteria = this.jsonStringList(row.acceptance_criteria)
+    const acceptanceCriteria = jsonStringList(row.acceptance_criteria)
     const checked = new Set(checkedTexts)
     return {
       id: row.id,
@@ -4299,7 +4076,7 @@ export class PlanningService {
       status: row.status,
       columnId: row.column_id ?? null,
       priority: row.priority,
-      labels: this.jsonStringList(row.labels),
+      labels: jsonStringList(row.labels),
       acceptanceCriteria,
       dependencyIds: dependencyLinks.map((link) => link.id),
       dependencyLinks,
@@ -4356,118 +4133,6 @@ export class PlanningService {
     }
   }
 
-  private toBlocker(row: BlockerRow): PlanningBlocker {
-    return {
-      id: row.id,
-      workItemId: row.work_item_id,
-      description: row.description,
-      reportedBy: row.reported_by,
-      reportedAt: row.reported_at,
-      status: row.status,
-      resolutionOptions: this.jsonStringList(row.resolution_options),
-      resolutionChoice: row.resolution_choice,
-      resolutionNote: row.resolution_note,
-      resolvedAt: row.resolved_at,
-      resolvedBy: row.resolved_by
-    }
-  }
-
-  private requiredText(value: unknown, label: string, maximum: number): string {
-    if (typeof value !== 'string' || !value.trim()) throw new Refusal(`${label} is required`)
-    if (value.trim().length > maximum) throw new Refusal(`${label} is too long`)
-    return value.trim()
-  }
-
-  private optionalText(value: unknown, label: string, maximum: number): string {
-    if (value === undefined || value === null) return ''
-    if (typeof value !== 'string') throw new Refusal(`${label} must be text`)
-    if (value.trim().length > maximum) throw new Refusal(`${label} is too long`)
-    return value.trim()
-  }
-
-  private textList(
-    value: unknown,
-    label: string,
-    maximumItems: number,
-    maximumLength: number
-  ): string[] {
-    if (value === undefined) return []
-    // Reported separately: a string here used to be counted as an array of
-    // characters, so passing "Ships by Friday" complained that it held more
-    // than `maximumItems` items rather than that it was not a list at all.
-    if (!Array.isArray(value)) {
-      throw new Refusal(`${label} must be an array of strings, not ${typeof value}`)
-    }
-    if (value.length > maximumItems) {
-      throw new Refusal(`${label} must contain at most ${maximumItems} items`)
-    }
-    const result = value.map((item) => this.requiredText(item, label, maximumLength))
-    return [...new Set(result)]
-  }
-
-  private uniqueIds(value: unknown): string[] {
-    if (value === undefined) return []
-    if (!Array.isArray(value)) {
-      throw new Refusal(`Dependencies must be an array of ids, not ${typeof value}`)
-    }
-    if (value.length > 50) {
-      throw new Refusal('Dependencies must contain at most 50 items')
-    }
-    if (value.some((item) => typeof item !== 'string' || !item)) {
-      throw new Refusal('Dependency identifiers must be non-empty strings')
-    }
-    return [...new Set(value as string[])]
-  }
-
-  private targetDate(value: unknown): string | null {
-    return this.calendarDate(value, 'Target date')
-  }
-
-  /** A calendar day, `YYYY-MM-DD` (`@shared/dates`), or null when empty. */
-  /** A true-or-false field from untrusted input, or undefined when it was not sent. */
-  /** Plan first (N9.3b): "default", "yes" or "no"; undefined when not given. */
-  private planFirstChoice(value: unknown): PlanFirstChoice | undefined {
-    if (value === undefined) return undefined
-    if (typeof value !== 'string' || !PLAN_FIRST_CHOICES.includes(value as PlanFirstChoice)) {
-      throw new Refusal('planFirst must be "default", "yes" or "no"')
-    }
-    return value as PlanFirstChoice
-  }
-
-  private flag(value: unknown, label: string): boolean | undefined {
-    if (value === undefined) return undefined
-    if (typeof value !== 'boolean') throw new Refusal(`${label} must be true or false`)
-    return value
-  }
-
-  /**
-   * An idea's score (N1.1b, the one rule in `idea-scores.ts`): null clears
-   * it, and only a whole number from 1 to 5 is kept; 0, 6, 2.5 and text are
-   * refused.
-   */
-  private score(value: unknown, field: ScoreField): number | null {
-    if (value === undefined) return null
-    const read = readScore(value)
-    if (!read.ok) throw new Refusal(t(`errors:planningService.${field}MustScore`))
-    return read.value
-  }
-
-  private calendarDate(value: unknown, label: string): string | null {
-    if (value === undefined || value === null || value === '') return null
-    if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
-      throw new Refusal(`${label} must use YYYY-MM-DD`)
-    }
-    if (!isIsoDate(value)) throw new Refusal(`${label} is invalid`)
-    return value
-  }
-
-  /** One rule for every surface: a task cannot start after it is due. */
-  private validateDateRange(startDate: string | null, dueDate: string | null): void {
-    if (startDate && dueDate && compareIsoDates(startDate, dueDate) > 0) {
-      throw new Refusal(t('errors:planningService.startDateAfterDue'))
-    }
-  }
-
   /** Whether a person exists and can be given work in a project: the address book, or its own. */
   private canBeGivenWork(personId: string, projectId: string): boolean {
     const person = this.people.get(personId)
@@ -4486,33 +4151,6 @@ export class PlanningService {
       throw new Refusal(t('errors:planningService.personFromOtherProject'))
     }
     return person.id
-  }
-
-  private estimate(value: unknown): number | null {
-    if (value === undefined || value === null) return null
-    if (typeof value !== 'number' || !Number.isFinite(value)) {
-      throw new Refusal(t('errors:planningService.estimateMustNumber'))
-    }
-    if (value < 0 || value > MAX_ESTIMATE) {
-      throw new Refusal(t('errors:planningService.estimateMust0', { MAX_ESTIMATE }))
-    }
-    return value
-  }
-
-  private enumValue<T extends string>(value: unknown, allowed: T[], label: string): T {
-    if (typeof value !== 'string' || !allowed.includes(value as T)) {
-      throw new Refusal(`Invalid ${label}`)
-    }
-    return value as T
-  }
-
-  private jsonStringList(value: string): string[] {
-    try {
-      const parsed = JSON.parse(value) as unknown
-      return Array.isArray(parsed) && parsed.every((item) => typeof item === 'string') ? parsed : []
-    } catch {
-      return []
-    }
   }
 }
 
@@ -4560,10 +4198,4 @@ const ITEM_PROJECT: Record<LinkTargetKind, string> = {
   milestone: 'SELECT project_id FROM planning_milestones WHERE id = ?',
   decision: 'SELECT project_id FROM planning_decisions WHERE id = ?',
   library: 'SELECT project_id FROM library_items WHERE id = ?'
-}
-
-function dependencyLinkFromRow(
-  row: Pick<DependencyRow, 'depends_on_id' | 'type' | 'lag_days'>
-): PlanningDependencyLink {
-  return normalisedDependencyLink({ id: row.depends_on_id, type: row.type, lagDays: row.lag_days })
 }
