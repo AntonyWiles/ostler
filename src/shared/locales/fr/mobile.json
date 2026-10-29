@@ -49,5 +49,27 @@
       "noDriveAccount": "Connectez-vous d'abord avec Google dans les Réglages.",
       "failed": "L'inscription n'a pas fonctionné. Vérifiez votre connexion et réessayez."
     }
+  },
+  "pairing": {
+    "open": "Configurer depuis mon autre appareil",
+    "title": "Configurer depuis mon autre appareil",
+    "signInFirst": "Connectez-vous d'abord avec Google dans les Réglages.",
+    "intro": "Reliez ce téléphone à vos autres appareils Ostler grâce à votre Google Drive.",
+    "step1": "1. Sur votre PC, ouvrez Ostler et allez dans Réglages › Appareils.",
+    "step2": "2. Touchez Démarrer ici et attendez qu'un code s'affiche.",
+    "step3": "3. Sur le PC, autorisez l'appareil qui affiche le même code.",
+    "start": "Démarrer",
+    "looking": "Recherche du dossier d'Ostler dans votre Google Drive…",
+    "codeLabel": "Autorisez l'appareil qui affiche ce code :",
+    "noCodeYet": "En attente que votre PC dépose ses informations dans Google Drive…",
+    "waiting": "En attente de votre autorisation pour ce téléphone sur votre PC…",
+    "cancel": "Annuler",
+    "tryAgain": "Réessayer",
+    "paired": "Ce téléphone fait maintenant partie de vos appareils. Vos projets arriveront ici tout seuls.",
+    "errors": {
+      "noSpace": "Aucun espace personnel n'a été trouvé dans votre Google Drive. Sur votre PC, activez Garder mes appareils synchronisés dans Réglages › Appareils avec Google Drive, puis réessayez.",
+      "badKeys": "Les informations de votre PC ne correspondaient pas. Sur votre PC, autorisez à nouveau ce téléphone, puis réessayez.",
+      "failed": "L'association n'a pas fonctionné. Vérifiez votre connexion et réessayez."
+    }
   }
 }

@@ -49,5 +49,27 @@
       "noDriveAccount": "Melde dich zuerst in den Einstellungen mit Google an.",
       "failed": "Der Beitritt hat nicht geklappt. Prüfe deine Verbindung und versuche es erneut."
     }
+  },
+  "pairing": {
+    "open": "Von meinem anderen Gerät einrichten",
+    "title": "Von meinem anderen Gerät einrichten",
+    "signInFirst": "Melde dich zuerst in den Einstellungen mit Google an.",
+    "intro": "Verbinde dieses Telefon über dein Google Drive mit deinen anderen Ostler-Geräten.",
+    "step1": "1. Öffne am PC Ostler und gehe zu Einstellungen › Geräte.",
+    "step2": "2. Tippe hier auf Starten und warte, bis ein Code erscheint.",
+    "step3": "3. Erlaube am PC das Gerät, das denselben Code zeigt.",
+    "start": "Starten",
+    "looking": "Der Ostler-Ordner in deinem Google Drive wird gesucht …",
+    "codeLabel": "Erlaube das Gerät, das diesen Code zeigt:",
+    "noCodeYet": "Es wird gewartet, bis dein PC seine Angaben in Google Drive ablegt …",
+    "waiting": "Es wird gewartet, dass du dieses Telefon an deinem PC erlaubst …",
+    "cancel": "Abbrechen",
+    "tryAgain": "Erneut versuchen",
+    "paired": "Dieses Telefon gehört jetzt zu deinen Geräten. Deine Projekte erscheinen hier von selbst.",
+    "errors": {
+      "noSpace": "In deinem Google Drive wurde kein persönlicher Bereich gefunden. Schalte am PC unter Einstellungen › Geräte „Meine Geräte synchron halten“ mit Google Drive ein und versuche es dann erneut.",
+      "badKeys": "Die Angaben deines PCs passten nicht. Erlaube dieses Telefon am PC erneut und versuche es dann noch einmal.",
+      "failed": "Die Kopplung hat nicht geklappt. Prüfe deine Verbindung und versuche es erneut."
+    }
   }
 }

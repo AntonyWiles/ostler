@@ -14,6 +14,7 @@ const CORE = [
   'change-file',
   'envelope',
   'leaving',
+  'pairing',
   'library-files',
   'person-links',
   'records',

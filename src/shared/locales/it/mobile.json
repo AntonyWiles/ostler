@@ -49,5 +49,27 @@
       "noDriveAccount": "Accedi prima con Google nelle Impostazioni.",
       "failed": "L'operazione non è riuscita. Controlla la connessione e riprova."
     }
+  },
+  "pairing": {
+    "open": "Configura dall'altro dispositivo",
+    "title": "Configura dall'altro dispositivo",
+    "signInFirst": "Accedi prima con Google nelle Impostazioni.",
+    "intro": "Collega questo telefono agli altri tuoi dispositivi Ostler tramite il tuo Google Drive.",
+    "step1": "1. Sul PC apri Ostler e vai in Impostazioni › Dispositivi.",
+    "step2": "2. Tocca Avvia qui e attendi che compaia un codice.",
+    "step3": "3. Sul PC consenti il dispositivo che mostra lo stesso codice.",
+    "start": "Avvia",
+    "looking": "Ricerca della cartella di Ostler nel tuo Google Drive…",
+    "codeLabel": "Consenti il dispositivo che mostra questo codice:",
+    "noCodeYet": "In attesa che il PC metta i suoi dati in Google Drive…",
+    "waiting": "In attesa che tu consenta questo telefono sul PC…",
+    "cancel": "Annulla",
+    "tryAgain": "Riprova",
+    "paired": "Questo telefono ora è uno dei tuoi dispositivi. I tuoi progetti arriveranno qui da soli.",
+    "errors": {
+      "noSpace": "Nel tuo Google Drive non è stato trovato nessuno spazio personale. Sul PC attiva Mantieni sincronizzati i miei dispositivi in Impostazioni › Dispositivi con Google Drive, poi riprova.",
+      "badKeys": "I dati del PC non corrispondevano. Sul PC consenti di nuovo questo telefono, poi riprova.",
+      "failed": "L'abbinamento non è riuscito. Controlla la connessione e riprova."
+    }
   }
 }

@@ -7,7 +7,9 @@
  * It does what `SyncService` does for a project share, using only the engine's core files: `join`
  * is `SyncService.join`, a pull is the project half of `SyncService.pullStep`, a push is the project
  * half of `pushStep`. What it leaves out on purpose: library files (no file store on the phone yet),
- * snapshots (the PCs write them), the personal space (prompt 10) and background sync.
+ * snapshots (the PCs write them) and background sync. Once the phone is paired (phone-pairing.ts) it
+ * also runs the personal share, which only reads: the projects the person's other devices list there
+ * are joined here (the "every project arrives" half of `SyncService`).
  *
  * The database cannot register SQL functions on the phone, so capture runs in its table mode
  * (`attachSyncCapture(db, { answers: 'tables' })`, capture.ts).
@@ -19,6 +21,7 @@ import type { SyncTransport } from '../../../electron/services/sync/folder-trans
 import { refreshLeft } from '../../../electron/services/sync/leaving'
 import { pullRecords, pushRecords } from '../../../electron/services/sync/records'
 import { refreshRoles } from '../../../electron/services/sync/roles'
+import { inviteShareId, readShareEntries } from '../../../electron/services/sync/pairing'
 import { refreshKeys } from '../../../electron/services/sync/rotation'
 import {
   joinShare,
@@ -27,6 +30,7 @@ import {
   SharingError,
   type JoinResult
 } from '../../../electron/services/sync/sharing'
+import { PERSONAL_PROJECT_ID } from '../../../electron/services/sync/synced-tables'
 import {
   identityKeys,
   keyGenerationOf,
@@ -55,6 +59,8 @@ export interface PhoneSyncOptions {
   log(message: string, error?: unknown): void
   /** Called after a pull brought changes in, or a share's status changed. */
   onChanged?(projectId: string): void
+  /** Called after this phone joined a project, by invite or from the personal share's list. */
+  onJoined?(result: JoinResult): void
   setTimer?(fn: () => void, ms: number): unknown
   clearTimer?(handle: unknown): void
 }
@@ -122,6 +128,8 @@ interface Running {
   stopWatch: () => void
   /** Another member removed this phone: it stops sending. */
   removed: boolean
+  /** The personal share: read only, and it joins the projects its entries list. */
+  personal: boolean
 }
 
 /** Tasks of a project in `db`. */
@@ -159,22 +167,34 @@ export class PhoneSync {
    * Joins the share an invite is for. Only a Drive place can work on a phone: an invite for a folder
    * or a sync server is refused with a `PhoneJoinError`. Other failures are the engine's `SharingError`.
    */
-  async join(inviteText: string): Promise<JoinResult> {
+  async join(inviteText: string, placeHint?: string): Promise<JoinResult> {
     const invite = parseInvite(inviteText)
-    if (invite.location === undefined || !isDriveLocation(invite.location)) {
+    const place = invite.location ?? placeHint
+    if (place === undefined || !isDriveLocation(place)) {
       throw new PhoneJoinError('not-a-drive-invite')
     }
-    const place = invite.location
     const transport = this.options.openTransport(place)
     const result = await joinShare(this.db, transport, inviteText, {
       folder: place,
       memberName: this.options.deviceName,
-      me: null
+      me: this.paired() ? this.meOf() : null
     })
     const share = this.shareRows().find((row) => row.project_id === result.projectId)
     if (share) this.open(share, transport)
+    this.options.onJoined?.(result)
     this.options.onChanged?.(result.projectId)
     return result
+  }
+
+  /** Whether this phone has joined the person's personal share (phone-pairing.ts). */
+  paired(): boolean {
+    return this.personalRow() !== null
+  }
+
+  /** Runs the personal share now (call right after pairing finished); a no-op until the loop is started. */
+  startPersonal(): void {
+    const personal = this.personalRow()
+    if (personal) this.open(personal)
   }
 
   /** Pushes this phone's changes, then reads everyone else's, for one project; resolves when both are done. */
@@ -189,6 +209,7 @@ export class PhoneSync {
   start(): void {
     this.started = true
     for (const share of this.shareRows()) this.open(share)
+    this.startPersonal()
   }
 
   /** Stops watching and waits for the step in hand. Call when the app goes to the background. */
@@ -236,7 +257,8 @@ export class PhoneSync {
       status: 'catching-up',
       queue: Promise.resolve(),
       stopWatch: () => undefined,
-      removed: false
+      removed: false,
+      personal: share.project_id === PERSONAL_PROJECT_ID
     }
     this.running.set(share.project_id, running)
     try {
@@ -292,7 +314,7 @@ export class PhoneSync {
   /** The project half of `SyncService.pushStep`, without library files and snapshots. */
   private async pushStep(running: Running): Promise<void> {
     const keys = this.keysFor(running.projectId)
-    if (!keys || running.removed) return
+    if (!keys || running.removed || running.personal) return
     // People and settings first, so the changes that name them find them.
     await pushRecords(this.db, running.transport, running.projectId, keys, null)
     let pushed = 0
@@ -322,6 +344,11 @@ export class PhoneSync {
       running.shareId,
       keys.projectKey
     )
+    if (running.personal) {
+      await this.followEntries(running)
+      this.setStatus(running, members.problems.length > 0 ? 'problems' : 'up-to-date')
+      return
+    }
     // Roles after members (they name the signers) and before changes (they decide what a change may do).
     const roles = await refreshRoles(this.db, running.transport, running.shareId, keys.projectKey)
     const left = await refreshLeft(this.db, running.transport, running.shareId, keys.projectKey)
@@ -339,6 +366,46 @@ export class PhoneSync {
     if (pulled.files > 0 || records.people > 0 || records.project) {
       this.options.onChanged?.(running.projectId)
     }
+  }
+
+  /**
+   * Reads the personal share's entries and joins each project this phone does not have yet. An entry
+   * whose folder is not readable yet is tried again on the next pull. Projects the person removed on
+   * another device are not left here (leaving from the phone is not built yet).
+   */
+  private async followEntries(running: Running): Promise<void> {
+    const { entries, problems } = await readShareEntries(this.db, running.transport)
+    for (const problem of problems) {
+      this.options.log(`A shared project entry could not be read: ${problem.reason}`)
+    }
+    for (const entry of entries) {
+      if (entry.removed || !inviteShareId(entry.invite)) continue
+      if (this.shareRows().some((row) => row.project_id === entry.projectId)) continue
+      try {
+        await this.join(entry.invite, entry.location ?? undefined)
+      } catch (error) {
+        // Not an error the person can act on: the project may still be arriving in Drive.
+        this.options.log('A project from the personal space could not be joined yet:', error)
+      }
+    }
+  }
+
+  /** The Me person of this phone's database (set when pairing adopted the person's Me). */
+  private meOf(): { personId: string; name: string; initials: string; color: string } | null {
+    const row = this.db
+      .prepare('SELECT id AS personId, name, initials, color FROM people WHERE is_me = 1')
+      .get() as { personId: string; name: string; initials: string; color: string } | undefined
+    return row ?? null
+  }
+
+  private personalRow(): ShareRow | null {
+    return (
+      (this.db
+        .prepare(
+          "SELECT project_id, share_id, folder, last_synced_at FROM sync_shares WHERE kind = 'personal'"
+        )
+        .get() as ShareRow | undefined) ?? null
+    )
   }
 
   private shareRows(): ShareRow[] {

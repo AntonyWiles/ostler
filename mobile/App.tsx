@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { StatusBar } from 'expo-status-bar'
 import { AppState, Linking, Pressable, StyleSheet, Text, View } from 'react-native'
 import { Join } from './src/screens/Join'
+import { Pairing } from './src/screens/Pairing'
 import { Settings } from './src/screens/Settings'
 import { BRAND } from '../src/shared/brand'
 import { findInvite } from '../src/shared/deep-link'
@@ -14,6 +15,7 @@ import {
   type OstlerDatabase
 } from './src/db/database'
 import { currentAccount } from './src/google/account'
+import type { PhonePairing } from './src/sync/phone-pairing'
 import type { PhoneSync } from './src/sync/phone-sync'
 import { createPhoneSync } from './src/sync/phone-sync-runtime'
 
@@ -36,10 +38,11 @@ function checkDatabase(db: OstlerDatabase): Check {
 export default function App() {
   const [check, setCheck] = useState<Check | null>(null)
   const [failure, setFailure] = useState<string | null>(null)
-  const [screen, setScreen] = useState<'home' | 'settings' | 'join'>('home')
+  const [screen, setScreen] = useState<'home' | 'settings' | 'join' | 'pairing'>('home')
   const [db, setDb] = useState<OstlerDatabase | null>(null)
   const [signedIn, setSignedIn] = useState(false)
   const [sync, setSync] = useState<PhoneSync | null>(null)
+  const [pairing, setPairing] = useState<PhonePairing | null>(null)
   const [version, setVersion] = useState(0)
   const [pendingInvite, setPendingInvite] = useState<string | null>(null)
   const dbRef = useRef<OstlerDatabase | null>(null)
@@ -81,8 +84,11 @@ export default function App() {
   // The sync loop exists while signed in, and runs only while the app is in the foreground.
   useEffect(() => {
     if (db === null || !signedIn) return
-    const created = createPhoneSync(db, () => setVersion((n) => n + 1))
+    const { sync: created, pairing: pairingCreated } = createPhoneSync(db, () =>
+      setVersion((n) => n + 1)
+    )
     setSync(created)
+    setPairing(pairingCreated)
     if (AppState.currentState === 'active') created.start()
     const subscription = AppState.addEventListener('change', (state) => {
       if (state === 'active') created.start()
@@ -91,6 +97,8 @@ export default function App() {
     return () => {
       subscription.remove()
       setSync(null)
+      setPairing(null)
+      pairingCreated.cancel()
       void created.dispose()
     }
   }, [db, signedIn])
@@ -110,6 +118,7 @@ export default function App() {
   const inviteUsed = useCallback(() => setPendingInvite(null), [])
 
   if (screen === 'settings') return <Settings onBack={() => setScreen('home')} />
+  if (screen === 'pairing') return <Pairing pairing={pairing} onBack={() => setScreen('home')} />
   if (screen === 'join') {
     return (
       <Join
@@ -146,6 +155,9 @@ export default function App() {
       </Pressable>
       <Pressable accessibilityRole="button" onPress={() => setScreen('join')}>
         <Text style={styles.link}>{t('mobile:join.open')}</Text>
+      </Pressable>
+      <Pressable accessibilityRole="button" onPress={() => setScreen('pairing')}>
+        <Text style={styles.link}>{t('mobile:pairing.open')}</Text>
       </Pressable>
       <StatusBar style="auto" />
     </View>
