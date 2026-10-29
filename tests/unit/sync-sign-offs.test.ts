@@ -49,8 +49,8 @@ describe('sign-offs travel, and only the approver answers', () => {
     await d.join(a.service.invite(PROJECT, 'contributor') as string, folder)
     a.db
       .prepare(
-        `INSERT INTO planning_decisions (id, project_id, title, decision, date, created_at, updated_at)
-         VALUES ('dec-1', ?, 'Use blue', 'Blue', '2026-10-01', 1, 1)`
+        `INSERT INTO planning_decisions (id, project_id, title, decision, date, origin, created_at, updated_at)
+         VALUES ('dec-1', ?, 'Use blue', 'Blue', '2026-10-01', 'human', 1, 1)`
       )
       .run(PROJECT)
     a.db
