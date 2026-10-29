@@ -100,3 +100,42 @@ export interface PlanningLabelDeletion {
   color: string | null
   workItemIds: string[]
 }
+
+// ─── Teams (team-leaders plan, D1) ──────────────────────────────────────────
+
+/**
+ * A named group of people from the address book, with an optional lead. A team is the
+ * person's own organiser: it grants nothing, is not shared with a project's members, and
+ * travels only between the person's own devices.
+ */
+export interface Team {
+  id: string
+  name: string
+  /** #rrggbb, from the project palette by default. */
+  color: string
+  /** Who leads it, or null. */
+  leadPersonId: string | null
+  /** The people in it, in the order they were added. */
+  memberIds: string[]
+  position: number
+  /** Set while archived: the team is hidden from filters. */
+  archivedAt: number | null
+}
+
+export interface CreateTeamInput {
+  name: string
+  /** Leave out for a stable palette colour. */
+  color?: string
+  leadPersonId?: string | null
+  memberIds?: string[]
+}
+
+export interface UpdateTeamInput {
+  name?: string
+  color?: string
+  /** null clears it. */
+  leadPersonId?: string | null
+}
+
+/** The longest team name. */
+export const MAX_TEAM_NAME = 80

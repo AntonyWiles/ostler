@@ -30,7 +30,8 @@ describe('the status bar sharing item', () => {
                 problems: [],
                 removed: false,
                 myRole: 'owner',
-                inPersonalSpace: false
+                inPersonalSpace: false,
+                sharedCapabilities: []
               }
             : null
       })

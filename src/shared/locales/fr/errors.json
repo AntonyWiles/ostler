@@ -1010,7 +1010,11 @@
     "notShared": "Ce projet n’est pas partagé.",
     "notAnOwner": "Seul un propriétaire de ce projet peut faire cela.",
     "readOnly": "Vous pouvez consulter ce projet, mais pas le modifier. Demandez à un propriétaire si vous devez le modifier.",
-    "invalidRole": "Choisissez Propriétaire, Éditeur ou Lecteur.",
+    "contributorOnly": "Vous êtes contributeur ici : vous pouvez modifier les tâches qui vous sont attribuées, votre propre temps et vos propres commentaires.",
+    "invalidRole": "Choisissez Propriétaire, Éditeur, Contributeur ou Lecteur.",
+    "notEveryoneSupports": "Tous les membres de ce projet doivent avoir la dernière version de {{brand}} avant que vous puissiez faire de quelqu'un un contributeur.",
+    "editorsNeedLatest": "Tous les membres de ce projet doivent avoir la dernière version de {{brand}} avant que les éditeurs puissent inviter des personnes.",
+    "notEveryoneSupportsInviteReset": "Tous les membres de ce projet doivent avoir la dernière version d'{{brand}} avant que vous puissiez annuler les anciennes invitations.",
     "sharedProjectName": "Projet partagé",
     "joinLinkExpired": "Ce lien d’invitation a expiré. Ouvrez à nouveau le lien, ou collez l’invitation dans Nouveau projet › Rejoindre un projet partagé.",
     "already-shared": "Ce projet est déjà partagé.",
@@ -1074,5 +1078,16 @@
       "fileFilter": "Fichier de tableau blanc",
       "imageTooLarge": "Cette image du tableau blanc dépasse 200 Mo et ne peut pas être enregistrée."
     }
+  },
+  "signOffs": {
+    "waiting": "{{name}} ne l'a pas encore validé.",
+    "notYours": "Seule la personne sollicitée peut répondre à cette validation.",
+    "alreadyAnswered": "Cette validation a déjà reçu une réponse.",
+    "alreadyAsked": "Cette personne a déjà été invitée à valider cet élément.",
+    "approverMissing": "Choisissez une personne pour valider cet élément.",
+    "itemNotFound": "Cet élément n'est plus là.",
+    "notFound": "Cette validation n'est plus là.",
+    "noteTooLong": "Cette note est trop longue.",
+    "notYoursToCancel": "Seule la personne qui l'a demandée, ou un propriétaire, peut retirer une demande de validation."
   }
 }

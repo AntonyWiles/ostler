@@ -132,6 +132,21 @@ describe('WorkloadView (R3.2)', () => {
     expect(screen.getAllByRole('columnheader')).toHaveLength(8)
   })
 
+  it('counts the days other people share as away, by their dates only', async () => {
+    const getSharedAway = vi.fn(async () => ({
+      ok: true as const,
+      value: [{ personId: 'ada', firstDate: '2026-10-19', lastDate: '2026-10-20' }]
+    }))
+    renderView({
+      getWorkloadTasks: async () => ({ ok: true as const, value: TASKS }),
+      getSharedAway
+    })
+
+    await waitFor(() => expect(cell(/^Ada, Week of 19 Oct: /)).toHaveTextContent('0 h of 24 h'))
+    expect(cell(/^Ada, Week of 19 Oct: /)).toHaveTextContent('Away')
+    expect(getSharedAway).toHaveBeenCalledWith({ from: '2026-10-12', through: '2026-11-22' })
+  })
+
   it('opens the tasks behind a cell and reassigns one from there', async () => {
     let tasks = TASKS
     const updatePlanningWorkItem = vi.fn(async (id: string, patch: object) => {

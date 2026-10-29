@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom'
 import { workloadPath } from '../../../navigation/paths'
 import { SettingsGroup, useSettings } from '../settings-form'
 import { DaysOffGroup } from './DaysOffGroup'
+import { TeamsGroup } from './TeamsGroup'
 import { PeopleList } from './PeopleList'
 import { t } from '@shared/i18n'
 
@@ -38,6 +39,7 @@ export function PeopleSection() {
           onError={setError}
         />
       </SettingsGroup>
+      <TeamsGroup />
       <DaysOffGroup />
     </>
   )

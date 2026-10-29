@@ -2,9 +2,9 @@
  * Roles in a shared project (docs/plans/people-and-devices/overview.md, D1, D6, D7, D8).
  *
  * An Owner invites, changes roles and removes people. An Editor changes the
- * project's content but cannot invite, change roles or remove. A Viewer reads
- * and may add, edit and delete only its own comments. Anyone with no known
- * role counts as a Viewer.
+ * project's content and may invite (never as Owner) but cannot change roles or remove. A Viewer reads
+ * and may add, edit and delete only its own comments. A Contributor works only the
+ * tasks assigned to them and comments. Anyone with no known role counts as a Viewer.
  *
  * A role change is `roles/<stamp>.ostlerrole`, a sealed envelope (envelope.ts)
  * signed by an Owner's device key. Its payload names the person, the role they
@@ -14,7 +14,7 @@
  * before a demotion still apply and later ones do not.
  *
  * An invite may carry a grant (D8): the role a joiner gets, signed with an
- * Owner's person key over `{ v: 2, shareId, role, inviteId, invitePublicKey }`.
+ * Owner's or an Editor's person key (an Editor's only for Editor, Contributor or Viewer) over `{ v: 2, shareId, role, inviteId, invitePublicKey }`.
  * The invite also carries the matching invite private key (derived from the
  * Owner's person key, the share and the role, so it never changes), and the
  * joiner's member file proves it holds it by signing its own person key with
@@ -57,7 +57,7 @@ import {
   projectKeyring
 } from './sync-keys'
 
-export const ROLES: readonly ShareRole[] = ['owner', 'editor', 'viewer']
+export const ROLES: readonly ShareRole[] = ['owner', 'editor', 'contributor', 'viewer']
 const ROLE_FILE_PATTERN = /^roles\/([^/]+)\.ostlerrole$/
 const CHANGE_FILE_PATTERN = /^(\d{6,})\.ostlerchanges$/
 
@@ -141,6 +141,8 @@ interface RoleRecord extends Partial<RolePayload> {
   reason: string | null
   /** Refused only for now: read the file again on the next pull. */
   retry?: boolean
+  /** The person who signed the file, when it was applied. */
+  signedBy?: string
 }
 
 /**
@@ -167,7 +169,11 @@ export function isOwner(db: Database.Database, shareId: string, personKey: strin
 }
 
 /** The role on record for a person, or null when none is recorded. */
-function recordedRole(db: Database.Database, shareId: string, personKey: string): ShareRole | null {
+export function recordedRole(
+  db: Database.Database,
+  shareId: string,
+  personKey: string
+): ShareRole | null {
   const row = db
     .prepare(
       'SELECT role FROM sync_roles WHERE share_id = @shareId AND person_public_key = @personKey'
@@ -293,8 +299,10 @@ export function seedFounder(db: Database.Database, shareId: string, personKey: s
  * Gives a person their role from the grant in their member file, the first
  * time it is read (D8). The grant counts only with a proof, signed with the
  * invite's private key, naming this person. A grant that does not verify, has
- * no such proof, or none, gives Viewer. A grant whose signer is not yet an
- * Owner here is left for a later read.
+ * no such proof, or none, gives Viewer. A grant counts when its signer is an
+ * Owner, or an Editor granting Editor, Contributor or Viewer (D13). A grant whose
+ * signer has no such role here yet, including an Editor demoted before the
+ * joiner's member file is read, is left for a later read.
  */
 export function assignGrantedRole(
   db: Database.Database,
@@ -307,12 +315,16 @@ export function assignGrantedRole(
   const verified = verifyGrant(grant, shareId)
   if (!verified || !verifyGrantProof(verified, shareId, personKey, proof)) {
     insertRole(db, shareId, personKey, 'viewer', '0', null)
-  } else if (isOwner(db, shareId, verified.signedBy)) {
+  } else if (
+    isOwner(db, shareId, verified.signedBy) ||
+    recordedRole(db, shareId, verified.signedBy) === 'editor'
+  ) {
+    // verifyGrant refuses a grant for Owner, whoever signs it.
     insertRole(db, shareId, personKey, verified.role, '0', verified.signedBy)
   }
 }
 
-/** Signs a grant of `role` with this PC's person key. The caller checks that this PC is an Owner. */
+/** Signs a grant of `role` with this PC's person key. The caller checks that this PC is an Owner or an Editor. */
 export function signGrant(db: Database.Database, shareId: string, role: Grant['role']): Grant {
   const person = personKeys(db)
   // Derived from the share and the role, so the same invite always reads the same (the
@@ -412,7 +424,7 @@ function verifyGrantProof(
 /** The grant when it has the right shape and its signature verifies for this share; else null. */
 export function verifyGrant(value: unknown, shareId: string): Grant | null {
   const grant = grantOf(value)
-  // A grant gives an Editor or a Viewer only; Owners are made by role changes (D1, D8).
+  // A grant gives an Editor, Contributor or Viewer only; Owners are made by role changes (D1, D8).
   if (!grant || grant.role === 'owner') return null
   try {
     const valid = verify(
@@ -540,8 +552,8 @@ export async function refreshRoles(
       // Not known yet, or not an Owner yet: read it again once the members or roles have arrived.
       if (outcome.retry) return outcome
       db.prepare(
-        `INSERT INTO sync_role_files (share_id, path, stamp, person_public_key, role, previous_role, cutoffs, applied)
-         VALUES (@shareId, @path, @stamp, @person, @role, @previousRole, @cutoffs, @applied)`
+        `INSERT INTO sync_role_files (share_id, path, stamp, person_public_key, role, previous_role, cutoffs, applied, signed_by, applied_at)
+         VALUES (@shareId, @path, @stamp, @person, @role, @previousRole, @cutoffs, @applied, @signedBy, @appliedAt)`
       ).run({
         shareId,
         path,
@@ -550,7 +562,10 @@ export async function refreshRoles(
         role: outcome.role ?? null,
         previousRole: outcome.previousRole ?? null,
         cutoffs: outcome.cutoffs ? JSON.stringify(outcome.cutoffs) : null,
-        applied: outcome.reason === null ? 1 : 0
+        applied: outcome.reason === null ? 1 : 0,
+        // Who signed it and when this PC applied it, for the membership history.
+        signedBy: outcome.reason === null ? (outcome.signedBy ?? null) : null,
+        appliedAt: outcome.reason === null ? Date.now() : null
       })
       return outcome
     })()
@@ -633,7 +648,7 @@ function acceptRoleFile(
     return { ...change, reason: 'no-owner' }
   }
   storeRole(db, shareId, stamp, signer.person, change)
-  return { ...change, reason: null }
+  return { ...change, reason: null, signedBy: signer.person }
 }
 
 /** Writes this PC's own role change: the file, then the record it makes. */
@@ -672,9 +687,11 @@ async function writeRoleFile(
   db.transaction(() => {
     storeRole(db, share.share_id, stamp, personKeys(db).publicKey, change)
     db.prepare(
-      `INSERT INTO sync_role_files (share_id, path, stamp, person_public_key, role, previous_role, cutoffs, applied)
-       VALUES (@shareId, @path, @stamp, @person, @role, @previousRole, @cutoffs, 1)`
+      `INSERT INTO sync_role_files (share_id, path, stamp, person_public_key, role, previous_role, cutoffs, applied, signed_by, applied_at)
+       VALUES (@shareId, @path, @stamp, @person, @role, @previousRole, @cutoffs, 1, @signedBy, @appliedAt)`
     ).run({
+      signedBy: personKeys(db).publicKey,
+      appliedAt: Date.now(),
       shareId: share.share_id,
       path: `roles/${stamp}.ostlerrole`,
       stamp,

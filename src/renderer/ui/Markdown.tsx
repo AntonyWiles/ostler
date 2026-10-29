@@ -5,8 +5,10 @@ import type { ItemLinkInfo, ItemLinkRef } from '@shared/ostler-api'
 import { BRAND } from '@shared/brand'
 import { LEGACY_NAMES } from '@shared/legacy-names'
 import { extractItemLinks, itemLinkTarget } from '@shared/item-links'
+import { mentionPersonId } from '@shared/mentions'
 import { findLiveListBlocks, LIVE_LIST_INFO } from '@shared/live-list'
 import { ItemLinkChip } from './ItemLinkChip'
+import { MentionChip } from './MentionChip'
 import { LiveList, liveListKey, useLiveLists } from './LiveList'
 import './Markdown.css'
 
@@ -62,10 +64,10 @@ export function markdownImageSrc(src: string | undefined): string | undefined {
 /** Ours, and the scheme texts written before the rename use (legacy-names.ts). */
 const OWN_SCHEMES = [`${BRAND.urlScheme}:`, `${LEGACY_NAMES.urlScheme}:`]
 
-/** react-markdown's own transform, except that an item link survives it; any other link of ours does not. */
+/** react-markdown's own transform, except that an item link or a mention survives it; any other link of ours does not. */
 export function markdownUrlTransform(url: string): string {
   if (OWN_SCHEMES.some((own) => url.slice(0, own.length).toLowerCase() === own)) {
-    return itemLinkTarget(url, BRAND.urlScheme) ? url : ''
+    return itemLinkTarget(url, BRAND.urlScheme) || mentionPersonId(url, BRAND.urlScheme) ? url : ''
   }
   return defaultUrlTransform(url)
 }
@@ -139,6 +141,8 @@ export function Markdown({
     () => ({
       a: ({ href, children: words, node: _node, ...rest }) => {
         const ref = href ? itemLinkTarget(href, BRAND.urlScheme) : null
+        const mentioned = href && !ref ? mentionPersonId(href, BRAND.urlScheme) : null
+        if (mentioned) return <MentionChip personId={mentioned} />
         if (!ref) {
           return (
             <a href={href} {...rest}>

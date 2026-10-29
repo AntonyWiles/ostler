@@ -808,10 +808,13 @@
     "upToItems_other": "最多可附加 {{count}} 个条目"
   },
   "workItemDrawer": {
+    "readOnlyTask": "你只能修改分配给你的任务。此任务为只读。",
     "title": "标题",
     "status": "状态",
     "queuedAgentStatusFollows": "已加入智能体队列：其状态跟随智能体运行",
     "taskActions": "任务操作",
+    "follow": "关注",
+    "following": "已关注",
     "created": "创建于 {{date}}",
     "priority": "优先级",
     "milestone": "里程碑",
@@ -2508,5 +2511,34 @@
     "moveTo": "移至工作流",
     "chipTitle": "工作流:{{name}}",
     "menuLabel": "{{itemTitle}}的工作流"
+  },
+  "signOff": {
+    "heading": "签核",
+    "none": "尚未请求签核。",
+    "ask": "请求签核",
+    "askWho": "请求谁",
+    "askWhoPlaceholder": "选择一个人",
+    "noPeople": "没有可请求的人",
+    "askConfirm": "请求",
+    "askCancel": "取消",
+    "approve": "批准",
+    "sendBack": "退回",
+    "sendBackNote": "需要修改的内容",
+    "sendBackNoteHint": "请求者会看到此备注。",
+    "sendBackConfirm": "附此备注退回",
+    "cancel": "撤销请求",
+    "stateWaiting": "等待中",
+    "stateApproved": "已签核",
+    "stateSentBack": "已退回",
+    "askedOf": "已向 {{name}} 请求 · {{date}}",
+    "signedOffBy": "{{name}} 已签核 · {{date}}",
+    "sentBackBy": "{{name}} 已退回 · {{date}}",
+    "someone": "某人",
+    "failed": "无法完成该操作。",
+    "badgeWaiting": "等待签核",
+    "badgeWaitingBy": "等待签核 · {{initials}}",
+    "badgeSignedOff": "已签核",
+    "waitingForTitle": "等待 {{name}} 签核",
+    "signedOffByTitle": "{{name}} 已签核"
   }
 }

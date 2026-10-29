@@ -808,10 +808,13 @@
     "upToItems_other": "最大{{count}}件の項目を添付できます"
   },
   "workItemDrawer": {
+    "readOnlyTask": "変更できるのは自分に割り当てられたタスクだけです。このタスクは読み取り専用です。",
     "title": "タイトル",
     "status": "ステータス",
     "queuedAgentStatusFollows": "エージェント用にキュー待ち: ステータスはエージェントの実行に従います",
     "taskActions": "タスクの操作",
+    "follow": "フォロー",
+    "following": "フォロー中",
     "created": "{{date}}作成",
     "priority": "優先度",
     "milestone": "マイルストーン",
@@ -2508,5 +2511,34 @@
     "moveTo": "ワークストリームへ移動",
     "chipTitle": "ワークストリーム:{{name}}",
     "menuLabel": "{{itemTitle}}のワークストリーム"
+  },
+  "signOff": {
+    "heading": "承認",
+    "none": "承認はまだ依頼されていません。",
+    "ask": "承認を依頼",
+    "askWho": "依頼する相手",
+    "askWhoPlaceholder": "人を選択",
+    "noPeople": "依頼できる人がいません",
+    "askConfirm": "依頼する",
+    "askCancel": "やめる",
+    "approve": "承認する",
+    "sendBack": "差し戻す",
+    "sendBackNote": "変更が必要な点",
+    "sendBackNoteHint": "依頼した人にこのメモが表示されます。",
+    "sendBackConfirm": "このメモを付けて差し戻す",
+    "cancel": "依頼を取り消す",
+    "stateWaiting": "待機中",
+    "stateApproved": "承認済み",
+    "stateSentBack": "差し戻し",
+    "askedOf": "{{name}} に依頼 · {{date}}",
+    "signedOffBy": "{{name}} が承認 · {{date}}",
+    "sentBackBy": "{{name}} が差し戻し · {{date}}",
+    "someone": "誰か",
+    "failed": "実行できませんでした。",
+    "badgeWaiting": "承認待ち",
+    "badgeWaitingBy": "承認待ち · {{initials}}",
+    "badgeSignedOff": "承認済み",
+    "waitingForTitle": "{{name}} の承認待ち",
+    "signedOffByTitle": "{{name}} が承認"
   }
 }

@@ -340,6 +340,30 @@ function DesktopGroup() {
           void saveConfig({ notifications: { onBlocker: event.target.checked } })
         }
       />
+      <Switch
+        label={t('settings:notificationsSection.whenMentioned')}
+        checked={notifications.onMentioned}
+        disabled={off}
+        onChange={(event) =>
+          void saveConfig({ notifications: { onMentioned: event.target.checked } })
+        }
+      />
+      <Switch
+        label={t('settings:notificationsSection.whenSignOff')}
+        checked={notifications.onSignOff}
+        disabled={off}
+        onChange={(event) =>
+          void saveConfig({ notifications: { onSignOff: event.target.checked } })
+        }
+      />
+      <Switch
+        label={t('settings:notificationsSection.whenFollowedTaskChanged')}
+        checked={notifications.onFollowedTaskChanged}
+        disabled={off}
+        onChange={(event) =>
+          void saveConfig({ notifications: { onFollowedTaskChanged: event.target.checked } })
+        }
+      />
       {features.agents && (
         <Switch
           label={t('settings:notificationsSection.whenAgentStartsFinishes')}

@@ -20,6 +20,11 @@ import { useItemLinkPicker } from '../../hooks/useItemLinkPicker'
 import type { PlanningPriority, PlanningWorkItem } from '@shared/ostler-api'
 import { TASK_PRIORITIES, taskPriorityLabel } from '@shared/task-labels'
 import { taskIdLabel } from '@shared/task-key'
+import { useMyShareRole } from '../../hooks/useMyShareRole'
+import { usePeople } from '../../context/PeopleContext'
+import { capabilitiesOf } from '@shared/share-roles'
+import { FollowButton } from './FollowButton'
+import { SignOffSection } from './SignOffSection'
 import { type PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
 import type { DrawerField, DrawerFailure } from '../../hooks/planning/drawer-saves'
 import {
@@ -276,6 +281,7 @@ export function WorkItemDrawer({
           item ? (
             <>
               <DrawerSaveStatus status={ws.saveStatus} onRetry={ws.retrySaves} />
+              <FollowButton projectId={item.projectId} taskId={item.id} />
               {onBackToMain ? (
                 <IconButton
                   size="sm"
@@ -595,6 +601,12 @@ function DrawerBody({
   const linkedDecisions = ws.decisions.filter((decision) =>
     decision.linkedWorkItemIds.includes(item.id)
   )
+  const role = useMyShareRole(item.projectId)
+  const myPersonId = usePeople().me?.id ?? null
+  const rights = capabilitiesOf(role)
+  // The database refuses the rest; this just stops people starting an edit it would refuse.
+  const readOnly =
+    !rights.editAnyTask && !(rights.editOwnTasks && !!myPersonId && item.assigneeId === myPersonId)
   return (
     <>
       <ReminderNudgeBar item={item} onDone={() => ws.setEditStatus('done')} />
@@ -649,7 +661,8 @@ function DrawerBody({
        * "Add to this task" offers everything else. A wide drawer shows them
        * in a column beside the task's content (WorkItemDrawer.css).
        */}
-      <div className="task-drawer__properties">
+      {readOnly && <InlineAlert tone="info">{t('tasks:workItemDrawer.readOnlyTask')}</InlineAlert>}
+      <fieldset className="task-drawer__properties task-drawer__lock" disabled={readOnly}>
         <div className="task-drawer__fields">
           <AssigneeField
             className="task-drawer__field-wide"
@@ -774,120 +787,126 @@ function DrawerBody({
         <TaskPartsBar />
 
         <TaskCustomFieldsSection ws={ws} />
-      </div>
+      </fieldset>
 
       <div className="task-drawer__main">
-        <TaskDrawerSection
-          title={t('tasks:workItemDrawer.description')}
-          actions={
-            <>
-              {features.ai && (
-                <Button
+        <fieldset className="task-drawer__lock" disabled={readOnly}>
+          <TaskDrawerSection
+            title={t('tasks:workItemDrawer.description')}
+            actions={
+              <>
+                {features.ai && (
+                  <Button
+                    size="sm"
+                    variant="ai"
+                    icon={Sparkles}
+                    loading={ws.aiImproveBusy}
+                    title={t('tasks:workItemDrawer.draftClearerScopeChecklist')}
+                    onClick={() => void ws.improveWorkItem()}
+                  >
+                    {ws.aiImproveBusy
+                      ? t('tasks:workItemDrawer.improving')
+                      : t('tasks:workItemDrawer.improveScope')}
+                  </Button>
+                )}
+                {mode === 'write' && writingHelp.button}
+                <IconButton
                   size="sm"
-                  variant="ai"
-                  icon={Sparkles}
-                  loading={ws.aiImproveBusy}
-                  title={t('tasks:workItemDrawer.draftClearerScopeChecklist')}
-                  onClick={() => void ws.improveWorkItem()}
-                >
-                  {ws.aiImproveBusy
-                    ? t('tasks:workItemDrawer.improving')
-                    : t('tasks:workItemDrawer.improveScope')}
-                </Button>
-              )}
-              {mode === 'write' && writingHelp.button}
-              <IconButton
-                size="sm"
-                icon={Paperclip}
-                label={t('tasks:attachFiles.attachFiles')}
-                onClick={() => void pickFiles()}
-              />
-              <DescriptionHistory
-                workItemId={item.id}
-                current={ws.editDescription}
-                updatedAt={item.updatedAt}
-                onRestore={ws.restoreDescriptionVersion}
-              />
-              <SegmentedControl
-                label={t('tasks:workItemDrawer.descriptionView')}
-                size="sm"
-                value={mode}
-                onChange={(next) => {
-                  // Leaving the editor saves what was typed in it.
-                  if (next !== mode) ws.endEdit('description')
-                  setMode(next)
-                }}
-                options={[
-                  { value: 'write', label: t('tasks:workItemDrawer.write') },
-                  { value: 'preview', label: t('tasks:workItemDrawer.preview') }
-                ]}
-              />
-            </>
-          }
-        >
-          {mode === 'write' ? (
-            <WritingHelpLayout suggestion={writingHelp.suggestion}>
-              <TextArea
-                ref={descriptionRef}
-                label={t('tasks:workItemDrawer.description')}
-                hideLabel
-                autoGrow
-                maxRows={20}
-                rows={4}
-                placeholder={t('tasks:workItemDrawer.whatTaskWhatDone')}
-                value={ws.editDescription}
-                error={saveErrorOf(ws, 'description')}
-                onFocus={() => ws.beginEdit('description')}
-                onBlur={() => ws.endEdit('description')}
-                onChange={(event) => ws.setEditDescription(event.target.value)}
-                {...descriptionLinks.inputProps}
-              />
-              {descriptionLinks.picker}
-              <DescriptionPictures projectId={item.projectId} description={ws.editDescription} />
-            </WritingHelpLayout>
-          ) : (
-            <div className="task-drawer__markdown">
-              {ws.editDescription.trim() ? (
-                <Markdown refreshKey={ws.workItems} projectId={item.projectId}>
-                  {ws.editDescription}
-                </Markdown>
-              ) : (
-                <p className="task-drawer__muted">{t('tasks:workItemDrawer.noDescriptionYet')}</p>
-              )}
-            </div>
-          )}
+                  icon={Paperclip}
+                  label={t('tasks:attachFiles.attachFiles')}
+                  onClick={() => void pickFiles()}
+                />
+                <DescriptionHistory
+                  workItemId={item.id}
+                  current={ws.editDescription}
+                  updatedAt={item.updatedAt}
+                  onRestore={ws.restoreDescriptionVersion}
+                />
+                <SegmentedControl
+                  label={t('tasks:workItemDrawer.descriptionView')}
+                  size="sm"
+                  value={mode}
+                  onChange={(next) => {
+                    // Leaving the editor saves what was typed in it.
+                    if (next !== mode) ws.endEdit('description')
+                    setMode(next)
+                  }}
+                  options={[
+                    { value: 'write', label: t('tasks:workItemDrawer.write') },
+                    { value: 'preview', label: t('tasks:workItemDrawer.preview') }
+                  ]}
+                />
+              </>
+            }
+          >
+            {mode === 'write' ? (
+              <WritingHelpLayout suggestion={writingHelp.suggestion}>
+                <TextArea
+                  ref={descriptionRef}
+                  label={t('tasks:workItemDrawer.description')}
+                  hideLabel
+                  autoGrow
+                  maxRows={20}
+                  rows={4}
+                  placeholder={t('tasks:workItemDrawer.whatTaskWhatDone')}
+                  value={ws.editDescription}
+                  error={saveErrorOf(ws, 'description')}
+                  onFocus={() => ws.beginEdit('description')}
+                  onBlur={() => ws.endEdit('description')}
+                  onChange={(event) => ws.setEditDescription(event.target.value)}
+                  {...descriptionLinks.inputProps}
+                />
+                {descriptionLinks.picker}
+                <DescriptionPictures projectId={item.projectId} description={ws.editDescription} />
+              </WritingHelpLayout>
+            ) : (
+              <div className="task-drawer__markdown">
+                {ws.editDescription.trim() ? (
+                  <Markdown refreshKey={ws.workItems} projectId={item.projectId}>
+                    {ws.editDescription}
+                  </Markdown>
+                ) : (
+                  <p className="task-drawer__muted">{t('tasks:workItemDrawer.noDescriptionYet')}</p>
+                )}
+              </div>
+            )}
+          </TaskDrawerSection>
+
+          <TaskDrawerSection title={t('tasks:workItemDrawer.checklist')}>
+            <TaskChecklistEditor
+              items={ws.editCriteria}
+              onChange={ws.setEditCriteria}
+              saved={item.acceptanceCriteria}
+              checked={item.checkedCriteria}
+              onCheck={(text, checked) => void ws.setChecklistItemChecked(text, checked)}
+              details={item.checklistDetails}
+              onDetails={(text, input) => void ws.setChecklistItemDetails(text, input)}
+              projectId={item.projectId}
+              onTextFocus={() => ws.beginEdit('acceptanceCriteria')}
+              onTextBlur={() => ws.endEdit('acceptanceCriteria')}
+            />
+          </TaskDrawerSection>
+
+          <TaskSubtasksSection ws={ws} item={item} openTask={openTask} />
+
+          <TaskDrawerSection
+            title={t('tasks:workItemDrawer.dependencies')}
+            part={{ id: 'waitsOn', inUse: item.dependencyIds.length > 0 }}
+            description={
+              item.parentWorkItemId
+                ? t('tasks:workItemDrawer.tasksPhaseMustDone')
+                : t('tasks:workItemDrawer.tasksMustDoneBefore')
+            }
+          >
+            <TaskDependencies ws={ws} item={item} openTask={openTask} />
+          </TaskDrawerSection>
+
+          <TaskLinksSection ws={ws} item={item} openTask={openTask} />
+        </fieldset>
+
+        <TaskDrawerSection title={t('tasks:signOff.heading')}>
+          <SignOffSection projectId={item.projectId} item={{ kind: 'task', id: item.id }} />
         </TaskDrawerSection>
-
-        <TaskDrawerSection title={t('tasks:workItemDrawer.checklist')}>
-          <TaskChecklistEditor
-            items={ws.editCriteria}
-            onChange={ws.setEditCriteria}
-            saved={item.acceptanceCriteria}
-            checked={item.checkedCriteria}
-            onCheck={(text, checked) => void ws.setChecklistItemChecked(text, checked)}
-            details={item.checklistDetails}
-            onDetails={(text, input) => void ws.setChecklistItemDetails(text, input)}
-            projectId={item.projectId}
-            onTextFocus={() => ws.beginEdit('acceptanceCriteria')}
-            onTextBlur={() => ws.endEdit('acceptanceCriteria')}
-          />
-        </TaskDrawerSection>
-
-        <TaskSubtasksSection ws={ws} item={item} openTask={openTask} />
-
-        <TaskDrawerSection
-          title={t('tasks:workItemDrawer.dependencies')}
-          part={{ id: 'waitsOn', inUse: item.dependencyIds.length > 0 }}
-          description={
-            item.parentWorkItemId
-              ? t('tasks:workItemDrawer.tasksPhaseMustDone')
-              : t('tasks:workItemDrawer.tasksMustDoneBefore')
-          }
-        >
-          <TaskDependencies ws={ws} item={item} openTask={openTask} />
-        </TaskDrawerSection>
-
-        <TaskLinksSection ws={ws} item={item} openTask={openTask} />
 
         <LinkedFrom
           kind="task"

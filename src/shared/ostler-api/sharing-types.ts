@@ -8,7 +8,7 @@
 export type ShareStatus = 'up-to-date' | 'catching-up' | 'cannot-reach-folder' | 'problems'
 
 /** What a person may do in a shared project (people and devices, D1). */
-export type ShareRole = 'owner' | 'editor' | 'viewer'
+export type ShareRole = 'owner' | 'editor' | 'contributor' | 'viewer'
 
 /** A person in a shared project: one or more devices (people and devices, D5). */
 export interface ShareMember {
@@ -23,6 +23,23 @@ export interface ShareMember {
   role?: ShareRole
   /** When they left the project on their own, with every device; absent while they are in it. */
   leftAt?: number
+  /** The person's id in the address book or the project, when this PC knows it. */
+  personId?: string
+  /** How many open tasks they have in this project; present for an Owner removing them. */
+  openTasks?: number
+}
+
+/** One line of a shared project's membership history (who joined, left, was removed or changed role). */
+export interface MembershipEvent {
+  kind: 'joined' | 'left' | 'removed' | 'role-changed' | 'invites-stopped'
+  personKey: string
+  name: string
+  /** When it happened; null when this PC cannot tell. */
+  at: number | null
+  role?: ShareRole
+  previousRole?: ShareRole
+  /** Who made a role change or stopped old invites. */
+  byName?: string
 }
 
 export interface ShareDevice {
@@ -53,6 +70,10 @@ export interface ShareState {
   myRole: ShareRole
   /** The personal space is on, so this share is listed in it: "Invite people…" rather than "Share this project…" (D17). */
   inPersonalSpace: boolean
+  /** Newer sharing features every member's PC understands; an older PC in the share empties it. */
+  sharedCapabilities: string[]
+  /** When an Owner last stopped every earlier invite; absent if never. */
+  invitesResetAt?: number
 }
 
 export interface ShareProblem {

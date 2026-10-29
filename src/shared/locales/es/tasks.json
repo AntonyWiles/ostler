@@ -908,10 +908,13 @@
     "upToItems_other": "Se pueden adjuntar hasta {{count}} elementos"
   },
   "workItemDrawer": {
+    "readOnlyTask": "Solo puede cambiar las tareas que se le han asignado. Esta es de solo lectura.",
     "title": "Título",
     "status": "Estado",
     "queuedAgentStatusFollows": "En cola para un agente: su estado sigue a la ejecución del agente",
     "taskActions": "Acciones de la tarea",
+    "follow": "Seguir",
+    "following": "Siguiendo",
     "created": "Creada el {{date}}",
     "priority": "Prioridad",
     "milestone": "Hito",
@@ -2796,5 +2799,34 @@
     "moveTo": "Mover a flujo de trabajo",
     "chipTitle": "Flujo de trabajo: {{name}}",
     "menuLabel": "Flujo de trabajo de {{itemTitle}}"
+  },
+  "signOff": {
+    "heading": "Aprobación",
+    "none": "No se ha pedido ninguna aprobación.",
+    "ask": "Pedir aprobación",
+    "askWho": "A quién pedírsela",
+    "askWhoPlaceholder": "Elige a una persona",
+    "noPeople": "Nadie a quien pedírselo",
+    "askConfirm": "Pedir",
+    "askCancel": "Cancelar",
+    "approve": "Aprobar",
+    "sendBack": "Devolver",
+    "sendBackNote": "Qué hay que cambiar",
+    "sendBackNoteHint": "La persona que lo pidió verá esta nota.",
+    "sendBackConfirm": "Devolver con esta nota",
+    "cancel": "Cancelar la petición",
+    "stateWaiting": "En espera",
+    "stateApproved": "Aprobado",
+    "stateSentBack": "Devuelto",
+    "askedOf": "Pedido a {{name}} · {{date}}",
+    "signedOffBy": "Aprobado por {{name}} · {{date}}",
+    "sentBackBy": "Devuelto por {{name}} · {{date}}",
+    "someone": "alguien",
+    "failed": "No se pudo hacer.",
+    "badgeWaiting": "Esperando aprobación",
+    "badgeWaitingBy": "Esperando aprobación · {{initials}}",
+    "badgeSignedOff": "Aprobado",
+    "waitingForTitle": "Esperando la aprobación de {{name}}",
+    "signedOffByTitle": "Aprobado por {{name}}"
   }
 }

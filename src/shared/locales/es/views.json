@@ -55,7 +55,8 @@
     "progress": "En curso",
     "newToday": "Nuevas hoy",
     "couldntChange": "No se pudo cambiar «{{taskTitle}}»",
-    "overdue": "Atrasada"
+    "overdue": "Atrasada",
+    "waitingForSignOff": "Esperando tu aprobación"
   },
   "weeklyReview": {
     "start": "Revisión semanal",
@@ -265,7 +266,9 @@
     "backupCopy": "Copias de seguridad",
     "weeklyReview": "Revisión semanal",
     "statusUpdate": "Actualización de estado",
-    "triage": "Por clasificar"
+    "triage": "Por clasificar",
+    "mention": "Mención",
+    "signOff": "Aprobación"
   },
   "calendarEvents": {
     "event": "evento",
@@ -1160,6 +1163,8 @@
     "thisWeek": "Esta semana",
     "project": "Proyecto",
     "allProjects": "Todos los proyectos",
+    "team": "Equipo",
+    "allPeople": "Todas las personas",
     "gridLabel": "Carga de trabajo por persona y semana",
     "person": "Persona",
     "unassigned": "Sin asignar",
@@ -1170,6 +1175,7 @@
     "hours": "{{hours}} h",
     "hoursOf": "{{hours}} h de {{capacity}} h",
     "capacityAfterDaysOff": "capacidad {{hours}} h de {{capacity}} h: {{daysOff}}",
+    "away": "Ausente",
     "overBy": "excedido en {{hours}} h",
     "noCapacity": "sin capacidad definida",
     "tasks_one": "{{count}} tarea",
@@ -1195,7 +1201,8 @@
     "start": "Inicio",
     "due": "Fecha límite",
     "couldntChange": "No se pudo cambiar {{title}}",
-    "close": "Cerrar"
+    "close": "Cerrar",
+    "teamLink": "Equipo"
   },
   "myWork": {
     "checklistItems": "Elementos de la lista de comprobación",
@@ -1766,7 +1773,9 @@
       "personalGoal": "objetivo propio",
       "weeklyReview": "revisión semanal",
       "baseline": "línea base",
-      "whiteboard": "pizarra"
+      "whiteboard": "pizarra",
+      "team": "equipo",
+      "signOff": "aprobación"
     },
     "fields": {
       "title": "título",
@@ -1833,6 +1842,7 @@
       "address": "dirección",
       "first_date": "primer día",
       "last_date": "último día",
+      "lead_person_id": "responsable",
       "health": "salud",
       "auto_queue": "cola del agente",
       "plan_first": "planificar primero",
@@ -1854,7 +1864,9 @@
       "goalLinks": "vínculos de objetivos",
       "baselineDates": "fechas de línea base",
       "other": "otros detalles",
-      "objects": "dibujo"
+      "objects": "dibujo",
+      "members": "miembros",
+      "following": "seguimiento"
     },
     "empty": {
       "title": "Todavía no hay cambios",
@@ -2062,5 +2074,41 @@
       "missingDescription": "Puede que se haya eliminado o movido a otro proyecto.",
       "loadFailed": "No se pudo abrir esta pizarra"
     }
+  },
+  "team": {
+    "title": "Equipo",
+    "subtitle": "Lo que necesita atención de cada persona, en todos los proyectos.",
+    "team": "Equipo",
+    "allPeople": "Todas las personas",
+    "project": "Proyecto",
+    "allProjects": "Todos los proyectos",
+    "workloadLink": "Carga de trabajo",
+    "gridLabel": "Resumen del equipo",
+    "person": "Persona",
+    "open": "Abiertas",
+    "overdue": "Vencidas",
+    "dueThisWeek": "Vencen esta semana",
+    "blocked": "Bloqueadas",
+    "stalled": "Estancadas",
+    "hours": "Horas esta semana",
+    "away": "Ausente",
+    "lastActive": "Última actividad",
+    "hoursOf": "{{hours}} h de {{capacity}} h",
+    "hoursOnly": "{{hours}} h",
+    "awayOn": "Ausente {{date}}",
+    "awayRange": "Ausente {{first}}–{{last}}",
+    "none": "Sin ausencias",
+    "never": "Sin actividad",
+    "unknownPerson": "Persona desconocida",
+    "showTasks": "Mostrar las tareas abiertas de {{name}}",
+    "tasksOf": "Tareas abiertas de {{name}}",
+    "openTask": "Abrir {{title}}",
+    "noTasks": "No hay tareas abiertas.",
+    "loading": "Cargando el equipo",
+    "couldntLoad": "No se pudo cargar el equipo: {{error}}",
+    "emptyTitle": "No hay nadie que mostrar",
+    "emptyBody": "Crea un equipo en Ajustes › Personas, o añade personas allí, para ver su trabajo aquí.",
+    "peopleSettings": "Abrir los ajustes de Personas",
+    "signOff": "Aprobación"
   }
 }

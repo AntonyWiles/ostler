@@ -304,3 +304,47 @@
 .project-sharing-email {
   align-items: end;
 }
+
+/* "What each role can do": a disclosure holding a role-by-capability table. */
+.project-sharing-roles > summary {
+  cursor: pointer;
+  color: var(--color-text-secondary);
+  font-size: var(--text-body-sm);
+  font-weight: var(--weight-medium);
+}
+
+.project-sharing-roles > summary:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-focus);
+  outline-offset: var(--focus-ring-offset);
+  border-radius: var(--radius-control);
+}
+
+.project-sharing-roles__table {
+  width: 100%;
+  margin-top: var(--space-200);
+  border-collapse: collapse;
+  font-size: var(--text-body-sm);
+}
+
+.project-sharing-roles__table th,
+.project-sharing-roles__table td {
+  padding: var(--space-100) var(--space-200);
+  border-bottom: var(--border-width) solid var(--color-border);
+  text-align: center;
+}
+
+.project-sharing-roles__table tbody th {
+  text-align: start;
+  font-weight: var(--weight-regular);
+}
+
+.project-sharing-roles__table td {
+  color: var(--color-text-secondary);
+}
+
+.project-sharing-history {
+  margin: var(--space-200) 0 0;
+  padding-inline-start: var(--space-300);
+  font-size: var(--text-body-sm);
+  color: var(--color-text-secondary);
+}

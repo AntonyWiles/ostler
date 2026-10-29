@@ -42,6 +42,8 @@ import {
 } from '../../ui/icons'
 import { useOptionalSearchParams } from '../../hooks/useOptionalSearchParams'
 import { CUSTOMISE_BOARD_PARAM } from '../../navigation/paths'
+import { useMyShareRole } from '../../hooks/useMyShareRole'
+import { capabilitiesOf } from '@shared/share-roles'
 import { usePeople } from '../../context/PeopleContext'
 import './BoardView.css'
 import { t } from '@shared/i18n'
@@ -251,6 +253,7 @@ export function BoardView({ ws, toolbarEnd }: { ws: PlanningWorkspace; toolbarEn
   const [params, setParams] = useOptionalSearchParams()
   const dragged = ws.draggingWorkItemId ? ws.workItemsById.get(ws.draggingWorkItemId) : undefined
   const people = usePeople()
+  const canCreate = capabilitiesOf(useMyShareRole(ws.projectId)).createTasks
 
   // Each grouping is built only when it is the one shown (P9.1): with
   // thousands of tasks, building all four on every render was measurable.
@@ -578,6 +581,7 @@ export function BoardView({ ws, toolbarEnd }: { ws: PlanningWorkspace; toolbarEn
                 size="sm"
                 icon={Plus}
                 label={t('tasks:boardView.newTask', { column })}
+                disabled={!canCreate}
                 onClick={createHere}
               />
             </div>
@@ -661,7 +665,12 @@ export function BoardView({ ws, toolbarEnd }: { ws: PlanningWorkspace; toolbarEn
           title={t('tasks:boardView.noTasksYet')}
           description={t('tasks:boardView.tasksStepsProjectEach')}
           action={
-            <Button variant="primary" icon={Plus} onClick={() => ws.openWorkItemCreate()}>
+            <Button
+              variant="primary"
+              icon={Plus}
+              disabled={!canCreate}
+              onClick={() => ws.openWorkItemCreate()}
+            >
               {t('tasks:boardView.newTask2')}
             </Button>
           }

@@ -858,10 +858,13 @@
     "upToItems_other": "Bis zu {{count}} Elemente können angehängt werden"
   },
   "workItemDrawer": {
+    "readOnlyTask": "Sie können nur Aufgaben ändern, die Ihnen zugewiesen sind. Diese ist schreibgeschützt.",
     "title": "Titel",
     "status": "Status",
     "queuedAgentStatusFollows": "In der Warteschlange für einen Agenten: Der Status folgt dem Agentenlauf",
     "taskActions": "Aufgabenaktionen",
+    "follow": "Folgen",
+    "following": "Folge ich",
     "created": "Erstellt {{date}}",
     "priority": "Priorität",
     "milestone": "Meilenstein",
@@ -2652,5 +2655,34 @@
     "moveTo": "In Workstream verschieben",
     "chipTitle": "Workstream: {{name}}",
     "menuLabel": "Workstream von {{itemTitle}}"
+  },
+  "signOff": {
+    "heading": "Freigabe",
+    "none": "Es wurde keine Freigabe angefragt.",
+    "ask": "Freigabe anfragen",
+    "askWho": "Wen fragen",
+    "askWhoPlaceholder": "Person wählen",
+    "noPeople": "Niemand zum Fragen",
+    "askConfirm": "Anfragen",
+    "askCancel": "Abbrechen",
+    "approve": "Freigeben",
+    "sendBack": "Zurückgeben",
+    "sendBackNote": "Was geändert werden muss",
+    "sendBackNoteHint": "Die anfragende Person sieht diese Notiz.",
+    "sendBackConfirm": "Mit dieser Notiz zurückgeben",
+    "cancel": "Anfrage zurückziehen",
+    "stateWaiting": "Wartet",
+    "stateApproved": "Freigegeben",
+    "stateSentBack": "Zurückgegeben",
+    "askedOf": "Angefragt bei {{name}} · {{date}}",
+    "signedOffBy": "Freigegeben von {{name}} · {{date}}",
+    "sentBackBy": "Zurückgegeben von {{name}} · {{date}}",
+    "someone": "jemand",
+    "failed": "Das ging nicht.",
+    "badgeWaiting": "Wartet auf Freigabe",
+    "badgeWaitingBy": "Wartet auf Freigabe · {{initials}}",
+    "badgeSignedOff": "Freigegeben",
+    "waitingForTitle": "Wartet auf die Freigabe von {{name}}",
+    "signedOffByTitle": "Freigegeben von {{name}}"
   }
 }

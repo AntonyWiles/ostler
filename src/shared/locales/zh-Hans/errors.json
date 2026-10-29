@@ -994,7 +994,11 @@
     "notShared": "此项目未共享。",
     "notAnOwner": "只有此项目的所有者才能执行此操作。",
     "readOnly": "你可以查看此项目，但不能更改。如需编辑，请联系所有者。",
-    "invalidRole": "请选择所有者、编辑者或查看者。",
+    "contributorOnly": "你在这里是贡献者：你可以更改分配给你的任务、你自己的工时和你自己的评论。",
+    "invalidRole": "请选择所有者、编辑者、贡献者或查看者。",
+    "notEveryoneSupports": "此项目中的所有人都需要使用最新版本的 {{brand}}，您才能将某人设为贡献者。",
+    "editorsNeedLatest": "编辑者要邀请他人，此项目中的所有人都需要使用最新版本的 {{brand}}。",
+    "notEveryoneSupportsInviteReset": "要停用旧邀请，此项目中的所有人都需要使用最新版本的 {{brand}}。",
     "sharedProjectName": "共享项目",
     "joinLinkExpired": "该加入链接已过期。请重新打开链接，或在“新建项目 › 加入共享项目”中粘贴邀请。",
     "already-shared": "此项目已共享。",
@@ -1058,5 +1062,16 @@
       "fileFilter": "白板文件",
       "imageTooLarge": "此白板图片大于 200 MB，无法保存。"
     }
+  },
+  "signOffs": {
+    "waiting": "{{name}}还没有签核。",
+    "notYours": "只有被请求的人才能回复这个签核请求。",
+    "alreadyAnswered": "这个签核请求已经回复过了。",
+    "alreadyAsked": "已经请该人员签核了。",
+    "approverMissing": "请选择一个人来签核。",
+    "itemNotFound": "该项目已不在这里。",
+    "notFound": "该签核请求已不在这里。",
+    "noteTooLong": "备注太长了。",
+    "notYoursToCancel": "只有发起请求的人或所有者才能撤回签核请求。"
   }
 }

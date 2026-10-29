@@ -122,7 +122,16 @@
     "agentFinished": "Agent fertig",
     "agentFinishedState": "{{title}} · {{state}} — {{projectName}}",
     "filesChanged_one": "{{count}} Datei in „{{message}}“ geändert — {{projectName}}",
-    "filesChanged_other": "{{count}} Dateien in „{{message}}“ geändert — {{projectName}}"
+    "filesChanged_other": "{{count}} Dateien in „{{message}}“ geändert — {{projectName}}",
+    "mentionedByPerson": "{{name}} hat Sie erwähnt",
+    "mentionedYou": "Sie wurden in einem Kommentar erwähnt",
+    "taskChangedByPerson": "{{name}} hat „{{title}}“ geändert",
+    "taskChanged": "Jemand hat „{{title}}“ geändert",
+    "someone": "Jemand",
+    "signOffRequestedByPerson": "{{name}} bittet um Ihre Freigabe",
+    "signOffRequested": "Sie wurden um eine Freigabe gebeten",
+    "signOffApproved": "{{name}} hat freigegeben",
+    "signOffSentBack": "{{name}} hat zurückgegeben"
   },
   "inboxSources": {
     "roundStarted": "{{name}} wurde gestartet",
@@ -158,7 +167,11 @@
     "scheduledAgentsOff": "Nicht in der Warteschlange: Agenten sind aus",
     "scheduledNoFolder": "Nicht in der Warteschlange: Das Projekt hat keinen verknüpften Ordner",
     "scheduledAlreadyQueued": "Nicht in der Warteschlange: Sie ist bereits eingereiht oder läuft",
-    "scheduledRefused": "Nicht in der Warteschlange: {{reason}}"
+    "scheduledRefused": "Nicht in der Warteschlange: {{reason}}",
+    "mentionedBy": "{{name}} hat Sie erwähnt · {{projectName}}",
+    "mentioned": "Sie wurden erwähnt · {{projectName}}",
+    "signOffAskedBy": "{{name}} bittet um Ihre Freigabe · {{projectName}}",
+    "signOffAsked": "Ihre Freigabe wurde angefragt · {{projectName}}"
   },
   "reminderService": {
     "openInboxSeeThem": "Öffnen Sie den Posteingang, um sie zu sehen.",

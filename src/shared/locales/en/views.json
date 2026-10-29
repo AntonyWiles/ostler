@@ -55,7 +55,8 @@
     "progress": "In progress",
     "newToday": "New today",
     "couldntChange": "Couldn't change \"{{taskTitle}}\"",
-    "overdue": "Overdue"
+    "overdue": "Overdue",
+    "waitingForSignOff": "Waiting for your sign-off"
   },
   "weeklyReview": {
     "start": "Weekly review",
@@ -254,7 +255,9 @@
     "backupCopy": "Backups",
     "weeklyReview": "Weekly review",
     "statusUpdate": "Status update",
-    "triage": "To triage"
+    "triage": "To triage",
+    "mention": "Mention",
+    "signOff": "Sign-off"
   },
   "calendarEvents": {
     "event": "event",
@@ -1082,6 +1085,8 @@
     "thisWeek": "This week",
     "project": "Project",
     "allProjects": "All projects",
+    "team": "Team",
+    "allPeople": "All people",
     "gridLabel": "Workload by person and week",
     "person": "Person",
     "unassigned": "Unassigned",
@@ -1092,6 +1097,7 @@
     "hours": "{{hours}} h",
     "hoursOf": "{{hours}} h of {{capacity}} h",
     "capacityAfterDaysOff": "capacity {{hours}} h of {{capacity}} h: {{daysOff}}",
+    "away": "Away",
     "overBy": "over by {{hours}} h",
     "noCapacity": "no capacity set",
     "tasks_one": "{{count}} task",
@@ -1116,7 +1122,8 @@
     "start": "Start",
     "due": "Due",
     "couldntChange": "Couldn't change {{title}}",
-    "close": "Close"
+    "close": "Close",
+    "teamLink": "Team"
   },
   "myWork": {
     "checklistItems": "Checklist items",
@@ -1650,7 +1657,9 @@
       "personalGoal": "personal goal",
       "weeklyReview": "weekly review",
       "baseline": "baseline",
-      "whiteboard": "whiteboard"
+      "whiteboard": "whiteboard",
+      "team": "team",
+      "signOff": "sign-off"
     },
     "fields": {
       "title": "title",
@@ -1717,6 +1726,7 @@
       "address": "address",
       "first_date": "first day",
       "last_date": "last day",
+      "lead_person_id": "lead",
       "health": "health",
       "auto_queue": "agent queue",
       "plan_first": "plan first",
@@ -1738,7 +1748,9 @@
       "goalLinks": "goal links",
       "baselineDates": "baseline dates",
       "other": "other details",
-      "objects": "drawing"
+      "objects": "drawing",
+      "members": "members",
+      "following": "following"
     },
     "empty": {
       "title": "No changes yet",
@@ -1926,5 +1938,41 @@
       "missingDescription": "It may have been deleted, or moved to another project.",
       "loadFailed": "Couldn't open this whiteboard"
     }
+  },
+  "team": {
+    "title": "Team",
+    "subtitle": "What needs attention for each person, across projects.",
+    "team": "Team",
+    "allPeople": "All people",
+    "project": "Project",
+    "allProjects": "All projects",
+    "workloadLink": "Workload",
+    "gridLabel": "Team workload",
+    "person": "Person",
+    "open": "Open",
+    "overdue": "Overdue",
+    "dueThisWeek": "Due this week",
+    "blocked": "Blocked",
+    "stalled": "Stalled",
+    "hours": "Hours this week",
+    "away": "Away",
+    "lastActive": "Last active",
+    "hoursOf": "{{hours}} h of {{capacity}} h",
+    "hoursOnly": "{{hours}} h",
+    "awayOn": "Away {{date}}",
+    "awayRange": "Away {{first}}–{{last}}",
+    "none": "Not away",
+    "never": "No activity",
+    "unknownPerson": "Unknown person",
+    "showTasks": "Show open tasks for {{name}}",
+    "tasksOf": "Open tasks for {{name}}",
+    "openTask": "Open {{title}}",
+    "noTasks": "No open tasks.",
+    "loading": "Loading the team",
+    "couldntLoad": "Couldn't load the team: {{error}}",
+    "emptyTitle": "No one to show",
+    "emptyBody": "Make a team in Settings › People, or add people there, to see their work here.",
+    "peopleSettings": "Open People settings",
+    "signOff": "Sign-off"
   }
 }

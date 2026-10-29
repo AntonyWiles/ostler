@@ -20,9 +20,13 @@ const P: ProjectLink = { column: 'project_id' }
 
 export const SYNCED_TABLES: Readonly<Record<string, SyncedTable>> = {
   planning_work_items: { project: P },
+  // Only the dates a person is away, shared by them (D6); never the day-off name.
+  shared_away: { project: P },
   planning_milestones: { project: P },
   planning_goals: { project: P },
   planning_decisions: { project: P },
+  // Sign-off requests on tasks, decisions and milestones; only the approver answers (D9).
+  planning_sign_offs: { project: P },
   planning_iterations: { project: P },
   planning_labels: { project: P },
   planning_fields: { project: P },
@@ -100,6 +104,13 @@ export const PERSONAL_TABLES: Readonly<Record<string, PersonalTable>> = {
   weekly_review_reminders: {},
   // The source file is a path on the PC that imported it.
   days_off: { omitColumns: ['source_file'] },
+  // The projects this person shares their away days with, so the choice follows them.
+  away_sharing: {},
+  // Teams are the person's own organiser (D1): they follow their own devices, never a project share.
+  teams: {},
+  team_members: {},
+  // Who follows which task is personal (D8): it follows the person's own devices only.
+  task_follows: {},
   // A file calendar's path is on one PC; account and link calendars travel. The read
   // counters and fetch bookkeeping belong to the PC that fetches.
   outside_calendars: {

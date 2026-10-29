@@ -153,6 +153,7 @@ import { PLAN_FIRST_CHOICES, type PlanFirstChoice } from '@shared/plan-first'
 import { taskKey } from '@shared/task-key'
 import { attachChangeRecorder } from './change-history/recorder'
 import { myRoleOf } from './sync/roles'
+import { autoFollowTask } from './follow-service'
 import { statusUpdateHealthLabel } from '@shared/status-updates'
 import type { TeamEvent } from './webhook-service'
 
@@ -622,6 +623,48 @@ export class PlanningService {
     this.changedListener = listener
   }
 
+  /**
+   * A person creates, is assigned or comments on a task here, so they follow it (prompt 15). Only
+   * a person's own action follows: agents and rules do not make Me follow anything, and neither do
+   * the records of a new project (a template, a demo, an import), which nobody chose one by one.
+   * Written on this connection, so inside a transaction it joins it rather than waiting on its lock.
+   */
+  private autoFollow(projectId: string, taskId: string, actor: PlanningActor): void {
+    if (actor.kind !== 'human' || this.pendingProjectIds.has(projectId)) return
+    try {
+      autoFollowTask(this.db, projectId, taskId, Date.now())
+    } catch (error) {
+      console.error('Auto follow failed:', error)
+    }
+  }
+
+  /**
+   * Refuses while the item has a sign-off waiting (D9). Applies to this PC's own edits only: a
+   * change received from another PC is never gated.
+   */
+  private requireNoWaitingSignOff(kind: 'task' | 'milestone', itemId: string): void {
+    const waiting = this.db
+      .prepare(
+        `SELECT person.name AS name FROM planning_sign_offs AS sign_off
+         LEFT JOIN people AS person ON person.id = sign_off.approver_person_id
+         WHERE sign_off.item_kind = ? AND sign_off.item_id = ? AND sign_off.state = 'waiting'
+         ORDER BY sign_off.requested_at LIMIT 1`
+      )
+      .get(kind, itemId) as { name: string | null } | undefined
+    if (waiting) throw new Refusal(t('errors:signOffs.waiting', { name: waiting.name ?? '?' }))
+  }
+
+  /** A deleted item takes its sign-offs with it (there is no foreign key: three tables hold items). */
+  private deleteSignOffs(
+    kind: 'task' | 'decision' | 'milestone',
+    itemIds: readonly string[]
+  ): void {
+    const remove = this.db.prepare(
+      'DELETE FROM planning_sign_offs WHERE item_kind = ? AND item_id = ?'
+    )
+    for (const itemId of itemIds) remove.run(kind, itemId)
+  }
+
   private readonly teamListeners = new Set<(event: TeamEvent) => void>()
 
   /**
@@ -766,9 +809,11 @@ export class PlanningService {
 
   addComment(workItemId: string, body: string, actor: PlanningActor): PlanningComment {
     const item = this.getWorkItem(workItemId)
-    return this.withIndex('comment', () =>
+    const comment = this.withIndex('comment', () =>
       this.activity.addComment(item, body, this.activity.requireActor(actor))
     )
+    this.autoFollow(item.projectId, item.id, actor)
+    return comment
   }
 
   updateComment(commentId: string, body: string, actor: PlanningActor): PlanningComment {
@@ -1183,6 +1228,7 @@ export class PlanningService {
       updatedAt: Date.now()
     }
     const finished = current.status !== 'complete' && milestone.status === 'complete'
+    if (finished) this.requireNoWaitingSignOff('milestone', milestone.id)
     const saved = this.withIndex('milestone', () => {
       this.db
         .prepare(
@@ -1244,6 +1290,7 @@ export class PlanningService {
         )
         .run(Date.now(), milestoneId)
       this.search.removeEntity('milestone', milestoneId)
+      this.deleteSignOffs('milestone', [milestoneId])
       // A later round made from it starts its own series (N5.7a).
       this.db
         .prepare(
@@ -1616,6 +1663,7 @@ export class PlanningService {
       return null
     })
     const ruleRun = insert()
+    this.autoFollow(projectId, id, actor)
     this.changed(projectId)
     return ruleRun ? { ...this.requireWorkItem(id), ruleRun } : item
   }
@@ -1933,6 +1981,9 @@ export class PlanningService {
       })
     )
     item.checklistDetails = detailsInOrder(item.acceptanceCriteria, movedDetails)
+    // A task waiting for someone's sign-off is not finished yet (D9); local edits only.
+    if (item.status === 'done' && current.status !== 'done')
+      this.requireNoWaitingSignOff('task', item.id)
     const update = this.db.transaction(() => {
       this.db
         .prepare(
@@ -2040,6 +2091,10 @@ export class PlanningService {
           ruleRun
         }
       : item
+    // Assigned to Me by Me on this PC: Me follows it (prompt 15). Not when an agent or a rule did it.
+    if (item.assigneeId && item.assigneeId !== current.assigneeId) {
+      if (item.assigneeId === this.people.getMe()?.id) this.autoFollow(item.projectId, item.id, who)
+    }
     this.changed(item.projectId)
     if (this.workItemChangedListener) {
       try {
@@ -2088,6 +2143,7 @@ export class PlanningService {
     }
     this.db.transaction(() => {
       this.search.removeEntity('task', workItemId)
+      this.deleteSignOffs('task', [workItemId])
       this.db.prepare('DELETE FROM planning_work_items WHERE id = ?').run(workItemId)
     })()
     this.changed(current.projectId)
@@ -2302,7 +2358,9 @@ export class PlanningService {
    * share (D9). Background work skips such a project rather than trip the guard.
    */
   isViewerProject(projectId: string): boolean {
-    return myRoleOf(this.db, projectId) === 'viewer'
+    // A Contributor cannot create the tasks background work would make (D5), so is skipped too.
+    const role = myRoleOf(this.db, projectId)
+    return role === 'viewer' || role === 'contributor'
   }
 
   /** Permanently deletes binned items older than the retention period. Returns how many went. */
@@ -2316,6 +2374,10 @@ export class PlanningService {
         )
         .all(projectId, cutoff) as { id: string }[]
       for (const { id } of expired) this.search.removeEntity('task', id)
+      this.deleteSignOffs(
+        'task',
+        expired.map((row) => row.id)
+      )
       return this.db
         .prepare(
           'DELETE FROM planning_work_items WHERE project_id = ? AND deleted_at IS NOT NULL AND deleted_at <= ?'
@@ -2655,6 +2717,7 @@ export class PlanningService {
     this.requireProject(current.projectId)
     this.db.transaction(() => {
       this.search.removeEntity('decision', decisionId)
+      this.deleteSignOffs('decision', [decisionId])
       this.db.prepare('DELETE FROM planning_decisions WHERE id = ?').run(decisionId)
     })()
   }

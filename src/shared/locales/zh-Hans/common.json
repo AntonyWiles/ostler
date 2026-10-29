@@ -333,5 +333,9 @@
     "remove": "移除“{{title}}”",
     "undone": "已撤销",
     "done": "完成"
+  },
+  "mentions": {
+    "noLongerHere": "已不在的人",
+    "picker": "提及某人"
   }
 }

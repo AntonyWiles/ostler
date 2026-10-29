@@ -8,15 +8,18 @@ import type {
   DaysOffFile,
   DaysOffImportInput,
   DaysOffQuery,
+  SharedAwayQuery,
   UpdateDayOffInput
 } from '@shared/ostler-api'
 import { MAX_ICS_BYTES } from '@shared/import/ics-read'
 import type { DaysOffService } from '../services/days-off-service'
+import type { AwaySharingService } from '../services/away-sharing-service'
 import { handleIpc } from './handle-ipc'
 import { t } from '@shared/i18n'
 
 export interface DaysOffHandlerDependencies {
   daysOffService: DaysOffService
+  awaySharingService: AwaySharingService
   getMainWindow(): BrowserWindow | null
   /** Pushes ON_PROJECT_STATE_CHANGE with field 'daysOff'. */
   notifyDaysOffChanged(): void
@@ -29,6 +32,7 @@ export interface DaysOffHandlerDependencies {
  */
 export function registerDaysOffHandlers({
   daysOffService,
+  awaySharingService,
   getMainWindow,
   notifyDaysOffChanged
 }: DaysOffHandlerDependencies): void {
@@ -41,6 +45,17 @@ export function registerDaysOffHandlers({
       notifyDaysOffChanged()
       return result
     })
+
+  handleIpc(IPC_CHANNELS.GET_SHARED_AWAY, async (_event, query: SharedAwayQuery) =>
+    awaySharingService.listOthers(query)
+  )
+  handleIpc(IPC_CHANNELS.GET_AWAY_SHARING, async (_event, projectId: string) =>
+    awaySharingService.isShared(projectId)
+  )
+  handleIpc(IPC_CHANNELS.SET_AWAY_SHARING, async (_event, projectId: string, shared: boolean) => {
+    awaySharingService.setShared(projectId, shared === true)
+    return awaySharingService.isShared(projectId)
+  })
 
   handleIpc(IPC_CHANNELS.GET_DAYS_OFF, async (_event, query?: DaysOffQuery) =>
     daysOffService.list(query ?? {})

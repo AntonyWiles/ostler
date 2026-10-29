@@ -1010,7 +1010,11 @@
     "notShared": "Este projeto não está compartilhado.",
     "notAnOwner": "Só um proprietário deste projeto pode fazer isso.",
     "readOnly": "Você pode ver este projeto, mas não alterá-lo. Peça a um proprietário se precisar editá-lo.",
-    "invalidRole": "Escolha Proprietário, Editor ou Leitor.",
+    "contributorOnly": "Você é colaborador aqui: pode alterar as tarefas atribuídas a você, seu próprio tempo e seus próprios comentários.",
+    "invalidRole": "Escolha Proprietário, Editor, Colaborador ou Leitor.",
+    "notEveryoneSupports": "Todos neste projeto precisam da versão mais recente do {{brand}} antes que você possa tornar alguém um colaborador.",
+    "editorsNeedLatest": "Todos neste projeto precisam da versão mais recente do {{brand}} antes que os editores possam convidar pessoas.",
+    "notEveryoneSupportsInviteReset": "Todos neste projeto precisam da versão mais recente do {{brand}} antes que você possa cancelar os convites antigos.",
     "sharedProjectName": "Projeto compartilhado",
     "joinLinkExpired": "Esse link para entrar expirou. Abra o link de novo ou cole o convite em Novo projeto › Entrar em um projeto compartilhado.",
     "already-shared": "Este projeto já está compartilhado.",
@@ -1074,5 +1078,16 @@
       "fileFilter": "Arquivo de quadro branco",
       "imageTooLarge": "Esta imagem do quadro branco tem mais de 200 MB, por isso não pode ser salva."
     }
+  },
+  "signOffs": {
+    "waiting": "{{name}} ainda não aprovou isto.",
+    "notYours": "Somente a pessoa que foi consultada pode responder a esta aprovação.",
+    "alreadyAnswered": "Esta aprovação já foi respondida.",
+    "alreadyAsked": "Essa pessoa já foi consultada para aprovar isto.",
+    "approverMissing": "Escolha uma pessoa para aprovar isto.",
+    "itemNotFound": "Esse item não está mais aqui.",
+    "notFound": "Essa aprovação não está mais aqui.",
+    "noteTooLong": "Essa nota é longa demais.",
+    "notYoursToCancel": "Somente quem pediu, ou um proprietário, pode retirar um pedido de aprovação."
   }
 }

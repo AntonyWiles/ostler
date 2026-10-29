@@ -1002,7 +1002,11 @@
     "notShared": "Dieses Projekt ist nicht geteilt.",
     "notAnOwner": "Das kann nur ein Eigentümer dieses Projekts.",
     "readOnly": "Sie können dieses Projekt ansehen, aber nicht ändern. Bitten Sie einen Eigentümer, wenn Sie es bearbeiten müssen.",
-    "invalidRole": "Wählen Sie Eigentümer, Bearbeiter oder Betrachter.",
+    "contributorOnly": "Sie sind hier Mitwirkender: Sie können Ihnen zugewiesene Aufgaben, Ihre eigene Zeit und Ihre eigenen Kommentare ändern.",
+    "invalidRole": "Wählen Sie Eigentümer, Bearbeiter, Mitwirkender oder Betrachter.",
+    "notEveryoneSupports": "Alle in diesem Projekt brauchen die neueste Version von {{brand}}, bevor Sie jemanden zum Mitwirkenden machen können.",
+    "editorsNeedLatest": "Alle in diesem Projekt brauchen die neueste Version von {{brand}}, bevor Bearbeiter Personen einladen können.",
+    "notEveryoneSupportsInviteReset": "Alle in diesem Projekt brauchen die neueste Version von {{brand}}, bevor Sie alte Einladungen stoppen können.",
     "sharedProjectName": "Geteiltes Projekt",
     "joinLinkExpired": "Dieser Beitrittslink ist abgelaufen. Öffnen Sie den Link erneut, oder fügen Sie die Einladung unter Neues Projekt › Geteiltem Projekt beitreten ein.",
     "already-shared": "Dieses Projekt ist bereits geteilt.",
@@ -1066,5 +1070,16 @@
       "fileFilter": "Whiteboard-Datei",
       "imageTooLarge": "Dieses Bild des Whiteboards ist größer als 200 MB und kann nicht gespeichert werden."
     }
+  },
+  "signOffs": {
+    "waiting": "{{name}} hat das noch nicht abgenommen.",
+    "notYours": "Nur die angefragte Person kann diese Abnahme beantworten.",
+    "alreadyAnswered": "Diese Abnahme wurde bereits beantwortet.",
+    "alreadyAsked": "Diese Person wurde bereits um Abnahme gebeten.",
+    "approverMissing": "Wähle eine Person, die dies abnehmen soll.",
+    "itemNotFound": "Dieser Eintrag ist nicht mehr vorhanden.",
+    "notFound": "Diese Abnahme ist nicht mehr vorhanden.",
+    "noteTooLong": "Diese Notiz ist zu lang.",
+    "notYoursToCancel": "Nur die anfragende Person oder ein Eigentümer kann eine Abnahmeanfrage zurückziehen."
   }
 }

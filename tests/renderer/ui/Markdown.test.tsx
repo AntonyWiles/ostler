@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest'
 import type { ItemLinkInfo, ItemLinkRef } from '@shared/ostler-api'
 import { BRAND } from '@shared/brand'
 import { Markdown, markdownUrlTransform } from '@renderer/ui'
+import { StaticPeopleProvider } from '@renderer/context/PeopleContext'
 import { installOstlerApi } from '../fixtures/ostler-api'
 
 const S = BRAND.urlScheme
@@ -109,5 +110,35 @@ describe('Markdown (N4.4a)', () => {
     const resolve = fakeTitles({})
     renderMarkdown('Just **words**.')
     expect(resolve).not.toHaveBeenCalled()
+  })
+})
+
+describe('Markdown mentions (prompt 14)', () => {
+  const ANA = '5b1f0d6e-1c3a-4e0a-9d0a-111111111111'
+  const person = {
+    id: ANA,
+    name: 'Ana Silva',
+    initials: 'AS',
+    color: '#336699',
+    isMe: false,
+    archivedAt: null,
+    weeklyCapacityHours: null,
+    workingDays: [1, 2, 3, 4, 5],
+    projectId: null,
+    createdAt: 0,
+    updatedAt: 0
+  }
+
+  it('lets a person link through and draws a chip from the id, not the words', () => {
+    installOstlerApi()
+    expect(markdownUrlTransform(`${S}://person/${ANA}`)).toBe(`${S}://person/${ANA}`)
+    render(
+      <StaticPeopleProvider people={[person]}>
+        <Markdown>{`[@Someone Else](${S}://person/${ANA}) and [@Gone](${S}://person/missing-id)`}</Markdown>
+      </StaticPeopleProvider>
+    )
+    expect(screen.getByText('@Ana Silva')).toBeTruthy()
+    expect(screen.queryByText('@Someone Else')).toBeNull()
+    expect(screen.getByText('Someone no longer here')).toBeTruthy()
   })
 })

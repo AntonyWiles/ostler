@@ -23,6 +23,7 @@ import {
   syncPlaces
 } from '../services/sync/share-folder-finder'
 import { pickProjectFolder } from '../services/sync/personal-shares'
+import type { PeopleService } from '../services/people-service'
 import type { SyncService } from '../services/sync/sync-service'
 import type { SyncServerSettings } from '../services/sync/sync-server-settings'
 import { SyncServerError } from '../services/sync/http-transport'
@@ -39,6 +40,8 @@ export interface SharingHandlerDependencies {
   /** Google Drive (mobile plan, phase 3); null when it can't be kept. */
   driveSync: DriveSyncSettings | null
   configStore: ConfigStore
+  /** Hands a removed person's open tasks on; without it removal only removes. */
+  peopleService?: Pick<PeopleService, 'handOverOpenTasks'>
   dataDir: string
   getMainWindow(): BrowserWindow | null
 }
@@ -54,6 +57,7 @@ export function registerSharingHandlers({
   syncServer,
   driveSync,
   configStore,
+  peopleService,
   dataDir,
   getMainWindow
 }: SharingHandlerDependencies): void {
@@ -125,6 +129,9 @@ export function registerSharingHandlers({
     if (invite && folder) copyText(inviteMessage(projectName, invite, folder))
   }
 
+  const inviteRoleOf = (role: unknown): 'editor' | 'contributor' | 'viewer' =>
+    role === 'viewer' || role === 'contributor' ? role : 'editor'
+
   const refuse = (error: unknown): never => {
     if (error instanceof SharingError) throw new Error(t(`errors:sharing.${error.reason}`))
     if (error instanceof SyncServerError) {
@@ -139,6 +146,15 @@ export function registerSharingHandlers({
     if (isRefusal(error) && error.message === 'not-an-owner') {
       throw new Error(t('errors:sharing.notAnOwner'))
     }
+    if (isRefusal(error) && error.message === 'not-everyone-supports') {
+      throw new Error(t('errors:sharing.notEveryoneSupports'))
+    }
+    if (isRefusal(error) && error.message === 'invite-reset-not-everyone-supports') {
+      throw new Error(t('errors:sharing.notEveryoneSupportsInviteReset', { brand: BRAND.name }))
+    }
+    if (isRefusal(error) && error.message === 'editors-not-everyone-supports') {
+      throw new Error(t('errors:sharing.editorsNeedLatest', { brand: BRAND.name }))
+    }
     throw error
   }
 
@@ -150,6 +166,10 @@ export function registerSharingHandlers({
 
   handleIpc(IPC_CHANNELS.GET_SHARE_STATE, (_event, projectId: string) =>
     syncService.stateOf(projectId)
+  )
+
+  handleIpc(IPC_CHANNELS.GET_MEMBERSHIP_HISTORY, (_event, projectId: string) =>
+    syncService.membershipHistory(projectId)
   )
 
   // The folder a project is synced through, shown in Explorer; a server share has no folder to show.
@@ -240,7 +260,7 @@ export function registerSharingHandlers({
     const project = requireProject(projectId)
     let invite: string | null
     try {
-      invite = syncService.invite(projectId, role === 'viewer' ? 'viewer' : 'editor')
+      invite = syncService.invite(projectId, inviteRoleOf(role))
     } catch (error) {
       return refuse(error)
     }
@@ -255,7 +275,7 @@ export function registerSharingHandlers({
       const project = requireProject(projectId)
       let invite: string | null
       try {
-        invite = syncService.invite(projectId, role === 'viewer' ? 'viewer' : 'editor')
+        invite = syncService.invite(projectId, inviteRoleOf(role))
       } catch (error) {
         return refuse(error)
       }
@@ -334,12 +354,33 @@ export function registerSharingHandlers({
     }
   )
 
+  handleIpc(IPC_CHANNELS.STOP_OLD_INVITES, async (_event, projectId: string) => {
+    await syncService.stopOldInvites(projectId).catch(refuse)
+    return syncService.stateOf(projectId)
+  })
+
   handleIpc(
     IPC_CHANNELS.REMOVE_SHARE_PERSON,
-    async (_event, projectId: string, personKey: string) => {
+    async (_event, projectId: string, personKey: string, giveOpenTasksTo?: unknown) => {
       if (typeof personKey !== 'string')
         throw new Error(t('errors:sharing.removeMember.not-a-member'))
-      await syncService.removePerson(projectId, personKey).catch(refuse)
+      if (giveOpenTasksTo !== undefined && giveOpenTasksTo !== null) {
+        if (typeof giveOpenTasksTo !== 'string' || !isEntityId(giveOpenTasksTo)) {
+          throw new Error(t('errors:peopleService.chooseSomeoneElseToTake'))
+        }
+      }
+      // Owner and member checks run first inside removePerson; the tasks are handed on
+      // (ordinary Owner edits, captured for the others) before the key rotates.
+      await syncService
+        .removePerson(
+          projectId,
+          personKey,
+          giveOpenTasksTo !== undefined && peopleService
+            ? (personId) =>
+                void peopleService.handOverOpenTasks(projectId, personId, giveOpenTasksTo)
+            : undefined
+        )
+        .catch(refuse)
       return syncService.stateOf(projectId)
     }
   )
@@ -349,7 +390,7 @@ export function registerSharingHandlers({
     async (_event, projectId: string, personKey: string, role: unknown) => {
       if (typeof personKey !== 'string')
         throw new Error(t('errors:sharing.removeMember.not-a-member'))
-      if (role !== 'owner' && role !== 'editor' && role !== 'viewer') {
+      if (role !== 'owner' && role !== 'editor' && role !== 'contributor' && role !== 'viewer') {
         throw new Error(t('errors:sharing.invalidRole'))
       }
       await syncService.setRole(projectId, personKey, role).catch(refuse)

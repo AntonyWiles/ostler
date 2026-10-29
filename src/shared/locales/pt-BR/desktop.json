@@ -126,7 +126,16 @@
     "agentFinishedState": "{{title}} · {{state}} — {{projectName}}",
     "filesChanged_one": "{{count}} arquivo alterado em \"{{message}}\" — {{projectName}}",
     "filesChanged_many": "{{count}} arquivos alterados em \"{{message}}\" — {{projectName}}",
-    "filesChanged_other": "{{count}} arquivos alterados em \"{{message}}\" — {{projectName}}"
+    "filesChanged_other": "{{count}} arquivos alterados em \"{{message}}\" — {{projectName}}",
+    "mentionedByPerson": "{{name}} mencionou você",
+    "mentionedYou": "Você foi mencionado em um comentário",
+    "taskChangedByPerson": "{{name}} alterou “{{title}}”",
+    "taskChanged": "Alguém alterou “{{title}}”",
+    "someone": "Alguém",
+    "signOffRequestedByPerson": "{{name}} pediu a sua aprovação",
+    "signOffRequested": "Pediram que você aprovasse algo",
+    "signOffApproved": "{{name}} aprovou",
+    "signOffSentBack": "{{name}} devolveu"
   },
   "inboxSources": {
     "roundStarted": "{{name}} foi iniciado",
@@ -164,7 +173,11 @@
     "scheduledAgentsOff": "Fora da fila: os agentes estão desligados",
     "scheduledNoFolder": "Fora da fila: o projeto não tem pasta vinculada",
     "scheduledAlreadyQueued": "Fora da fila: já está na fila ou em execução",
-    "scheduledRefused": "Fora da fila: {{reason}}"
+    "scheduledRefused": "Fora da fila: {{reason}}",
+    "mentionedBy": "{{name}} mencionou você · {{projectName}}",
+    "mentioned": "Você foi mencionado · {{projectName}}",
+    "signOffAskedBy": "{{name}} pediu a sua aprovação · {{projectName}}",
+    "signOffAsked": "A sua aprovação foi solicitada · {{projectName}}"
   },
   "reminderService": {
     "openInboxSeeThem": "Abra a Caixa de entrada para vê-los.",

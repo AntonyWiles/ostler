@@ -265,6 +265,10 @@ export type InboxItemKind =
   | 'commit'
   /** Tasks wait in a project's To triage (N4.3a): one item per project. */
   | 'triage'
+  /** Another person mentioned you in a comment (prompt 14). */
+  | 'mention'
+  /** Someone asked you to sign a task, decision or milestone off (prompt 17). */
+  | 'signOff'
   /** A repeating task's occurrence was queued for agents by its schedule, or could not be (N9.7). */
   | 'scheduled'
 
@@ -284,6 +288,8 @@ export interface InboxItem {
   createdAt: number
   /** The milestone it is about (a round, N5.7a), when there is one. */
   milestoneId?: string
+  /** The decision it is about (a sign-off asked of you, prompt 17), when there is one. */
+  decisionId?: string
   /** The run whose plan waits for approval (a plan, N9.3b). */
   sessionId?: string
   /**

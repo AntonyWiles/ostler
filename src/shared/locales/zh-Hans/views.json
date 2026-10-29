@@ -53,7 +53,8 @@
     "progress": "进行中",
     "newToday": "今天新增",
     "couldntChange": "无法更改“{{taskTitle}}”",
-    "overdue": "逾期"
+    "overdue": "逾期",
+    "waitingForSignOff": "等待您的签核"
   },
   "weeklyReview": {
     "start": "每周回顾",
@@ -241,7 +242,9 @@
     "backupCopy": "备份",
     "weeklyReview": "每周回顾",
     "statusUpdate": "状态更新",
-    "triage": "待分拣"
+    "triage": "待分拣",
+    "mention": "提及",
+    "signOff": "签核"
   },
   "calendarEvents": {
     "event": "事件",
@@ -994,6 +997,8 @@
     "thisWeek": "本周",
     "project": "项目",
     "allProjects": "所有项目",
+    "team": "团队",
+    "allPeople": "所有人",
     "gridLabel": "按成员和周显示的工作量",
     "person": "成员",
     "unassigned": "未分配",
@@ -1004,6 +1009,7 @@
     "hours": "{{hours}} 小时",
     "hoursOf": "{{hours}}/{{capacity}} 小时",
     "capacityAfterDaysOff": "容量 {{hours}}/{{capacity}} 小时：{{daysOff}}",
+    "away": "不在",
     "overBy": "超出 {{hours}} 小时",
     "noCapacity": "未设置容量",
     "tasks_other": "{{count}} 个任务",
@@ -1027,7 +1033,8 @@
     "start": "开始",
     "due": "截止",
     "couldntChange": "无法更改 {{title}}",
-    "close": "关闭"
+    "close": "关闭",
+    "teamLink": "团队"
   },
   "myWork": {
     "checklistItems": "检查项",
@@ -1524,7 +1531,9 @@
       "personalGoal": "个人目标",
       "weeklyReview": "每周回顾",
       "baseline": "基线",
-      "whiteboard": "白板"
+      "whiteboard": "白板",
+      "team": "团队",
+      "signOff": "签核"
     },
     "fields": {
       "title": "标题",
@@ -1591,6 +1600,7 @@
       "address": "地址",
       "first_date": "首日",
       "last_date": "末日",
+      "lead_person_id": "负责人",
       "health": "健康度",
       "auto_queue": "智能体队列",
       "plan_first": "先规划",
@@ -1612,7 +1622,9 @@
       "goalLinks": "目标关联",
       "baselineDates": "基线日期",
       "other": "其他详情",
-      "objects": "绘图"
+      "objects": "绘图",
+      "members": "成员",
+      "following": "关注"
     },
     "empty": {
       "title": "还没有更改",
@@ -1776,5 +1788,41 @@
       "missingDescription": "它可能已被删除，或已移到其他项目。",
       "loadFailed": "无法打开这个白板"
     }
+  },
+  "team": {
+    "title": "团队",
+    "subtitle": "跨项目查看每个人需要关注的事项。",
+    "team": "团队",
+    "allPeople": "所有人",
+    "project": "项目",
+    "allProjects": "所有项目",
+    "workloadLink": "工作量",
+    "gridLabel": "团队概览",
+    "person": "成员",
+    "open": "未完成",
+    "overdue": "已逾期",
+    "dueThisWeek": "本周到期",
+    "blocked": "已阻塞",
+    "stalled": "停滞",
+    "hours": "本周工时",
+    "away": "休假",
+    "lastActive": "最近活跃",
+    "hoursOf": "{{hours}} 小时 / {{capacity}} 小时",
+    "hoursOnly": "{{hours}} 小时",
+    "awayOn": "{{date}}休假",
+    "awayRange": "{{first}}–{{last}}休假",
+    "none": "无休假",
+    "never": "无活动",
+    "unknownPerson": "未知成员",
+    "showTasks": "显示 {{name}} 的未完成任务",
+    "tasksOf": "{{name}} 的未完成任务",
+    "openTask": "打开 {{title}}",
+    "noTasks": "没有未完成的任务。",
+    "loading": "正在加载团队",
+    "couldntLoad": "无法加载团队：{{error}}",
+    "emptyTitle": "没有可显示的人",
+    "emptyBody": "在 设置 › 成员 中创建团队或添加成员，即可在此查看他们的工作。",
+    "peopleSettings": "打开成员设置",
+    "signOff": "签核"
   }
 }

@@ -358,5 +358,9 @@
     "remove": "„{{title}}“ entfernen",
     "undone": "Rückgängig gemacht",
     "done": "Erledigt"
+  },
+  "mentions": {
+    "noLongerHere": "Jemand, der nicht mehr dabei ist",
+    "picker": "Jemanden erwähnen"
   }
 }

@@ -383,5 +383,9 @@
     "remove": "Rimuovi “{{title}}”",
     "undone": "Annullata",
     "done": "Fatto"
+  },
+  "mentions": {
+    "noLongerHere": "Qualcuno che non c’è più",
+    "picker": "Menziona qualcuno"
   }
 }

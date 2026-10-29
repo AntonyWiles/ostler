@@ -9,6 +9,8 @@ import { projectNameHint } from '../../components/project-name-hint'
 import { useOstler } from '../../context/OstlerContext'
 import { shortcut } from '../../navigation/shortcuts'
 import { t } from '@shared/i18n'
+import { useMyShareRole } from '../../hooks/useMyShareRole'
+import { capabilitiesOf } from '@shared/share-roles'
 import { ProjectMark } from '../../components/ProjectMark'
 import { SubprojectDialog, type SubprojectDialogMode } from '../../components/SubprojectDialog'
 import { liveSubprojects } from '../planning/subproject-ui'
@@ -46,6 +48,7 @@ export function ProjectHeader({
   workstreams
 }: ProjectHeaderProps) {
   const folder = projectFolder(project)
+  const role = useMyShareRole(project.id)
   const gitState = useGitState(project.id, folder !== null)
 
   return (
@@ -77,7 +80,13 @@ export function ProjectHeader({
         content={t('navigation:projectHeader.quickAddPress')}
         shortcut={shortcut('new-task').keys}
       >
-        <Button variant="primary" icon={Plus} onClick={onNewTask} data-tour="new-task">
+        <Button
+          variant="primary"
+          icon={Plus}
+          disabled={!capabilitiesOf(role).createTasks}
+          onClick={onNewTask}
+          data-tour="new-task"
+        >
           {t('navigation:projectHeader.newTask')}
         </Button>
       </Tooltip>

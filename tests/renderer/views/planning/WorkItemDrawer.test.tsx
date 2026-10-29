@@ -415,3 +415,38 @@ describe('Task drawer saves as you go', () => {
     expect(harness.update).toHaveBeenLastCalledWith('a', { description: 'My edit' })
   })
 })
+
+describe('Task drawer for a person who may not edit it', () => {
+  const shareState = (myRole: 'viewer' | 'contributor') => ({
+    ok: true as const,
+    value: { projectId: 'p1', myRole } as never
+  })
+
+  it('locks the fields of a task a Viewer or a Contributor does not own', async () => {
+    installOstlerApi({
+      ...emptyPlanningReads(),
+      getShareState: async () => shareState('contributor'),
+      getPlanningActivity: async () => ({ ok: true, value: { entries: [], nextBefore: null } })
+    })
+    const item = makeWorkItem('a', { title: 'Not mine', assigneeId: 'someone-else' })
+    render(shell(<WorkItemDrawer ws={drawerWorkspace(item, [item])} />))
+    expect(await screen.findByText(/This one is read-only/)).toBeTruthy()
+    const lock = document.querySelector('fieldset.task-drawer__lock') as HTMLFieldSetElement
+    expect(lock.disabled).toBe(true)
+  })
+
+  it('leaves the fields editable for an Owner', async () => {
+    installOstlerApi({
+      ...emptyPlanningReads(),
+      getShareState: async () => ({ ok: true, value: null }),
+      getPlanningActivity: async () => ({ ok: true, value: { entries: [], nextBefore: null } })
+    })
+    const item = makeWorkItem('a', { title: 'Mine' })
+    render(shell(<WorkItemDrawer ws={drawerWorkspace(item, [item])} />))
+    await waitFor(() => expect(document.querySelector('fieldset.task-drawer__lock')).toBeTruthy())
+    expect(
+      (document.querySelector('fieldset.task-drawer__lock') as HTMLFieldSetElement).disabled
+    ).toBe(false)
+    expect(screen.queryByText(/This one is read-only/)).toBeNull()
+  })
+})

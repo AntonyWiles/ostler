@@ -152,6 +152,12 @@ export interface OstlerConfig {
     onBlocker: boolean
     /** Someone else on a shared project assigns you a task (people and devices, D11). */
     onAssignedToMe: boolean
+    /** Someone else on a shared project mentions you in a comment (prompt 14). */
+    onMentioned: boolean
+    /** Someone else changes or comments on a task you follow (prompt 15). */
+    onFollowedTaskChanged: boolean
+    /** Someone asks you to sign something off, or answers a sign-off you asked for (prompt 17). */
+    onSignOff: boolean
     /**
      * Weekly review reminder (N1.5, N13): the weekday (0 Sunday to 6 Saturday)
      * and local time `HH:MM` it says it is time, or null for off.
@@ -353,6 +359,14 @@ export type NotificationType =
   | 'focus'
   /** Another person assigned you a task on a shared project (people and devices, D11). */
   | 'assigned_by_someone'
+  /** Another person mentioned you in a comment on a shared project. */
+  | 'mentioned'
+  /** Another person changed or commented on a task you follow. */
+  | 'task_changed'
+  /** Another person asked you to sign a task, decision or milestone off (prompt 17). */
+  | 'sign_off_requested'
+  /** The person you asked answered your sign-off request (prompt 17). */
+  | 'sign_off_answered'
   /** A new device asked to join this person's personal space; its code is in the body (D16). */
   | 'device_pairing_request'
 
@@ -456,6 +470,12 @@ export const DEFAULT_CONFIG: OstlerConfig = {
     onBlocker: true,
     // Config migration 46 writes this into every config (people and devices, D11): on.
     onAssignedToMe: true,
+    // Config migration 50 writes this into every config: on.
+    onMentioned: true,
+    // Config migration 51 writes this into every config: on.
+    onFollowedTaskChanged: true,
+    // Config migration 52 writes this into every config: on.
+    onSignOff: true,
     // Config migration 24 writes these into every config (N1.5): off.
     weeklyReviewDay: null,
     weeklyReviewTime: '16:00',

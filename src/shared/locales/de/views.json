@@ -54,7 +54,8 @@
     "progress": "In Arbeit",
     "newToday": "Heute neu",
     "couldntChange": "„{{taskTitle}}“ konnte nicht geändert werden",
-    "overdue": "Überfällig"
+    "overdue": "Überfällig",
+    "waitingForSignOff": "Wartet auf Ihre Freigabe"
   },
   "weeklyReview": {
     "start": "Wochenrückblick",
@@ -253,7 +254,9 @@
     "backupCopy": "Sicherungen",
     "weeklyReview": "Wochenrückblick",
     "statusUpdate": "Statusaktualisierung",
-    "triage": "Zu sortieren"
+    "triage": "Zu sortieren",
+    "mention": "Erwähnung",
+    "signOff": "Freigabe"
   },
   "calendarEvents": {
     "event": "Termin",
@@ -1077,6 +1080,8 @@
     "thisWeek": "Diese Woche",
     "project": "Projekt",
     "allProjects": "Alle Projekte",
+    "team": "Team",
+    "allPeople": "Alle Personen",
     "gridLabel": "Auslastung nach Person und Woche",
     "person": "Person",
     "unassigned": "Nicht zugewiesen",
@@ -1087,6 +1092,7 @@
     "hours": "{{hours}} h",
     "hoursOf": "{{hours}} h von {{capacity}} h",
     "capacityAfterDaysOff": "Kapazität {{hours}} h von {{capacity}} h: {{daysOff}}",
+    "away": "Abwesend",
     "overBy": "{{hours}} h zu viel",
     "noCapacity": "keine Kapazität festgelegt",
     "tasks_one": "{{count}} Aufgabe",
@@ -1111,7 +1117,8 @@
     "start": "Start",
     "due": "Fällig",
     "couldntChange": "{{title}} konnte nicht geändert werden",
-    "close": "Schließen"
+    "close": "Schließen",
+    "teamLink": "Team"
   },
   "myWork": {
     "checklistItems": "Checklistenpunkte",
@@ -1645,7 +1652,9 @@
       "personalGoal": "Persönliches Ziel",
       "weeklyReview": "Wochenrückblick",
       "baseline": "Basislinie",
-      "whiteboard": "Whiteboard"
+      "whiteboard": "Whiteboard",
+      "team": "Team",
+      "signOff": "Abnahme"
     },
     "fields": {
       "title": "Titel",
@@ -1712,6 +1721,7 @@
       "address": "Adresse",
       "first_date": "Erster Tag",
       "last_date": "Letzter Tag",
+      "lead_person_id": "Leitung",
       "health": "Zustand",
       "auto_queue": "Agenten-Warteschlange",
       "plan_first": "Zuerst planen",
@@ -1733,7 +1743,9 @@
       "goalLinks": "Zielverknüpfungen",
       "baselineDates": "Basislinien-Daten",
       "other": "Weitere Angaben",
-      "objects": "Zeichnung"
+      "objects": "Zeichnung",
+      "members": "Mitglieder",
+      "following": "Folgen"
     },
     "empty": {
       "title": "Noch keine Änderungen",
@@ -1919,5 +1931,41 @@
       "missingDescription": "Es wurde vielleicht gelöscht oder in ein anderes Projekt verschoben.",
       "loadFailed": "Whiteboard konnte nicht geöffnet werden"
     }
+  },
+  "team": {
+    "title": "Team",
+    "subtitle": "Was bei jeder Person Aufmerksamkeit braucht, über alle Projekte.",
+    "team": "Team",
+    "allPeople": "Alle Personen",
+    "project": "Projekt",
+    "allProjects": "Alle Projekte",
+    "workloadLink": "Auslastung",
+    "gridLabel": "Team-Übersicht",
+    "person": "Person",
+    "open": "Offen",
+    "overdue": "Überfällig",
+    "dueThisWeek": "Diese Woche fällig",
+    "blocked": "Blockiert",
+    "stalled": "Stockend",
+    "hours": "Stunden diese Woche",
+    "away": "Abwesend",
+    "lastActive": "Zuletzt aktiv",
+    "hoursOf": "{{hours}} Std. von {{capacity}} Std.",
+    "hoursOnly": "{{hours}} Std.",
+    "awayOn": "Abwesend {{date}}",
+    "awayRange": "Abwesend {{first}}–{{last}}",
+    "none": "Nicht abwesend",
+    "never": "Keine Aktivität",
+    "unknownPerson": "Unbekannte Person",
+    "showTasks": "Offene Aufgaben von {{name}} zeigen",
+    "tasksOf": "Offene Aufgaben von {{name}}",
+    "openTask": "{{title}} öffnen",
+    "noTasks": "Keine offenen Aufgaben.",
+    "loading": "Team wird geladen",
+    "couldntLoad": "Das Team konnte nicht geladen werden: {{error}}",
+    "emptyTitle": "Niemand zu zeigen",
+    "emptyBody": "Legen Sie unter Einstellungen › Personen ein Team an oder fügen Sie Personen hinzu, um ihre Arbeit hier zu sehen.",
+    "peopleSettings": "Personen-Einstellungen öffnen",
+    "signOff": "Freigabe"
   }
 }

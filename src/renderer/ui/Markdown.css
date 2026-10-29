@@ -156,3 +156,8 @@ blockquote > :last-child {
     border-left-color: CanvasText;
   }
 }
+
+/* A mention names a person; it is not a link, so it is not a pointer. */
+.ui-mention {
+  cursor: default;
+}

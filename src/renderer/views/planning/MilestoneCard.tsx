@@ -37,6 +37,8 @@ import {
   TriangleAlert
 } from '../../ui/icons'
 import { HealthBadge } from './HealthBadge'
+import { SignOffSection } from './SignOffSection'
+import { SignOffBadge } from './SignOffBadge'
 import { MilestoneDue } from './MilestoneDue'
 import type { MilestoneProgress } from './milestone-progress'
 import './MilestoneCard.css'
@@ -378,6 +380,7 @@ export function MilestoneCard({
 
       <div className="milestone-card__meta">
         <MilestoneDue milestone={milestone} />
+        <SignOffBadge projectId={milestone.projectId} itemId={milestone.id} />
         {/* A scoped view holds one workstream, so the chip would say the same on every card. */}
         {!ws.subprojectScope && (
           <SubprojectChip
@@ -413,6 +416,11 @@ export function MilestoneCard({
           </Button>
         )}
       </div>
+
+      <SignOffSection
+        projectId={milestone.projectId}
+        item={{ kind: 'milestone', id: milestone.id }}
+      />
 
       <details className="milestone-card__disclosure">
         <summary>

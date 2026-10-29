@@ -55,7 +55,8 @@
     "progress": "En cours",
     "newToday": "Nouveau aujourd’hui",
     "couldntChange": "Impossible de modifier « {{taskTitle}} »",
-    "overdue": "En retard"
+    "overdue": "En retard",
+    "waitingForSignOff": "En attente de votre validation"
   },
   "weeklyReview": {
     "start": "Revue hebdomadaire",
@@ -265,7 +266,9 @@
     "backupCopy": "Sauvegardes",
     "weeklyReview": "Revue hebdomadaire",
     "statusUpdate": "Point d’étape",
-    "triage": "À trier"
+    "triage": "À trier",
+    "mention": "Mention",
+    "signOff": "Validation"
   },
   "calendarEvents": {
     "event": "événement",
@@ -1160,6 +1163,8 @@
     "thisWeek": "Cette semaine",
     "project": "Projet",
     "allProjects": "Tous les projets",
+    "team": "Équipe",
+    "allPeople": "Toutes les personnes",
     "gridLabel": "Charge de travail par personne et par semaine",
     "person": "Personne",
     "unassigned": "Non attribué",
@@ -1170,6 +1175,7 @@
     "hours": "{{hours}} h",
     "hoursOf": "{{hours}} h sur {{capacity}} h",
     "capacityAfterDaysOff": "capacité {{hours}} h sur {{capacity}} h : {{daysOff}}",
+    "away": "Absent",
     "overBy": "dépassement de {{hours}} h",
     "noCapacity": "aucune capacité définie",
     "tasks_one": "{{count}} tâche",
@@ -1195,7 +1201,8 @@
     "start": "Début",
     "due": "Échéance",
     "couldntChange": "Impossible de modifier {{title}}",
-    "close": "Fermer"
+    "close": "Fermer",
+    "teamLink": "Équipe"
   },
   "myWork": {
     "checklistItems": "Éléments de liste de contrôle",
@@ -1766,7 +1773,9 @@
       "personalGoal": "objectif personnel",
       "weeklyReview": "revue hebdomadaire",
       "baseline": "référence",
-      "whiteboard": "tableau blanc"
+      "whiteboard": "tableau blanc",
+      "team": "équipe",
+      "signOff": "validation"
     },
     "fields": {
       "title": "titre",
@@ -1833,6 +1842,7 @@
       "address": "adresse",
       "first_date": "premier jour",
       "last_date": "dernier jour",
+      "lead_person_id": "responsable",
       "health": "santé",
       "auto_queue": "file d’attente de l’agent",
       "plan_first": "planifier d’abord",
@@ -1854,7 +1864,9 @@
       "goalLinks": "liens d’objectifs",
       "baselineDates": "dates de référence",
       "other": "autres détails",
-      "objects": "dessin"
+      "objects": "dessin",
+      "members": "membres",
+      "following": "suivi"
     },
     "empty": {
       "title": "Aucune modification pour le moment",
@@ -2062,5 +2074,41 @@
       "missingDescription": "Il a peut-être été supprimé ou déplacé dans un autre projet.",
       "loadFailed": "Impossible d’ouvrir ce tableau blanc"
     }
+  },
+  "team": {
+    "title": "Équipe",
+    "subtitle": "Ce qui demande de l'attention pour chaque personne, tous projets confondus.",
+    "team": "Équipe",
+    "allPeople": "Toutes les personnes",
+    "project": "Projet",
+    "allProjects": "Tous les projets",
+    "workloadLink": "Charge de travail",
+    "gridLabel": "Vue de l'équipe",
+    "person": "Personne",
+    "open": "Ouvertes",
+    "overdue": "En retard",
+    "dueThisWeek": "À rendre cette semaine",
+    "blocked": "Bloquées",
+    "stalled": "En panne",
+    "hours": "Heures cette semaine",
+    "away": "Absent",
+    "lastActive": "Dernière activité",
+    "hoursOf": "{{hours}} h sur {{capacity}} h",
+    "hoursOnly": "{{hours}} h",
+    "awayOn": "Absent {{date}}",
+    "awayRange": "Absent {{first}}–{{last}}",
+    "none": "Pas d'absence",
+    "never": "Aucune activité",
+    "unknownPerson": "Personne inconnue",
+    "showTasks": "Afficher les tâches ouvertes de {{name}}",
+    "tasksOf": "Tâches ouvertes de {{name}}",
+    "openTask": "Ouvrir {{title}}",
+    "noTasks": "Aucune tâche ouverte.",
+    "loading": "Chargement de l'équipe",
+    "couldntLoad": "Impossible de charger l'équipe : {{error}}",
+    "emptyTitle": "Personne à afficher",
+    "emptyBody": "Créez une équipe dans Réglages › Personnes, ou ajoutez-y des personnes, pour voir leur travail ici.",
+    "peopleSettings": "Ouvrir les réglages des personnes",
+    "signOff": "Validation"
   }
 }

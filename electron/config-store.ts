@@ -856,6 +856,43 @@ export const CONFIG_MIGRATIONS: readonly ConfigMigration[] = [
         delete project.parentProjectId
       }
     }
+  },
+  {
+    // A comment that mentions you raises a notice: on (prompt 14).
+    version: 50,
+    name: 'mentioned-notice',
+    up: (config) => {
+      const notifications: Record<string, unknown> = isRecord(config.notifications)
+        ? config.notifications
+        : {}
+      if (typeof notifications.onMentioned !== 'boolean') notifications.onMentioned = true
+      config.notifications = notifications
+    }
+  },
+  {
+    // A followed task that someone else changes raises a notice: on (prompt 15).
+    version: 51,
+    name: 'followed-task-notice',
+    up: (config) => {
+      const notifications: Record<string, unknown> = isRecord(config.notifications)
+        ? config.notifications
+        : {}
+      if (typeof notifications.onFollowedTaskChanged !== 'boolean')
+        notifications.onFollowedTaskChanged = true
+      config.notifications = notifications
+    }
+  },
+  {
+    // A sign-off asked of you, or answered, raises a notice: on (prompt 17).
+    version: 52,
+    name: 'sign-off-notice',
+    up: (config) => {
+      const notifications: Record<string, unknown> = isRecord(config.notifications)
+        ? config.notifications
+        : {}
+      if (typeof notifications.onSignOff !== 'boolean') notifications.onSignOff = true
+      config.notifications = notifications
+    }
   }
 ]
 

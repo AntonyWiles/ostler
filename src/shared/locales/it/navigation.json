@@ -55,6 +55,10 @@
     "undoHistory": {
       "label": "Cronologia annullamenti",
       "keywords": "cronologia, annulla, ripeti, modifiche, registro, linea del tempo, ripristina, cosa ho cambiato, attività"
+    },
+    "team": {
+      "label": "Squadra",
+      "keywords": "squadra, persone, responsabile, in ritardo, bloccate, carico"
     }
   },
   "views": {

@@ -6,6 +6,7 @@ import {
   projectPath,
   searchPath,
   settingsPath,
+  teamPath,
   taskPath,
   workloadPath
 } from '@renderer/navigation/paths'
@@ -70,6 +71,13 @@ describe('path builders', () => {
     expect(workloadPath('2026-10-12')).toBe('/workload?week=2026-10-12')
     expect(workloadPath(undefined, { project: 'p1' })).toBe('/workload?project=p1')
     expect(workloadPath(undefined, { project: null })).toBe('/workload')
+  })
+
+  it('opens the Team view, filtered by team or project', () => {
+    expect(teamPath()).toBe('/team')
+    expect(teamPath({ team: 't1' })).toBe('/team?team=t1')
+    expect(teamPath({ project: 'p1' })).toBe('/team?project=p1')
+    expect(teamPath({ team: null, project: null })).toBe('/team')
   })
 
   it('rejects unknown paths', () => {

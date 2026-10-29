@@ -394,7 +394,7 @@ export function adoptMe(db: Database.Database, me: MePerson): void {
           db.prepare(
             `UPDATE ${quote(table)} SET ${quote(column)} = @to
              WHERE ${quote(column)} = @from
-               AND ${project} NOT IN (SELECT project_id FROM sync_shares WHERE my_role = 'viewer')`
+               AND ${project} NOT IN (SELECT project_id FROM sync_shares WHERE my_role IN ('viewer', 'contributor'))`
           ).run({ from: old.id, to: me.personId })
           withSyncApplying(() =>
             db

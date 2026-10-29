@@ -908,10 +908,13 @@
     "upToItems_other": "Jusqu’à {{count}} éléments peuvent être joints"
   },
   "workItemDrawer": {
+    "readOnlyTask": "Vous ne pouvez modifier que les tâches qui vous sont assignées. Celle-ci est en lecture seule.",
     "title": "Titre",
     "status": "Statut",
     "queuedAgentStatusFollows": "Mise en file pour un agent : son statut suit l’exécution de l’agent",
     "taskActions": "Actions de la tâche",
+    "follow": "Suivre",
+    "following": "Suivie",
     "created": "Créée le {{date}}",
     "priority": "Priorité",
     "milestone": "Jalon",
@@ -2797,5 +2800,34 @@
     "moveTo": "Déplacer vers un flux de travail",
     "chipTitle": "Flux de travail : {{name}}",
     "menuLabel": "Flux de travail de {{itemTitle}}"
+  },
+  "signOff": {
+    "heading": "Validation",
+    "none": "Aucune validation n’a été demandée.",
+    "ask": "Demander une validation",
+    "askWho": "À qui la demander",
+    "askWhoPlaceholder": "Choisir une personne",
+    "noPeople": "Personne à qui demander",
+    "askConfirm": "Demander",
+    "askCancel": "Annuler",
+    "approve": "Valider",
+    "sendBack": "Renvoyer",
+    "sendBackNote": "Ce qui doit changer",
+    "sendBackNoteHint": "La personne qui l’a demandée verra cette note.",
+    "sendBackConfirm": "Renvoyer avec cette note",
+    "cancel": "Annuler la demande",
+    "stateWaiting": "En attente",
+    "stateApproved": "Validé",
+    "stateSentBack": "Renvoyé",
+    "askedOf": "Demandé à {{name}} · {{date}}",
+    "signedOffBy": "Validé par {{name}} · {{date}}",
+    "sentBackBy": "Renvoyé par {{name}} · {{date}}",
+    "someone": "quelqu’un",
+    "failed": "Impossible de le faire.",
+    "badgeWaiting": "En attente de validation",
+    "badgeWaitingBy": "En attente de validation · {{initials}}",
+    "badgeSignedOff": "Validé",
+    "waitingForTitle": "En attente de la validation de {{name}}",
+    "signedOffByTitle": "Validé par {{name}}"
   }
 }

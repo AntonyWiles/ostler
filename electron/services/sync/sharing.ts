@@ -23,6 +23,7 @@ import { createHash, randomUUID, path } from './platform'
 import { initialsFromName } from '@shared/people'
 import { paletteColorFor } from '@shared/project-colors'
 import type Database from 'better-sqlite3'
+import type { ShareRole } from '@shared/ostler-api/sharing-types'
 import { newDeviceId } from '@shared/sync/clock'
 import { INVITE_PREFIX } from '@shared/deep-link'
 import { withSyncApplying } from './capture'
@@ -57,7 +58,7 @@ import {
   assignGrantedRole,
   grantOf,
   inviteKeyFor,
-  isOwner,
+  recordedRole,
   recordFounder,
   recordMyRole,
   refreshRoles,
@@ -249,20 +250,21 @@ export async function shareProject(
 
 /**
  * The invite for a project this PC shares, giving the joiner `role` (an Editor
- * by default). Null when it isn't shared, or when this PC's person is not an
- * Owner (D1). A secret: never log it.
+ * by default). Null when it isn't shared, or when this PC's person is neither an
+ * Owner nor an Editor (D1, D13). A secret: never log it.
  */
 export function inviteFor(
   db: Database.Database,
   projectId: string,
-  role: 'editor' | 'viewer' = 'editor'
+  role: Exclude<ShareRole, 'owner'> = 'editor'
 ): string | null {
   const share = db
     .prepare('SELECT share_id, folder FROM sync_shares WHERE project_id = @projectId')
     .get({ projectId }) as { share_id: string; folder: string } | undefined
   const projectKey = projectKeyFor(db, projectId)
   if (!share || !projectKey) return null
-  if (!isOwner(db, share.share_id, personKeys(db).publicKey)) return null
+  const myRole = recordedRole(db, share.share_id, personKeys(db).publicKey)
+  if (myRole !== 'owner' && myRole !== 'editor') return null
   const generation = keyGenerationOf(db, projectId)
   const keyring = projectKeyring(db, projectId)
   const previousKeys: Buffer[] = []

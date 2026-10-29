@@ -77,6 +77,7 @@ import { GettingStartedCard } from './GettingStartedCard'
 import { BriefingCard } from './BriefingCard'
 import { ProgressCard } from './ProgressCard'
 import { HomeCountdowns } from './HomeCountdowns'
+import { WaitingForSignOff } from './WaitingForSignOff'
 import { useShowProgress } from '../../hooks/useShowProgress'
 import { BRIEFING_SPANS, openHome, writeLastLooked, type BriefingSpan } from './last-looked'
 import { NeedsYouList, type NeedsYouItem } from '../../components/NeedsYouList'
@@ -252,6 +253,8 @@ export function HomeView() {
                 onChanged={() => void work.reload()}
               />
             )}
+
+            <WaitingForSignOff />
 
             {myDay.length > 0 && (
               <Section

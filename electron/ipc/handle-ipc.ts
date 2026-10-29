@@ -3,7 +3,7 @@ import type { Result, WatchedProject } from '@shared/ostler-api'
 import { appLog } from '../app/logging'
 import { countIpcCall } from '../app/ipc-call-counter'
 import { t } from '@shared/i18n'
-import { isReadOnlyError, isRefusal, refusalLogLine } from '@shared/refusal'
+import { isContributorOnlyError, isReadOnlyError, isRefusal, refusalLogLine } from '@shared/refusal'
 import { runAsking } from '../services/send-to-window'
 import { recordChanges } from '../services/change-history/context'
 
@@ -46,6 +46,7 @@ export function handleIpc<TArgs extends unknown[], TValue>(
 /** What a failed IPC call tells the renderer: the message, never the stack. */
 export function ipcErrorMessage(error: unknown): string {
   // A write a Viewer's PC refuses (D9): the database guard raises `ostler:read-only`.
+  if (isContributorOnlyError(error)) return t('errors:sharing.contributorOnly')
   if (isReadOnlyError(error)) return t('errors:sharing.readOnly')
   if (error instanceof Error) return error.message || error.name
   return String(error)

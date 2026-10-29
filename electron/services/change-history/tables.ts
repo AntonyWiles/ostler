@@ -35,6 +35,7 @@ export const TRACKED_TABLES: Readonly<Record<string, TrackedTable>> = {
   planning_milestones: { kind: 'milestone', nameColumn: 'name' },
   planning_goals: { kind: 'goal', nameColumn: 'title' },
   planning_decisions: { kind: 'decision', nameColumn: 'title' },
+  planning_sign_offs: { kind: 'signOff' },
   planning_iterations: { kind: 'iteration', nameColumn: 'name' },
   planning_labels: { kind: 'label', idColumn: 'name', nameColumn: 'name' },
   planning_fields: { kind: 'field', nameColumn: 'name' },
@@ -51,8 +52,11 @@ export const TRACKED_TABLES: Readonly<Record<string, TrackedTable>> = {
   costs: { kind: 'cost', nameColumn: 'description' },
   billings: { kind: 'billing' },
   project_budgets: { kind: 'budget', idColumn: 'project_id' },
+  // `shared_away` (a mirror of days_off, rewritten by reconcile) and `away_sharing` are not steps.
   days_off: { kind: 'dayOff', nameColumn: 'name' },
+  teams: { kind: 'team', nameColumn: 'name' },
   pins: { kind: 'pin' },
+  task_follows: { kind: 'task', parent: task('work_item_id', 'following') },
   shopping_items: { kind: 'shoppingItem', nameColumn: 'name' },
   status_updates: { kind: 'statusUpdate', nameColumn: 'note' },
   personal_goals: { kind: 'personalGoal', nameColumn: 'title' },
@@ -88,6 +92,7 @@ export const TRACKED_TABLES: Readonly<Record<string, TrackedTable>> = {
     kind: 'whiteboard',
     parent: { kind: 'whiteboard', column: 'whiteboard_id', aspect: 'objects' }
   },
+  team_members: { kind: 'team', parent: { kind: 'team', column: 'team_id', aspect: 'members' } },
   planning_baseline_entries: {
     kind: 'baseline',
     parent: { kind: 'baseline', column: 'baseline_id', aspect: 'baselineDates' }
@@ -104,7 +109,8 @@ export const PARENT_NAMES: Partial<Record<ChangeSubjectKind, { table: string; co
   goal: { table: 'planning_goals', column: 'title' },
   personalGoal: { table: 'personal_goals', column: 'title' },
   baseline: { table: 'planning_baselines', column: 'name' },
-  whiteboard: { table: 'library_items', column: 'title' }
+  whiteboard: { table: 'library_items', column: 'title' },
+  team: { table: 'teams', column: 'name' }
 }
 
 /** Columns that hold another thing's id, and where that thing's name is read from. */
@@ -116,7 +122,8 @@ export const REFERENCE_NAMES: Readonly<Record<string, { table: string; column: s
   parent_work_item_id: { table: 'planning_work_items', column: 'title' },
   depends_on_id: { table: 'planning_work_items', column: 'title' },
   type_id: { table: 'planning_task_types', column: 'name' },
-  subproject_id: { table: 'planning_subprojects', column: 'name' }
+  subproject_id: { table: 'planning_subprojects', column: 'name' },
+  lead_person_id: { table: 'people', column: 'name' }
 }
 
 /**

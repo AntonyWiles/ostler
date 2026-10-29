@@ -48,6 +48,7 @@ import {
   Mail,
   MailOpen,
   Megaphone,
+  MessageSquare,
   Play,
   Repeat,
   Undo2,
@@ -61,6 +62,18 @@ import { ProjectMark } from '../../components/ProjectMark'
 import { PlanDialog } from '../planning/PlanDialog'
 
 const KINDS: Record<InboxItemKind, { label: string; icon: LucideIcon }> = {
+  mention: {
+    get label() {
+      return t('views:inboxView.mention')
+    },
+    icon: MessageSquare
+  },
+  signOff: {
+    get label() {
+      return t('views:inboxView.signOff')
+    },
+    icon: ClipboardCheck
+  },
   triage: {
     get label() {
       return t('views:inboxView.triage')
@@ -202,6 +215,8 @@ export function InboxView() {
     else if (item.kind === 'triage' && item.projectId)
       navigate(projectPath(item.projectId, 'triage'))
     else if (item.projectId && item.taskId) navigate(taskPath(item.projectId, item.taskId))
+    else if (item.projectId && item.decisionId)
+      navigate(itemPath('decision', item.projectId, item.decisionId))
     else if (item.projectId && item.milestoneId)
       navigate(itemPath('milestone', item.projectId, item.milestoneId))
     else if (

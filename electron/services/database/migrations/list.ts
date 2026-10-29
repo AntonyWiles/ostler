@@ -82,6 +82,14 @@ import { whiteboards } from './0080-whiteboards'
 import { commentPins } from './0081-comment-pins'
 import { customColumns } from './0082-custom-columns'
 import { subprojects } from './0083-subprojects'
+import { roleFileSigner } from './0084-role-file-signer'
+import { memberCapabilities } from './0085-member-capabilities'
+import { contributorRole } from './0086-contributor-role'
+import { invitesReset } from './0087-invites-reset'
+import { sharedAway } from './0088-shared-away'
+import { teams } from './0089-teams'
+import { taskFollows } from './0090-task-follows'
+import { signOffs } from './0091-sign-offs'
 
 /*
  * The list of migrations on its own, importing nothing from Node, so the phone app can load it
@@ -172,7 +180,15 @@ export const MIGRATIONS: readonly Migration[] = [
   whiteboards,
   commentPins,
   customColumns,
-  subprojects
+  subprojects,
+  roleFileSigner,
+  memberCapabilities,
+  contributorRole,
+  invitesReset,
+  sharedAway,
+  teams,
+  taskFollows,
+  signOffs
 ]
 
 /** The schema version this build writes. */

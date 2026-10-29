@@ -863,10 +863,13 @@
     "upToItems_other": "Up to {{count}} items can be attached"
   },
   "workItemDrawer": {
+    "readOnlyTask": "You can only change tasks assigned to you. This one is read-only.",
     "title": "Title",
     "status": "Status",
     "queuedAgentStatusFollows": "Queued for an agent: its status follows the agent run",
     "taskActions": "Task actions",
+    "follow": "Follow",
+    "following": "Following",
     "created": "Created {{date}}",
     "priority": "Priority",
     "milestone": "Milestone",
@@ -2671,5 +2674,34 @@
     "moveTo": "Move to workstream",
     "chipTitle": "Workstream: {{name}}",
     "menuLabel": "Workstream of {{itemTitle}}"
+  },
+  "signOff": {
+    "heading": "Sign-off",
+    "none": "No sign-off has been asked for.",
+    "ask": "Ask for sign-off",
+    "askWho": "Ask who",
+    "askWhoPlaceholder": "Choose a person",
+    "noPeople": "No one to ask",
+    "askConfirm": "Ask",
+    "askCancel": "Never mind",
+    "approve": "Approve",
+    "sendBack": "Send back",
+    "sendBackNote": "What needs to change",
+    "sendBackNoteHint": "The person who asked sees this note.",
+    "sendBackConfirm": "Send back with this note",
+    "cancel": "Cancel request",
+    "stateWaiting": "Waiting",
+    "stateApproved": "Signed off",
+    "stateSentBack": "Sent back",
+    "askedOf": "Asked of {{name}} · {{date}}",
+    "signedOffBy": "Signed off by {{name}} · {{date}}",
+    "sentBackBy": "Sent back by {{name}} · {{date}}",
+    "someone": "someone",
+    "failed": "Could not do that.",
+    "badgeWaiting": "Waiting for sign-off",
+    "badgeWaitingBy": "Waiting for sign-off · {{initials}}",
+    "badgeSignedOff": "Signed off",
+    "waitingForTitle": "Waiting for {{name}} to sign off",
+    "signedOffByTitle": "Signed off by {{name}}"
   }
 }

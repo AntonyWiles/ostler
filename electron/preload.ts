@@ -572,6 +572,29 @@ const api: OstlerAPI = {
   deletePerson: (personId, options) =>
     ipcRenderer.invoke(IPC_CHANNELS.DELETE_PERSON, personId, options),
   getDaysOff: (query) => ipcRenderer.invoke(IPC_CHANNELS.GET_DAYS_OFF, query),
+  getTaskFollow: (taskId) => ipcRenderer.invoke(IPC_CHANNELS.GET_TASK_FOLLOW, taskId),
+  setTaskFollow: (projectId, taskId, following) =>
+    ipcRenderer.invoke(IPC_CHANNELS.SET_TASK_FOLLOW, projectId, taskId, following),
+  listSignOffsForItem: (item) => ipcRenderer.invoke(IPC_CHANNELS.LIST_SIGN_OFFS_FOR_ITEM, item),
+  requestSignOff: (input) => ipcRenderer.invoke(IPC_CHANNELS.REQUEST_SIGN_OFF, input),
+  approveSignOff: (id) => ipcRenderer.invoke(IPC_CHANNELS.APPROVE_SIGN_OFF, id),
+  sendBackSignOff: (id, note) => ipcRenderer.invoke(IPC_CHANNELS.SEND_BACK_SIGN_OFF, id, note),
+  cancelSignOff: (id) => ipcRenderer.invoke(IPC_CHANNELS.CANCEL_SIGN_OFF, id),
+  listSignOffsWaitingForMe: () => ipcRenderer.invoke(IPC_CHANNELS.LIST_SIGN_OFFS_WAITING_FOR_ME),
+  listSignOffsForProject: (projectId: string) =>
+    ipcRenderer.invoke(IPC_CHANNELS.LIST_SIGN_OFFS_FOR_PROJECT, projectId),
+  listTeams: (options) => ipcRenderer.invoke(IPC_CHANNELS.LIST_TEAMS, options),
+  createTeam: (input) => ipcRenderer.invoke(IPC_CHANNELS.CREATE_TEAM, input),
+  updateTeam: (teamId, updates) => ipcRenderer.invoke(IPC_CHANNELS.UPDATE_TEAM, teamId, updates),
+  setTeamMembers: (teamId, personIds) =>
+    ipcRenderer.invoke(IPC_CHANNELS.SET_TEAM_MEMBERS, teamId, personIds),
+  archiveTeam: (teamId) => ipcRenderer.invoke(IPC_CHANNELS.ARCHIVE_TEAM, teamId),
+  restoreTeam: (teamId) => ipcRenderer.invoke(IPC_CHANNELS.RESTORE_TEAM, teamId),
+  deleteTeam: (teamId) => ipcRenderer.invoke(IPC_CHANNELS.DELETE_TEAM, teamId),
+  getSharedAway: (query) => ipcRenderer.invoke(IPC_CHANNELS.GET_SHARED_AWAY, query),
+  getAwaySharing: (projectId) => ipcRenderer.invoke(IPC_CHANNELS.GET_AWAY_SHARING, projectId),
+  setAwaySharing: (projectId, shared) =>
+    ipcRenderer.invoke(IPC_CHANNELS.SET_AWAY_SHARING, projectId, shared),
   createDayOff: (input) => ipcRenderer.invoke(IPC_CHANNELS.CREATE_DAY_OFF, input),
   updateDayOff: (dayOffId, updates) =>
     ipcRenderer.invoke(IPC_CHANNELS.UPDATE_DAY_OFF, dayOffId, updates),
@@ -607,6 +630,7 @@ const api: OstlerAPI = {
   getAssignedChecklistItems: (query) =>
     ipcRenderer.invoke(IPC_CHANNELS.GET_ASSIGNED_CHECKLIST_ITEMS, query),
   getWorkloadTasks: (query) => ipcRenderer.invoke(IPC_CHANNELS.GET_WORKLOAD_TASKS, query),
+  getTeamOverview: (query) => ipcRenderer.invoke(IPC_CHANNELS.GET_TEAM_OVERVIEW, query),
   getTimelineOverview: () => ipcRenderer.invoke(IPC_CHANNELS.GET_TIMELINE_OVERVIEW),
   getPlanMyDay: (today) => ipcRenderer.invoke(IPC_CHANNELS.GET_PLAN_MY_DAY, today),
   addToMyDay: (workItemId, placement) =>
@@ -1067,6 +1091,8 @@ const api: OstlerAPI = {
 
   // --- Sharing a project through a synced folder ---
   getShareState: (projectId) => ipcRenderer.invoke(IPC_CHANNELS.GET_SHARE_STATE, projectId),
+  getMembershipHistory: (projectId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.GET_MEMBERSHIP_HISTORY, projectId),
   openShareFolder: (projectId) => ipcRenderer.invoke(IPC_CHANNELS.OPEN_SHARE_FOLDER, projectId),
   listSyncPlaces: () => ipcRenderer.invoke(IPC_CHANNELS.LIST_SYNC_PLACES),
   shareProject: (projectId, place) =>
@@ -1089,8 +1115,9 @@ const api: OstlerAPI = {
   syncShareNow: (projectId) => ipcRenderer.invoke(IPC_CHANNELS.SYNC_SHARE_NOW, projectId),
   removeShareMember: (projectId, memberId) =>
     ipcRenderer.invoke(IPC_CHANNELS.REMOVE_SHARE_MEMBER, projectId, memberId),
-  removeSharePerson: (projectId, personKey) =>
-    ipcRenderer.invoke(IPC_CHANNELS.REMOVE_SHARE_PERSON, projectId, personKey),
+  stopOldInvites: (projectId) => ipcRenderer.invoke(IPC_CHANNELS.STOP_OLD_INVITES, projectId),
+  removeSharePerson: (projectId, personKey, giveOpenTasksTo) =>
+    ipcRenderer.invoke(IPC_CHANNELS.REMOVE_SHARE_PERSON, projectId, personKey, giveOpenTasksTo),
   setShareRole: (projectId, personKey, role) =>
     ipcRenderer.invoke(IPC_CHANNELS.SET_SHARE_ROLE, projectId, personKey, role),
   getPersonLinks: (projectId) => ipcRenderer.invoke(IPC_CHANNELS.GET_PERSON_LINKS, projectId),

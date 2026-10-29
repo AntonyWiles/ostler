@@ -1,4 +1,5 @@
 import type { TryRun } from '../try-it'
+import type { RequestSignOffInput, SignOff, SignOffItem } from './sign-off-types'
 import type { PersonalSpaceState, SyncPlaceView } from './personal-space-types'
 import type {
   ChangeDetail,
@@ -114,6 +115,7 @@ import type {
   SetSyncServerInput,
   ShareRole,
   ShareState,
+  MembershipEvent,
   SyncServerState
 } from './sharing-types'
 import type { PolicySummary } from './policy-types'
@@ -231,12 +233,15 @@ import type {
 } from './history-types'
 import type {
   CreatePersonInput,
+  CreateTeamInput,
   DeletePersonOptions,
   Person,
   PersonUsage,
   PlanningLabel,
   PlanningLabelDeletion,
-  UpdatePersonInput
+  Team,
+  UpdatePersonInput,
+  UpdateTeamInput
 } from './people-types'
 import type {
   CreateDayOffInput,
@@ -246,6 +251,8 @@ import type {
   DaysOffImportPreview,
   DaysOffImportResult,
   DaysOffQuery,
+  SharedAwayQuery,
+  SharedAwaySpan,
   UpdateDayOffInput
 } from './days-off-types'
 import type {
@@ -306,6 +313,7 @@ import type {
   PlanningReminder,
   PlanningReminderOptions
 } from './home-types'
+import type { TeamOverviewQuery, TeamOverviewRow } from './team-types'
 import type { Briefing, BriefingWriteUp } from './briefing-types'
 import type { ActivityPage, ActivityQuery, PlanningComment } from './activity-types'
 import type { AppCommand, MenuContext, WindowControl, WindowState } from './desktop-types'
@@ -770,6 +778,25 @@ export const IPC_CHANNELS = {
   DELETE_PERSON: 'ostler:delete-person',
   SET_ME: 'ostler:set-me',
   GET_DAYS_OFF: 'ostler:get-days-off',
+  GET_SHARED_AWAY: 'ostler:get-shared-away',
+  GET_TASK_FOLLOW: 'ostler:get-task-follow',
+  SET_TASK_FOLLOW: 'ostler:set-task-follow',
+  LIST_SIGN_OFFS_FOR_ITEM: 'ostler:list-sign-offs-for-item',
+  REQUEST_SIGN_OFF: 'ostler:request-sign-off',
+  APPROVE_SIGN_OFF: 'ostler:approve-sign-off',
+  SEND_BACK_SIGN_OFF: 'ostler:send-back-sign-off',
+  CANCEL_SIGN_OFF: 'ostler:cancel-sign-off',
+  LIST_SIGN_OFFS_WAITING_FOR_ME: 'ostler:list-sign-offs-waiting-for-me',
+  LIST_SIGN_OFFS_FOR_PROJECT: 'ostler:list-sign-offs-for-project',
+  LIST_TEAMS: 'ostler:list-teams',
+  CREATE_TEAM: 'ostler:create-team',
+  UPDATE_TEAM: 'ostler:update-team',
+  SET_TEAM_MEMBERS: 'ostler:set-team-members',
+  ARCHIVE_TEAM: 'ostler:archive-team',
+  RESTORE_TEAM: 'ostler:restore-team',
+  DELETE_TEAM: 'ostler:delete-team',
+  GET_AWAY_SHARING: 'ostler:get-away-sharing',
+  SET_AWAY_SHARING: 'ostler:set-away-sharing',
   CREATE_DAY_OFF: 'ostler:create-day-off',
   UPDATE_DAY_OFF: 'ostler:update-day-off',
   REMOVE_DAY_OFF: 'ostler:remove-day-off',
@@ -796,6 +823,7 @@ export const IPC_CHANNELS = {
   GET_ASSIGNED_TASKS: 'ostler:get-assigned-tasks',
   GET_ASSIGNED_CHECKLIST_ITEMS: 'ostler:get-assigned-checklist-items',
   GET_WORKLOAD_TASKS: 'ostler:get-workload-tasks',
+  GET_TEAM_OVERVIEW: 'ostler:get-team-overview',
   GET_TIMELINE_OVERVIEW: 'ostler:get-timeline-overview',
   GET_PLAN_MY_DAY: 'ostler:get-plan-my-day',
   ADD_TO_MY_DAY: 'ostler:add-to-my-day',
@@ -1058,6 +1086,7 @@ export const IPC_CHANNELS = {
 
   // Sharing a project through a synced folder
   GET_SHARE_STATE: 'ostler:get-share-state',
+  GET_MEMBERSHIP_HISTORY: 'ostler:get-membership-history',
   OPEN_SHARE_FOLDER: 'ostler:open-share-folder',
   SHARE_PROJECT: 'ostler:share-project',
   LIST_SYNC_PLACES: 'ostler:list-sync-places',
@@ -1068,6 +1097,7 @@ export const IPC_CHANNELS = {
   LEAVE_SHARE: 'ostler:leave-share',
   SYNC_SHARE_NOW: 'ostler:sync-share-now',
   REMOVE_SHARE_MEMBER: 'ostler:remove-share-member',
+  STOP_OLD_INVITES: 'ostler:stop-old-invites',
   REMOVE_SHARE_PERSON: 'ostler:remove-share-person',
   SET_SHARE_ROLE: 'ostler:set-share-role',
   GET_PERSON_LINKS: 'ostler:get-person-links',
@@ -2106,10 +2136,43 @@ export interface OstlerAPI {
   getPersonUsage(personId: string): Promise<Result<PersonUsage>>
   /** Irreversible: deletes a person, handing their tasks on or leaving them unassigned. */
   deletePerson(personId: string, options: DeletePersonOptions): Promise<Result<void>>
+  /** Whether Me follows the task (prompt 15). */
+  getTaskFollow(taskId: string): Promise<Result<boolean>>
+  /** Follows or unfollows the task; returns the new state. */
+  setTaskFollow(projectId: string, taskId: string, following: boolean): Promise<Result<boolean>>
+  /** Sign-offs asked of a task, decision or milestone, newest first (prompt 16). */
+  listSignOffsForItem(item: SignOffItem): Promise<Result<SignOff[]>>
+  /** Asks a named person to sign the item off. */
+  requestSignOff(input: RequestSignOffInput): Promise<Result<SignOff>>
+  /** Approves a sign-off addressed to Me. */
+  approveSignOff(id: string): Promise<Result<SignOff>>
+  /** Sends a sign-off addressed to Me back, with a note. */
+  sendBackSignOff(id: string, note: string): Promise<Result<SignOff>>
+  /** Withdraws a sign-off that is still waiting (the requester or an Owner). */
+  cancelSignOff(id: string): Promise<Result<void>>
+  /** The sign-offs waiting for Me, across projects. */
+  listSignOffsWaitingForMe(): Promise<Result<SignOff[]>>
+  /** Every sign-off of a project, for the Board's badges. */
+  listSignOffsForProject(projectId: string): Promise<Result<SignOff[]>>
+  /** Teams (D1): the person's own groups of people. Archived ones only with `includeArchived`. */
+  listTeams(options?: { includeArchived?: boolean }): Promise<Result<Team[]>>
+  createTeam(input: CreateTeamInput): Promise<Result<Team>>
+  updateTeam(teamId: string, updates: UpdateTeamInput): Promise<Result<Team>>
+  /** Makes exactly these people the team's members. */
+  setTeamMembers(teamId: string, personIds: string[]): Promise<Result<Team>>
+  archiveTeam(teamId: string): Promise<Result<Team>>
+  restoreTeam(teamId: string): Promise<Result<Team>>
+  /** Irreversible; the people in the team are not touched. */
+  deleteTeam(teamId: string): Promise<Result<void>>
   /** Makes this person Me; whoever was Me before no longer is. */
   setMe(personId: string): Promise<Result<Person>>
   /** Days off (N3.2, global): bank holidays for everyone and people's leave. */
   getDaysOff(query?: DaysOffQuery): Promise<Result<DayOff[]>>
+  /** Other people's away dates shared with the projects here (D6); never names. */
+  getSharedAway(query: SharedAwayQuery): Promise<Result<SharedAwaySpan[]>>
+  /** Whether Me shows their away dates to the people in this project. */
+  getAwaySharing(projectId: string): Promise<Result<boolean>>
+  setAwaySharing(projectId: string, shared: boolean): Promise<Result<boolean>>
   createDayOff(input: CreateDayOffInput): Promise<Result<DayOff>>
   updateDayOff(dayOffId: string, updates: UpdateDayOffInput): Promise<Result<DayOff>>
   /** Removes a day off and returns it; `restoreDaysOff` is the undo. */
@@ -2170,6 +2233,8 @@ export interface OstlerAPI {
   ): Promise<Result<HomeChecklistItem[]>>
   /** Workload (R3.2): every unfinished task that can count in the weeks shown, in one call. */
   getWorkloadTasks(query: WorkloadTasksQuery): Promise<Result<AssignedTask[]>>
+  /** The Team view: each person's open, late, blocked and logged work across projects, in one call. */
+  getTeamOverview(query: TeamOverviewQuery): Promise<Result<TeamOverviewRow[]>>
   /** The Timeline across projects (N5.4): every enabled project's milestones and date span, in one call. */
   getTimelineOverview(): Promise<Result<TimelineOverviewProject[]>>
   /** Plan my day (N1.4): today's list, what was left from the last list, and what to pick from. */
@@ -2966,6 +3031,8 @@ export interface OstlerAPI {
   // --- Sharing a project through a synced folder ---
   /** How the project's sharing stands on this PC; null when it isn't shared. */
   getShareState(projectId: string): Promise<Result<ShareState | null>>
+  /** Who joined, left, was removed or changed role in the shared project, newest first; empty when it isn't shared. */
+  getMembershipHistory(projectId: string): Promise<Result<MembershipEvent[]>>
   /** Shows the project's shared folder in Explorer (the folder it is synced through). */
   openShareFolder(projectId: string): Promise<Result<void>>
   /** The sync apps' folders on this PC that a project can be shared through. */
@@ -3016,8 +3083,18 @@ export interface OstlerAPI {
    * They keep what they already had.
    */
   removeShareMember(projectId: string, memberId: string): Promise<Result<ShareState | null>>
+  /**
+   * Owner only: every invite sent so far stops working; later invites do. No one is removed.
+   * Refused until every member's PC understands it.
+   */
+  stopOldInvites(projectId: string): Promise<Result<ShareState | null>>
   /** Removes every device of one person (their `personKey`) from a shared project. */
-  removeSharePerson(projectId: string, personKey: string): Promise<Result<ShareState | null>>
+  removeSharePerson(
+    projectId: string,
+    personKey: string,
+    /** A person to give their open tasks in this project to first; null leaves them with nobody; omitted leaves them as they are. */
+    giveOpenTasksTo?: string | null
+  ): Promise<Result<ShareState | null>>
   /** Changes a person's role in a shared project (Owner, Editor or Viewer). Only an Owner may. */
   setShareRole(
     projectId: string,

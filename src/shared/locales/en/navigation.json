@@ -55,6 +55,10 @@
     "undoHistory": {
       "label": "Undo history",
       "keywords": "history, undo, redo, changes, log, timeline, restore, what did I change, activity"
+    },
+    "team": {
+      "label": "Team",
+      "keywords": "team, people, leader, overdue, blocked, load, who"
     }
   },
   "views": {

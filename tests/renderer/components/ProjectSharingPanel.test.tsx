@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { describe, expect, it, vi } from 'vitest'
 import type { RendererProject, ShareState } from '@shared/ostler-api'
 import { ProjectSharingPanel } from '@renderer/components/ProjectSharingPanel'
+import { StaticPeopleProvider } from '@renderer/context/PeopleContext'
 import { ConfirmProvider, ToastProvider } from '@renderer/ui'
 import { installOstlerApi, RENDERER_DEFAULT_CONFIG } from '../fixtures/ostler-api'
 
@@ -47,7 +48,8 @@ const shared: ShareState = {
   problems: [{ kind: 'change', reason: 'bad-signature' }],
   removed: false,
   myRole: 'owner',
-  inPersonalSpace: false
+  inPersonalSpace: false,
+  sharedCapabilities: []
 }
 
 const renderPanel = () =>
@@ -245,10 +247,63 @@ describe('Project settings › Sharing', () => {
     const dialog = await screen.findByRole('alertdialog', { name: 'Remove Ben from Garden?' })
     expect(removeSharePerson).not.toHaveBeenCalled()
     fireEvent.click(within(dialog).getByRole('button', { name: 'Remove' }))
-    await waitFor(() => expect(removeSharePerson).toHaveBeenCalledWith('p1', 'key-ben'))
+    await waitFor(() => expect(removeSharePerson).toHaveBeenCalledWith('p1', 'key-ben', null))
     await waitFor(() =>
       expect(screen.getByRole('list', { name: 'Members' })).not.toHaveTextContent('Ben')
     )
+  })
+
+  it('gives the open tasks of a removed person to the person chosen', async () => {
+    const person = (id: string, name: string, isMe: boolean) =>
+      ({
+        id,
+        name,
+        isMe,
+        projectId: null,
+        archivedAt: null,
+        initials: name[0],
+        color: '#3b82f6'
+      }) as never
+    const removeSharePerson = vi.fn(async () => ({
+      ok: true as const,
+      value: { ...shared, members: [shared.members[0]] }
+    }))
+    installOstlerApi({
+      getShareState: async () => ({
+        ok: true,
+        value: {
+          ...shared,
+          members: [
+            { ...shared.members[0], personId: 'ann-id' },
+            { ...shared.members[1], personId: 'ben-id', openTasks: 3 }
+          ]
+        }
+      }),
+      removeSharePerson
+    })
+    render(
+      <ToastProvider>
+        <ConfirmProvider>
+          <StaticPeopleProvider
+            people={[
+              person('ann-id', 'Ann', true),
+              person('cy-id', 'Cy', false),
+              person('ben-id', 'Ben', false)
+            ]}
+          >
+            <ProjectSharingPanel project={project} />
+          </StaticPeopleProvider>
+        </ConfirmProvider>
+      </ToastProvider>
+    )
+    fireEvent.click(await screen.findByRole('button', { name: 'Remove Ben' }))
+    const dialog = await screen.findByRole('alertdialog', { name: 'Remove Ben from Garden?' })
+    expect(within(dialog).getByText('Ben has 3 open tasks here.')).toBeInTheDocument()
+    fireEvent.change(within(dialog).getByLabelText('Give their open tasks to'), {
+      target: { value: 'cy-id' }
+    })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Remove' }))
+    await waitFor(() => expect(removeSharePerson).toHaveBeenCalledWith('p1', 'key-ben', 'cy-id'))
   })
 
   it('lists a person with two devices once, with the device count', async () => {
@@ -358,6 +413,7 @@ describe('Project settings › Sharing', () => {
       ...shared,
       myRole: 'editor',
       inPersonalSpace: false,
+      sharedCapabilities: [],
       members: shared.members.map((member) => ({
         ...member,
         role: member.isMe ? 'editor' : 'viewer'
@@ -367,9 +423,33 @@ describe('Project settings › Sharing', () => {
     renderPanel()
     const members = await screen.findByRole('list', { name: 'Members' })
     expect(within(members).getByText('Viewer')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Copy invite' })).toBeNull()
     expect(screen.queryByRole('combobox', { name: 'Role for Ben' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Remove Ben' })).toBeNull()
+  })
+
+  it('shows an Editor the invite controls, disabled with a hint until everyone supports Editor invites (D13)', async () => {
+    const editor = (sharedCapabilities: ShareState['sharedCapabilities']): ShareState => ({
+      ...shared,
+      myRole: 'editor',
+      sharedCapabilities,
+      members: shared.members.map((member) => ({
+        ...member,
+        role: member.isMe ? ('editor' as const) : ('viewer' as const)
+      }))
+    })
+    installOstlerApi({ getShareState: async () => ({ ok: true, value: editor([]) }) })
+    const { unmount } = renderPanel()
+    const copy = await screen.findByRole('button', { name: 'Copy invite' })
+    expect((copy as HTMLButtonElement).disabled).toBe(true)
+    expect(screen.getByText(/before Editors can invite people/)).toBeTruthy()
+    unmount()
+    installOstlerApi({
+      getShareState: async () => ({ ok: true, value: editor(['editor-invites']) })
+    })
+    renderPanel()
+    const enabled = await screen.findByRole('button', { name: 'Copy invite' })
+    expect((enabled as HTMLButtonElement).disabled).toBe(false)
+    expect(screen.queryByRole('combobox', { name: 'Role for Ben' })).toBeNull()
   })
 
   it('lets an Owner change a member’s role', async () => {
@@ -378,6 +458,7 @@ describe('Project settings › Sharing', () => {
       ...shared,
       myRole: 'owner',
       inPersonalSpace: false,
+      sharedCapabilities: [],
       members: shared.members.map((member) => ({ ...member, role: 'editor' as const }))
     }
     installOstlerApi({
@@ -390,6 +471,30 @@ describe('Project settings › Sharing', () => {
     await waitFor(() => expect(setShareRole).toHaveBeenCalledWith('p1', 'key-ben', 'viewer'))
   })
 
+  it('offers Contributor when inviting only once everyone supports it', async () => {
+    installOstlerApi({
+      getShareState: async () => ({ ok: true, value: { ...shared, sharedCapabilities: [] } })
+    })
+    const { unmount } = renderPanel()
+    const picker = await screen.findByRole('combobox', { name: 'Invite as' })
+    const without = within(picker).getByRole('option', { name: /Contributor/ }) as HTMLOptionElement
+    expect(without.disabled).toBe(true)
+    expect(without.textContent).toContain('Everyone needs the latest version of')
+    unmount()
+    installOstlerApi({
+      getShareState: async () => ({
+        ok: true,
+        value: { ...shared, sharedCapabilities: ['contributor-role'] }
+      })
+    })
+    renderPanel()
+    const withIt = await screen.findByRole('combobox', { name: 'Invite as' })
+    const option = within(withIt).getByRole('option', { name: 'Contributor' }) as HTMLOptionElement
+    expect(option.disabled).toBe(false)
+    fireEvent.change(withIt, { target: { value: 'contributor' } })
+    expect(screen.getByText(/log their time and comment/)).toBeTruthy()
+  })
+
   it('says the folder is already in the personal space, and opens it, when the project is in it', async () => {
     const openShareFolder = vi.fn(async () => ({ ok: true as const, value: undefined }))
     installOstlerApi({
@@ -398,7 +503,8 @@ describe('Project settings › Sharing', () => {
         value: {
           ...shared,
           folder: 'C:\\Users\\ann\\Google Drive\\My Drive\\Ostler\\Garden',
-          inPersonalSpace: true
+          inPersonalSpace: true,
+          sharedCapabilities: []
         }
       }),
       openShareFolder
@@ -412,5 +518,44 @@ describe('Project settings › Sharing', () => {
     ).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Open the folder' }))
     await waitFor(() => expect(openShareFolder).toHaveBeenCalledWith('p1'))
+  })
+
+  it('shows every member what each role can do', async () => {
+    installOstlerApi({
+      getShareState: async () => ({ ok: true, value: { ...shared, myRole: 'viewer' } })
+    })
+    renderPanel()
+    fireEvent.click(await screen.findByText('What each role can do'))
+    const row = screen.getByRole('row', { name: /Invite people/ })
+    const [owner, editor, viewer] = within(row).getAllByRole('cell')
+    expect(within(owner).getByRole('img', { name: 'Yes' })).toBeInTheDocument()
+    expect(within(editor).getByRole('img', { name: 'Yes' })).toBeInTheDocument()
+    expect(within(viewer).queryByRole('img', { name: 'Yes' })).toBeNull()
+    expect(within(viewer).getByText('No')).toBeInTheDocument()
+  })
+
+  it('lists who joined, left and changed role in a History section', async () => {
+    installOstlerApi({
+      getShareState: async () => ({ ok: true, value: { ...shared, myRole: 'viewer' } }),
+      getMembershipHistory: async () => ({
+        ok: true,
+        value: [
+          {
+            kind: 'role-changed',
+            personKey: 'key-ben',
+            name: 'Ben',
+            at: Date.UTC(2026, 9, 3, 12),
+            role: 'editor',
+            previousRole: 'viewer',
+            byName: 'Ann'
+          },
+          { kind: 'left', personKey: 'key-dan', name: 'Dan', at: null }
+        ]
+      })
+    })
+    renderPanel()
+    fireEvent.click(await screen.findByText('History'))
+    expect(await screen.findByText(/Ann changed Ben to Editor · .*2026/)).toBeInTheDocument()
+    expect(screen.getByText('Dan left')).toBeInTheDocument()
   })
 })

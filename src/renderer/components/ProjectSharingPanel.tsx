@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { useInRouterContext, useNavigate } from 'react-router-dom'
 import type {
+  MembershipEvent,
   PersonLinkCandidate,
   RendererProject,
   ShareMember,
@@ -10,23 +11,34 @@ import type {
   SyncServerState
 } from '@shared/ostler-api'
 import { BRAND } from '@shared/brand'
-import { formatDateTime } from '@shared/format'
+import { formatDate, formatDateTime } from '@shared/format'
 import { t } from '@shared/i18n'
+import {
+  capabilitiesOf,
+  ROLE_CAPABILITIES,
+  SHARE_ROLES,
+  type RoleCapabilities
+} from '@shared/share-roles'
 import { shareFolderName, sharePlaceKind } from '@shared/sync-place'
 import {
   Badge,
   Button,
+  Dialog,
   InlineAlert,
   Select,
   Skeleton,
+  Switch,
   TextField,
   useConfirm,
-  useToast
+  useToast,
+  VisuallyHidden
 } from '../ui'
+import { Check, Icon, Minus } from '../ui/icons'
 import { CareGroup, CareRow } from './project-care/CareRow'
 import { placeOf } from '../devices/place'
 import { openSettingsGroup } from '../views/settings/settings-form'
 import { settingsPath } from '../navigation/paths'
+import { usePeople } from '../context/PeopleContext'
 import { PlaceChooser } from '../devices/PlaceChooser'
 import { sharedWith } from './StatusBarSharing'
 
@@ -41,7 +53,171 @@ const STATUS_TONE = {
 function roleLabel(role: ShareRole): string {
   if (role === 'owner') return t('projects:projectSharing.roleOwner')
   if (role === 'editor') return t('projects:projectSharing.roleEditor')
+  if (role === 'contributor') return t('projects:projectSharing.roleContributor')
   return t('projects:projectSharing.roleViewer')
+}
+
+/** The capabilities in the order the "What each role can do" table lists them. */
+const CAPABILITY_KEYS = Object.keys(ROLE_CAPABILITIES.owner) as (keyof RoleCapabilities)[]
+
+/** Project settings › Sharing: what each role may do, drawn from the one definition of the rights. */
+function RoleCapabilitiesTable() {
+  return (
+    <details className="project-sharing-roles">
+      <summary>{t('projects:projectSharing.capabilitiesTitle')}</summary>
+      <table className="project-sharing-roles__table">
+        <thead>
+          <tr>
+            <td />
+            {SHARE_ROLES.map((role) => (
+              <th key={role} scope="col">
+                {roleLabel(role)}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {CAPABILITY_KEYS.map((key) => (
+            <tr key={key}>
+              <th scope="row">{t(`projects:projectSharing.capabilities.${key}`)}</th>
+              {SHARE_ROLES.map((role) => (
+                <td key={role}>
+                  {ROLE_CAPABILITIES[role][key] ? (
+                    <Icon icon={Check} label={t('projects:projectSharing.capabilityYes')} />
+                  ) : (
+                    <>
+                      <Icon icon={Minus} />
+                      <VisuallyHidden>{t('projects:projectSharing.capabilityNo')}</VisuallyHidden>
+                    </>
+                  )}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </details>
+  )
+}
+
+/** One history line: who did what, then the date when it is known. */
+function historyLine(event: MembershipEvent): string {
+  let text: string
+  if (event.kind === 'joined') {
+    text = t(
+      event.role === 'owner'
+        ? 'projects:projectSharing.historyFounded'
+        : 'projects:projectSharing.historyJoined',
+      { name: event.name }
+    )
+  } else if (event.kind === 'left') {
+    text = t('projects:projectSharing.historyLeft', { name: event.name })
+  } else if (event.kind === 'removed') {
+    text = t('projects:projectSharing.historyRemoved', { name: event.name })
+  } else if (event.kind === 'invites-stopped') {
+    text = event.byName
+      ? t('projects:projectSharing.historyInvitesStopped', { by: event.byName })
+      : t('projects:projectSharing.historyInvitesStoppedNoBy')
+  } else {
+    const role = roleLabel(event.role ?? 'viewer')
+    text = event.byName
+      ? t('projects:projectSharing.historyRoleChanged', {
+          by: event.byName,
+          name: event.name,
+          role
+        })
+      : t('projects:projectSharing.historyRoleChangedNoBy', { name: event.name, role })
+  }
+  return event.at === null
+    ? text
+    : t('projects:projectSharing.historyLine', { text, date: formatDate(event.at) })
+}
+
+/** Project settings › Sharing: who joined, left, was removed and changed role. Every member sees it. */
+function MembershipHistory({ events }: { events: MembershipEvent[] }) {
+  return (
+    <details className="project-sharing-roles">
+      <summary>{t('projects:projectSharing.historyTitle')}</summary>
+      {events.length === 0 ? (
+        <p>{t('projects:projectSharing.historyEmpty')}</p>
+      ) : (
+        <ul className="project-sharing-history">
+          {events.map((event, index) => (
+            <li key={`${event.kind}-${event.personKey}-${index}`}>{historyLine(event)}</li>
+          ))}
+        </ul>
+      )}
+    </details>
+  )
+}
+
+/**
+ * Removing a person from a shared project. Their open tasks here can go to
+ * someone else in the same step (Me by default) or to nobody; main hands them
+ * on before the key changes.
+ */
+function RemoveMemberDialog({
+  member,
+  project,
+  busy,
+  onCancel,
+  onRemove
+}: {
+  member: ShareMember
+  project: RendererProject
+  busy: boolean
+  onCancel: () => void
+  onRemove: (giveOpenTasksTo: string | null) => void
+}) {
+  const people = usePeople()
+  const takers = people.offered(project.id).filter((candidate) => candidate.id !== member.personId)
+  const [taker, setTaker] = useState<string | null>(null)
+  const chosen = taker ?? takers.find((candidate) => candidate.isMe)?.id ?? ''
+  const openTasks = member.openTasks ?? 0
+  return (
+    <Dialog
+      open
+      role="alertdialog"
+      size="sm"
+      onClose={onCancel}
+      canDismiss={!busy}
+      title={t('projects:projectSharing.removeTitle', {
+        name: member.name,
+        projectName: project.name
+      })}
+      footer={
+        <>
+          <Button onClick={onCancel} disabled={busy}>
+            {t('common:confirm.cancel')}
+          </Button>
+          <Button variant="danger" disabled={busy} onClick={() => onRemove(chosen || null)}>
+            {t('projects:projectSharing.removeConfirm')}
+          </Button>
+        </>
+      }
+    >
+      <p>{t('projects:projectSharing.removeBody')}</p>
+      {openTasks > 0 && (
+        <p>
+          {t('projects:projectSharing.removeOpenTasks', { name: member.name, count: openTasks })}
+        </p>
+      )}
+      <Select
+        label={t('projects:projectSharing.removeGiveTo')}
+        value={chosen}
+        onChange={(event) => setTaker(event.target.value)}
+        options={[
+          ...takers.map((candidate) => ({
+            value: candidate.id,
+            label: candidate.isMe
+              ? t('settings:deletePersonDialog.you', { personName: candidate.name })
+              : candidate.name
+          })),
+          { value: '', label: t('projects:projectSharing.removeNobody') }
+        ]}
+      />
+    </Dialog>
+  )
 }
 
 /** What the sharer does with the folder for someone to join, in the sync app it is in ("share the folder … in Google Drive."). */
@@ -66,7 +242,7 @@ export function ProjectSharingPanel({ project }: { project: RendererProject }) {
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   // The role the invite gives: an Editor unless the Owner picks a Viewer.
-  const [inviteRole, setInviteRole] = useState<'editor' | 'viewer'>('editor')
+  const [inviteRole, setInviteRole] = useState<'editor' | 'contributor' | 'viewer'>('editor')
   // Email invite (MOP-4): the address, once asked for; null while closed.
   const [emailTo, setEmailTo] = useState<string | null>(null)
   const [emailReady, setEmailReady] = useState(false)
@@ -81,6 +257,10 @@ export function ProjectSharingPanel({ project }: { project: RendererProject }) {
   const [links, setLinks] = useState<PersonLinkCandidate[]>([])
   // The sync apps' folders on this PC, offered as places to share through.
   const [places, setPlaces] = useState<SyncPlaceView[]>([])
+  const [removing, setRemoving] = useState<ShareMember | null>(null)
+  const [stoppingInvites, setStoppingInvites] = useState(false)
+  const [history, setHistory] = useState<MembershipEvent[]>([])
+  const [awayShared, setAwayShared] = useState(false)
 
   useEffect(() => {
     void window.ostlerAPI.getSyncServer().then((result) => {
@@ -100,6 +280,10 @@ export function ProjectSharingPanel({ project }: { project: RendererProject }) {
     else setError(result.error)
     const candidates = await window.ostlerAPI.getPersonLinks(project.id)
     if (candidates.ok) setLinks(candidates.value)
+    const events = await window.ostlerAPI.getMembershipHistory(project.id)
+    if (events.ok) setHistory(events.value)
+    const away = await window.ostlerAPI.getAwaySharing?.(project.id)
+    if (away?.ok) setAwayShared(away.value)
   }, [project.id])
 
   useEffect(() => {
@@ -244,23 +428,28 @@ export function ProjectSharingPanel({ project }: { project: RendererProject }) {
     }
   }
 
-  const removeMember = async (member: ShareMember) => {
-    const ok = await confirm({
-      title: t('projects:projectSharing.removeTitle', {
-        name: member.name,
-        projectName: project.name
-      }),
-      body: t('projects:projectSharing.removeBody'),
-      confirmLabel: t('projects:projectSharing.removeConfirm'),
-      tone: 'danger'
-    })
-    if (!ok) return
+  const removeMember = async (member: ShareMember, giveOpenTasksTo: string | null) => {
     const done = await run(`remove-${member.personKey}`, () =>
-      window.ostlerAPI.removeSharePerson(project.id, member.personKey)
+      window.ostlerAPI.removeSharePerson(project.id, member.personKey, giveOpenTasksTo)
     )
+    setRemoving(null)
     if (!done) return
     setState(done.value)
     toast({ title: t('projects:projectSharing.removed', { name: member.name }), tone: 'success' })
+  }
+
+  const stopOldInvites = async () => {
+    const done = await run('stop-invites', () => window.ostlerAPI.stopOldInvites(project.id))
+    setStoppingInvites(false)
+    if (!done) return
+    setState(done.value)
+    toast({ title: t('projects:projectSharing.stopInvitesDone'), tone: 'success' })
+    void load()
+  }
+
+  const shareAway = async (on: boolean) => {
+    const done = await run('away-sharing', () => window.ostlerAPI.setAwaySharing(project.id, on))
+    if (done) setAwayShared(done.value)
   }
 
   const answerLink = async (link: PersonLinkCandidate, answer: 'yes' | 'no') => {
@@ -358,6 +547,14 @@ export function ProjectSharingPanel({ project }: { project: RendererProject }) {
 
   // Only an Owner sees the controls that change the project's people (D1); Editors and Viewers see the roles.
   const isOwner = state.myRole === 'owner'
+  // Owners and Editors invite (D13); an Editor only once every PC understands Editor invites.
+  const canInvite = capabilitiesOf(state.myRole).invite
+  const editorInviteBlocked =
+    state.myRole === 'editor' && !state.sharedCapabilities.includes('editor-invites')
+  // A Contributor may be offered only once every PC understands the role (D4).
+  // Stopping old invites changes the key for everyone, so every PC must understand it.
+  const canStopInvites = state.sharedCapabilities.includes('invite-reset')
+  const canOfferContributor = state.sharedCapabilities.includes('contributor-role')
   // The other people still in it. With none, leaving is only stopping sharing.
   const others = state.members.filter((member) => !member.isMe && member.leftAt === undefined)
   const alone = others.length === 0
@@ -387,6 +584,42 @@ export function ProjectSharingPanel({ project }: { project: RendererProject }) {
   return (
     <>
       {alert}
+      {stoppingInvites && (
+        <Dialog
+          open
+          role="alertdialog"
+          size="sm"
+          onClose={() => setStoppingInvites(false)}
+          canDismiss={busy === null}
+          title={t('projects:projectSharing.stopInvitesTitle')}
+          footer={
+            <>
+              <Button onClick={() => setStoppingInvites(false)} disabled={busy !== null}>
+                {t('common:confirm.cancel')}
+              </Button>
+              <Button
+                variant="danger"
+                loading={busy === 'stop-invites'}
+                disabled={busy !== null}
+                onClick={() => void stopOldInvites()}
+              >
+                {t('projects:projectSharing.stopInvitesConfirm')}
+              </Button>
+            </>
+          }
+        >
+          <p>{t('projects:projectSharing.stopInvitesBody')}</p>
+        </Dialog>
+      )}
+      {removing && (
+        <RemoveMemberDialog
+          member={removing}
+          project={project}
+          busy={busy !== null}
+          onCancel={() => setRemoving(null)}
+          onRemove={(giveOpenTasksTo) => void removeMember(removing, giveOpenTasksTo)}
+        />
+      )}
       <CareGroup
         title={t('projects:projectSharing.title')}
         description={
@@ -431,7 +664,7 @@ export function ProjectSharingPanel({ project }: { project: RendererProject }) {
             action={null}
           />
         )}
-        {isOwner && (
+        {canInvite && (
           <CareRow
             title={
               state.inPersonalSpace
@@ -457,23 +690,38 @@ export function ProjectSharingPanel({ project }: { project: RendererProject }) {
                   label={t('projects:projectSharing.inviteAs')}
                   hideLabel
                   size="sm"
+                  disabled={editorInviteBlocked}
                   value={inviteRole}
-                  onChange={(event) => setInviteRole(event.target.value as 'editor' | 'viewer')}
+                  onChange={(event) =>
+                    setInviteRole(event.target.value as 'editor' | 'contributor' | 'viewer')
+                  }
                   options={[
                     { value: 'editor', label: t('projects:projectSharing.inviteCanEdit') },
+                    {
+                      value: 'contributor',
+                      label: canOfferContributor
+                        ? t('projects:projectSharing.inviteAsContributor')
+                        : `${t('projects:projectSharing.inviteAsContributor')} - ${t('projects:projectSharing.contributorNeedsLatest', { brand: BRAND.name })}`,
+                      disabled: !canOfferContributor
+                    },
                     { value: 'viewer', label: t('projects:projectSharing.inviteCanView') }
                   ]}
                 />
+                <span className="project-care-backup__size">
+                  {editorInviteBlocked
+                    ? t('projects:projectSharing.editorsNeedLatest', { brand: BRAND.name })
+                    : t(`projects:projectSharing.inviteRoleHint.${inviteRole}`)}
+                </span>
                 <Button
                   loading={busy === 'invite'}
-                  disabled={busy !== null}
+                  disabled={busy !== null || editorInviteBlocked}
                   onClick={() => void copyInvite()}
                 >
                   {t('projects:projectSharing.copyInvite')}
                 </Button>
                 <Button
                   variant="ghost"
-                  disabled={busy !== null}
+                  disabled={busy !== null || editorInviteBlocked}
                   aria-expanded={emailTo !== null}
                   onClick={() => void (emailTo === null ? openEmailInvite() : setEmailTo(null))}
                 >
@@ -513,7 +761,44 @@ export function ProjectSharingPanel({ project }: { project: RendererProject }) {
             </Button>
           </form>
         )}
-        {isOwner &&
+        <div className="project-care-row">
+          <Switch
+            label={t('projects:projectSharing.awaySwitch')}
+            hint={t('projects:projectSharing.awayHint')}
+            checked={awayShared}
+            disabled={busy !== null}
+            onChange={(event) => void shareAway(event.target.checked)}
+          />
+        </div>
+        {isOwner && (
+          <CareRow
+            title={t('projects:projectSharing.stopInvites')}
+            description={
+              state.invitesResetAt
+                ? t('projects:projectSharing.stopInvitesLast', {
+                    date: formatDate(state.invitesResetAt)
+                  })
+                : t('projects:projectSharing.stopInvitesDescription')
+            }
+            action={
+              <>
+                {!canStopInvites && (
+                  <span className="project-care-backup__size">
+                    {t('projects:projectSharing.stopInvitesNeedLatest', { brand: BRAND.name })}
+                  </span>
+                )}
+                <Button
+                  variant="danger"
+                  disabled={busy !== null || !canStopInvites}
+                  onClick={() => setStoppingInvites(true)}
+                >
+                  {t('projects:projectSharing.stopInvitesButton')}
+                </Button>
+              </>
+            }
+          />
+        )}
+        {canInvite &&
           emailTo !== null &&
           (emailReady ? (
             <form
@@ -644,10 +929,16 @@ export function ProjectSharingPanel({ project }: { project: RendererProject }) {
                   value={member.role}
                   disabled={busy !== null}
                   onChange={(event) => void changeRole(member, event.target.value as ShareRole)}
-                  options={(['owner', 'editor', 'viewer'] as const).map((role) => ({
-                    value: role,
-                    label: roleLabel(role)
-                  }))}
+                  options={SHARE_ROLES.map((role) => {
+                    const blocked = role === 'contributor' && !canOfferContributor
+                    return {
+                      value: role,
+                      label: blocked
+                        ? `${roleLabel(role)} - ${t('projects:projectSharing.contributorNeedsLatest', { brand: BRAND.name })}`
+                        : roleLabel(role),
+                      disabled: blocked && member.role !== 'contributor'
+                    }
+                  })}
                 />
               )}
               {isOwner && !member.isMe && !state.removed && member.leftAt === undefined && (
@@ -657,7 +948,7 @@ export function ProjectSharingPanel({ project }: { project: RendererProject }) {
                   aria-label={t('projects:projectSharing.removeLabel', { name: member.name })}
                   loading={busy === `remove-${member.personKey}`}
                   disabled={busy !== null}
-                  onClick={() => void removeMember(member)}
+                  onClick={() => setRemoving(member)}
                 >
                   {t('projects:projectSharing.remove')}
                 </Button>
@@ -665,6 +956,8 @@ export function ProjectSharingPanel({ project }: { project: RendererProject }) {
             </li>
           ))}
         </ul>
+        <MembershipHistory events={history} />
+        <RoleCapabilitiesTable />
       </CareGroup>
 
       <CareGroup

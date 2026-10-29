@@ -29,6 +29,7 @@ import {
   helpPath,
   searchPath,
   timesheetPath,
+  teamPath,
   workloadPath,
   weeklyReviewPath,
   timelineOverviewPath,
@@ -200,6 +201,7 @@ export function Sidebar({
     if (id === 'search') return searchPath()
     if (id === 'timesheet') return timesheetPath()
     if (id === 'workload') return workloadPath()
+    if (id === 'team') return teamPath()
     if (id === 'weekly-review') return weeklyReviewPath()
     if (id === 'timeline-overview') return timelineOverviewPath()
     if (id === 'contacts') return contactsPath()
@@ -788,6 +790,7 @@ function ProjectList({
             to={subprojectTo(sub)}
             className={`ostler-sidebar-link subproject-link${active ? ' active' : ''}${resting ? ' is-resting' : ''}`}
             aria-current={active ? 'page' : undefined}
+            title={sub.name}
           >
             <ProjectMark project={sub} className="project-color" />
             <span className="project-name">{sub.name}</span>
@@ -894,7 +897,8 @@ function ProjectList({
               className={`ostler-sidebar-link project-link${active ? ' active' : ''}${resting ? ' is-resting' : ''}`}
               aria-current={active ? 'page' : undefined}
               aria-label={collapsed ? label : undefined}
-              title={collapsed ? label : undefined}
+              // The whole name on hover, since a long one is cut off in the sidebar.
+              title={label}
               aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
               draggable
               onDragStart={(event) => {

@@ -4,6 +4,11 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { attachChangeRecorder } from '../../electron/services/change-history/recorder'
+import {
+  refreshCapabilities,
+  sharedCapabilities,
+  writeMyCapabilities
+} from '../../electron/services/sync/capabilities'
 import { MIGRATIONS } from '../../electron/services/database/migrations'
 import { FolderTransport } from '../../electron/services/sync/folder-transport'
 import { refreshKeys, removeMember } from '../../electron/services/sync/rotation'
@@ -243,8 +248,9 @@ describe('roles in a shared project (people and devices, D1, D6 to D8)', () => {
     expect(roleAtSequence(dbC, shareId, personOf(dbB), deviceOf(dbB), 2)).toBe('viewer')
   })
 
-  it('refuses an Editor inviting, changing a role, or removing anyone (d)', async () => {
-    expect(inviteFor(dbB, PROJECT, 'editor')).toBeNull()
+  it('refuses an Editor changing a role, or removing anyone, and a Viewer inviting (d)', async () => {
+    expect(inviteFor(dbB, PROJECT, 'editor')).not.toBeNull()
+    expect(inviteFor(dbC, PROJECT, 'editor')).toBeNull()
     expect(() => assertOwner(dbB, PROJECT)).toThrow('not-an-owner')
     await expect(
       writeRoleChange(dbB, transport(), PROJECT, personOf(dbC), 'editor')
@@ -498,5 +504,46 @@ describe('roles in a shared project (people and devices, D1, D6 to D8)', () => {
     expect(titleOf(dbD, 'item-1')).toBe('Paint hall')
     await pull(dbA)
     expect(roleIn(dbA, personOf(dbD))).toBe('viewer')
+  })
+  it('gives a joiner with a Contributor invite the Contributor role on every PC (Contributor)', async () => {
+    const dbD = await openPc('pc-d-')
+    await joinShare(dbD, transport(), inviteFor(dbA, PROJECT, 'contributor')!, {
+      folder,
+      memberName: 'Dan',
+      me: MY_PERSON('person-dan', 'Dan')
+    })
+    await pull(dbA)
+    await pull(dbD)
+    await pull(dbB)
+    for (const db of [dbA, dbB, dbD]) expect(roleIn(db, personOf(dbD))).toBe('contributor')
+    expect(
+      (dbD.prepare('SELECT my_role FROM sync_shares').get() as { my_role: string }).my_role
+    ).toBe('contributor')
+  })
+
+  it('changes a role to Contributor and back (Contributor)', async () => {
+    await writeRoleChange(dbA, transport(), PROJECT, personOf(dbB), 'contributor')
+    await pull(dbB)
+    await pull(dbA)
+    for (const db of [dbA, dbB]) expect(roleIn(db, personOf(dbB))).toBe('contributor')
+
+    await writeRoleChange(dbA, transport(), PROJECT, personOf(dbB), 'editor')
+    await pull(dbB)
+    await pull(dbA)
+    for (const db of [dbA, dbB]) expect(roleIn(db, personOf(dbB))).toBe('editor')
+  })
+
+  it('lists no shared capability while a member has advertised nothing, so SyncService refuses Contributor (Contributor)', async () => {
+    // Nobody has written a capabilities note here, so no member advertises 'contributor-role'.
+    await pull(dbA)
+    expect(sharedCapabilities(dbA, shareId)).not.toContain('contributor-role')
+    await writeMyCapabilities(dbA, transport(), shareId, {
+      projectKey: projectKeyFor(dbA, PROJECT)!,
+      keyGeneration: keyGenerationOf(dbA, PROJECT),
+      privateKey: identityKeys(dbA).privateKey
+    })
+    await refreshCapabilities(dbA, transport(), shareId, projectKeyring(dbA, PROJECT))
+    // Ben's PC still says nothing, so the list stays empty.
+    expect(sharedCapabilities(dbA, shareId)).not.toContain('contributor-role')
   })
 })

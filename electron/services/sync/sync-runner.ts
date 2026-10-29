@@ -45,6 +45,31 @@ export interface AssignedToMe {
   byPersonId: string | null
 }
 
+/** A comment another PC wrote that mentions this PC's Me (prompt 14): the notice's facts. */
+export interface MentionedMe {
+  projectId: string
+  taskId: string
+  commentId: string
+  byPersonId: string | null
+}
+
+/** A sign-off asked of this PC's Me, or answered for Me, that another PC wrote (prompt 17). */
+export interface SignOffArrived {
+  projectId: string
+  signOffId: string
+  itemKind: 'task' | 'decision' | 'milestone'
+  itemId: string
+  state: 'waiting' | 'approved' | 'changes'
+  byPersonId: string | null
+}
+
+/** A task another person changed or commented on in a pull (prompt 15): once per task. */
+export interface ChangedTaskByOther {
+  projectId: string
+  taskId: string
+  byPersonId: string | null
+}
+
 export interface PullResult {
   files: number
   applied: number
@@ -52,6 +77,14 @@ export interface PullResult {
   pending: number
   /** Tasks another PC assigned to this PC's Me in this pull. */
   assignedToMe: AssignedToMe[]
+  /** Comments another PC wrote in this pull that mention this PC's Me. */
+  mentionedMe: MentionedMe[]
+  /** Sign-offs asked of this PC's Me in this pull (still waiting). */
+  signOffRequestsForMe: SignOffArrived[]
+  /** Sign-offs Me asked for that were answered in this pull. */
+  signOffAnswersForMe: SignOffArrived[]
+  /** Tasks other people changed or commented on in this pull, once each. */
+  changedTasks: ChangedTaskByOther[]
   /** Files that could not be read yet; that device is retried from this file next time. */
   problems: PullProblem[]
 }
@@ -155,6 +188,10 @@ export async function pullChanges(
     skipped: 0,
     pending: 0,
     assignedToMe: [],
+    mentionedMe: [],
+    signOffRequestsForMe: [],
+    signOffAnswersForMe: [],
+    changedTasks: [],
     problems: []
   }
   // This PC's Me, read once per pull: the assignments that concern it are the ones it reports.
@@ -228,7 +265,7 @@ export async function pullChanges(
       }
 
       // What a file may change depends on its sender's role when it was written (D1, D7).
-      // Owners and Editors change anything; a Viewer only its own comments.
+      // Owners and Editors change anything; a Contributor their own comments and work (D5); a Viewer only its own comments.
       // The personal share has no roles: every device in it is one person's (D13).
       const sender = senderOf(db, share.share_id, batch.memberId)
       const role =
@@ -237,10 +274,32 @@ export async function pullChanges(
           : sender
             ? roleAtSequence(db, share.share_id, sender.personKey, deviceId, file.sequence)
             : 'viewer'
-      const allowed =
+      const senderId = sender?.personId ?? null
+      // Shared away days are written only by the person they belong to, whatever the role.
+      // A sign-off is answered only by its approver, whatever the role (D9), so a Viewer or
+      // Contributor may send that and nothing else of it; a Contributor may also ask for one.
+      const byRole =
         role === 'owner' || role === 'editor'
           ? batch.changes
-          : batch.changes.filter((change) => isOwnComment(db, change, sender?.personId ?? null))
+          : role === 'contributor'
+            ? batch.changes.filter(
+                (change) =>
+                  isOwnComment(db, change, senderId) ||
+                  isContributorChange(db, change, senderId) ||
+                  isSignOffAnswer(db, change, senderId) ||
+                  change.table === 'shared_away'
+              )
+            : batch.changes.filter(
+                (change) =>
+                  isOwnComment(db, change, senderId) ||
+                  isSignOffAnswer(db, change, senderId) ||
+                  change.table === 'shared_away'
+              )
+      const allowed = byRole.filter(
+        (change) =>
+          (change.table !== 'shared_away' || isOwnAway(db, change, senderId, batch.changes)) &&
+          isAllowedSignOffChange(db, change, senderId, batch.changes)
+      )
       if (allowed.length < batch.changes.length) {
         result.skipped += batch.changes.length - allowed.length
         result.problems.push({ deviceId, sequence: file.sequence, reason: 'not-allowed' })
@@ -258,6 +317,44 @@ export async function pullChanges(
             byPersonId: task.byPersonId
           })
         }
+      }
+      for (const comment of counts.mentioned) {
+        // Not when Me wrote it, on another of this person's devices.
+        if (me && comment.personIds.includes(me.id) && comment.byPersonId !== me.id) {
+          result.mentionedMe.push({
+            projectId: comment.projectId,
+            taskId: comment.taskId,
+            commentId: comment.commentId,
+            byPersonId: comment.byPersonId
+          })
+        }
+      }
+      for (const so of counts.signOffs) {
+        // Not Me's own doing, from another of this person's devices.
+        if (!me || so.byPersonId === me.id) continue
+        const event: SignOffArrived = {
+          projectId: so.projectId,
+          signOffId: so.signOffId,
+          itemKind: so.itemKind,
+          itemId: so.itemId,
+          state: so.state,
+          byPersonId: so.byPersonId ?? so.requestedByPersonId
+        }
+        if (so.state === 'waiting' && so.approverPersonId === me.id) {
+          result.signOffRequestsForMe.push(event)
+        } else if (so.state !== 'waiting' && so.requestedByPersonId === me.id) {
+          result.signOffAnswersForMe.push({ ...event, byPersonId: so.approverPersonId })
+        }
+      }
+      for (const change of counts.changed) {
+        // Not Me's own change from another of this person's devices; one entry per task.
+        if (me && change.byPersonId === me.id) continue
+        if (result.changedTasks.some((seen) => seen.taskId === change.taskId)) continue
+        result.changedTasks.push({
+          projectId: change.projectId,
+          taskId: change.taskId,
+          byPersonId: change.byPersonId
+        })
       }
       // Applying twice after a crash is harmless (the merge is by stamp), so no shared transaction.
       recordApplied.run({ shareId: share.share_id, deviceId, sequence: file.sequence })
@@ -307,6 +404,187 @@ function isOwnComment(db: Database.Database, change: SyncChange, personId: strin
   const author = change.columns.author_person_id
   if (author !== undefined && author !== personId) return false
   return stored !== undefined || author === personId
+}
+
+/**
+ * Whether a change to `shared_away` is to a row of the sender's own (D6): the stored row, if
+ * any, is theirs, and so is the incoming one. Applies to every role, Owners included.
+ */
+function isOwnAway(
+  db: Database.Database,
+  change: SyncChange,
+  personId: string | null,
+  batch: SyncChange[]
+): boolean {
+  if (personId === null) return false
+  const id = commentId(change.rowKey)
+  if (id === null) return false
+  // A row inserted earlier in this same batch is not stored yet, so it counts as stored here.
+  const inserted = batch
+    .slice(0, batch.indexOf(change))
+    .find((earlier) => earlier.op === 'upsert' && earlier.rowKey === change.rowKey)
+  const stored =
+    (db.prepare('SELECT person_id FROM shared_away WHERE id = @id').get({ id }) as
+      { person_id: string } | undefined) ??
+    (typeof inserted?.columns.person_id === 'string'
+      ? { person_id: inserted.columns.person_id }
+      : undefined)
+  if (stored && stored.person_id !== personId) return false
+  if (change.op === 'delete') return stored !== undefined
+  const owner = change.columns.person_id
+  if (owner !== undefined && owner !== personId) return false
+  return stored !== undefined || owner === personId
+}
+
+const SIGN_OFF_ANSWER_COLUMNS = new Set(['state', 'note', 'answered_at', 'updated_at'])
+
+interface StoredSignOff {
+  approver_person_id: string
+  requested_by_person_id: string | null
+  state: string
+  note: string
+  answered_at: number | null
+}
+
+function storedSignOff(db: Database.Database, rowKey: string): StoredSignOff | undefined {
+  const id = commentId(rowKey)
+  if (id === null) return undefined
+  return db
+    .prepare(
+      `SELECT approver_person_id, requested_by_person_id, state, note, answered_at
+       FROM planning_sign_offs WHERE id = @id`
+    )
+    .get({ id }) as StoredSignOff | undefined
+}
+
+/**
+ * Whether a change is a Viewer's or Contributor's answer to a sign-off addressed to them
+ * (D9): an update of a stored row whose approver is the sender, touching only the answer
+ * (`state`, `note`, `answered_at`, `updated_at`).
+ */
+function isSignOffAnswer(
+  db: Database.Database,
+  change: SyncChange,
+  personId: string | null
+): boolean {
+  if (change.table !== 'planning_sign_offs' || personId === null || change.op !== 'upsert')
+    return false
+  const stored = storedSignOff(db, change.rowKey)
+  if (!stored || stored.approver_person_id !== personId) return false
+  return Object.keys(change.columns).every((column) => SIGN_OFF_ANSWER_COLUMNS.has(column))
+}
+
+/**
+ * The rule for every role, Owners included (D9): a change that answers a sign-off (sets
+ * `state` away from `waiting`, or changes `note` or `answered_at`) is kept only when the
+ * sender is the row's approver, the stored one or, for a new row, the incoming one. `batch`
+ * is the whole file, for a row asked and answered in it.
+ */
+function isAllowedSignOffChange(
+  db: Database.Database,
+  change: SyncChange,
+  personId: string | null,
+  batch: readonly SyncChange[]
+): boolean {
+  if (change.table !== 'planning_sign_offs' || change.op !== 'upsert') return true
+  const stored = storedSignOff(db, change.rowKey)
+  const { columns } = change
+  const answers = stored
+    ? (columns.state !== undefined && columns.state !== 'waiting') ||
+      (columns.note !== undefined && columns.note !== stored.note) ||
+      (columns.answered_at !== undefined && columns.answered_at !== stored.answered_at)
+    : (columns.state !== undefined && columns.state !== 'waiting') ||
+      (columns.note !== undefined && columns.note !== '') ||
+      (columns.answered_at !== undefined && columns.answered_at !== null)
+  if (!answers) return true
+  if (personId === null) return false
+  let approver: unknown = stored?.approver_person_id ?? columns.approver_person_id
+  if (approver === undefined) {
+    const asked = batch.find(
+      (earlier) =>
+        earlier.table === 'planning_sign_offs' &&
+        earlier.rowKey === change.rowKey &&
+        earlier.columns.approver_person_id !== undefined
+    )
+    approver = asked?.columns.approver_person_id
+  }
+  return approver === personId
+}
+
+/** The id of the person a stored task is assigned to, or null (no such task, or nobody). */
+function storedAssignee(db: Database.Database, workItemId: unknown): string | null {
+  if (typeof workItemId !== 'string') return null
+  const row = db
+    .prepare('SELECT assignee_id FROM planning_work_items WHERE id = @id')
+    .get({ id: workItemId }) as { assignee_id: string | null } | undefined
+  return row?.assignee_id ?? null
+}
+
+/**
+ * Whether a change is one a Contributor may make (D5): an update to a task assigned to
+ * them that keeps it theirs; a check, time block or blocker of such a task; or a time entry
+ * of their own. Judged on the stored row and on the incoming columns, both.
+ */
+function isContributorChange(
+  db: Database.Database,
+  change: SyncChange,
+  personId: string | null
+): boolean {
+  if (personId === null) return false
+  let key: unknown
+  try {
+    key = JSON.parse(change.rowKey)
+  } catch {
+    return false
+  }
+  if (!Array.isArray(key) || typeof key[0] !== 'string') return false
+  const { columns, op } = change
+  switch (change.table) {
+    case 'planning_work_items': {
+      if (op !== 'upsert' || storedAssignee(db, key[0]) !== personId) return false
+      return columns.assignee_id === undefined || columns.assignee_id === personId
+    }
+    case 'planning_checklist_checks': {
+      if (columns.work_item_id !== undefined && columns.work_item_id !== key[0]) return false
+      return storedAssignee(db, key[0]) === personId
+    }
+    case 'planning_time_blocks':
+    case 'planning_blockers': {
+      const stored = db
+        .prepare(`SELECT work_item_id FROM ${change.table} WHERE id = @id`)
+        .get({ id: key[0] }) as { work_item_id: string } | undefined
+      const items = [stored?.work_item_id, columns.work_item_id].filter((id) => id !== undefined)
+      return items.length > 0 && items.every((id) => storedAssignee(db, id) === personId)
+    }
+    case 'planning_time_entries': {
+      const stored = db
+        .prepare('SELECT person_id FROM planning_time_entries WHERE id = @id')
+        .get({ id: key[0] }) as { person_id: string | null } | undefined
+      if (stored && stored.person_id !== personId) return false
+      if (op === 'delete') return stored !== undefined
+      if (columns.person_id !== undefined && columns.person_id !== personId) return false
+      return stored !== undefined || columns.person_id === personId
+    }
+    case 'planning_sign_offs': {
+      // A request for sign-off on a task assigned to them, or taking their own waiting one back.
+      const stored = storedSignOff(db, change.rowKey)
+      if (op === 'delete')
+        return (
+          stored !== undefined &&
+          stored.requested_by_person_id === personId &&
+          stored.state === 'waiting'
+        )
+      if (stored) return false
+      return (
+        columns.state === 'waiting' &&
+        columns.item_kind === 'task' &&
+        columns.requested_by_person_id === personId &&
+        storedAssignee(db, columns.item_id) === personId
+      )
+    }
+    default:
+      return false
+  }
 }
 
 /** The comment id a row key names (`["<id>"]`), or null when it names none. */

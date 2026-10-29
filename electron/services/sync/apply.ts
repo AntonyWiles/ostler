@@ -22,6 +22,8 @@
  */
 import type Database from 'better-sqlite3'
 import { compareStamps, parseStamp } from '@shared/sync/clock'
+import { BRAND } from '@shared/brand'
+import { mentionsIn } from '@shared/mentions'
 import { quote, tableShape, type TableShape } from '../change-history/table-shape'
 import { sealSecret } from './platform'
 import { localStamp, observeRemoteStamp, withSyncApplying } from './capture'
@@ -43,6 +45,38 @@ export interface AssignedTask {
   byPersonId: string | null
 }
 
+/** A comment that arrived (was inserted, not edited) and mentions people. */
+export interface MentionedComment {
+  projectId: string
+  taskId: string
+  commentId: string
+  /** The person who wrote it; null when the change carried none. */
+  byPersonId: string | null
+  /** The people its body mentions, once each. */
+  personIds: string[]
+}
+
+/** A task a received change touched (a field change, or a new comment on it). */
+export interface ChangedTask {
+  projectId: string
+  taskId: string
+  /** The person who made the change; null when the change carried none. */
+  byPersonId: string | null
+}
+
+/** A sign-off request or answer a received change wrote (prompt 17): the row as it now stands. */
+export interface ArrivedSignOff {
+  projectId: string
+  signOffId: string
+  itemKind: 'task' | 'decision' | 'milestone'
+  itemId: string
+  approverPersonId: string
+  requestedByPersonId: string | null
+  state: 'waiting' | 'approved' | 'changes'
+  /** The person who made the change; null when the change carried none. */
+  byPersonId: string | null
+}
+
 export interface ApplyResult {
   /** Changes that wrote at least one field (or deleted a row). */
   applied: number
@@ -52,6 +86,12 @@ export interface ApplyResult {
   pending: number
   /** Tasks whose assignee this call changed, in the order they were applied. */
   assigned: AssignedTask[]
+  /** Comments this call inserted that mention someone, in the order they were applied. */
+  mentioned: MentionedComment[]
+  /** Tasks this call changed, or commented on, in the order they were applied. */
+  changed: ChangedTask[]
+  /** Sign-off rows this call wrote, in the order they were applied. */
+  signOffs: ArrivedSignOff[]
 }
 
 /**
@@ -71,8 +111,17 @@ interface Context {
   personal: boolean
   shapes: Map<string, TableShape | null>
   assigned: AssignedTask[]
+  mentioned: MentionedComment[]
+  changed: ChangedTask[]
+  signOffs: ArrivedSignOff[]
+  /** The sign-off row of the savepoint being applied; kept only if that savepoint commits. */
+  inFlightSignOff: ArrivedSignOff | null
   /** The assignee change of the savepoint being applied; kept only if that savepoint commits. */
   inFlight: AssignedTask | null
+  /** The mention of the savepoint being applied; kept only if that savepoint commits. */
+  inFlightMention: MentionedComment | null
+  /** The task change of the savepoint being applied; kept only if that savepoint commits. */
+  inFlightChange: ChangedTask | null
 }
 
 /** The existing row for a change's key: its rowid, and the value of the column that links it to its project. */
@@ -125,7 +174,15 @@ export function applyChanges(
     })()
   )
 
-  return { applied, skipped, pending: countPending(ctx), assigned: ctx.assigned }
+  return {
+    applied,
+    skipped,
+    pending: countPending(ctx),
+    assigned: ctx.assigned,
+    mentioned: ctx.mentioned,
+    changed: ctx.changed,
+    signOffs: ctx.signOffs
+  }
 }
 
 function shareRow(
@@ -143,7 +200,21 @@ function newContext(
   projectId: string,
   personal: boolean
 ): Context {
-  return { db, shareId, projectId, personal, shapes: new Map(), assigned: [], inFlight: null }
+  return {
+    db,
+    shareId,
+    projectId,
+    personal,
+    shapes: new Map(),
+    assigned: [],
+    mentioned: [],
+    changed: [],
+    signOffs: [],
+    inFlightSignOff: null,
+    inFlight: null,
+    inFlightMention: null,
+    inFlightChange: null
+  }
 }
 
 /**
@@ -193,15 +264,28 @@ export function retryWaiting(db: Database.Database, shareId: string): ApplyResul
       return retried
     })()
   )
-  return { ...counts, pending: countPending(ctx), assigned: ctx.assigned }
+  return {
+    ...counts,
+    pending: countPending(ctx),
+    assigned: ctx.assigned,
+    mentioned: ctx.mentioned,
+    changed: ctx.changed,
+    signOffs: ctx.signOffs
+  }
 }
 
 /** Applies one change in its own savepoint. A constraint error leaves the change to wait instead of failing the batch. */
 function attempt(ctx: Context, change: Change): Outcome {
   ctx.inFlight = null
+  ctx.inFlightMention = null
+  ctx.inFlightChange = null
+  ctx.inFlightSignOff = null
   try {
     const outcome = ctx.db.transaction(() => applyOne(ctx, change))()
     if (outcome === 'applied' && ctx.inFlight) ctx.assigned.push(ctx.inFlight)
+    if (outcome === 'applied' && ctx.inFlightMention) ctx.mentioned.push(ctx.inFlightMention)
+    if (outcome === 'applied' && ctx.inFlightChange) ctx.changed.push(ctx.inFlightChange)
+    if (outcome === 'applied' && ctx.inFlightSignOff) ctx.signOffs.push(ctx.inFlightSignOff)
     return outcome
   } catch (error) {
     const code = errorCode(error)
@@ -399,6 +483,14 @@ function applyUpsert(
   }
 
   if (isTask) recordTaskChange(ctx, change, before, winners, !found)
+  if (isTask && found) noteChange(ctx, workItemId(change), change)
+  if (shape.table === COMMENTS && !found) {
+    const taskId = change.columns.work_item_id
+    if (typeof taskId === 'string') noteChange(ctx, taskId, change)
+  }
+  // Only a comment that is new here can mention anyone; an edit adding a mention later says nothing.
+  if (shape.table === COMMENTS && !found) noteMentions(ctx, change)
+  if (shape.table === SIGN_OFFS) noteSignOff(ctx, change)
   for (const column of winners) writeStamp(ctx, change, column, change.stamp)
   return 'applied'
 }
@@ -565,6 +657,67 @@ function writeStamp(ctx: Context, change: Change, column: string, stamp: string)
 }
 
 const WORK_ITEMS = 'planning_work_items'
+const COMMENTS = 'planning_comments'
+const SIGN_OFFS = 'planning_sign_offs'
+
+/** Notes a sign-off row a received change wrote, as it now stands, for `applyChanges` to report. */
+function noteSignOff(ctx: Context, change: Change): void {
+  const id = (JSON.parse(change.rowKey) as unknown[])[0]
+  if (typeof id !== 'string') return
+  const row = ctx.db
+    .prepare(
+      `SELECT item_kind, item_id, approver_person_id, requested_by_person_id, state
+       FROM planning_sign_offs WHERE id = @id`
+    )
+    .get({ id }) as
+    | {
+        item_kind: ArrivedSignOff['itemKind']
+        item_id: string
+        approver_person_id: string
+        requested_by_person_id: string | null
+        state: ArrivedSignOff['state']
+      }
+    | undefined
+  if (!row) return
+  ctx.inFlightSignOff = {
+    projectId: ctx.projectId,
+    signOffId: id,
+    itemKind: row.item_kind,
+    itemId: row.item_id,
+    approverPersonId: row.approver_person_id,
+    requestedByPersonId: row.requested_by_person_id,
+    state: row.state,
+    byPersonId: change.actor?.personId ?? null
+  }
+}
+
+/** Notes that a received change touched a task, for `applyChanges` to report (prompt 15). */
+function noteChange(ctx: Context, taskId: string, change: Change): void {
+  const author = change.columns.author_person_id
+  ctx.inFlightChange = {
+    projectId: ctx.projectId,
+    taskId,
+    byPersonId: change.actor?.personId ?? (typeof author === 'string' ? author : null)
+  }
+}
+
+/** Notes the people a newly received comment mentions, for `applyChanges` to report. */
+function noteMentions(ctx: Context, change: Change): void {
+  const body = change.columns.body
+  if (typeof body !== 'string') return
+  const personIds = mentionsIn(body, BRAND.urlScheme)
+  if (personIds.length === 0) return
+  const taskId = change.columns.work_item_id
+  if (typeof taskId !== 'string') return
+  const author = change.columns.author_person_id
+  ctx.inFlightMention = {
+    projectId: ctx.projectId,
+    taskId,
+    commentId: (JSON.parse(change.rowKey) as unknown[])[0] as string,
+    byPersonId: change.actor?.personId ?? (typeof author === 'string' ? author : null),
+    personIds
+  }
+}
 
 /**
  * Settles a task-number clash (decision 1): the task whose number was set later

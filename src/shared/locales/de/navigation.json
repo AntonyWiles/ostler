@@ -55,6 +55,10 @@
     "undoHistory": {
       "label": "Änderungsverlauf",
       "keywords": "Verlauf, Rückgängig, Wiederholen, Änderungen, Protokoll, Zeitleiste, Wiederherstellen, was habe ich geändert, Aktivität"
+    },
+    "team": {
+      "label": "Team",
+      "keywords": "team, personen, leitung, überfällig, blockiert, auslastung"
     }
   },
   "views": {

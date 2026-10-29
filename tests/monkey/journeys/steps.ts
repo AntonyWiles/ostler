@@ -215,6 +215,17 @@ export async function openTab(session: Session, name: string): Promise<void> {
   await hand.expect(tab, 5000)
 }
 
+/** Opens a project view: its tab when it has one, otherwise from More views (Archive, Recycle bin). */
+export async function openView(session: Session, name: string): Promise<void> {
+  const { ui, hand } = session
+  if (await hand.sees(ui.tab(new RegExp(`^${name}(?![A-Za-z])`)), 500)) {
+    await openTab(session, name)
+    return
+  }
+  await hand.click(ui.button(/^More views/, false))
+  await hand.click(ui.menuitem(name))
+}
+
 export async function openSettings(session: Session, section: string): Promise<void> {
   const { ui, hand } = session
   await hand.click(ui.link('Settings'))

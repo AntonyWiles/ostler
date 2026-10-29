@@ -45,6 +45,7 @@ import { RunGuidanceService } from '../services/run-guidance'
 import { PlanningService } from '../services/planning-service'
 import { PeopleService } from '../services/people-service'
 import { DaysOffService } from '../services/days-off-service'
+import { AwaySharingService } from '../services/away-sharing-service'
 import { registerDaysOffHandlers } from '../ipc/days-off-handlers'
 import { OutsideCalendarService } from '../services/outside-calendar-service'
 import { readCalendarFile, registerOutsideCalendarHandlers } from '../ipc/outside-calendar-handlers'
@@ -117,6 +118,13 @@ import { registerLibraryHandlers } from '../ipc/library-handlers'
 import { registerWhiteboardHandlers } from '../ipc/whiteboard-handlers'
 import { registerWhiteboardFileHandlers } from '../ipc/whiteboard-file-handlers'
 import { registerPeopleHandlers } from '../ipc/people-handlers'
+import { registerTeamHandlers } from '../ipc/team-handlers'
+import { registerFollowHandlers } from '../ipc/follow-handlers'
+import { FollowService } from '../services/follow-service'
+import { registerSignOffHandlers } from '../ipc/sign-off-handlers'
+import { SignOffService } from '../services/sign-off-service'
+import type { SignOffArrived } from '../services/sync/sync-runner'
+import { TeamService } from '../services/team-service'
 import { registerTasksFromTextHandlers } from '../ipc/tasks-from-text-handlers'
 import { registerFilterFromWordsHandlers } from '../ipc/filter-from-words-handlers'
 import { registerNoteActionsHandlers } from '../ipc/note-actions-handlers'
@@ -162,6 +170,8 @@ import {
   triageSource,
   importSource,
   agentLimitSource,
+  mentionSource,
+  signOffSource,
   reminderSource,
   ruleNoticeSource,
   roundSource,
@@ -253,8 +263,15 @@ let taskPlans!: TaskPlansService
 let tryIt!: TryItService
 let planningService!: PlanningService
 let peopleService!: PeopleService
+let teamService!: TeamService
+let followService!: FollowService
+let signOffService!: SignOffService
 let changeHistory!: ChangeHistoryService
 let daysOffService!: DaysOffService
+let awaySharingService!: AwaySharingService
+let awaySharingTimer: ReturnType<typeof setInterval> | null = null
+/** Away days are made to match again this often: a day off ends, and a pull may not say so. */
+const AWAY_SHARING_INTERVAL_MS = 10 * 60 * 1000
 let outsideCalendarService!: OutsideCalendarService
 let webhookService: WebhookService | null = null
 let blockMirror: TimeBlockMirror | null = null
@@ -707,8 +724,18 @@ function ownWorkingDays(): PersonWorkingDays {
   return myWorkingDays(peopleService.getMe(), daysOffService.list())
 }
 
+/** Shared away days follow Me's days off; never lets a failure reach the person's own work. */
+function reconcileAwaySharing(): void {
+  try {
+    awaySharingService?.reconcile()
+  } catch (error) {
+    console.error('Could not update shared away days:', error)
+  }
+}
+
 /** A day off was added, changed or removed: countdowns, the streak and the days-off lists. */
 function notifyDaysOffChanged(): void {
+  reconcileAwaySharing()
   // A day off changes a countdown's working days (N5.2b) and what the streak skips.
   desktopHooks?.countdownsChanged()
   sendToRenderer(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
@@ -776,6 +803,7 @@ function afterChangeUndone(rows: UndoneRow[]): void {
       if (row.projectId) columns.add(row.projectId)
     if (row.table === 'whiteboard_objects' && row.projectId) libraries.add(row.projectId)
     if (row.table === 'people') global.add('people')
+    if (row.table === 'teams' || row.table === 'team_members') global.add('teams')
     if (row.table === 'contacts' || row.table === 'task_contacts') global.add('contacts')
     if (row.table === 'days_off') global.add('daysOff')
   }
@@ -799,9 +827,19 @@ function afterChangeUndone(rows: UndoneRow[]): void {
       data: null
     })
   if (global.has('people')) notifyPeopleChanged()
+  if (global.has('teams')) notifyTeamsChanged()
   if (global.has('contacts')) notifyContactsChanged()
   if (global.has('daysOff')) notifyDaysOffChanged()
   notifyHomeChanged()
+}
+
+/** A team was made, changed or removed (D1): Settings and Workload read the teams again. */
+function notifyTeamsChanged(): void {
+  sendToRenderer(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
+    projectId: '',
+    field: 'teams',
+    data: null
+  })
 }
 
 /** Someone was added, renamed, recoloured, archived or made Me: pickers re-read people. */
@@ -945,7 +983,12 @@ async function stopServices(): Promise<void> {
   automationHttpServer.stop()
   planningService.close()
   peopleService.close()
+  teamService?.close()
+  followService?.close()
+  signOffService?.close()
   changeHistory.close()
+  if (awaySharingTimer) clearInterval(awaySharingTimer)
+  awaySharingService?.close()
   daysOffService.close()
   calendarLinkSchedule?.stop()
   accountsService?.close()
@@ -1162,9 +1205,21 @@ function registerHandlers(): void {
         data: null
       })
   })
+  registerTeamHandlers({ teamService, notifyTeamsChanged })
+  registerFollowHandlers({ followService })
+  registerSignOffHandlers({
+    signOffService,
+    notifyPlanningChanged: (projectId) =>
+      sendToRenderer(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, {
+        projectId,
+        field: 'planning',
+        data: null
+      })
+  })
   registerTimeBlockHandlers({ timeBlockService, blockMoveService, notifyHomeChanged })
   registerDaysOffHandlers({
     daysOffService,
+    awaySharingService,
     getMainWindow: dialogParent,
     notifyDaysOffChanged
   })
@@ -1320,6 +1375,7 @@ function registerHandlers(): void {
       syncServer: syncServerSettings,
       driveSync: driveSyncSettings,
       configStore,
+      peopleService,
       dataDir,
       getMainWindow: dialogParent
     })
@@ -1681,7 +1737,8 @@ export async function createAppServices(dir: string): Promise<AppServices> {
   const databasePath = join(dataDir, 'ostler.db')
   configStore = new ConfigStore(join(dataDir, 'config.json'))
   // A Viewer of a shared project can't change the settings its members share, from any surface.
-  configStore.isViewerOf = (projectId) => syncService?.myRole(projectId) === 'viewer'
+  configStore.isViewerOf = (projectId) =>
+    ['viewer', 'contributor'].includes(syncService?.myRole(projectId) ?? '')
   orgPolicy = await readPolicy(systemPolicySources((message) => console.warn(message)))
   configStore.setPolicy(orgPolicy)
   configStore.setProjectsChangedListener(notifyProjectsChanged)
@@ -1785,7 +1842,8 @@ export async function createAppServices(dir: string): Promise<AppServices> {
     getProjects: () => configStore.getProjects(),
     getMeId: () => planningService.humanActor().personId ?? null,
     agentsOn: () => configStore.get().harness.enabled,
-    agentAttention
+    agentAttention,
+    getPeople: () => peopleService.list()
   })
   progressService = new ProgressService({
     db: planningService.database,
@@ -1850,6 +1908,14 @@ export async function createAppServices(dir: string): Promise<AppServices> {
   inboxService.registerSource(
     'reminders',
     reminderSource(planningService.database, () => configStore.getProjects())
+  )
+  inboxService.registerSource(
+    'mentions',
+    mentionSource(planningService.database, () => configStore.getProjects())
+  )
+  inboxService.registerSource(
+    'signOffs',
+    signOffSource(planningService.database, () => configStore.getProjects())
   )
   inboxService.registerSource('questions', agentInbox.questions)
   inboxService.registerSource('reviews', agentInbox.reviews)
@@ -2001,10 +2067,26 @@ export async function createAppServices(dir: string): Promise<AppServices> {
     afterUndo: afterChangeUndone,
     changed: notifyChangeHistory
   })
+  teamService = new TeamService(databasePath)
+  followService = new FollowService(databasePath)
+  signOffService = new SignOffService(databasePath, {
+    projectIds: () => configStore.getProjects().map((project) => project.id),
+    // Sent back: out of Done and out of Complete, through the same write paths as an edit.
+    reopenTask: (taskId) =>
+      planningService.updateWorkItem(taskId, { status: 'active' }, planningService.humanActor()),
+    reopenMilestone: (milestoneId) =>
+      planningService.updateMilestone(milestoneId, { status: 'active' })
+  })
   daysOffService = new DaysOffService(databasePath, {
     // Days off travel to your other PCs; a project's own people do not (migration 78).
     personExists: (id) => peopleService.inAddressBook(id)
   })
+  // Shared away days (D6): matched to my days off now, after any change, after a pull, and every 10 minutes.
+  awaySharingService = new AwaySharingService(databasePath, {
+    projectIds: () => configStore.getProjects().map((project) => project.id)
+  })
+  reconcileAwaySharing()
+  awaySharingTimer = setInterval(reconcileAwaySharing, AWAY_SHARING_INTERVAL_MS)
   // A countdown's words (N5.2b): the local date and my own working days, read when worded.
   planningService.pins.setCountdownContext(() => ({
     today: todayIsoDate(),
@@ -2150,6 +2232,51 @@ export async function createAppServices(dir: string): Promise<AppServices> {
     }
   })
   driveSyncSettings = driveSync
+  // A sign-off asked of Me, or answered for Me, by another PC (prompt 17): a notice that opens the item.
+  const notifySignOff = (
+    type: 'sign_off_requested' | 'sign_off_answered',
+    event: SignOffArrived
+  ): void => {
+    let title: string
+    try {
+      title =
+        event.itemKind === 'task'
+          ? planningService.getWorkItem(event.itemId).title
+          : event.itemKind === 'decision'
+            ? planningService.getDecision(event.itemId).title
+            : (planningService.listMilestones(event.projectId).find((m) => m.id === event.itemId)
+                ?.name ?? '')
+    } catch {
+      return // Deleted again before the notice: nothing to say.
+    }
+    if (!title) return
+    const sender = event.byPersonId
+      ? peopleService
+          .list({ includeArchived: true })
+          .find((person) => person.id === event.byPersonId)
+      : undefined
+    const name = sender?.name ?? t('desktop:services.someone')
+    const text =
+      type === 'sign_off_requested'
+        ? sender
+          ? t('desktop:services.signOffRequestedByPerson', { name })
+          : t('desktop:services.signOffRequested')
+        : t(
+            event.state === 'approved'
+              ? 'desktop:services.signOffApproved'
+              : 'desktop:services.signOffSentBack',
+            { name }
+          )
+    notificationService?.notify(
+      type,
+      text,
+      title,
+      event.projectId,
+      event.itemKind === 'task'
+        ? { kind: 'task', projectId: event.projectId, taskId: event.itemId }
+        : { kind: event.itemKind, projectId: event.projectId, id: event.itemId }
+    )
+  }
   syncService = new SyncService({
     openServer: (location) => serverSettings.open(location),
     openDrive: (place) => driveSync.open(place),
@@ -2178,6 +2305,8 @@ export async function createAppServices(dir: string): Promise<AppServices> {
       }
     },
     onProjectChanged: (projectId) => {
+      reconcileAwaySharing()
+      notifyTeamsChanged()
       for (const field of ['planning', 'library'] as const) {
         sendToRenderer(IPC_CHANNELS.ON_PROJECT_STATE_CHANGE, { projectId, field, data: null })
       }
@@ -2212,6 +2341,8 @@ export async function createAppServices(dir: string): Promise<AppServices> {
     syncedRoots: () => syncedRoots(process.env, nodeFs),
     // Another PC assigned a task to this PC's Me (D11): a notice that opens the task.
     onAssigned: ({ projectId, taskId, byPersonId }) => {
+      // Assigned to Me from another PC: Me follows it, unless they chose not to (prompt 15).
+      followService.autoFollow(projectId, taskId)
       let title: string
       try {
         title = planningService.getWorkItem(taskId).title
@@ -2227,6 +2358,52 @@ export async function createAppServices(dir: string): Promise<AppServices> {
           ? t('desktop:services.assignedByPerson', { name: sender.name })
           : t('desktop:services.assignedToYou'),
         title,
+        projectId,
+        { kind: 'task', projectId, taskId }
+      )
+    },
+    // Another PC wrote a comment that mentions this PC's Me (prompt 14): a notice that opens the task.
+    onMentioned: ({ projectId, taskId, byPersonId }) => {
+      let title: string
+      try {
+        title = planningService.getWorkItem(taskId).title
+      } catch {
+        return // Deleted again before the notice: nothing to say.
+      }
+      const sender = byPersonId
+        ? peopleService.list({ includeArchived: true }).find((person) => person.id === byPersonId)
+        : undefined
+      notificationService?.notify(
+        'mentioned',
+        sender
+          ? t('desktop:services.mentionedByPerson', { name: sender.name })
+          : t('desktop:services.mentionedYou'),
+        title,
+        projectId,
+        { kind: 'task', projectId, taskId }
+      )
+    },
+    // A sign-off was asked of Me, or one Me asked for was answered, on another PC (prompt 17).
+    onSignOffRequested: (event) => notifySignOff('sign_off_requested', event),
+    onSignOffAnswered: (event) => notifySignOff('sign_off_answered', event),
+    // Another person changed or commented on a task, in a pull (prompt 15): a notice if Me follows it.
+    onTaskChanged: ({ projectId, taskId, byPersonId }) => {
+      if (!followService.isFollowing(taskId)) return
+      let title: string
+      try {
+        title = planningService.getWorkItem(taskId).title
+      } catch {
+        return // Deleted again before the notice: nothing to say.
+      }
+      const sender = byPersonId
+        ? peopleService.list({ includeArchived: true }).find((person) => person.id === byPersonId)
+        : undefined
+      notificationService?.notify(
+        'task_changed',
+        sender
+          ? t('desktop:services.taskChangedByPerson', { name: sender.name, title })
+          : t('desktop:services.taskChanged', { title }),
+        '',
         projectId,
         { kind: 'task', projectId, taskId }
       )

@@ -4,6 +4,7 @@ import type { PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
 import { useFeatures } from '../../navigation/features'
 import { Badge, Button, Card, Dialog, EmptyState, Menu, StatusBadge } from '../../ui'
 import { Pencil, Plus, Scale, Trash2 } from '../../ui/icons'
+import { SignOffSection } from './SignOffSection'
 import { DecisionFields, type DecisionDraftFields } from './DecisionFields'
 import { LinkedFrom } from '../../components/LinkedFrom'
 import { usePins } from '../../pins/PinsProvider'
@@ -175,6 +176,13 @@ function DecisionDetail({ ws, decision }: { ws: PlanningWorkspace; decision: Pla
           )}
         </section>
       ))}
+      <section className="decisions__field">
+        <h3>{t('tasks:signOff.heading')}</h3>
+        <SignOffSection
+          projectId={decision.projectId}
+          item={{ kind: 'decision', id: decision.id }}
+        />
+      </section>
       <section className="decisions__field">
         <h3>{t('tasks:decisionsPanel.linkedTasks')}</h3>
         {linked.length === 0 ? (

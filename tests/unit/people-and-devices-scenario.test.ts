@@ -10,6 +10,7 @@ import type { AssignedToMe } from '../../electron/services/sync/sync-runner'
 import { SyncService } from '../../electron/services/sync/sync-service'
 import { PERSONAL_PROJECT_ID } from '../../electron/services/sync/synced-tables'
 import { createMigratedDatabase } from '../helpers/database'
+import { quietFolder } from '../helpers/sync-simulation'
 
 // Sealing needs Electron's safeStorage; a reversible stand-in lets the services seal and open for real.
 vi.mock('electron', () => ({
@@ -95,6 +96,8 @@ describe('people and devices: the end-to-end scenario (prompt 15)', () => {
           : null
       },
       logError: (message, error) => errors.push(`${message} ${String(error)}`),
+      // No file watching: a pull starts only when the test says, so its problems are that pull's.
+      openTransport: quietFolder,
       pushCheckMs: 60_000,
       scanIntervalMs: 60_000
     })

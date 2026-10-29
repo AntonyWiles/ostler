@@ -279,6 +279,16 @@ export class PlanningRules {
     return { id, ruleNames: [...new Set(steps.map((step) => step.ruleName))] }
   }
 
+  private hasWaitingSignOff(taskId: string): boolean {
+    return (
+      this.db
+        .prepare(
+          "SELECT 1 FROM planning_sign_offs WHERE item_kind = 'task' AND item_id = ? AND state = 'waiting' LIMIT 1"
+        )
+        .get(taskId) !== undefined
+    )
+  }
+
   /** One rule on one task. A failure becomes one plain refusal naming the rule. */
   private apply(rule: PlanningRule, task: PlanningWorkItem, now: number): RunStep | null {
     const plan = planActions(task, rule.actions)
@@ -299,6 +309,15 @@ export class PlanningRules {
       !this.host.columnInProject(plan.patch.columnId, plan.patch.status ?? '', task.projectId)
     )
       plan.patch.columnId = null
+    // A task waiting for someone's sign-off cannot be finished (D9): skip just the move to Done
+    // and carry on with the rule's other actions, rather than failing the whole change.
+    if (plan.patch.status === 'done' && task.status !== 'done' && this.hasWaitingSignOff(task.id)) {
+      delete plan.patch.status
+      delete plan.patch.columnId
+      console.warn(
+        `Rule "${rule.name}" did not move task ${task.id} to Done: a sign-off is waiting.`
+      )
+    }
     try {
       const fields = Object.keys(plan.patch) as (keyof RuleTaskPatch)[]
       if (fields.length > 0) {

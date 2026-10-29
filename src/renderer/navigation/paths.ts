@@ -51,10 +51,21 @@ export function timesheetPath(week?: string): string {
 
 /**
  * Workload (R3.2, D35), from the week starting on `week` (`YYYY-MM-DD`), or this week;
- * `project` opens it filtered to that project.
+ * `project` opens it filtered to that project, `team` to that team's people.
  */
-export function workloadPath(week?: string, params?: { project?: string | null }): string {
+export function workloadPath(
+  week?: string,
+  params?: { project?: string | null; team?: string | null }
+): string {
   return withQuery('/workload', { week, ...params })
+}
+
+/**
+ * The Team view (team-leaders plan, D4): everyone's load across projects; `team` and `project`
+ * open it filtered.
+ */
+export function teamPath(params?: { team?: string | null; project?: string | null }): string {
+  return withQuery('/team', { ...params })
 }
 
 /** The Timeline across projects (N5.4). */
@@ -194,6 +205,7 @@ export type AppLocation =
   | { kind: 'search' }
   | { kind: 'timesheet' }
   | { kind: 'workload' }
+  | { kind: 'team' }
   | { kind: 'weekly-review' }
   | { kind: 'contacts' }
   | { kind: 'goals' }
@@ -213,6 +225,7 @@ export function parseAppPath(pathname: string): AppLocation | null {
   if (parts.length === 1 && parts[0] === 'search') return { kind: 'search' }
   if (parts.length === 1 && parts[0] === 'timesheet') return { kind: 'timesheet' }
   if (parts.length === 1 && parts[0] === 'workload') return { kind: 'workload' }
+  if (parts.length === 1 && parts[0] === 'team') return { kind: 'team' }
   if (parts.length === 1 && parts[0] === 'weekly-review') return { kind: 'weekly-review' }
   if (parts.length === 1 && parts[0] === 'contacts') return { kind: 'contacts' }
   if (parts.length === 1 && parts[0] === 'goals') return { kind: 'goals' }

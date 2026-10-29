@@ -11,6 +11,7 @@ import {
 } from '@shared/ostler-api'
 import { BRAND } from '@shared/brand'
 import { projectFolder } from '@shared/project-folder'
+import { capabilitiesOf } from '@shared/share-roles'
 import type { AgentSetupSetting, ResolvedSetup } from '@shared/workspace-setup'
 import { MAX_TRY_COMMAND_LENGTH } from '@shared/try-it'
 import { useFeatures } from '../navigation/features'
@@ -169,7 +170,9 @@ export function ProjectSettingsDialog({
       if (result.ok) setAiSettings(result.value)
     })
     void window.ostlerAPI.getShareState(project.id).then((result) => {
-      setViewer(result.ok && result.value?.myRole === 'viewer')
+      setViewer(
+        result.ok && !!result.value && !capabilitiesOf(result.value.myRole).editProjectSettings
+      )
     })
   }, [project.id])
 

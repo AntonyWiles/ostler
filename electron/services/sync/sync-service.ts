@@ -23,8 +23,11 @@ import type {
   ShareProblem,
   ShareRole,
   ShareState,
+  MembershipEvent,
   ShareStatus
 } from '@shared/ostler-api/sharing-types'
+import { Refusal } from '@shared/refusal'
+import { ROLE_CAPABILITIES } from '@shared/share-roles'
 import { canWriteIn, FolderTransport, type SyncTransport } from './folder-transport'
 import { isDriveLocation } from './drive-transport'
 import { retryWaiting } from './apply'
@@ -46,6 +49,7 @@ import {
   joinPlace,
   joinShare,
   parentPlace,
+  memberPersonId,
   refreshMembers,
   shareProject,
   SharingError,
@@ -53,19 +57,35 @@ import {
   type MePerson
 } from './sharing'
 import { type SnapshotProject } from './snapshot-file'
-import { refreshKeys, removeMember, RemoveMemberError } from './rotation'
+import { refreshKeys, removeMember, rotateKey, RemoveMemberError } from './rotation'
 import {
   assertOwner,
   ensureRoleFiles,
   myRoleOf,
+  recordedRole,
   refreshRoles,
   roleOf,
   writeRoleChange
 } from './roles'
+import { membershipHistory } from './membership-history'
 import { latestSnapshot, writeSnapshot } from './snapshots'
+import { refreshCapabilities, sharedCapabilities, writeMyCapabilities } from './capabilities'
 import { refreshLeft, writeLeftNote } from './leaving'
-import { identityKeys, keyGenerationOf, projectKeyFor, projectKeyring } from './sync-keys'
-import { pullChanges, pushChanges, type AssignedToMe } from './sync-runner'
+import {
+  identityKeys,
+  keyGenerationOf,
+  personKeys,
+  projectKeyFor,
+  projectKeyring
+} from './sync-keys'
+import {
+  pullChanges,
+  pushChanges,
+  type AssignedToMe,
+  type ChangedTaskByOther,
+  type MentionedMe,
+  type SignOffArrived
+} from './sync-runner'
 import { pullSettings, pushSettings, type SettingsStore } from './settings-sync'
 import { PERSONAL_PROJECT_ID } from './synced-tables'
 import {
@@ -122,6 +142,14 @@ export interface SyncServiceOptions {
   onStateChanged(projectId: string): void
   /** Another PC assigned a task to this PC's Me: the person is told once per assignment (D11). */
   onAssigned?(event: AssignedToMe): void
+  /** Another PC wrote a comment that mentions this PC's Me: the person is told once per comment. */
+  onMentioned?(event: MentionedMe): void
+  /** A sign-off was asked of this PC's Me by another PC (prompt 17). */
+  onSignOffRequested?(event: SignOffArrived): void
+  /** A sign-off Me asked for was answered on another PC (prompt 17). */
+  onSignOffAnswered?(event: SignOffArrived): void
+  /** Another person changed or commented on a task in a pull, and no assigned or mention notice covers it (prompt 15). */
+  onTaskChanged?(event: ChangedTaskByOther): void
   /** A device asked to join this PC's personal share: the notice says its name and code. */
   onPairingRequest?(request: PendingRequest): void
   /** Every project this PC has, by id: each one that has no share yet is shared into the personal space (D17). */
@@ -181,6 +209,8 @@ interface Running {
   settingsPulled: boolean
   /** The personal share has been pulled once in full on this run: a joining PC's welcome waits for it. */
   pulledOnce: boolean
+  /** This PC's capabilities note for the current version is in the folder. */
+  capabilitiesWritten?: boolean
 }
 
 export class SyncService {
@@ -277,8 +307,23 @@ export class SyncService {
       problems: running?.problems ?? [],
       removed: running?.removed ?? false,
       myRole: myRoleOf(this.db, projectId) ?? 'owner',
-      inPersonalSpace: this.personalSpaceFolder() !== null
+      inPersonalSpace: this.personalSpaceFolder() !== null,
+      sharedCapabilities: sharedCapabilities(this.db, share.share_id),
+      ...this.invitesResetOf(share.share_id)
     }
+  }
+
+  private invitesResetOf(shareId: string): { invitesResetAt?: number } {
+    const row = this.db
+      .prepare('SELECT invites_reset_at AS at FROM sync_shares WHERE share_id = @shareId')
+      .get({ shareId }) as { at: number | null } | undefined
+    return row?.at != null ? { invitesResetAt: row.at } : {}
+  }
+
+  /** The project's membership history, newest first; empty when it is not shared. */
+  membershipHistory(projectId: string): MembershipEvent[] {
+    const share = this.shareRow(projectId)
+    return share ? membershipHistory(this.db, share.share_id) : []
   }
 
   /** Starts sharing a project through `folder`. The invite is read with `invite`. */
@@ -304,17 +349,41 @@ export class SyncService {
 
   /**
    * The invite for a shared project, giving the joiner `role` (an Editor by
-   * default). Only an Owner may invite (D1). A secret: main puts it on the
+   * default). An Owner or an Editor may invite (D1, D13). A secret: main puts it on the
    * clipboard; never log it.
    */
-  invite(projectId: string, role: 'editor' | 'viewer' = 'editor'): string | null {
-    assertOwner(this.db, projectId)
+  invite(projectId: string, role: 'editor' | 'contributor' | 'viewer' = 'editor'): string | null {
+    const share = this.shareRow(projectId)
+    const myRole = share
+      ? recordedRole(this.db, share.share_id, personKeys(this.db).publicKey)
+      : null
+    if (!ROLE_CAPABILITIES[myRole ?? 'viewer'].invite) throw new Refusal('not-an-owner')
+    // An older Ostler would leave an Editor's grant unread for ever and make the joiner a Viewer.
+    if (
+      myRole === 'editor' &&
+      !this.stateOf(projectId)?.sharedCapabilities.includes('editor-invites')
+    ) {
+      throw new Refusal('editors-not-everyone-supports')
+    }
+    this.assertEveryoneSupports(projectId, role)
     return inviteFor(this.db, projectId, role)
+  }
+
+  /**
+   * An older Ostler refuses a Contributor role file for good and gives a Contributor grant the
+   * Viewer role, so Contributor is offered only when every member's PC says it understands it.
+   */
+  private assertEveryoneSupports(projectId: string, role: ShareRole): void {
+    if (role !== 'contributor') return
+    if (!this.stateOf(projectId)?.sharedCapabilities.includes('contributor-role')) {
+      throw new Refusal('not-everyone-supports')
+    }
   }
 
   /** Changes a person's role in a shared project. Only an Owner may (D1, D7). */
   async setRole(projectId: string, personKey: string, role: ShareRole): Promise<void> {
     assertOwner(this.db, projectId)
+    this.assertEveryoneSupports(projectId, role)
     const running = this.running.get(projectId)
     if (!running) throw new Error('Project is not shared')
     let failure: unknown = null
@@ -385,16 +454,57 @@ export class SyncService {
   }
 
   /**
+   * Stops every invite sent so far (D12): a new project key for everyone in the project, no one
+   * removed. Only an Owner, and only once every PC understands a key change that removes no one.
+   */
+  async stopOldInvites(projectId: string): Promise<void> {
+    assertOwner(this.db, projectId)
+    if (!this.stateOf(projectId)?.sharedCapabilities.includes('invite-reset')) {
+      throw new Refusal('invite-reset-not-everyone-supports')
+    }
+    const running = this.running.get(projectId)
+    if (!running) throw new Error('Project is not shared')
+    let failure: unknown = null
+    await this.enqueue(running, async () => {
+      try {
+        await rotateKey(this.db, running.transport, projectId, null)
+        const keys = this.keysFor(projectId)
+        if (keys) {
+          await writeSnapshot(
+            this.db,
+            running.transport,
+            projectId,
+            keys,
+            this.options.projectSettings(projectId) ?? undefined
+          )
+          running.pushedSinceSnapshot = 0
+          running.lastSnapshotAt = Date.now()
+        }
+      } catch (error) {
+        failure = error
+      }
+    })
+    if (failure) throw failure
+    this.options.onStateChanged(projectId)
+  }
+
+  /**
    * Removes a person from a shared project: each of their devices is removed in
    * turn (one key rotation per device). Refuses this person (this PC's own).
    */
-  async removePerson(projectId: string, personKey: string): Promise<void> {
+  async removePerson(
+    projectId: string,
+    personKey: string,
+    /** Runs after the checks and before any key rotation, with the person's id (open tasks handed on). */
+    beforeRemoving?: (personId: string) => void
+  ): Promise<void> {
     assertOwner(this.db, projectId)
     const share = this.shareRow(projectId)
     if (!share) throw new RemoveMemberError('not-shared')
     const person = this.peopleOf(share).find((candidate) => candidate.personKey === personKey)
     if (!person) throw new RemoveMemberError('not-a-member')
     if (person.isMe) throw new RemoveMemberError('this-pc')
+    beforeRemoving?.(person.personId ?? memberPersonId(personKey))
     for (const device of person.devices) await this.removeMember(projectId, device.memberId)
   }
 
@@ -930,6 +1040,23 @@ export class SyncService {
       this.options.onMemberLeft?.({ projectId: running.projectId, name: person.name })
     }
     if (left.newlyLeft.length > 0) this.options.onStateChanged(running.projectId)
+    // What each PC understands: this PC's note goes out once per version, then everyone's is read.
+    const myKeys = this.keysFor(running.projectId)
+    if (myKeys && !running.capabilitiesWritten) {
+      try {
+        await writeMyCapabilities(this.db, running.transport, running.shareId, myKeys)
+        running.capabilitiesWritten = true
+      } catch (error) {
+        this.options.logError("Could not write this PC's capabilities:", error)
+      }
+    }
+    const capabilities = await refreshCapabilities(
+      this.db,
+      running.transport,
+      running.shareId,
+      keys.projectKey
+    )
+    if (capabilities.read > 0) this.options.onStateChanged(running.projectId)
     // A share from before roles: the first Owner to pull writes its role files (roles.ts).
     await ensureRoleFiles(this.db, running.transport, running.projectId)
     const records = await pullRecords(this.db, running.transport, running.projectId, keys)
@@ -937,6 +1064,13 @@ export class SyncService {
     if (records.people > 0) retryWaiting(this.db, running.shareId)
     const pulled = await pullChanges(this.db, running.transport, running.projectId, keys)
     for (const event of pulled.assignedToMe) this.options.onAssigned?.(event)
+    for (const event of pulled.mentionedMe) this.options.onMentioned?.(event)
+    for (const event of pulled.signOffRequestsForMe) this.options.onSignOffRequested?.(event)
+    for (const event of pulled.signOffAnswersForMe) this.options.onSignOffAnswered?.(event)
+    const announced = new Set([...pulled.assignedToMe, ...pulled.mentionedMe].map((e) => e.taskId))
+    for (const event of pulled.changedTasks) {
+      if (!announced.has(event.taskId)) this.options.onTaskChanged?.(event)
+    }
     const files = await pullLibraryFiles(
       this.db,
       running.transport,
@@ -948,6 +1082,10 @@ export class SyncService {
       ...keyChanges.problems.map((problem) => ({ kind: 'key' as const, reason: problem.reason })),
       ...members.problems.map((problem) => ({ kind: 'member' as const, reason: problem.reason })),
       ...left.problems.map((problem) => ({ kind: 'member' as const, reason: problem.reason })),
+      ...capabilities.problems.map((problem) => ({
+        kind: 'member' as const,
+        reason: problem.reason
+      })),
       ...roles.problems.map((problem) => ({ kind: 'role' as const, reason: problem.reason })),
       ...records.problems.map((problem) => ({ kind: 'record' as const, reason: problem.reason })),
       ...pulled.problems.map((problem) => ({ kind: 'change' as const, reason: problem.reason })),
@@ -1029,7 +1167,7 @@ export class SyncService {
   private peopleOf(share: ShareRow): ShareMember[] {
     const rows = this.db
       .prepare(
-        `SELECT member_id, name, joined_at, me, left_at, COALESCE(person_public_key, public_key) AS person_key
+        `SELECT member_id, name, joined_at, me, left_at, person_id, COALESCE(person_public_key, public_key) AS person_key
          FROM sync_members WHERE share_id = @shareId AND removed_at IS NULL ORDER BY joined_at, name`
       )
       .all({ shareId: share.share_id }) as {
@@ -1038,6 +1176,7 @@ export class SyncService {
       joined_at: number
       me: string | null
       left_at: number | null
+      person_id: string | null
       person_key: string
     }[]
     const byPerson = new Map<string, typeof rows>()
@@ -1050,8 +1189,21 @@ export class SyncService {
         .reverse()
         .map((device) => meName(device.me))
         .find(Boolean)
+      const personId =
+        devices.find((device) => device.person_id)?.person_id ?? memberPersonId(personKey)
+      const openTasks = (
+        this.db
+          .prepare(
+            `SELECT COUNT(*) AS n FROM planning_work_items
+             WHERE project_id = @projectId AND assignee_id = @personId AND status <> 'done'
+               AND deleted_at IS NULL AND archived_at IS NULL`
+          )
+          .get({ projectId: share.project_id, personId }) as { n: number }
+      ).n
       return {
         personKey,
+        personId,
+        openTasks,
         name: named ?? devices[devices.length - 1].name,
         role: roleOf(this.db, share.share_id, personKey),
         devices: devices.map((device) => ({

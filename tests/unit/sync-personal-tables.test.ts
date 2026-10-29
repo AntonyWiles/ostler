@@ -202,6 +202,47 @@ describe('personal tables travel in the personal share', () => {
     expect(dbA.prepare('SELECT id FROM people WHERE is_me = 1').all()).toEqual([{ id: 'me-a' }])
   })
 
+  it('carries a team and its members from A to B, and never into the project share (teams, D1)', async () => {
+    // Bob is in both address books already.
+    addPerson(dbA, 'bob', 'Bob')
+    addPerson(dbB, 'bob', 'Bob')
+    dbA.exec(`
+      INSERT INTO teams (id, name, color, lead_person_id, position, created_at, updated_at)
+        VALUES ('team-1', 'Design', '#3b82f6', 'bob', 0, 1, 1);
+      INSERT INTO team_members (team_id, person_id) VALUES ('team-1', 'bob');
+    `)
+
+    // Only the personal share has anything to send.
+    expect(
+      countOf(
+        dbA,
+        'SELECT COUNT(*) AS n FROM sync_outbox WHERE project_id = ? AND table_name IN (?, ?)',
+        PROJECT,
+        'teams',
+        'team_members'
+      )
+    ).toBe(0)
+
+    await personalPush(dbA, keysA)
+    await personalPull(dbB)
+    expect(
+      dbB.prepare('SELECT name, lead_person_id FROM teams WHERE id = ?').get('team-1')
+    ).toEqual({ name: 'Design', lead_person_id: 'bob' })
+    expect(
+      dbB.prepare('SELECT person_id FROM team_members WHERE team_id = ?').all('team-1')
+    ).toEqual([{ person_id: 'bob' }])
+
+    // A rename and a removed member follow too.
+    dbA.exec(`
+      UPDATE teams SET name = 'Design crew' WHERE id = 'team-1';
+      DELETE FROM team_members WHERE team_id = 'team-1' AND person_id = 'bob';
+    `)
+    await personalPush(dbA, keysA)
+    await personalPull(dbB)
+    expect(countOf(dbB, "SELECT COUNT(*) AS n FROM teams WHERE name = 'Design crew'")).toBe(1)
+    expect(countOf(dbB, 'SELECT COUNT(*) AS n FROM team_members')).toBe(0)
+  })
+
   it('opens a connected account token on A and seals it again on B, with no plain token in the folder', async () => {
     const token = 'tok-SECRET-123'
     dbA

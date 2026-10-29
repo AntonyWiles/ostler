@@ -55,6 +55,10 @@
     "undoHistory": {
       "label": "Historial de deshacer",
       "keywords": "historial, deshacer, rehacer, cambios, registro, cronología, restaurar, qué cambié, actividad"
+    },
+    "team": {
+      "label": "Equipo",
+      "keywords": "equipo, personas, líder, vencidas, bloqueadas, carga"
     }
   },
   "views": {
