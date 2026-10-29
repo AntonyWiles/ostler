@@ -327,7 +327,7 @@ export async function joinShare(
 
   const memberId = randomUUID()
   insertShare(db, invite, options.folder, memberId)
-  // All or nothing until the project arrives: a join that stops before then is forgotten.
+  // All or nothing until the project has arrived: a join that stops before then is forgotten.
   let snapshot: Awaited<ReturnType<typeof readSnapshotFile>> | null = null
   let keyring: ReturnType<typeof projectKeyring>
   try {
@@ -378,14 +378,17 @@ export async function joinShare(
     )
     await refreshMembers(db, transport, invite.shareId, keyring)
     await refreshRoles(db, transport, invite.shareId, keyring)
+
+    // The project arrives here: a join whose snapshot or first pull fails is forgotten too, so
+    // it is tried again from the start instead of staying a share that never syncs.
+    loadSnapshot(db, invite.projectId, snapshot)
+    const pulled = await pullChanges(db, transport, invite.projectId, { projectKey: keyring })
+    markSynced(db, invite.projectId)
+    return { projectId: invite.projectId, project: snapshot.project ?? null, pulled }
   } catch (error) {
     forgetShare(db, invite.projectId)
     throw error
   }
-  loadSnapshot(db, invite.projectId, snapshot)
-  const pulled = await pullChanges(db, transport, invite.projectId, { projectKey: keyring })
-  markSynced(db, invite.projectId)
-  return { projectId: invite.projectId, project: snapshot.project ?? null, pulled }
 }
 
 /**

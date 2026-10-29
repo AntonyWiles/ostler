@@ -200,6 +200,32 @@ describe('sharing a project and joining it', () => {
     }
   })
 
+  it('keeps no share when the first pull fails, so the join can start again', async () => {
+    const invite = await shareProject(dbA, transport(), PROJECT, {
+      folder,
+      memberName: 'Ann',
+      project: SETTINGS
+    })
+    const inner = transport()
+    const failingPull: SyncTransport = {
+      list: (prefix) =>
+        prefix.startsWith('changes')
+          ? Promise.reject(new Error('Drive did not answer'))
+          : inner.list(prefix),
+      read: (file) => inner.read(file),
+      watch: (onChange) => inner.watch(onChange),
+      writeOnce: (file, bytes) => inner.writeOnce(file, bytes)
+    }
+    await expect(
+      joinShare(dbB, failingPull, invite, { folder, memberName: 'Ben' })
+    ).rejects.toThrow('Drive did not answer')
+    for (const table of ['sync_shares', 'sync_members', 'sync_keys', 'sync_roles']) {
+      expect({ table, n: countIn(dbB, table) }).toEqual({ table, n: 0 })
+    }
+    const joined = await joinShare(dbB, transport(), invite, { folder, memberName: 'Ben' })
+    expect(joined.projectId).toBe(PROJECT)
+  })
+
   it('forgets a share that never finished, and only that one', async () => {
     await shareProject(dbA, transport(), PROJECT, {
       folder,

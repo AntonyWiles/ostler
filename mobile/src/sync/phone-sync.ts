@@ -16,6 +16,7 @@
  */
 import { retryWaiting } from '../../../electron/services/sync/apply'
 import { attachSyncCapture, releaseSyncCapture } from '../../../electron/services/sync/capture'
+import type { DriveFile } from '../../../electron/services/sync/drive-client'
 import { isDriveLocation } from '../../../electron/services/sync/drive-transport'
 import type { SyncTransport } from '../../../electron/services/sync/folder-transport'
 import { refreshLeft } from '../../../electron/services/sync/leaving'
@@ -38,6 +39,7 @@ import {
   projectKeyring
 } from '../../../electron/services/sync/sync-keys'
 import { pullChanges, pushChanges } from '../../../electron/services/sync/sync-runner'
+import { drivePlaceFor, myDriveFolder } from './my-drive-path'
 
 /** The database the engine's core files take (the phone passes its adapter, cast to this). */
 export type SyncDatabase = Parameters<typeof attachSyncCapture>[0]
@@ -51,6 +53,11 @@ export interface PhoneSyncOptions {
   db: SyncDatabase
   /** Opens a Drive place (`gdrive:<folderId>/…`) as a transport on the phone's one Drive client and poller. */
   openTransport(place: string): SyncTransport
+  /**
+   * Finds a folder in the root of My Drive, so an invite from a PC that shares through Drive for
+   * desktop (a `…\My Drive\…` path) can be joined at the same folder in Drive (my-drive-path.ts).
+   */
+  findInRoot?(name: string): Promise<DriveFile[]>
   /** The account's one poller; `kick()` asks Drive what changed right after a push. */
   poller: { kick(): void }
   now(): number
@@ -164,13 +171,22 @@ export class PhoneSync {
   }
 
   /**
-   * Joins the share an invite is for. Only a Drive place can work on a phone: an invite for a folder
-   * or a sync server is refused with a `PhoneJoinError`. Other failures are the engine's `SharingError`.
+   * Joins the share an invite is for. Only a Drive place can work on a phone: a folder inside My Drive
+   * (Drive for desktop) is joined at the same folder in Drive, and any other folder or a sync server is refused with a `PhoneJoinError`. Other failures are the engine's `SharingError`.
    */
   async join(inviteText: string, placeHint?: string): Promise<JoinResult> {
     const invite = parseInvite(inviteText)
-    const place = invite.location ?? placeHint
-    if (place === undefined || !isDriveLocation(place)) {
+    const written = invite.location ?? placeHint
+    const findInRoot = this.options.findInRoot
+    const place =
+      written === undefined
+        ? null
+        : findInRoot
+          ? await drivePlaceFor(written, findInRoot)
+          : isDriveLocation(written)
+            ? written
+            : null
+    if (place === null) {
       throw new PhoneJoinError('not-a-drive-invite')
     }
     const transport = this.options.openTransport(place)
@@ -382,12 +398,27 @@ export class PhoneSync {
       if (entry.removed || !inviteShareId(entry.invite)) continue
       if (this.shareRows().some((row) => row.project_id === entry.projectId)) continue
       try {
-        await this.join(entry.invite, entry.location ?? undefined)
+        await this.join(entry.invite, (await this.entryPlace(entry)) ?? undefined)
       } catch (error) {
         // Not an error the person can act on: the project may still be arriving in Drive.
         this.options.log('A project from the personal space could not be joined yet:', error)
       }
     }
+  }
+
+  /**
+   * Where an entry's project is: its sync server or Drive address, else its folder relative to the
+   * root that holds the personal space, which on a phone is My Drive (the PC's `findEntryFolder`).
+   */
+  private async entryPlace(entry: {
+    location: string | null
+    folderRelativeToRoot: string | null
+  }): Promise<string | null> {
+    if (entry.location) return entry.location
+    const findInRoot = this.options.findInRoot
+    if (!entry.folderRelativeToRoot || !findInRoot) return null
+    const segments = entry.folderRelativeToRoot.split('/').filter((part) => part !== '')
+    return myDriveFolder(segments, findInRoot)
   }
 
   /** The Me person of this phone's database (set when pairing adopted the person's Me). */

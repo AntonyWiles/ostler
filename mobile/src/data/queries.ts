@@ -60,11 +60,13 @@ export function projects(db: QueryDb): ProjectSummary[] {
     )
     .all() as CountRow[]
   // Migration 0002 drops the `projects` table, so names and colours come from elsewhere
-  // (project-display.ts); only the planning tables say which projects exist.
+  // (project-display.ts); the planning tables say which projects exist, and a joined share
+  // names one that has nothing in it yet, so its first task can be added here.
   const known = db
     .prepare(
       `SELECT project_id FROM planning_work_items WHERE deleted_at IS NULL
-       UNION SELECT project_id FROM planning_milestones`
+       UNION SELECT project_id FROM planning_milestones
+       UNION SELECT project_id FROM sync_shares WHERE kind = 'project'`
     )
     .all() as { project_id: string | null }[]
   const totals = new Map(counts.map((row) => [row.project_id, row]))

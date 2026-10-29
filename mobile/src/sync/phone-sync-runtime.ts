@@ -38,6 +38,7 @@ export function createPhoneSync(
     // The adapter has the calls the engine's core files make (report 07).
     db: db as unknown as SyncDatabase,
     openTransport,
+    findInRoot: (name) => client.findInRoot(name),
     poller,
     now: Date.now,
     deviceName: deviceName(),

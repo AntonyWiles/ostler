@@ -44,7 +44,10 @@ describe('the phone reads projects, status, My Day and tasks as the desktop does
     const make = (title: string, extra: object = {}, project = PROJECT) =>
       planning.createWorkItem(project, { title, ...extra }, human)
 
-    const milestone = planning.createMilestone(PROJECT, { name: 'Handover', targetDate: '2026-11-20' })
+    const milestone = planning.createMilestone(PROJECT, {
+      name: 'Handover',
+      targetDate: '2026-11-20'
+    })
     planning.createMilestone(PROJECT, { name: 'Sooner', targetDate: '2026-10-30' })
     planning.createMilestone(PROJECT, { name: 'Dateless' })
 
@@ -94,6 +97,18 @@ describe('the phone reads projects, status, My Day and tasks as the desktop does
     expect(house.openCount).toBe(desktop.filter((item) => item.status !== 'done').length)
     expect({ total: house.taskCount, done: house.doneCount }).toEqual({ total: 6, done: 2 })
     expect(list.find((project) => project.id === OTHER)!.taskCount).toBe(1)
+  })
+
+  it('lists a joined project that has no tasks yet, but not the personal space', () => {
+    const share = db().prepare(
+      `INSERT INTO sync_shares (project_id, share_id, folder, member_id, device_id, format_version, created_at, kind)
+       VALUES (?, ?, 'gdrive:folder00001', 'm', 'd', 1, 1, ?)`
+    )
+    share.run('empty-joined', 'share-empty', 'project')
+    share.run('~personal', 'share-personal', 'personal')
+    const empty = queries.projects(db()).find((project) => project.id === 'empty-joined')
+    expect(empty).toMatchObject({ taskCount: 0, openCount: 0 })
+    expect(queries.projects(db()).map((project) => project.id)).not.toContain('~personal')
   })
 
   it('groups a project’s tasks by status with the desktop’s counts and order', () => {
