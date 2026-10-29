@@ -38,8 +38,11 @@ describe('migration 0086 contributor role', () => {
     const roles = old.prepare('SELECT * FROM sync_roles ORDER BY person_public_key').all()
     expect(() => old.prepare("UPDATE sync_shares SET my_role = 'contributor'").run()).toThrow()
     old.close()
-
-    await migrateOstlerDatabase(dbPath, options())
+    await migrateOstlerDatabase(
+      dbPath,
+      options(),
+      MIGRATIONS.filter((migration) => migration.version <= 86)
+    )
 
     const db = new Database(dbPath)
     try {
