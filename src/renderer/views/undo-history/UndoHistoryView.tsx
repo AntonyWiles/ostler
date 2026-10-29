@@ -1,3 +1,4 @@
+import { useConfig } from '../../hooks/useConfig'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import type {
@@ -134,11 +135,10 @@ export function UndoHistoryView() {
     [load]
   )
 
+  const savedKeepDays = useConfig().config?.history.keepChangesDays
   useEffect(() => {
-    void window.ostlerAPI.getConfig().then((result) => {
-      if (result.ok) setKeepDays(result.value.history.keepChangesDays)
-    })
-  }, [])
+    if (savedKeepDays !== undefined) setKeepDays(savedKeepDays)
+  }, [savedKeepDays])
 
   const loadMore = async () => {
     if (!nextBefore) return

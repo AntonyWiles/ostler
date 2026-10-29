@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useConfig } from '../hooks/useConfig'
 import type {
   ProjectUsage,
   ProjectUsageFact,
@@ -54,16 +55,13 @@ const FeaturesContext = createContext<Features>(NOT_LOADED)
  * which projects have a task waiting in To triage, again whenever tasks change.
  */
 export function FeaturesProvider({ children }: { children: ReactNode }) {
-  const [features, setFeatures] = useState<Features>(NOT_LOADED)
+  const { config } = useConfig()
+  const features = useMemo(() => (config ? featuresFromConfig(config) : NOT_LOADED), [config])
   const [usage, setUsage] = useState<ProjectUsage | undefined>(undefined)
 
   useEffect(() => {
     let cancelled = false
     let timer: ReturnType<typeof setTimeout> | null = null
-    const load = async () => {
-      const result = await window.ostlerAPI.getConfig()
-      if (!cancelled && result.ok) setFeatures(featuresFromConfig(result.value))
-    }
     const loadUsage = async () => {
       try {
         const result = await window.ostlerAPI.getProjectUsage()
@@ -77,10 +75,8 @@ export function FeaturesProvider({ children }: { children: ReactNode }) {
         // Not known: To triage stays offered, and views keep their own places.
       }
     }
-    void load()
     void loadUsage()
     const unsubscribe = window.ostlerAPI.onProjectStateChange((update) => {
-      if (update.field === 'config') void load()
       // Costs, budgets, the shopping list and time say 'home'; tasks say 'planning'.
       if (update.field === 'planning' || update.field === 'home') {
         // A burst of changes reads once.

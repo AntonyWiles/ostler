@@ -1,4 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useMemo } from 'react'
+import { useConfig } from '../useConfig'
+import { useIpcQuery } from '../useIpcQuery'
 import type { AgentModelConfig } from '@shared/agent-model'
 import type { ProjectAutoDispatchConfig } from '@shared/ostler-api'
 
@@ -9,25 +11,17 @@ export interface AgentModelSettings {
 }
 
 /**
- * Settings › Agents and the project's own default, read once per project, for
+ * Settings › Agents (kept live) and the project's own default, read once per project, for
  * the run model picker and the model a queue or run card names.
  */
 export function useAgentModelSettings(projectId: string): AgentModelSettings | null {
-  const [settings, setSettings] = useState<AgentModelSettings | null>(null)
-  useEffect(() => {
-    let cancelled = false
-    setSettings(null)
-    if (!projectId) return
-    void Promise.all([
-      window.ostlerAPI.getConfig(),
-      window.ostlerAPI.getProjectAutoDispatchConfig(projectId)
-    ]).then(([config, project]) => {
-      if (cancelled || !config.ok || !project.ok) return
-      setSettings({ config: config.value, project: project.value })
-    })
-    return () => {
-      cancelled = true
-    }
-  }, [projectId])
-  return settings
+  const { config } = useConfig({ enabled: !!projectId })
+  const project = useIpcQuery(
+    () => window.ostlerAPI.getProjectAutoDispatchConfig(projectId),
+    [projectId],
+    { enabled: !!projectId }
+  ).value
+  // A project's settings never stand in for another's while its own load.
+  const current = project?.projectId === projectId ? project : undefined
+  return useMemo(() => (config && current ? { config, project: current } : null), [config, current])
 }

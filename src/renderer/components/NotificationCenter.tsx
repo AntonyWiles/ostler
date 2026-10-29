@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { useConfig } from '../hooks/useConfig'
 import { useNavigate } from 'react-router-dom'
 import { IN_APP_NOTIFICATION_DURATIONS, type InAppNotificationDuration } from '@shared/ostler-api'
 import { t } from '@shared/i18n'
@@ -170,16 +171,10 @@ function NotificationRow({ record }: { record: NotificationRecord }) {
 
 /** Keeps the toasts' time on screen to Settings › Notifications, as it changes. */
 function useInAppDuration(setDuration: (duration: InAppNotificationDuration) => void) {
+  const { config } = useConfig()
+  const value = config?.notifications.inAppDuration
   useEffect(() => {
-    const load = () =>
-      void window.ostlerAPI.getConfig().then((result) => {
-        if (!result.ok) return
-        const value = result.value.notifications.inAppDuration
-        setDuration(IN_APP_NOTIFICATION_DURATIONS.includes(value) ? value : 'normal')
-      })
-    load()
-    return window.ostlerAPI.onProjectStateChange((update) => {
-      if (update.field === 'config') load()
-    })
-  }, [setDuration])
+    if (value === undefined) return
+    setDuration(IN_APP_NOTIFICATION_DURATIONS.includes(value) ? value : 'normal')
+  }, [value, setDuration])
 }

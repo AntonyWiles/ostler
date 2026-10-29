@@ -1,7 +1,7 @@
+import { useConfig } from '../hooks/useConfig'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type {
   ProjectTemplateSummary,
-  RendererConfig,
   RendererConfigUpdate,
   RendererProject,
   ThemeSetting
@@ -116,7 +116,7 @@ export function Welcome({
   const [blankName, setBlankName] = useState('')
   const [importing, setImporting] = useState(false)
   const [project, setProject] = useState<RendererProject | null>(null)
-  const [config, setConfig] = useState<RendererConfig | null>(null)
+  const { config, setConfig } = useConfig()
   const [setup, setSetup] = useState<'ai' | 'agents' | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -144,9 +144,6 @@ export function Welcome({
       setTemplates(choices)
       if (choices.length === 0) setStart((current) => (current === 'template' ? 'blank' : current))
       setTemplateId((current) => current ?? choices[0]?.id ?? null)
-    })
-    void window.ostlerAPI.getConfig().then((result) => {
-      if (result.ok) setConfig(result.value)
     })
   }, [])
 

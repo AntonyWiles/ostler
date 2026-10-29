@@ -1,5 +1,6 @@
 import { MONACO_THEME_NAME, type OstlerMonacoTheme } from '../../lib/monaco-theme-data'
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
+import { useConfig } from '../../hooks/useConfig'
 import {
   normalizeAppearance,
   resolveTheme,
@@ -49,18 +50,11 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
 
   // The saved config wins over the start-up value (and stands in for it
   // where the window was opened without one).
+  const { config } = useConfig({ enabled: !!window.ostlerAPI })
+  const savedUi = config?.ui
   useEffect(() => {
-    let cancelled = false
-    void window.ostlerAPI
-      ?.getConfig()
-      .then((result) => {
-        if (!cancelled && result.ok) setSettings(settingsOf(result.value.ui))
-      })
-      .catch(() => {})
-    return () => {
-      cancelled = true
-    }
-  }, [])
+    if (savedUi) setSettings(settingsOf(savedUi))
+  }, [savedUi])
 
   useEffect(() => {
     if (typeof window.matchMedia !== 'function') return

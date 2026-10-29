@@ -1,3 +1,4 @@
+import { useConfig } from '../../hooks/useConfig'
 import { useEffect, useRef, useState } from 'react'
 import {
   DEFAULT_CONFIG,
@@ -429,21 +430,11 @@ function ReminderDialog({
   const [keep, setKeep] = useState(false)
   // Null until the person picks one: the Settings › Notifications default.
   const [intervalMinutes, setIntervalMinutes] = useState<number | null>(null)
-  const [defaultInterval, setDefaultInterval] = useState<number>(
+  const defaultInterval =
+    useConfig().config?.notifications.keepRemindingMinutes ??
     DEFAULT_CONFIG.notifications.keepRemindingMinutes
-  )
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
-
-  useEffect(() => {
-    let live = true
-    void window.ostlerAPI.getConfig().then((result) => {
-      if (live && result?.ok) setDefaultInterval(result.value.notifications.keepRemindingMinutes)
-    })
-    return () => {
-      live = false
-    }
-  }, [])
 
   const add = async () => {
     if (!isIsoDate(date) || !isClockTime(time)) {

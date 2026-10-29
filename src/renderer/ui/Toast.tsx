@@ -1,3 +1,4 @@
+import { useConfig } from '../hooks/useConfig'
 import {
   createContext,
   useCallback,
@@ -151,25 +152,13 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const hintShownThisRun = useRef<'none' | 'showing' | 'over'>('none')
   const nextId = useRef(1)
 
+  const { config } = useConfig()
   useEffect(() => {
-    let cancelled = false
-    const load = async () => {
-      const result = await window.ostlerAPI.getConfig()
-      if (!cancelled && result.ok) {
-        const tips = normalizeTipsSettings(result.value.ui?.tips)
-        setHintSeen(!tips.enabled || tips.dismissed.includes(NOTIFICATION_CENTER_HINT_ID))
-        showUndoRef.current = result.value.notifications?.inAppUndo !== false
-      }
-    }
-    void load()
-    const unsubscribe = window.ostlerAPI.onProjectStateChange((update) => {
-      if (update.field === 'config') void load()
-    })
-    return () => {
-      cancelled = true
-      unsubscribe()
-    }
-  }, [])
+    if (!config) return
+    const tips = normalizeTipsSettings(config.ui?.tips)
+    setHintSeen(!tips.enabled || tips.dismissed.includes(NOTIFICATION_CENTER_HINT_ID))
+    showUndoRef.current = config.notifications?.inAppUndo !== false
+  }, [config])
 
   const update = useCallback((id: number, changes: Partial<NotificationRecord>) => {
     setRecords((list) =>

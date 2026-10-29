@@ -1,4 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useMemo } from 'react'
+import { useConfig } from '../hooks/useConfig'
+import { useIpcQuery } from '../hooks/useIpcQuery'
 import type { ProjectAutoDispatchConfig } from '@shared/ostler-api'
 import type { AgentModelSettings } from '../hooks/planning/useAgentModelSettings'
 
@@ -20,21 +22,16 @@ const NO_PROJECT_DEFAULT: ProjectAutoDispatchConfig = {
  * playbook for every project). Main checks the choice again on save.
  */
 export function usePlaybookModelSettings(projectId: string | null): AgentModelSettings | null {
-  const [settings, setSettings] = useState<AgentModelSettings | null>(null)
-  useEffect(() => {
-    let cancelled = false
-    setSettings(null)
-    void Promise.all([
-      window.ostlerAPI.getConfig(),
-      projectId ? window.ostlerAPI.getProjectAutoDispatchConfig(projectId) : null
-    ]).then(([config, project]) => {
-      if (cancelled || !config.ok) return
-      if (project && !project.ok) return
-      setSettings({ config: config.value, project: project ? project.value : NO_PROJECT_DEFAULT })
-    })
-    return () => {
-      cancelled = true
-    }
-  }, [projectId])
-  return settings
+  const { config } = useConfig()
+  const project = useIpcQuery(
+    () => window.ostlerAPI.getProjectAutoDispatchConfig(projectId ?? ''),
+    [projectId],
+    { enabled: !!projectId }
+  ).value
+  const current = !projectId
+    ? NO_PROJECT_DEFAULT
+    : project?.projectId === projectId
+      ? project
+      : undefined
+  return useMemo(() => (config && current ? { config, project: current } : null), [config, current])
 }

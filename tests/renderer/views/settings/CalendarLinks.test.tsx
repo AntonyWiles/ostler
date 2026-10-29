@@ -61,6 +61,7 @@ function setup(initial: OutsideCalendar[] = []) {
           config: RENDERER_DEFAULT_CONFIG,
           saveConfig: async () => {},
           setConfig: () => {},
+          reloadConfig: () => {},
           markSaved: () => {},
           setError: () => {}
         }}

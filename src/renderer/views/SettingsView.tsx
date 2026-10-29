@@ -1,3 +1,4 @@
+import { useConfig } from '../hooks/useConfig'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Navigate, useNavigate, useParams } from 'react-router-dom'
 import {
@@ -10,7 +11,7 @@ import {
 } from '../navigation/registry'
 import { settingsPath } from '../navigation/paths'
 import { useFeatures, viewContext } from '../navigation/features'
-import type { RendererConfig, RendererConfigUpdate } from '@shared/ostler-api'
+import type { RendererConfigUpdate } from '@shared/ostler-api'
 import { Icon, InlineAlert, Spinner } from '../ui'
 import { ChevronRight, CircleCheck, chevronClass } from '../ui/icons'
 import { SettingsProvider, type SettingsApi } from './settings/settings-form'
@@ -69,26 +70,14 @@ export function SettingsView() {
     if (active === 'data') recordGettingStarted('sawBackups')
   }, [active])
 
-  const [config, setConfig] = useState<RendererConfig | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  // Another window or main itself may change a setting (the agents switch
+  // from the automation API, a project's order): useConfig stays current.
+  const { config, setConfig, reload: reloadConfig, error: loadError } = useConfig()
+  const [saveError, setError] = useState<string | null>(null)
+  const error = saveError ?? loadError
   const [saved, setSaved] = useState(false)
   const savedTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const saveQueue = useRef(Promise.resolve())
-
-  const load = useCallback(async () => {
-    const result = await window.ostlerAPI.getConfig()
-    if (result.ok) setConfig(result.value)
-    else setError(result.error)
-  }, [])
-
-  useEffect(() => {
-    void load()
-    // Another window or main itself may change a setting (the agents switch
-    // from the automation API, a project's order): stay current.
-    return window.ostlerAPI.onProjectStateChange((update) => {
-      if (update.field === 'config') void load()
-    })
-  }, [load])
 
   useEffect(
     () => () => {
@@ -136,7 +125,7 @@ export function SettingsView() {
     )
   }
 
-  const api: SettingsApi = { config, saveConfig, setConfig, markSaved, setError }
+  const api: SettingsApi = { config, saveConfig, setConfig, reloadConfig, markSaved, setError }
   const activeEntry = sections.find((entry) => entry.id === active)
   /** A section's link; one with sections under it carries a chevron that turns as it opens. */
   const navLink = (entry: SettingsSectionDefinition, open?: boolean) => (

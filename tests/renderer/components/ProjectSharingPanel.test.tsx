@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import type { RendererProject, ShareState } from '@shared/ostler-api'
+import type { ProjectStateUpdate, RendererProject, ShareState } from '@shared/ostler-api'
 import { ProjectSharingPanel } from '@renderer/components/ProjectSharingPanel'
 import { StaticPeopleProvider } from '@renderer/context/PeopleContext'
 import { ConfirmProvider, ToastProvider } from '@renderer/ui'
@@ -131,9 +131,14 @@ describe('Project settings › Sharing', () => {
       email: { ...RENDERER_DEFAULT_CONFIG.email, host: 'smtp.example.com', fromAddress: 'a@b.co' }
     }
     let config = RENDERER_DEFAULT_CONFIG
+    const listeners = new Set<(update: ProjectStateUpdate) => void>()
     installOstlerApi({
       getShareState: async () => ({ ok: true, value: shared }),
       getConfig: async () => ({ ok: true, value: config }),
+      onProjectStateChange: (callback) => {
+        listeners.add(callback)
+        return () => listeners.delete(callback)
+      },
       emailShareInvite
     })
     renderPanel()
@@ -141,7 +146,11 @@ describe('Project settings › Sharing', () => {
     fireEvent.click(open)
     expect(await screen.findByText(/set up your email server in Settings/)).toBeInTheDocument()
 
+    // Saving the email server in Settings says the settings changed.
     config = withEmail
+    act(() =>
+      listeners.forEach((listener) => listener({ projectId: '', field: 'config', data: null }))
+    )
     fireEvent.click(open)
     fireEvent.click(open)
     const to = await screen.findByRole('textbox', { name: 'Their email address' })
@@ -374,7 +383,9 @@ describe('Project settings › Sharing', () => {
       getDriveSharingReady: async () => ({ ok: true, value: false })
     })
     renderPanel()
-    expect(await screen.findByText(/connect a Google account in Settings › Connections › Accounts/)).toBeTruthy()
+    expect(
+      await screen.findByText(/connect a Google account in Settings › Connections › Accounts/)
+    ).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Share through Google Drive' })).toBeNull()
   })
 

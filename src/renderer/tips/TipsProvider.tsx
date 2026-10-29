@@ -13,6 +13,7 @@ import { t } from '@shared/i18n'
 import { normalizeTipsSettings, type TipsSettings } from '@shared/tips'
 import { useOstler } from '../context/OstlerContext'
 import { useOpenDemoProject } from '../hooks/useOpenDemoProject'
+import { useConfig } from '../hooks/useConfig'
 import { isSampleProject } from '../hooks/sample-project'
 import { projectPath, settingsPath } from '../navigation/paths'
 import { isProjectViewId } from '../navigation/registry'
@@ -91,21 +92,10 @@ export function TipsProvider({ children }: { children: ReactNode }) {
   const project = projectId ? projects.find((entry) => entry.id === projectId) : undefined
   const inSample = !!project && isSampleProject(project)
 
+  const { config } = useConfig()
   useEffect(() => {
-    let cancelled = false
-    const load = async () => {
-      const result = await window.ostlerAPI.getConfig()
-      if (!cancelled && result.ok) setSettings(normalizeTipsSettings(result.value.ui?.tips))
-    }
-    void load()
-    const unsubscribe = window.ostlerAPI.onProjectStateChange((update) => {
-      if (update.field === 'config') void load()
-    })
-    return () => {
-      cancelled = true
-      unsubscribe()
-    }
-  }, [])
+    if (config) setSettings(normalizeTipsSettings(config.ui?.tips))
+  }, [config])
 
   const save = useCallback(async (next: TipsSettings) => {
     setSettings(next)

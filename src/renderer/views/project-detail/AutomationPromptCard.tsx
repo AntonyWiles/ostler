@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useConfig } from '../../hooks/useConfig'
+import { useState } from 'react'
 import { RendererProject } from '@shared/ostler-api'
 import { isHarnessPort } from '@shared/harness-url'
 import { Button, Card, InlineAlert, Section, TextArea } from '../../ui'
@@ -7,17 +8,11 @@ import '../planning/planning-dialogs.css'
 import { t } from '@shared/i18n'
 
 export function AutomationPromptCard({ project }: { project: RendererProject }) {
-  const [automationPort, setAutomationPort] = useState<number | null>(null)
+  const automationPort = useConfig().config?.automationApi.port ?? null
   const [task, setTask] = useState('')
   const [generatedPrompt, setGeneratedPrompt] = useState('')
   const [copied, setCopied] = useState(false)
   const [error, setError] = useState<string | null>(null)
-
-  useEffect(() => {
-    void window.ostlerAPI.getConfig().then((res) => {
-      if (res.ok) setAutomationPort(res.value.automationApi.port)
-    })
-  }, [])
 
   const canGenerate = project.hasAutomationToken && isHarnessPort(automationPort) && task.trim()
 

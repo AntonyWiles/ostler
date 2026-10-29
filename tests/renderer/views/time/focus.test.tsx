@@ -280,6 +280,7 @@ describe('Settings › Notifications › Focus (N3.5)', () => {
             config: RENDERER_DEFAULT_CONFIG,
             saveConfig,
             setConfig: () => {},
+            reloadConfig: () => {},
             markSaved: () => {},
             setError: () => {}
           }}

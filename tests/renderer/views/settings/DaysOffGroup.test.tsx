@@ -105,6 +105,7 @@ function setup(initial: DayOff[] = []) {
           config: RENDERER_DEFAULT_CONFIG,
           saveConfig: async () => {},
           setConfig: () => {},
+          reloadConfig: () => {},
           markSaved: () => {},
           setError: () => {}
         }}

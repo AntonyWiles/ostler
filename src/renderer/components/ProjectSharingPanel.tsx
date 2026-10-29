@@ -1,3 +1,4 @@
+import { useConfig } from '../hooks/useConfig'
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { useInRouterContext, useNavigate } from 'react-router-dom'
 import type {
@@ -245,7 +246,8 @@ export function ProjectSharingPanel({ project }: { project: RendererProject }) {
   const [inviteRole, setInviteRole] = useState<'editor' | 'contributor' | 'viewer'>('editor')
   // Email invite (MOP-4): the address, once asked for; null while closed.
   const [emailTo, setEmailTo] = useState<string | null>(null)
-  const [emailReady, setEmailReady] = useState(false)
+  const emailSettings = useConfig().config?.email
+  const emailReady = Boolean(emailSettings?.host && emailSettings.fromAddress)
   // The sync server (integrations phase 7): a second way to share, once it is set up.
   const [server, setServer] = useState<SyncServerState | null>(null)
   // Google Drive: a third way to share, once a Google account that can sync through Drive is connected.
@@ -367,9 +369,7 @@ export function ProjectSharingPanel({ project }: { project: RendererProject }) {
     if (done) toast({ title: t('projects:projectSharing.inviteCopied'), tone: 'success' })
   }
 
-  const openEmailInvite = async () => {
-    const config = await window.ostlerAPI.getConfig()
-    setEmailReady(config.ok && Boolean(config.value.email.host && config.value.email.fromAddress))
+  const openEmailInvite = () => {
     setEmailTo('')
   }
 
@@ -723,7 +723,7 @@ export function ProjectSharingPanel({ project }: { project: RendererProject }) {
                   variant="ghost"
                   disabled={busy !== null || editorInviteBlocked}
                   aria-expanded={emailTo !== null}
-                  onClick={() => void (emailTo === null ? openEmailInvite() : setEmailTo(null))}
+                  onClick={() => (emailTo === null ? openEmailInvite() : setEmailTo(null))}
                 >
                   {t('projects:projectSharing.emailInvite')}
                 </Button>

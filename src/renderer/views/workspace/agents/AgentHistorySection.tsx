@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { useConfig } from '../../../hooks/useConfig'
 import type {
   AgentLimitUsage,
   AgentModelPrice,
@@ -78,7 +79,8 @@ export function AgentHistorySection({
   const [filter, setFilter] = useState<AgentRunFilter>({})
   const [history, setHistory] = useState<AgentRunHistory | null>(null)
   const [usage, setUsage] = useState<AgentUsageStatus | null>(null)
-  const [prices, setPrices] = useState<AgentModelPrice[]>([])
+  const modelPrices = useConfig().config?.harness.modelPrices
+  const prices = useMemo(() => normalizeModelPrices(modelPrices), [modelPrices])
   const [error, setError] = useState<string | null>(null)
   const [exporting, setExporting] = useState(false)
 
@@ -86,14 +88,12 @@ export function AgentHistorySection({
     let cancelled = false
     void Promise.all([
       window.ostlerAPI.getAgentRunHistory(projectId, filter),
-      window.ostlerAPI.getAgentUsage(projectId),
-      window.ostlerAPI.getConfig()
-    ]).then(([historyResult, usageResult, configResult]) => {
+      window.ostlerAPI.getAgentUsage(projectId)
+    ]).then(([historyResult, usageResult]) => {
       if (cancelled) return
       if (historyResult.ok) setHistory(historyResult.value)
       setError(historyResult.ok ? null : historyResult.error)
       if (usageResult.ok) setUsage(usageResult.value)
-      if (configResult.ok) setPrices(normalizeModelPrices(configResult.value.harness.modelPrices))
     })
     return () => {
       cancelled = true

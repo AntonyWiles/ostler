@@ -18,7 +18,7 @@ import { ProjectMark } from '../../../components/ProjectMark'
 
 /** Settings › Projects: every project, archived ones too, and how to add one. */
 export function ProjectsSection() {
-  const { config, setConfig, markSaved, setError } = useSettings()
+  const { config, reloadConfig, markSaved, setError } = useSettings()
   const { refreshProjects } = useOstler()
   const navigate = useNavigate()
   const { toastUndo } = useToast()
@@ -28,8 +28,7 @@ export function ProjectsSection() {
   const projects = config.projects
 
   const reload = async () => {
-    const result = await window.ostlerAPI.getConfig()
-    if (result.ok) setConfig(result.value)
+    reloadConfig()
     await refreshProjects()
   }
 

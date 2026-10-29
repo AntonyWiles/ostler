@@ -23,6 +23,8 @@ export interface SettingsApi {
   saveConfig(updates: RendererConfigUpdate): Promise<void>
   /** Replaces the config with one main returned from another call. */
   setConfig(config: RendererConfig): void
+  /** Reads the settings again. */
+  reloadConfig(): void
   /** Shows "Saved" after a change made through another call. */
   markSaved(): void
   /** Shows an error in the page header; null clears it. */

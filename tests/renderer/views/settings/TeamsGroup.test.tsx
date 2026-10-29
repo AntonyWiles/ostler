@@ -82,6 +82,7 @@ function setup(initial: Team[] = []) {
           config: RENDERER_DEFAULT_CONFIG,
           saveConfig: async () => {},
           setConfig: () => {},
+          reloadConfig: () => {},
           markSaved: () => {},
           setError: () => {}
         }}

@@ -1,3 +1,4 @@
+import { useConfig } from '../hooks/useConfig'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import {
   type AgentUsageLimits,
@@ -6,7 +7,6 @@ import {
   type ProjectAiSettings,
   type ProjectAutoDispatchConfig,
   type AIProvider,
-  type RendererConfig,
   type RendererProject
 } from '@shared/ostler-api'
 import { BRAND } from '@shared/brand'
@@ -734,12 +734,7 @@ function AgentGroup({
 }) {
   // Settings, for the model a project on "Same as Settings" uses and for
   // checking the project's own effort with its provider as Settings does.
-  const [agentConfig, setAgentConfig] = useState<RendererConfig | null>(null)
-  useEffect(() => {
-    void window.ostlerAPI.getConfig().then((result) => {
-      if (result.ok) setAgentConfig(result.value)
-    })
-  }, [])
+  const { config: agentConfig } = useConfig()
 
   if (!hasFolder) {
     return (
