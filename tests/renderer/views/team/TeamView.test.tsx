@@ -131,11 +131,11 @@ describe('TeamView', () => {
     expect(cells[1]).toHaveTextContent('2')
     expect(cells[1]).toHaveAttribute('data-tone', 'danger')
     expect(cells[3]).not.toHaveAttribute('data-tone')
-    expect(cells[5]).toHaveTextContent('10 h of 40 h')
+    expect(cells[6]).toHaveTextContent('10 h of 40 h')
 
     const bo = screen.getByRole('rowheader', { name: /Bo/ }).closest('tr')!
     expect(within(bo).getAllByRole('cell')[3]).toHaveAttribute('data-tone', 'warning')
-    expect(within(bo).getAllByRole('cell')[6]).toHaveTextContent('Away 3–5 Nov')
+    expect(within(bo).getAllByRole('cell')[7]).toHaveTextContent('Away 3–5 Nov')
   })
 
   it('asks for the chosen team', async () => {
