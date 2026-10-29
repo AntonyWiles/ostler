@@ -64,10 +64,13 @@ function subscribeProject(projectId: string, listener: () => void): () => void {
 
 /** All sign-offs of a project, shared by every card on the Board so it asks once. */
 export function useProjectSignOffs(projectId: string): SignOff[] {
-  return useSyncExternalStore(
-    (listener) => subscribeProject(projectId, listener),
-    () => cache.get(projectId) ?? EMPTY
+  // A stable subscribe: a new function each render made React unsubscribe (which empties the
+  // cache) and subscribe again (which reloads) on every render, so the badges never settled.
+  const subscribe = useCallback(
+    (listener: () => void) => subscribeProject(projectId, listener),
+    [projectId]
   )
+  return useSyncExternalStore(subscribe, () => cache.get(projectId) ?? EMPTY)
 }
 
 /** What a card or milestone shows: waiting (with the approver) or signed off; null when neither. */
