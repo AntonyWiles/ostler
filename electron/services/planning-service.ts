@@ -157,6 +157,7 @@ import { takeTaskNumber } from './sync/task-numbers'
 import { autoFollowTask } from './follow-service'
 import { statusUpdateHealthLabel } from '@shared/status-updates'
 import type { TeamEvent } from './webhook-service'
+import { startMilestoneIfPlanned, writeChecklistCheck } from '@shared/planning/task-writes'
 
 const GOAL_STATUSES: PlanningGoalStatus[] = ['active', 'achieved', 'archived']
 const MILESTONE_STATUSES: PlanningMilestoneStatus[] = ['planned', 'active', 'complete', 'archived']
@@ -2114,13 +2115,7 @@ export class PlanningService {
    * milestone stays a human decision, which the readiness verdict informs.
    */
   private startMilestoneIfPlanned(item: PlanningWorkItem): void {
-    if (!item.milestoneId) return
-    if (!(['active', 'review', 'done'] as PlanningWorkItemStatus[]).includes(item.status)) return
-    this.db
-      .prepare(
-        "UPDATE planning_milestones SET status = 'active', updated_at = ? WHERE id = ? AND status = 'planned'"
-      )
-      .run(item.updatedAt, item.milestoneId)
+    startMilestoneIfPlanned(this.db, item.milestoneId, item.status, item.updatedAt)
   }
 
   private workItemChangedListener: ((item: PlanningWorkItem) => void) | null = null
@@ -2780,20 +2775,7 @@ export class PlanningService {
     if (current.checkedCriteria.includes(criterionText) === checked) return current
     const now = Date.now()
     const ruleRun = this.db.transaction(() => {
-      if (checked) {
-        this.db
-          .prepare(
-            `INSERT OR IGNORE INTO planning_checklist_checks
-               (work_item_id, project_id, criterion_text, checked_at) VALUES (?, ?, ?, ?)`
-          )
-          .run(workItemId, current.projectId, criterionText, now)
-      } else {
-        this.db
-          .prepare(
-            'DELETE FROM planning_checklist_checks WHERE work_item_id = ? AND criterion_text = ?'
-          )
-          .run(workItemId, criterionText)
-      }
+      writeChecklistCheck(this.db, current, criterionText, checked, now)
       this.activity.recordChange(
         current,
         'checklistTick',

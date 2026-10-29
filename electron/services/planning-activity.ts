@@ -33,6 +33,7 @@ import { continuesSitting, isTextSittingField } from '@shared/planning/sitting'
 import type { PeopleRepository } from './database/people-repository'
 import { t } from '@shared/i18n'
 import type { StatusUpdateHealth } from '@shared/status-updates'
+import { insertComment, insertFieldChange, insertStatusHistory } from '@shared/planning/task-writes'
 
 /**
  * What the harness knows about a project's agent runs, so its events can be
@@ -256,31 +257,24 @@ export class PlanningActivity {
     actor: PlanningActor,
     at: number
   ): void {
-    this.db
-      .prepare(
-        `INSERT INTO planning_field_changes
-           (project_id, work_item_id, field, from_value, to_value, actor_kind, actor_person_id, metadata, at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
-      )
-      .run(
-        item.projectId,
-        item.id,
-        field,
-        from === undefined ? null : JSON.stringify(from),
-        to === undefined ? null : JSON.stringify(to),
-        actor.kind,
-        actor.personId ?? null,
-        actor.draftId
-          ? JSON.stringify({ draftId: actor.draftId })
-          : actor.template && field === 'created'
-            ? JSON.stringify({ template: actor.template })
-            : actor.playbook && field === 'created'
-              ? JSON.stringify({ playbook: actor.playbook })
-              : actor.ruleName
-                ? JSON.stringify({ rule: actor.ruleName })
-                : null,
-        at
-      )
+    insertFieldChange(
+      this.db,
+      item,
+      field,
+      from,
+      to,
+      { kind: actor.kind, personId: actor.personId ?? null },
+      actor.draftId
+        ? JSON.stringify({ draftId: actor.draftId })
+        : actor.template && field === 'created'
+          ? JSON.stringify({ template: actor.template })
+          : actor.playbook && field === 'created'
+            ? JSON.stringify({ playbook: actor.playbook })
+            : actor.ruleName
+              ? JSON.stringify({ rule: actor.ruleName })
+              : null,
+      at
+    )
   }
 
   /**
@@ -375,13 +369,15 @@ export class PlanningActivity {
     actor: PlanningActor,
     at: number
   ): void {
-    this.db
-      .prepare(
-        `INSERT INTO planning_status_history
-           (work_item_id, from_status, to_status, at, actor_kind, actor_person_id, rule_name)
-         VALUES (?, ?, ?, ?, ?, ?, ?)`
-      )
-      .run(workItemId, from, to, at, actor.kind, actor.personId ?? null, actor.ruleName ?? null)
+    insertStatusHistory(
+      this.db,
+      workItemId,
+      from,
+      to,
+      { kind: actor.kind, personId: actor.personId ?? null },
+      actor.ruleName ?? null,
+      at
+    )
   }
 
   // ─── Comments ─────────────────────────────────────────────────────────────
@@ -422,23 +418,7 @@ export class PlanningActivity {
       deletedAt: null,
       ...(actor.ruleName ? { ruleName: actor.ruleName } : {})
     }
-    this.db
-      .prepare(
-        `INSERT INTO planning_comments
-           (id, project_id, work_item_id, author_person_id, author_kind, body, created_at, updated_at, deleted_at, rule_name)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, ?)`
-      )
-      .run(
-        comment.id,
-        comment.projectId,
-        comment.workItemId,
-        comment.authorPersonId,
-        comment.authorKind,
-        comment.body,
-        comment.createdAt,
-        comment.updatedAt,
-        comment.ruleName ?? null
-      )
+    insertComment(this.db, { ...comment, ruleName: comment.ruleName ?? null })
     return comment
   }
 

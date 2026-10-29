@@ -14,6 +14,7 @@ import {
   quietHoursEndAfter
 } from '@shared/reminder-settings'
 import { t } from '@shared/i18n'
+import { closeTaskReminders } from '@shared/planning/task-writes'
 
 interface ReminderRow {
   id: string
@@ -59,16 +60,7 @@ export class PlanningReminders {
   syncTask(item: PlanningWorkItem, now: number): void {
     const open = item.status !== 'done' && !item.archivedAt && !item.deletedAt
     if (!open) {
-      this.db
-        .prepare('DELETE FROM reminders WHERE work_item_id = ? AND delivered_at IS NULL')
-        .run(item.id)
-      // A finished task stops a reminder that keeps reminding (N1.7).
-      this.db
-        .prepare(
-          `UPDATE reminders SET stopped_at = ? WHERE work_item_id = ? AND keep_reminding = 1
-             AND delivered_at IS NOT NULL AND stopped_at IS NULL`
-        )
-        .run(now, item.id)
+      closeTaskReminders(this.db, item.id, now)
       return
     }
     const settings = this.getSettings()

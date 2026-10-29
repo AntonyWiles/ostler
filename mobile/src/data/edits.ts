@@ -21,6 +21,14 @@ import { MAX_COMMENT_LENGTH } from '@shared/ostler-api/activity-types'
 import { TASK_STATUSES } from '@shared/task-labels'
 import type { PlanningWorkItemStatus } from '@shared/ostler-api'
 import { takeTaskNumber } from '../../../electron/services/sync/task-numbers'
+import {
+  closeTaskReminders,
+  insertComment,
+  insertFieldChange,
+  insertStatusHistory,
+  startMilestoneIfPlanned,
+  writeChecklistCheck
+} from '@shared/planning/task-writes'
 
 /** What the edits need of a database; `OstlerDatabase` and better-sqlite3 both fit. */
 export interface EditDb {
@@ -107,18 +115,13 @@ function recordChange(
   personId: string | null,
   at: number
 ): void {
-  db.prepare(
-    `INSERT INTO planning_field_changes
-       (project_id, work_item_id, field, from_value, to_value, actor_kind, actor_person_id, metadata, at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
-  ).run(
-    task.project_id,
-    task.id,
+  insertFieldChange(
+    db,
+    { id: task.id, projectId: task.project_id },
     field,
-    from === undefined ? null : JSON.stringify(from),
-    to === undefined ? null : JSON.stringify(to),
-    'human',
-    personId,
+    from,
+    to,
+    { kind: 'human', personId },
     null,
     at
   )
@@ -218,27 +221,18 @@ function updateTask(db: EditDb, taskId: string, changes: TaskChanges, options: E
       }
 
       if (statusChanged) {
-        db.prepare(
-          `INSERT INTO planning_status_history
-             (work_item_id, from_status, to_status, at, actor_kind, actor_person_id, rule_name)
-           VALUES (?, ?, ?, ?, ?, ?, ?)`
-        ).run(taskId, current.status, status, at, 'human', personId, null)
-        // A milestone is under way once any of its work is.
-        if (current.milestone_id && ['active', 'review', 'done'].includes(status)) {
-          db.prepare(
-            "UPDATE planning_milestones SET status = 'active', updated_at = ? WHERE id = ? AND status = 'planned'"
-          ).run(at, current.milestone_id)
-        }
+        insertStatusHistory(
+          db,
+          taskId,
+          current.status,
+          status,
+          { kind: 'human', personId },
+          null,
+          at
+        )
+        startMilestoneIfPlanned(db, current.milestone_id, status, at)
         // A task that is no longer open keeps no pending reminder (`PlanningReminders.syncTask`).
-        if (status === 'done') {
-          db.prepare('DELETE FROM reminders WHERE work_item_id = ? AND delivered_at IS NULL').run(
-            taskId
-          )
-          db.prepare(
-            `UPDATE reminders SET stopped_at = ? WHERE work_item_id = ? AND keep_reminding = 1
-               AND delivered_at IS NOT NULL AND stopped_at IS NULL`
-          ).run(at, taskId)
-        }
+        if (status === 'done') closeTaskReminders(db, taskId, at)
       }
     })()
   })
@@ -319,16 +313,7 @@ export function setChecklistTick(
     if (isChecked === checked) return
     const at = options.now ?? Date.now()
     db.transaction(() => {
-      if (checked) {
-        db.prepare(
-          `INSERT OR IGNORE INTO planning_checklist_checks
-             (work_item_id, project_id, criterion_text, checked_at) VALUES (?, ?, ?, ?)`
-        ).run(taskId, current.project_id, text, at)
-      } else {
-        db.prepare(
-          'DELETE FROM planning_checklist_checks WHERE work_item_id = ? AND criterion_text = ?'
-        ).run(taskId, text)
-      }
+      writeChecklistCheck(db, { id: taskId, projectId: current.project_id }, text, checked, at)
       recordChange(
         db,
         current,
@@ -356,21 +341,17 @@ export function addTaskComment(
     const at = options.now ?? Date.now()
     const id = uuidv4()
     db.transaction(() => {
-      db.prepare(
-        `INSERT INTO planning_comments
-           (id, project_id, work_item_id, author_person_id, author_kind, body, created_at, updated_at, deleted_at, rule_name)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, ?)`
-      ).run(
+      insertComment(db, {
         id,
-        current.project_id,
-        taskId,
-        options.personId ?? null,
-        'human',
-        body.trim(),
-        at,
-        at,
-        null
-      )
+        projectId: current.project_id,
+        workItemId: taskId,
+        authorPersonId: options.personId ?? null,
+        authorKind: 'human',
+        body: body.trim(),
+        createdAt: at,
+        updatedAt: at,
+        ruleName: null
+      })
     })()
     return id
   })
@@ -470,11 +451,7 @@ export function addTask(
         null,
         null
       )
-      db.prepare(
-        `INSERT INTO planning_status_history
-           (work_item_id, from_status, to_status, at, actor_kind, actor_person_id, rule_name)
-         VALUES (?, ?, ?, ?, ?, ?, ?)`
-      ).run(id, null, 'backlog', at, 'human', personId, null)
+      insertStatusHistory(db, id, null, 'backlog', { kind: 'human', personId }, null, at)
       recordChange(db, { id, project_id: projectId }, 'created', undefined, undefined, personId, at)
     })()
     return id
