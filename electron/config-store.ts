@@ -30,7 +30,7 @@ import {
   type EstimateUnit,
   type DemoKind
 } from '@shared/ostler-api'
-import { isEncryptedSecret, isEncryptionAvailable, sealSecret } from './safe-storage'
+import { isEncryptedSecret, isEncryptionAvailable, openSecret, sealSecret } from './safe-storage'
 import { backupTimestamp } from './services/database/backup-timestamp'
 import { projectFolder } from '@shared/project-folder'
 import { parseAgentSetup } from '@shared/workspace-setup'
