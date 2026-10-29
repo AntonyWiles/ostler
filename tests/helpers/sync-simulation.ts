@@ -88,7 +88,7 @@ export function filesUnder(root: string): string[] {
 }
 
 /** The real folder transport, without its watcher. */
-function quietFolder(folder: string): SyncTransport {
+export function quietFolder(folder: string): SyncTransport {
   const transport = new FolderTransport(folder)
   transport.watch = () => () => undefined
   return transport
