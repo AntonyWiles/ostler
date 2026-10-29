@@ -1310,7 +1310,6 @@
     "removeConfirm": "削除",
     "removeGiveTo": "未完了のタスクの引き継ぎ先",
     "removeNobody": "なし",
-    "removeOpenTasks_one": "{{name}}さんにはここに未完了のタスクが{{count}}件あります。",
     "removeOpenTasks_other": "{{name}}さんにはここに未完了のタスクが{{count}}件あります。",
     "removed": "{{name}}さんを削除しました",
     "removedHereTitle": "このプロジェクトから削除されました",

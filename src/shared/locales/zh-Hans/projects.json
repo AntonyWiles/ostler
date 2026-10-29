@@ -1310,7 +1310,6 @@
     "removeConfirm": "移除",
     "removeGiveTo": "将其未完成任务交给",
     "removeNobody": "无人",
-    "removeOpenTasks_one": "{{name}}在此有 {{count}} 项未完成任务。",
     "removeOpenTasks_other": "{{name}}在此有 {{count}} 项未完成任务。",
     "removed": "已移除 {{name}}",
     "removedHereTitle": "你已被移出此项目",
