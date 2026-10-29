@@ -175,7 +175,7 @@ describe('member capabilities in a shared project', () => {
       },
       {
         personPublicKey: personKeys(dbB).publicKey,
-        role: 'contributor',
+        role: 'boss',
         previousRole: 'editor',
         cutoffs: {}
       },
