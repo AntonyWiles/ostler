@@ -2155,6 +2155,86 @@ export function validateTaskRefs(
   }
 }
 
+/** At most this many contacts, and links to them, travel (N6.5). */
+const MAX_PACKAGE_CONTACTS = 5000
+const MAX_PACKAGE_TASK_CONTACTS = 100000
+
+/** One list a package carries: its cap, and how one entry is read. */
+interface PackageCollection<T> {
+  max: number
+  parse: (value: unknown, path: string) => T
+  /** The refusal for a list over its cap, where it has wording of its own. */
+  tooMany?: (count: number) => string
+}
+
+function collection<T>(
+  max: number,
+  parse: (value: unknown, path: string) => T,
+  tooMany?: (count: number) => string
+): PackageCollection<T> {
+  return { max, parse, tooMany }
+}
+
+/** Every list in a package, read in this order. Its keys are also the package's allowed list fields. */
+const COLLECTIONS = {
+  people: collection(500, parsePerson),
+  labels: collection(500, parseLabel),
+  fields: collection(MAX_PROJECT_FIELDS, parseField),
+  goals: collection(500, parseGoal),
+  milestones: collection(500, parseMilestone),
+  subprojects: collection(200, parseSubproject),
+  iterations: collection(500, parseIteration),
+  taskTypes: collection(MAX_TASK_TYPES, parseTaskType),
+  rules: collection(MAX_RULES_PER_PROJECT, parseRule),
+  tasks: collection(MAX_PACKAGE_TASKS, parseTask, (taskListCount) =>
+    t('data:projectPackage.packageHasTasksPackage', { taskListCount, MAX_PACKAGE_TASKS })
+  ),
+  decisions: collection(2000, parseDecision),
+  comments: collection(20000, parseComment),
+  timeEntries: collection(100000, parseTimeEntry),
+  githubLinks: collection(100000, parseGithubLink),
+  taskLinks: collection(100000, parseTaskLink),
+  library: collection(500, parseLibraryItem),
+  taskTemplates: collection(MAX_TASK_TEMPLATES, parseTaskTemplate),
+  statusUpdates: collection(MAX_PACKAGE_STATUS_UPDATES, parseStatusUpdate),
+  costs: collection(MAX_PACKAGE_COSTS, parseCost),
+  billings: collection(MAX_PACKAGE_BILLINGS, parseBilling),
+  contacts: collection(MAX_PACKAGE_CONTACTS, parseContact),
+  taskContacts: collection(MAX_PACKAGE_TASK_CONTACTS, parseTaskContact),
+  shopping: collection(MAX_PACKAGE_SHOPPING, parseShoppingItem),
+  baselines: collection(MAX_PACKAGE_BASELINES, parseBaseline)
+}
+
+type PackageCollections = {
+  [K in keyof typeof COLLECTIONS]: ReturnType<(typeof COLLECTIONS)[K]['parse']>[]
+}
+
+/** The package's other optional fields: single values, and the lists read with context. */
+const PACKAGE_SINGLE_FIELDS = [
+  'exportedAt',
+  'app',
+  'template',
+  'columns',
+  'linkIds',
+  'pins',
+  'views',
+  'budget',
+  'billingSettings'
+]
+
+function parseCollections(root: Json): PackageCollections {
+  const parsed: Record<string, unknown[]> = {}
+  for (const [key, { max, parse, tooMany }] of Object.entries(COLLECTIONS) as [
+    string,
+    PackageCollection<unknown>
+  ][]) {
+    const items = list(root[key], key, tooMany ? Infinity : max)
+    if (tooMany && items.length > max) fail(tooMany(items.length))
+    parsed[key] = items.map((item, i) => parse(item, `${key}[${i}]`))
+  }
+  return parsed as PackageCollections
+}
+
 function parsePackage(json: unknown): ProjectPackage {
   const root = record(json, t('data:projectPackage.package'))
   let size = 0
@@ -2168,41 +2248,7 @@ function parsePackage(json: unknown): ProjectPackage {
     root,
     'package',
     ['format', 'version', 'project'],
-    [
-      'exportedAt',
-      'app',
-      'template',
-      'people',
-      'labels',
-      'fields',
-      'goals',
-      'milestones',
-      'subprojects',
-      'iterations',
-      'taskTypes',
-      'rules',
-      'tasks',
-      'decisions',
-      'comments',
-      'timeEntries',
-      'githubLinks',
-      'taskLinks',
-      'columns',
-      'library',
-      'taskTemplates',
-      'linkIds',
-      'pins',
-      'views',
-      'statusUpdates',
-      'budget',
-      'costs',
-      'billingSettings',
-      'billings',
-      'contacts',
-      'taskContacts',
-      'shopping',
-      'baselines'
-    ]
+    [...PACKAGE_SINGLE_FIELDS, ...Object.keys(COLLECTIONS)]
   )
   if (!isProjectPackageFormat(root.format))
     fail(t('data:projectPackage.packageFormatMust', { PROJECT_PACKAGE_FORMAT }))
@@ -2251,56 +2297,32 @@ function parsePackage(json: unknown): ProjectPackage {
     )
   }
 
-  const people = list(root.people, 'people', 500).map((item, i) =>
-    parsePerson(item, `people[${i}]`)
-  )
-  const labels = list(root.labels, 'labels', 500).map((item, i) => parseLabel(item, `labels[${i}]`))
-  const packageFields = list(root.fields, 'fields', MAX_PROJECT_FIELDS).map((item, i) =>
-    parseField(item, `fields[${i}]`)
-  )
-  const goals = list(root.goals, 'goals', 500).map((item, i) => parseGoal(item, `goals[${i}]`))
-  const milestones = list(root.milestones, 'milestones', 500).map((item, i) =>
-    parseMilestone(item, `milestones[${i}]`)
-  )
-  const subprojects = list(root.subprojects, 'subprojects', 200).map((item, i) =>
-    parseSubproject(item, `subprojects[${i}]`)
-  )
-  const iterations = list(root.iterations, 'iterations', 500).map((item, i) =>
-    parseIteration(item, `iterations[${i}]`)
-  )
-  const taskTypes = list(root.taskTypes, 'taskTypes', MAX_TASK_TYPES).map((item, i) =>
-    parseTaskType(item, `taskTypes[${i}]`)
-  )
-  const rules = list(root.rules, 'rules', MAX_RULES_PER_PROJECT).map((item, i) =>
-    parseRule(item, `rules[${i}]`)
-  )
-  const taskList = list(root.tasks, 'tasks', Infinity)
-  if (taskList.length > MAX_PACKAGE_TASKS)
-    fail(
-      t('data:projectPackage.packageHasTasksPackage', {
-        taskListCount: taskList.length,
-        MAX_PACKAGE_TASKS
-      })
-    )
-  const tasks = taskList.map((item, i) => parseTask(item, `tasks[${i}]`))
-  const decisions = list(root.decisions, 'decisions', 2000).map((item, i) =>
-    parseDecision(item, `decisions[${i}]`)
-  )
-  const comments = list(root.comments, 'comments', 20000).map((item, i) =>
-    parseComment(item, `comments[${i}]`)
-  )
-  const timeEntries = list(root.timeEntries, 'timeEntries', 100000).map((item, i) =>
-    parseTimeEntry(item, `timeEntries[${i}]`)
-  )
-  const githubLinks = list(root.githubLinks, 'githubLinks', 100000).map((item, i) =>
-    parseGithubLink(item, `githubLinks[${i}]`)
-  )
-  const rawTaskLinks = list(root.taskLinks, 'taskLinks', 100000).map((item, i) =>
-    parseTaskLink(item, `taskLinks[${i}]`)
-  )
-  const library = list(root.library, 'library', 500).map((item, i) =>
-    parseLibraryItem(item, `library[${i}]`)
-  )
+  const {
+    people,
+    labels,
+    fields: packageFields,
+    goals,
+    milestones,
+    subprojects,
+    iterations,
+    taskTypes,
+    rules,
+    tasks,
+    decisions,
+    comments,
+    timeEntries,
+    githubLinks,
+    taskLinks: rawTaskLinks,
+    library,
+    taskTemplates,
+    statusUpdates,
+    costs,
+    billings,
+    contacts,
+    taskContacts,
+    shopping,
+    baselines
+  } = parseCollections(root)
   library.forEach((item, i) => {
     item.whiteboard?.pictures.forEach((picture, p) => {
       if (library[picture.libraryIndex]?.kind !== 'image')
@@ -2314,9 +2336,6 @@ function parsePackage(json: unknown): ProjectPackage {
   })
   const columns =
     root.columns === undefined || root.columns === null ? null : parseColumns(root.columns)
-  const taskTemplates = list(root.taskTemplates, 'taskTemplates', MAX_TASK_TEMPLATES).map(
-    (item, i) => parseTaskTemplate(item, `taskTemplates[${i}]`)
-  )
 
   const labelNames = new Set<string>()
   labels.forEach((label, index) => {
@@ -2418,17 +2437,11 @@ function parsePackage(json: unknown): ProjectPackage {
     decisions: decisions.length,
     library: library.length
   })
-  const statusUpdates = list(root.statusUpdates, 'statusUpdates', MAX_PACKAGE_STATUS_UPDATES).map(
-    (item, i) => parseStatusUpdate(item, `statusUpdates[${i}]`)
-  )
   statusUpdates.forEach((update, i) =>
     resolves(update.personRef ?? null, personRefs, `statusUpdates[${i}].personRef`, 'person')
   )
   const budget =
     root.budget === undefined || root.budget === null ? null : parseBudget(root.budget, 'budget')
-  const costs = list(root.costs, 'costs', MAX_PACKAGE_COSTS).map((item, i) =>
-    parseCost(item, `costs[${i}]`)
-  )
   costs.forEach((cost, i) => {
     resolves(cost.taskRef ?? null, taskRefs, `costs[${i}].taskRef`, 'task')
     resolves(cost.milestoneRef ?? null, milestoneRefs, `costs[${i}].milestoneRef`, 'milestone')
@@ -2437,23 +2450,11 @@ function parsePackage(json: unknown): ProjectPackage {
     root.billingSettings === undefined || root.billingSettings === null
       ? null
       : parseBillingSettings(root.billingSettings, 'billingSettings')
-  const billings = list(root.billings, 'billings', MAX_PACKAGE_BILLINGS).map((item, i) =>
-    parseBilling(item, `billings[${i}]`)
-  )
   const billingRefs = uniqueRefs(billings, 'billings')
   timeEntries.forEach((entry, i) =>
     resolves(entry.billingRef ?? null, billingRefs, `timeEntries[${i}].billingRef`, 'billing')
   )
-  const contacts = list(root.contacts, 'contacts', MAX_PACKAGE_CONTACTS).map((item, i) =>
-    parseContact(item, `contacts[${i}]`)
-  )
   const contactRefs = uniqueRefs(contacts, 'contacts')
-  const taskContacts = list(root.taskContacts, 'taskContacts', MAX_PACKAGE_TASK_CONTACTS).map(
-    (item, i) => parseTaskContact(item, `taskContacts[${i}]`)
-  )
-  const shopping = list(root.shopping, 'shopping', MAX_PACKAGE_SHOPPING).map((item, i) =>
-    parseShoppingItem(item, `shopping[${i}]`)
-  )
   const boughtCosts = new Set<number>()
   shopping.forEach((item, i) => {
     resolves(item.taskRef ?? null, taskRefs, `shopping[${i}].taskRef`, 'task')
@@ -2469,9 +2470,6 @@ function parsePackage(json: unknown): ProjectPackage {
       fail(t('data:projectPackage.costIndexInvalid', { path: `shopping[${i}].costIndex` }))
     boughtCosts.add(item.costIndex)
   })
-  const baselines = list(root.baselines, 'baselines', MAX_PACKAGE_BASELINES).map((item, i) =>
-    parseBaseline(item, `baselines[${i}]`)
-  )
   taskContacts.forEach((link, i) => {
     resolves(link.taskRef, taskRefs, `taskContacts[${i}].taskRef`, 'task')
     resolves(link.contactRef, contactRefs, `taskContacts[${i}].contactRef`, 'contact')
@@ -2614,10 +2612,6 @@ function parseShoppingItem(value: unknown, path: string): PackageShoppingItem {
     ...(typeof costIndex === 'number' ? { costIndex } : {})
   }
 }
-
-/** At most this many contacts, and links to them, travel (N6.5). */
-const MAX_PACKAGE_CONTACTS = 5000
-const MAX_PACKAGE_TASK_CONTACTS = 100000
 
 /** A contact (N6.5): its fields within the contact limits; an email that is not one is dropped. */
 function parseContact(value: unknown, path: string): PackageContact {
