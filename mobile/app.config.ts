@@ -75,6 +75,17 @@ const config: ExpoConfig = {
   plugins: [
     'react-native-quick-crypto',
     'expo-secure-store',
+    // The launch screen: the Ostler mark on the theme's page colour (light and dark).
+    [
+      'expo-splash-screen',
+      {
+        image: './assets/splash-icon.png',
+        imageWidth: 120,
+        resizeMode: 'contain',
+        backgroundColor: '#f6f7f9',
+        dark: { image: './assets/splash-icon.png', backgroundColor: '#111318' }
+      }
+    ],
     ['@react-native-google-signin/google-signin', { iosUrlScheme: IOS_URL_SCHEME }]
   ]
 }
