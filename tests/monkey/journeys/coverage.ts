@@ -6,7 +6,7 @@ import { queueOpenFile, setWindowSize } from '../lib/app'
 import type { Target } from '../lib/session'
 import { PROJECT_NAME, TASKS } from '../dummy-app/plan'
 import type { Phase, PhaseContext } from './phases'
-import { attempt, openProject, openSettings, openTab, openTask, verify } from './steps'
+import { attempt, openProject, openSettings, openTab, openTask, openView, verify } from './steps'
 
 /**
  * The parts of Ostler the Pomodoro Desk story does not need but a person
@@ -168,8 +168,7 @@ const sweep: Phase = {
 
     for (const place of ['Archive', 'Recycle bin']) {
       await attempt(context, `Open the project's ${place} from its menu`, async () => {
-        await hand.click(ui.button('More project actions'))
-        await hand.click(ui.menuitem(place))
+        await openView(session, place)
         await lookAround(context, `${PROJECT_NAME} › ${place}`)
       })
     }
@@ -294,8 +293,7 @@ const everyday: Phase = {
         'A task moved to the recycle bin is in the recycle bin',
         'Not listed as deleted.'
       )
-      await hand.click(ui.button('More project actions'))
-      await hand.click(ui.menuitem('Recycle bin'))
+      await openView(session, 'Recycle bin')
       await hand.click(ui.checkbox(`Select ${spareTitle}`))
       await hand.click(ui.button(/^Restore/, false))
       await hand.wait('the task is restored', 800)
@@ -325,8 +323,7 @@ const everyday: Phase = {
           'Archiving a done task moves it to the archive',
           'Not listed as archived.'
         )
-        await hand.click(ui.button('More project actions'))
-        await hand.click(ui.menuitem('Archive'))
+        await openView(session, 'Archive')
         await hand.click(ui.checkbox(`Select ${spareTitle}`))
         await hand.click(ui.button(/^Restore/, false))
         await hand.wait('the task is restored', 800)
