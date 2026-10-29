@@ -145,7 +145,7 @@ export function registerSharingHandlers({
       throw new Error(t('errors:sharing.notEveryoneSupportsInviteReset', { brand: BRAND.name }))
     }
     if (isRefusal(error) && error.message === 'editors-not-everyone-supports') {
-      throw new Error(t('errors:sharing.editorsNeedLatest'))
+      throw new Error(t('errors:sharing.editorsNeedLatest', { brand: BRAND.name }))
     }
     throw error
   }
