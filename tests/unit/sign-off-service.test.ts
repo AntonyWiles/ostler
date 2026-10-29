@@ -57,7 +57,8 @@ describe('sign-offs', () => {
     planning.createDecision(PROJECT, { title: 'Use blue', decision: 'Blue it is' })
   /** Another person answers: switch which person is Me, as another PC would have. */
   const actAs = (id: string) => {
-    raw.prepare('UPDATE people SET is_me = (id = ?)').run(id)
+    raw.prepare('UPDATE people SET is_me = 0 WHERE id != ?').run(id)
+    raw.prepare('UPDATE people SET is_me = 1 WHERE id = ?').run(id)
   }
 
   it('asks a named person about a task, a decision and a milestone', () => {
