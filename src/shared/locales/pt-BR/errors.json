@@ -1031,7 +1031,10 @@
       "not-a-member": "Esse membro não está mais neste projeto.",
       "this-pc": "Para você mesmo sair do projeto, use Parar de compartilhar neste PC.",
       "busy": "Outra pessoa alterou os membros do projeto ao mesmo tempo. Tente de novo."
-    }
+    },
+    "invalidEmail": "Digite o e-mail do Google da pessoa.",
+    "notDriveShare": "Este projeto não é compartilhado pelo Google Drive.",
+    "driveGrantFailed": "O Google não deu acesso. Verifique o e-mail e se esta conta do Google pode compartilhar a pasta, e tente novamente."
   },
   "email": {
     "not-set-up": "Configure antes seu servidor de e-mail, em Configurações › Conexões › E-mail.",

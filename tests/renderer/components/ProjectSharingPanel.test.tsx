@@ -313,6 +313,46 @@ describe('Project settings › Sharing', () => {
     expect(screen.getByText('sync.contoso.com')).toBeTruthy()
   })
 
+  it('explains how to get ready for Google Drive when no account can sync through it', async () => {
+    installOstlerApi({
+      getShareState: async () => ({ ok: true, value: null }),
+      getDriveSharingReady: async () => ({ ok: true, value: false })
+    })
+    renderPanel()
+    expect(await screen.findByText(/connect a Google account in Settings › Connections › Accounts/)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Share through Google Drive' })).toBeNull()
+  })
+
+  it('offers Google Drive once ready, and gives a teammate access to the folder', async () => {
+    const shareProjectOnDrive = vi.fn(async () => ({
+      ok: true as const,
+      value: { ...shared, folder: 'gdrive:1AbC_dEf', problems: [] }
+    }))
+    const grantDriveAccess = vi.fn(async () => ({ ok: true as const, value: undefined }))
+    const copyShareInvite = vi.fn(async () => ({ ok: true as const, value: undefined }))
+    installOstlerApi({
+      getShareState: async () => ({ ok: true, value: null }),
+      getDriveSharingReady: async () => ({ ok: true, value: true }),
+      shareProjectOnDrive,
+      grantDriveAccess,
+      copyShareInvite
+    })
+    renderPanel()
+    fireEvent.click(await screen.findByRole('button', { name: 'Share through Google Drive' }))
+    await waitFor(() => expect(shareProjectOnDrive).toHaveBeenCalledWith('p1'))
+    expect(await screen.findByText('Google Drive folder')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Open the folder' })).toBeNull()
+
+    fireEvent.change(screen.getByLabelText('Their Google email address'), {
+      target: { value: 'ben@example.com' }
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Give access' }))
+    await waitFor(() =>
+      expect(grantDriveAccess).toHaveBeenCalledWith('p1', 'ben@example.com', 'editor')
+    )
+    await waitFor(() => expect(copyShareInvite).toHaveBeenCalledWith('p1', 'editor'))
+  })
+
   it('shows an Editor the roles but no controls to change them (people and devices, D1)', async () => {
     const editor: ShareState = {
       ...shared,

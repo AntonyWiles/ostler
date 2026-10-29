@@ -91,6 +91,7 @@ import { registerJoinedProject } from '../services/sync/joined-project'
 import { syncedRoots } from '../services/sync/share-folder-finder'
 import { SyncServerSettings } from '../services/sync/sync-server-settings'
 import { DriveSyncSettings } from '../services/sync/drive-sync-settings'
+import { isDriveLocation } from '../services/sync/drive-transport'
 import { readPolicy, systemPolicySources } from '../services/policy'
 import { registerPolicyHandlers } from '../ipc/policy-handlers'
 import { registerProjectCareHandlers } from '../ipc/project-care-handlers'
@@ -2147,6 +2148,9 @@ export async function createAppServices(dir: string): Promise<AppServices> {
   syncService = new SyncService({
     openServer: (location) => serverSettings.open(location),
     openDrive: (place) => driveSync.open(place),
+    onPushed: (folder) => {
+      if (isDriveLocation(folder)) driveSync.kick()
+    },
     databasePath,
     library: libraryService,
     projectSettings: (projectId) => {

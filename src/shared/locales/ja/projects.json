@@ -1258,7 +1258,20 @@
     "removeConfirm": "削除",
     "removed": "{{name}}さんを削除しました",
     "removedHereTitle": "このプロジェクトから削除されました",
-    "removedHereBody": "ほかのメンバーがこのPCを削除しました。ここにあるものはすべて残りますが、変更の送受信は行われなくなりました。自分だけで作業を続けるには、プロジェクトから抜けてください。"
+    "removedHereBody": "ほかのメンバーがこのPCを削除しました。ここにあるものはすべて残りますが、変更の送受信は行われなくなりました。自分だけで作業を続けるには、プロジェクトから抜けてください。",
+    "shareOnDrive": "Google ドライブで共有",
+    "shareOnDriveDescription": "Google ドライブに新しいフォルダーを作って保管します。Google が読めないよう暗号化されます。この PC に同期するフォルダーはなく、ここからチームメンバーにアクセス権を付与できます。",
+    "shareOnDriveButton": "Google ドライブで共有",
+    "driveNotReady": "Google ドライブで共有するには、設定 › 接続 › アカウント で Google アカウントを接続し、「Google ドライブでプロジェクトを同期」 をオンにしてください。",
+    "openAccounts": "アカウントを開く",
+    "sharedOnDriveBody": "招待メッセージをクリップボードにコピーしました。下で各メンバーにアクセス権を付与すると、Google がフォルダーへのリンクをメールで送ります。そのあと招待を送ってください。",
+    "driveFolder": "Google ドライブのフォルダー",
+    "driveFolderDescription": "Google ドライブのフォルダーに保管されます。この PC にフォルダーはありません。",
+    "inviteDriveDescription": "まず、下で各メンバーの Google メールアドレスにアクセス権を付与します。Google がフォルダーへのリンクをメールで送ります。次に招待をコピーして、メールまたはチャットで送ってください。招待とフォルダーへのアクセス権があれば誰でもこのプロジェクトを開けるので、非公開で送ってください。",
+    "giveAccess": "アクセス権を付与",
+    "giveAccessEmail": "相手の Google メールアドレス",
+    "accessGiven": "{{address}} にアクセス権を付与しました。招待はクリップボードにあります。",
+    "inviteMessageDrive": "{{brand}} の「{{project}}」に参加してください。\n\n1. まだの場合は、{{brand}} で Google アカウントを接続します。設定 › 接続 › アカウント で 「Google ドライブでプロジェクトを同期」 をオンにしてください。このメッセージの送信先の Google アカウントを使ってください。\n2. このリンクをクリックします: {{link}}\n   リンクで {{brand}} が開かない場合は、{{brand}} で 新規プロジェクト › 共有プロジェクトに参加 を選び、このメッセージ全体を貼り付けてください。"
   },
   "subprojects": {
     "scopeBack": "{{projectName}}の全体",

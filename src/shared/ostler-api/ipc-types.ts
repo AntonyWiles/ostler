@@ -1107,6 +1107,8 @@ export const IPC_CHANNELS = {
   CLEAR_SYNC_SERVER: 'ostler:clear-sync-server',
   SHARE_PROJECT_ON_SERVER: 'ostler:share-project-on-server',
   SHARE_PROJECT_ON_DRIVE: 'ostler:share-project-on-drive',
+  GET_DRIVE_SHARING_READY: 'ostler:get-drive-sharing-ready',
+  GRANT_DRIVE_ACCESS: 'ostler:grant-drive-access',
 
   // Code workspace (embedded file browser/editor/command runner)
   CODE_LIST_DIRECTORY: 'ostler:code-list-directory',
@@ -2979,6 +2981,13 @@ export interface OstlerAPI {
   shareProjectOnServer(projectId: string): Promise<Result<ShareState>>
   /** Shares a project through a new folder in this PC's Google Drive (mobile plan, phase 3). */
   shareProjectOnDrive(projectId: string): Promise<Result<ShareState>>
+  /** Whether a Google account with Drive sync is connected, so a project can be shared through Drive. */
+  getDriveSharingReady(): Promise<Result<boolean>>
+  /**
+   * Gives a person access to the project's Google Drive folder: Google emails them a link.
+   * Viewers get read access, Owners and Editors write access. Only the project's Owner may.
+   */
+  grantDriveAccess(projectId: string, email: string, role: ShareRole): Promise<Result<void>>
   /**
    * Puts the project's invite message on the clipboard, giving the joiner `role` (an
    * Editor by default): the steps to get the shared folder and the join link. Only an

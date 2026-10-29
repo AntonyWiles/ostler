@@ -1364,7 +1364,20 @@
     "removeConfirm": "Retirer",
     "removed": "{{name}} a été retiré",
     "removedHereTitle": "Vous avez été retiré de ce projet",
-    "removedHereBody": "Un autre membre a retiré ce PC. Tout ce qui est déjà ici reste, mais les modifications ne sont plus envoyées ni reçues. Quittez le projet pour continuer à y travailler seul."
+    "removedHereBody": "Un autre membre a retiré ce PC. Tout ce qui est déjà ici reste, mais les modifications ne sont plus envoyées ni reçues. Quittez le projet pour continuer à y travailler seul.",
+    "shareOnDrive": "Partager via Google Drive",
+    "shareOnDriveDescription": "Conservé dans un nouveau dossier de votre Google Drive, chiffré pour que Google ne puisse pas le lire. Aucun dossier n’est à synchroniser sur ce PC, et vous pouvez donner l’accès à vos collègues d’ici.",
+    "shareOnDriveButton": "Partager via Google Drive",
+    "driveNotReady": "Pour partager via Google Drive, connectez un compte Google dans Paramètres › Connexions › Comptes et activez Synchroniser les projets via Google Drive.",
+    "openAccounts": "Ouvrir Comptes",
+    "sharedOnDriveBody": "Le message d’invitation est dans le presse-papiers. Donnez ci-dessous l’accès à chaque personne, pour que Google lui envoie par e-mail un lien vers le dossier, puis envoyez-lui l’invitation.",
+    "driveFolder": "Dossier Google Drive",
+    "driveFolderDescription": "Conservé dans un dossier de votre Google Drive. Il n’y a aucun dossier sur ce PC.",
+    "inviteDriveDescription": "D’abord, donnez ci-dessous l’accès à chaque personne avec son adresse e-mail Google : Google lui envoie par e-mail un lien vers le dossier. Ensuite, copiez l’invitation et envoyez-la-leur par e-mail ou par messagerie. Toute personne ayant l’invitation et l’accès au dossier peut ouvrir ce projet, alors envoyez-la en privé.",
+    "giveAccess": "Donner l’accès",
+    "giveAccessEmail": "Son adresse e-mail Google",
+    "accessGiven": "Accès donné à {{address}}. L’invitation est dans votre presse-papiers.",
+    "inviteMessageDrive": "Rejoignez « {{project}} » dans {{brand}}.\n\n1. Si ce n’est pas déjà fait, connectez votre compte Google dans {{brand}} : Paramètres › Connexions › Comptes, et activez Synchroniser les projets via Google Drive. Utilisez le compte Google auquel ce message a été envoyé.\n2. Cliquez sur ce lien : {{link}}\n   Si le lien n’ouvre pas {{brand}}, choisissez Nouveau projet › Rejoindre un projet partagé dans {{brand}} et collez ce message en entier."
   },
   "subprojects": {
     "scopeBack": "Tout {{projectName}}",

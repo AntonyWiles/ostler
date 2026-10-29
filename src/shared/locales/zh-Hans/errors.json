@@ -1015,7 +1015,10 @@
       "not-a-member": "该成员已不在此项目中。",
       "this-pc": "如果你自己要退出项目，请使用“在这台电脑上停止共享”。",
       "busy": "有其他人同时更改了项目成员。请重试。"
-    }
+    },
+    "invalidEmail": "请输入对方的 Google 电子邮件地址。",
+    "notDriveShare": "此项目没有通过 Google 云端硬盘共享。",
+    "driveGrantFailed": "Google 没有授予访问权限。请检查电子邮件地址，以及此 Google 账户是否可以共享该文件夹，然后重试。"
   },
   "email": {
     "not-set-up": "请先在“设置 › 连接 › 电子邮件”中设置邮件服务器。",

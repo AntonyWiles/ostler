@@ -1311,7 +1311,20 @@
     "removeConfirm": "Entfernen",
     "removed": "{{name}} wurde entfernt",
     "removedHereTitle": "Sie wurden aus diesem Projekt entfernt",
-    "removedHereBody": "Ein anderes Mitglied hat diesen PC entfernt. Alles, was schon hier ist, bleibt, aber Änderungen werden nicht mehr gesendet oder empfangen. Verlassen Sie das Projekt, um allein daran weiterzuarbeiten."
+    "removedHereBody": "Ein anderes Mitglied hat diesen PC entfernt. Alles, was schon hier ist, bleibt, aber Änderungen werden nicht mehr gesendet oder empfangen. Verlassen Sie das Projekt, um allein daran weiterzuarbeiten.",
+    "shareOnDrive": "Über Google Drive teilen",
+    "shareOnDriveDescription": "Wird in einem neuen Ordner in deinem Google Drive gespeichert, verschlüsselt, sodass Google es nicht lesen kann. Es gibt keinen Ordner, der auf diesen PC synchronisiert wird, und du kannst Teammitgliedern von hier aus Zugriff geben.",
+    "shareOnDriveButton": "Über Google Drive teilen",
+    "driveNotReady": "Um über Google Drive zu teilen, verbinde unter Einstellungen › Verbindungen › Konten ein Google-Konto und aktiviere Projekte über Google Drive synchronisieren.",
+    "openAccounts": "Konten öffnen",
+    "sharedOnDriveBody": "Die Einladungsnachricht liegt in der Zwischenablage. Gib unten jeder Person Zugriff, damit Google ihr einen Link zum Ordner per E-Mail sendet, und schicke ihr dann die Einladung.",
+    "driveFolder": "Google-Drive-Ordner",
+    "driveFolderDescription": "Wird in einem Ordner in deinem Google Drive gespeichert. Auf diesem PC gibt es keinen Ordner.",
+    "inviteDriveDescription": "Gib zuerst unten jeder Person mit ihrer Google-E-Mail-Adresse Zugriff: Google sendet ihr einen Link zum Ordner per E-Mail. Kopiere dann die Einladung und sende sie per E-Mail oder Chat. Jeder mit der Einladung und Zugriff auf den Ordner kann dieses Projekt öffnen, also sende sie privat.",
+    "giveAccess": "Zugriff geben",
+    "giveAccessEmail": "Google-E-Mail-Adresse der Person",
+    "accessGiven": "Zugriff für {{address}} erteilt. Die Einladung liegt in der Zwischenablage.",
+    "inviteMessageDrive": "Treten Sie „{{project}}“ in {{brand}} bei.\n\n1. Falls noch nicht geschehen, verbinden Sie Ihr Google-Konto in {{brand}}: Einstellungen › Verbindungen › Konten, und aktivieren Sie Projekte über Google Drive synchronisieren. Verwenden Sie das Google-Konto, an das diese Nachricht gesendet wurde.\n2. Klicken Sie auf diesen Link: {{link}}\n   Falls sich {{brand}} durch den Link nicht öffnet, wählen Sie Neues Projekt › Einem geteilten Projekt beitreten in {{brand}} und fügen Sie diese ganze Nachricht ein."
   },
   "subprojects": {
     "scopeBack": "Alles in {{projectName}}",

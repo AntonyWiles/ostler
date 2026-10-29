@@ -870,7 +870,10 @@
       "not-a-member": "That member is no longer in this project.",
       "this-pc": "To leave the project yourself, use Stop sharing on this PC.",
       "busy": "Someone else changed the project's members at the same time. Try again."
-    }
+    },
+    "invalidEmail": "Enter the person's Google email address.",
+    "notDriveShare": "This project isn't shared through Google Drive.",
+    "driveGrantFailed": "Google didn't give them access. Check the email address, and that this Google account can share the folder, then try again."
   },
   "backupSecondPlace": {
     "chooseFolder": "Also copy backups to",

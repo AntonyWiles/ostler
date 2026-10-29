@@ -449,7 +449,20 @@
     "removeConfirm": "Remove",
     "removed": "{{name}} was removed",
     "removedHereTitle": "You were removed from this project",
-    "removedHereBody": "Another member removed this PC. Everything already here stays, but changes are no longer sent or received. Leave the project to keep working on it on your own."
+    "removedHereBody": "Another member removed this PC. Everything already here stays, but changes are no longer sent or received. Leave the project to keep working on it on your own.",
+    "shareOnDrive": "Share through Google Drive",
+    "shareOnDriveDescription": "Kept in a new folder in your Google Drive, encrypted so Google can't read it. There is no folder to sync to this PC, and you can give teammates access from here.",
+    "shareOnDriveButton": "Share through Google Drive",
+    "driveNotReady": "To share through Google Drive, connect a Google account in Settings › Connections › Accounts and turn on Sync projects through Google Drive.",
+    "openAccounts": "Open Accounts",
+    "sharedOnDriveBody": "The invite message is on the clipboard. Give each person access below, so Google emails them a link to the folder, then send them the invite.",
+    "driveFolder": "Google Drive folder",
+    "driveFolderDescription": "Kept in a folder in your Google Drive. There is no folder on this PC.",
+    "inviteDriveDescription": "First, give each person access below with their Google email address: Google emails them a link to the folder. Then copy the invite and send it to them by email or chat. Anyone with the invite and access to the folder can open this project, so send it privately.",
+    "giveAccess": "Give access",
+    "giveAccessEmail": "Their Google email address",
+    "accessGiven": "Access given to {{address}}. The invite is on your clipboard.",
+    "inviteMessageDrive": "Join \"{{project}}\" in {{brand}}.\n\n1. If you haven't yet, connect your Google account in {{brand}}: Settings › Connections › Accounts, and turn on Sync projects through Google Drive. Use the Google account this message was sent to.\n2. Click this link: {{link}}\n   If the link doesn't open {{brand}}, choose New project › Join a shared project in {{brand}} and paste this whole message."
   },
   "projectActions": {
     "rename": "Rename {{projectName}}",

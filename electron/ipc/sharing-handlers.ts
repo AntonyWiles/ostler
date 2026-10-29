@@ -29,6 +29,9 @@ import { SyncServerError } from '../services/sync/http-transport'
 import { randomUUID } from 'node:crypto'
 import { handleIpc } from './handle-ipc'
 
+/** One address, no spaces: enough to refuse a typo before asking Google. */
+const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
 export interface SharingHandlerDependencies {
   syncService: SyncService
   /** The sync server (integrations phase 7); null when it can't be kept. */
@@ -203,6 +206,35 @@ export function registerSharingHandlers({
     copyInviteMessage(projectId, project.name, syncService.invite(projectId))
     return syncService.stateOf(projectId)
   })
+
+  handleIpc(IPC_CHANNELS.GET_DRIVE_SHARING_READY, () => driveSync?.ready() ?? false)
+
+  // Gives someone access to the project's Drive folder, so Google emails them a link (the Owner only).
+  handleIpc(
+    IPC_CHANNELS.GRANT_DRIVE_ACCESS,
+    async (_event, projectId: string, email: unknown, role: unknown) => {
+      requireProject(projectId)
+      const address = typeof email === 'string' ? email.trim() : ''
+      if (address.length > 255 || !EMAIL_SHAPE.test(address)) {
+        throw new Error(t('errors:sharing.invalidEmail'))
+      }
+      if (role !== 'owner' && role !== 'editor' && role !== 'viewer') {
+        throw new Error(t('errors:sharing.invalidRole'))
+      }
+      const state = syncService.stateOf(projectId)
+      if (!state || !isDriveLocation(state.folder)) {
+        throw new Error(t('errors:sharing.notDriveShare'))
+      }
+      if (state.myRole !== 'owner') throw new Error(t('errors:sharing.notAnOwner'))
+      if (!driveSync?.ready()) throw new Error(t('errors:sharing.no-drive-account'))
+      try {
+        await driveSync.grantAccess(state.folder, address, role === 'viewer' ? 'reader' : 'writer')
+      } catch (error) {
+        if (error instanceof SharingError) return refuse(error)
+        throw new Error(t('errors:sharing.driveGrantFailed'))
+      }
+    }
+  )
 
   handleIpc(IPC_CHANNELS.COPY_SHARE_INVITE, (_event, projectId: string, role?: unknown) => {
     const project = requireProject(projectId)

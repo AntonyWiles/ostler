@@ -1258,7 +1258,20 @@
     "removeConfirm": "移除",
     "removed": "已移除 {{name}}",
     "removedHereTitle": "你已被移出此项目",
-    "removedHereBody": "另一位成员移除了这台电脑。这里已有的内容都会保留，但不再发送或接收更改。退出项目即可继续独自处理它。"
+    "removedHereBody": "另一位成员移除了这台电脑。这里已有的内容都会保留，但不再发送或接收更改。退出项目即可继续独自处理它。",
+    "shareOnDrive": "通过 Google 云端硬盘共享",
+    "shareOnDriveDescription": "保存在你的 Google 云端硬盘中的新文件夹里，已加密，Google 无法读取。没有文件夹需要同步到这台电脑，你可以在这里为团队成员授予访问权限。",
+    "shareOnDriveButton": "通过 Google 云端硬盘共享",
+    "driveNotReady": "要通过 Google 云端硬盘共享，请在“设置 › 连接 › 账户”中连接 Google 账户并开启“通过 Google 云端硬盘同步项目”。",
+    "openAccounts": "打开账户",
+    "sharedOnDriveBody": "邀请消息已复制到剪贴板。请先在下方为每个人授予访问权限，Google 会通过电子邮件向对方发送文件夹链接，然后再把邀请发给对方。",
+    "driveFolder": "Google 云端硬盘文件夹",
+    "driveFolderDescription": "保存在你的 Google 云端硬盘的一个文件夹中。这台电脑上没有文件夹。",
+    "inviteDriveDescription": "首先，在下方用对方的 Google 电子邮件地址为其授予访问权限：Google 会通过电子邮件向对方发送文件夹链接。然后复制邀请，通过邮件或聊天发给对方。任何拥有邀请并能访问该文件夹的人都能打开此项目，所以请私下发送。",
+    "giveAccess": "授予访问权限",
+    "giveAccessEmail": "对方的 Google 电子邮件地址",
+    "accessGiven": "已为 {{address}} 授予访问权限。邀请已在你的剪贴板中。",
+    "inviteMessageDrive": "请加入 {{brand}} 中的“{{project}}”。\n\n1. 如果还没有，请在 {{brand}} 中连接你的 Google 账户：设置 › 连接 › 账户，并开启“通过 Google 云端硬盘同步项目”。请使用收到此消息的 Google 账户。\n2. 点击此链接：{{link}}\n   如果链接没有打开 {{brand}}，请在 {{brand}} 中选择 新建项目 › 加入共享项目，并粘贴整条消息。"
   },
   "subprojects": {
     "scopeBack": "{{projectName}}的全部内容",

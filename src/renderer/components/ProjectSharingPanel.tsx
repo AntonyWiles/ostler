@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { useInRouterContext, useNavigate } from 'react-router-dom'
 import type {
   PersonLinkCandidate,
   RendererProject,
@@ -24,6 +25,8 @@ import {
 } from '../ui'
 import { CareGroup, CareRow } from './project-care/CareRow'
 import { placeOf } from '../devices/place'
+import { openSettingsGroup } from '../views/settings/settings-form'
+import { settingsPath } from '../navigation/paths'
 import { PlaceChooser } from '../devices/PlaceChooser'
 import { sharedWith } from './StatusBarSharing'
 
@@ -69,6 +72,11 @@ export function ProjectSharingPanel({ project }: { project: RendererProject }) {
   const [emailReady, setEmailReady] = useState(false)
   // The sync server (integrations phase 7): a second way to share, once it is set up.
   const [server, setServer] = useState<SyncServerState | null>(null)
+  // Google Drive: a third way to share, once a Google account that can sync through Drive is connected.
+  const [driveReady, setDriveReady] = useState(false)
+  // Give access (Drive shares): the teammate's Google email and the role they get.
+  const [grantTo, setGrantTo] = useState('')
+  const [grantRole, setGrantRole] = useState<'editor' | 'viewer'>('editor')
   // "Is this Bob?" (D12): people here who may be a member's person, not yet answered.
   const [links, setLinks] = useState<PersonLinkCandidate[]>([])
   // The sync apps' folders on this PC, offered as places to share through.
@@ -77,6 +85,9 @@ export function ProjectSharingPanel({ project }: { project: RendererProject }) {
   useEffect(() => {
     void window.ostlerAPI.getSyncServer().then((result) => {
       if (result.ok) setServer(result.value)
+    })
+    void window.ostlerAPI.getDriveSharingReady().then((result) => {
+      if (result.ok) setDriveReady(result.value)
     })
     void window.ostlerAPI.listSyncPlaces().then((result) => {
       if (result.ok) setPlaces(result.value)
@@ -139,6 +150,32 @@ export function ProjectSharingPanel({ project }: { project: RendererProject }) {
       body: t('projects:projectSharing.sharedOnServerBody'),
       tone: 'success'
     })
+  }
+
+  const shareOnDrive = async () => {
+    const done = await run('drive', () => window.ostlerAPI.shareProjectOnDrive(project.id))
+    if (!done) return
+    setState(done.value)
+    toast({
+      title: t('projects:projectSharing.sharedTitle', { projectName: project.name }),
+      body: t('projects:projectSharing.sharedOnDriveBody'),
+      tone: 'success'
+    })
+  }
+
+  const grantAccess = async (event: FormEvent) => {
+    event.preventDefault()
+    const address = grantTo.trim()
+    if (!address) return
+    const done = await run('grant', async () => {
+      const granted = await window.ostlerAPI.grantDriveAccess(project.id, address, grantRole)
+      if (!granted.ok) return granted
+      // The invite goes on the clipboard as it does for any share; Google emails the access link.
+      return window.ostlerAPI.copyShareInvite(project.id, grantRole)
+    })
+    if (!done) return
+    setGrantTo('')
+    toast({ title: t('projects:projectSharing.accessGiven', { address }), tone: 'success' })
   }
 
   const copyInvite = async () => {
@@ -276,6 +313,27 @@ export function ProjectSharingPanel({ project }: { project: RendererProject }) {
               />
             }
           />
+          {driveReady ? (
+            <CareRow
+              title={t('projects:projectSharing.shareOnDrive')}
+              description={t('projects:projectSharing.shareOnDriveDescription')}
+              action={
+                <Button
+                  loading={busy === 'drive'}
+                  disabled={busy !== null}
+                  onClick={() => void shareOnDrive()}
+                >
+                  {t('projects:projectSharing.shareOnDriveButton')}
+                </Button>
+              }
+            />
+          ) : (
+            <CareRow
+              title={t('projects:projectSharing.shareOnDrive')}
+              description={t('projects:projectSharing.driveNotReady')}
+              action={<AccountsSettingsLink />}
+            />
+          )}
           {server?.ready && server.url && (
             <CareRow
               title={t('projects:projectSharing.shareOnServer')}
@@ -305,10 +363,14 @@ export function ProjectSharingPanel({ project }: { project: RendererProject }) {
   const alone = others.length === 0
   // The last Owner leaving would leave nobody who can invite or remove people.
   const onlyOwner = isOwner && !alone && !others.some((member) => member.role === 'owner')
-  const onServer = sharePlaceKind(state.folder) === 'server'
+  const placeKind = sharePlaceKind(state.folder)
+  const onServer = placeKind === 'server'
+  const onDrive = placeKind === 'drive'
   // How someone gets in: share the folder in its sync app, then send the invite (no folder for the server).
   const inviteDescription = state.inPersonalSpace ? (
     t('projects:projectSharing.inPersonalSpaceDescription', { place: placeOf(state.folder) })
+  ) : onDrive ? (
+    t('projects:projectSharing.inviteDriveDescription')
   ) : onServer ? (
     t('projects:projectSharing.inviteServerDescription', { server: hostOf(state.folder) })
   ) : (
@@ -350,7 +412,13 @@ export function ProjectSharingPanel({ project }: { project: RendererProject }) {
           </Button>
         }
       >
-        {onServer ? (
+        {onDrive ? (
+          <CareRow
+            title={t('projects:projectSharing.driveFolder')}
+            description={t('projects:projectSharing.driveFolderDescription')}
+            action={null}
+          />
+        ) : onServer ? (
           <CareRow
             title={t('projects:projectSharing.server')}
             description={hostOf(state.folder)}
@@ -373,7 +441,7 @@ export function ProjectSharingPanel({ project }: { project: RendererProject }) {
             description={inviteDescription}
             action={
               <>
-                {!onServer && (
+                {!onServer && !onDrive && (
                   <Button
                     variant="ghost"
                     loading={busy === 'open-folder'}
@@ -414,6 +482,36 @@ export function ProjectSharingPanel({ project }: { project: RendererProject }) {
               </>
             }
           />
+        )}
+        {isOwner && onDrive && (
+          <form
+            className="project-care-row project-sharing-email"
+            onSubmit={(event) => void grantAccess(event)}
+          >
+            <TextField
+              label={t('projects:projectSharing.giveAccessEmail')}
+              type="email"
+              required
+              spellCheck={false}
+              maxLength={255}
+              value={grantTo}
+              onChange={(event) => setGrantTo(event.target.value)}
+            />
+            <Select
+              label={t('projects:projectSharing.inviteAs')}
+              hideLabel
+              size="sm"
+              value={grantRole}
+              onChange={(event) => setGrantRole(event.target.value as 'editor' | 'viewer')}
+              options={[
+                { value: 'editor', label: t('projects:projectSharing.inviteCanEdit') },
+                { value: 'viewer', label: t('projects:projectSharing.inviteCanView') }
+              ]}
+            />
+            <Button type="submit" loading={busy === 'grant'} disabled={busy !== null}>
+              {t('projects:projectSharing.giveAccess')}
+            </Button>
+          </form>
         )}
         {isOwner &&
           emailTo !== null &&
@@ -586,7 +684,7 @@ export function ProjectSharingPanel({ project }: { project: RendererProject }) {
               <li>{t('projects:projectSharing.leaveKeepCopy')}</li>
               {!alone && <li>{t('projects:projectSharing.leaveOthersSee')}</li>}
               {state.inPersonalSpace && <li>{t('projects:projectSharing.leaveOtherPcs')}</li>}
-              {!onServer && (
+              {!onServer && !onDrive && (
                 <li>{t('projects:projectSharing.leaveFolder', { brand: BRAND.name })}</li>
               )}
               <li>{t('projects:projectSharing.leaveDeleteToo')}</li>
@@ -614,6 +712,26 @@ export function ProjectSharingPanel({ project }: { project: RendererProject }) {
         )}
       </CareGroup>
     </>
+  )
+}
+
+/** A button to Settings › Connections › Accounts, where a Google account is connected. */
+function AccountsSettingsLink() {
+  // Outside a router (a lone panel in a test) there is nowhere to go.
+  return useInRouterContext() ? <AccountsLinkButton /> : null
+}
+
+function AccountsLinkButton() {
+  const navigate = useNavigate()
+  return (
+    <Button
+      onClick={() => {
+        openSettingsGroup('accounts')
+        navigate(settingsPath('connections'))
+      }}
+    >
+      {t('projects:projectSharing.openAccounts')}
+    </Button>
   )
 }
 

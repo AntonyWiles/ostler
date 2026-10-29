@@ -19,6 +19,9 @@ export function inviteMessage(projectName: string, invite: string, folder: strin
       link
     })
   }
+  if (kind === 'drive') {
+    return t('projects:projectSharing.inviteMessageDrive', { project: projectName, link })
+  }
   return t('projects:projectSharing.inviteMessage', {
     project: projectName,
     folderStep: t(`projects:projectSharing.inviteFolderStep.${kind}`, {

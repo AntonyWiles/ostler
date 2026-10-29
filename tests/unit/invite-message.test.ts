@@ -13,6 +13,7 @@ describe('sharePlaceKind', () => {
     expect(sharePlaceKind('D:\\Dropbox (Personal)\\Garden')).toBe('dropbox')
     expect(sharePlaceKind('\\\\nas\\team\\Garden')).toBe('folder')
     expect(sharePlaceKind('https://sync.contoso.com/spaces/1')).toBe('server')
+    expect(sharePlaceKind('gdrive:1AbC_dEf')).toBe('drive')
   })
 
   it('names the folder by its last part', () => {
@@ -49,6 +50,13 @@ describe('inviteMessage', () => {
     const message = inviteMessage('Garden', INVITE, 'https://sync.contoso.com/spaces/1')
     expect(message).toContain('sync server sync.contoso.com')
     expect(message).not.toContain('folder')
+    expect(findInvite(message, 'ostler')).toBe(INVITE)
+  })
+
+  it('asks for no folder for a project in Google Drive, only the Google account', () => {
+    const message = inviteMessage('Garden', INVITE, 'gdrive:1AbC_dEf')
+    expect(message).toContain('connect your Google account')
+    expect(message).not.toContain('1AbC_dEf')
     expect(findInvite(message, 'ostler')).toBe(INVITE)
   })
 })

@@ -1364,7 +1364,20 @@
     "removeConfirm": "Rimuovi",
     "removed": "{{name}} è stato rimosso",
     "removedHereTitle": "Sei stato rimosso da questo progetto",
-    "removedHereBody": "Un altro membro ha rimosso questo PC. Tutto ciò che è già qui resta, ma le modifiche non vengono più inviate né ricevute. Lascia il progetto per continuare a lavorarci da solo."
+    "removedHereBody": "Un altro membro ha rimosso questo PC. Tutto ciò che è già qui resta, ma le modifiche non vengono più inviate né ricevute. Lascia il progetto per continuare a lavorarci da solo.",
+    "shareOnDrive": "Condividi tramite Google Drive",
+    "shareOnDriveDescription": "Conservato in una nuova cartella del tuo Google Drive, cifrato in modo che Google non possa leggerlo. Non c’è nessuna cartella da sincronizzare su questo PC e da qui puoi dare accesso ai colleghi.",
+    "shareOnDriveButton": "Condividi tramite Google Drive",
+    "driveNotReady": "Per condividere tramite Google Drive, collega un account Google in Impostazioni › Connessioni › Account e attiva Sincronizza i progetti tramite Google Drive.",
+    "openAccounts": "Apri Account",
+    "sharedOnDriveBody": "Il messaggio d’invito è negli appunti. Qui sotto dai accesso a ogni persona, così Google le invia per email un link alla cartella, poi mandale l’invito.",
+    "driveFolder": "Cartella di Google Drive",
+    "driveFolderDescription": "Conservato in una cartella del tuo Google Drive. Non c’è nessuna cartella su questo PC.",
+    "inviteDriveDescription": "Prima, qui sotto dai accesso a ogni persona con il suo indirizzo email Google: Google le invia per email un link alla cartella. Poi copia l’invito e invialo loro via email o chat. Chiunque abbia l’invito e l’accesso alla cartella può aprire questo progetto, quindi invialo in privato.",
+    "giveAccess": "Dai accesso",
+    "giveAccessEmail": "Il suo indirizzo email Google",
+    "accessGiven": "Accesso dato a {{address}}. L’invito è negli appunti.",
+    "inviteMessageDrive": "Unisciti a «{{project}}» in {{brand}}.\n\n1. Se non l’hai ancora fatto, collega il tuo account Google in {{brand}}: Impostazioni › Connessioni › Account, e attiva Sincronizza i progetti tramite Google Drive. Usa l’account Google a cui è stato inviato questo messaggio.\n2. Fai clic su questo link: {{link}}\n   Se il link non apre {{brand}}, scegli Nuovo progetto › Unisciti a un progetto condiviso in {{brand}} e incolla tutto questo messaggio."
   },
   "subprojects": {
     "scopeBack": "Tutto {{projectName}}",

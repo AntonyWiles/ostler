@@ -141,6 +141,8 @@ export interface SyncServiceOptions {
   openServer?(location: string): SyncTransport
   /** A share kept in a Google Drive folder (`gdrive:<folderId>`), through this PC's Drive account. */
   openDrive?(place: string): SyncTransport
+  /** This PC wrote change files to the share at `folder` (Drive shares ask Drive what changed sooner). */
+  onPushed?(folder: string): void
   /** Tests: the folder transport, and timer lengths. */
   openTransport?(folder: string): SyncTransport
   pushCheckMs?: number
@@ -853,6 +855,7 @@ export class SyncService {
       }))
       this.setStatus(running, 'problems', [...running.problems, ...problems])
     }
+    if (pushed > 0) this.options.onPushed?.(running.folder)
     if (pushed > 0 && !running.personal) this.options.onStateChanged(running.projectId)
   }
 

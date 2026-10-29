@@ -7,8 +7,8 @@ export const SYNC_PROVIDER_NAMES: Record<SyncProvider, string> = {
   dropbox: 'Dropbox'
 }
 
-/** Where a shared project is kept: in a sync app's folder, on the sync server, or in some other folder. */
-export type SharePlaceKind = SyncProvider | 'server' | 'folder'
+/** Where a shared project is kept: in a sync app's folder, on the sync server, in a Google Drive folder Ostler keeps itself (`gdrive:`), or in some other folder. */
+export type SharePlaceKind = SyncProvider | 'server' | 'drive' | 'folder'
 
 /**
  * Which sync app keeps a folder, from its path: a "My Drive" or "Google Drive" folder is
@@ -19,6 +19,7 @@ export type SharePlaceKind = SyncProvider | 'server' | 'folder'
  */
 export function sharePlaceKind(folder: string): SharePlaceKind {
   if (/^https?:\/\//i.test(folder)) return 'server'
+  if (/^gdrive:/i.test(folder)) return 'drive'
   const parts = folder
     .split(/[\\/]+/)
     .filter(Boolean)

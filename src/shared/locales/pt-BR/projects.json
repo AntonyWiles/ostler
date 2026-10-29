@@ -1364,7 +1364,20 @@
     "removeConfirm": "Remover",
     "removed": "{{name}} foi removido",
     "removedHereTitle": "Você foi removido deste projeto",
-    "removedHereBody": "Outro membro removeu este PC. Tudo o que já está aqui continua, mas as alterações não são mais enviadas nem recebidas. Saia do projeto para continuar trabalhando nele por conta própria."
+    "removedHereBody": "Outro membro removeu este PC. Tudo o que já está aqui continua, mas as alterações não são mais enviadas nem recebidas. Saia do projeto para continuar trabalhando nele por conta própria.",
+    "shareOnDrive": "Compartilhar pelo Google Drive",
+    "shareOnDriveDescription": "Fica em uma pasta nova no seu Google Drive, criptografado para que o Google não possa lê-lo. Não há pasta para sincronizar com este PC, e você pode dar acesso à sua equipe daqui.",
+    "shareOnDriveButton": "Compartilhar pelo Google Drive",
+    "driveNotReady": "Para compartilhar pelo Google Drive, conecte uma conta do Google em Configurações › Conexões › Contas e ative Sincronizar projetos pelo Google Drive.",
+    "openAccounts": "Abrir Contas",
+    "sharedOnDriveBody": "A mensagem de convite está na área de transferência. Dê acesso a cada pessoa abaixo, para que o Google envie a ela um link da pasta por e-mail, e depois envie o convite.",
+    "driveFolder": "Pasta do Google Drive",
+    "driveFolderDescription": "Fica em uma pasta no seu Google Drive. Não há pasta neste PC.",
+    "inviteDriveDescription": "Primeiro, dê acesso abaixo a cada pessoa com o e-mail do Google dela: o Google envia a ela um link da pasta por e-mail. Depois copie o convite e envie a ela por e-mail ou chat. Qualquer pessoa com o convite e acesso à pasta pode abrir este projeto, então envie em particular.",
+    "giveAccess": "Dar acesso",
+    "giveAccessEmail": "E-mail do Google da pessoa",
+    "accessGiven": "Acesso dado a {{address}}. O convite está na sua área de transferência.",
+    "inviteMessageDrive": "Participe de “{{project}}” no {{brand}}.\n\n1. Se ainda não fez isso, conecte sua conta do Google no {{brand}}: Configurações › Conexões › Contas, e ative Sincronizar projetos pelo Google Drive. Use a conta do Google para a qual esta mensagem foi enviada.\n2. Clique neste link: {{link}}\n   Se o link não abrir o {{brand}}, escolha Novo projeto › Participar de um projeto compartilhado no {{brand}} e cole esta mensagem inteira."
   },
   "subprojects": {
     "scopeBack": "Tudo em {{projectName}}",

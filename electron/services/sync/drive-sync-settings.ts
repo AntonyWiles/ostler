@@ -16,7 +16,14 @@ import {
   type DriveRequest,
   type DriveResponse
 } from './drive-client'
-import { driveLocation, DriveTransport } from './drive-transport'
+import { DriveChangesPoller } from './drive-changes'
+import {
+  driveLocation,
+  DriveTransport,
+  isDriveLocation,
+  parseDriveLocation,
+  pollerSubscription
+} from './drive-transport'
 import { SharingError } from './sharing'
 
 const PROJECTS_FOLDER = 'Projects'
@@ -38,9 +45,12 @@ export interface DriveSyncDependencies {
 
 export class DriveSyncSettings {
   private readonly client: DriveClient
+  /** One poller for the Drive account: a single `changes` call wakes every share that changed. */
+  private readonly poller: DriveChangesPoller
 
   constructor(private readonly deps: DriveSyncDependencies) {
     this.client = deps.client ?? new GoogleDriveClient((init) => this.request(init))
+    this.poller = new DriveChangesPoller(this.client)
   }
 
   /** The Google account this PC syncs through Drive with, or null when none can. */
@@ -57,7 +67,22 @@ export class DriveSyncSettings {
   /** The transport for a Drive place. */
   open(place: string): DriveTransport {
     if (!this.ready()) throw new SharingError('no-drive-account')
-    return new DriveTransport(this.client, place)
+    return new DriveTransport(this.client, place, { subscribe: pollerSubscription(this.poller) })
+  }
+
+  /** This PC pushed a change to a Drive share: ask Drive what changed soon, so others' answers come quickly. */
+  kick(): void {
+    this.poller.kick()
+  }
+
+  /**
+   * Gives `email` access to the Drive folder of a share at `place`; Google emails them a link.
+   * Throws `SharingError('not-an-invite')` for a place that is not a Drive folder.
+   */
+  async grantAccess(place: string, email: string, role: 'writer' | 'reader'): Promise<void> {
+    if (!this.ready()) throw new SharingError('no-drive-account')
+    if (!isDriveLocation(place)) throw new SharingError('not-an-invite')
+    await this.client.grantAccess(parseDriveLocation(place).folderId, email, role)
   }
 
   /** A new folder for a project in `Projects/`, named after it; its Drive place. */
