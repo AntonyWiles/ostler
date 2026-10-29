@@ -65,7 +65,7 @@ const config: ExpoConfig = {
     // Raise by one for every bundle uploaded to Play; Play refuses a number it has seen.
     versionCode: 1,
     adaptiveIcon: {
-      backgroundColor: '#E6F4FE',
+      backgroundColor: '#2563eb',
       foregroundImage: './assets/android-icon-foreground.png',
       backgroundImage: './assets/android-icon-background.png',
       monochromeImage: './assets/android-icon-monochrome.png'

@@ -2,7 +2,6 @@
   "settings": {
     "title": "设置",
     "open": "设置",
-    "back": "返回",
     "googleAccount": "Google 账号",
     "signIn": "使用 Google 登录",
     "signingIn": "正在登录…",
@@ -15,7 +14,8 @@
     "folderLoading": "正在查找 {{brand}} 的文件夹…",
     "folderNotFound": "在你的 Google 云端硬盘中未找到 {{brand}} 的文件夹。请先在电脑上设置同步。",
     "folderEmpty": "该文件夹中还没有文件夹。",
-    "folderFailed": "无法读取你的 Google 云端硬盘，请重试。"
+    "folderFailed": "无法读取你的 Google 云端硬盘，请重试。",
+    "schema": "数据库版本 {{file}} / {{latest}}"
   },
   "join": {
     "open": "加入项目",
@@ -79,15 +79,12 @@
     "list": "项目"
   },
   "project": {
-    "back": "返回项目",
-    "status": "状态",
     "open": "未完成",
     "done": "30 天内完成",
     "overdue": "已逾期",
     "dueSoon": "7 天内到期",
     "nextMilestone": "下一个里程碑：{{name}}，{{date}}",
     "noMilestone": "没有即将到来的里程碑",
-    "tasks": "任务",
     "groupHeading": "{{status}}，{{count}}",
     "noTasks": "还没有任务。",
     "taskLabel": "{{title}}，{{status}}",
@@ -97,12 +94,10 @@
   },
   "myDay": {
     "empty": "今天没有安排。",
-    "today": "今天，{{date}}",
-    "project": "项目：{{name}}"
+    "today": "今天，{{date}}"
   },
   "task": {
     "back": "返回",
-    "project": "项目",
     "status": "状态",
     "priority": "优先级",
     "due": "截止",
@@ -121,7 +116,9 @@
   },
   "nav": {
     "projects": "项目",
-    "myDay": "我的一天"
+    "myDay": "我的一天",
+    "menu": "更多选项",
+    "closeMenu": "关闭菜单"
   },
   "edit": {
     "rename": "重命名",
@@ -135,7 +132,6 @@
     "tomorrow": "明天",
     "nextWeek": "一周后",
     "clearDate": "无截止日期",
-    "dateLabel": "截止日期（YYYY-MM-DD）",
     "commentLabel": "写评论",
     "post": "发布",
     "addTask": "添加任务",
@@ -155,6 +151,8 @@
       "bad-person": "无法在此项目中向该人员分配工作。",
       "bad-checklist-item": "该清单项已不在任务中。",
       "recurring": "重复任务只能在电脑上标记为完成。"
-    }
+    },
+    "previousMonth": "上个月",
+    "nextMonth": "下个月"
   }
 }

@@ -2,7 +2,6 @@
   "settings": {
     "title": "Ajustes",
     "open": "Ajustes",
-    "back": "Atrás",
     "googleAccount": "Cuenta de Google",
     "signIn": "Iniciar sesión con Google",
     "signingIn": "Iniciando sesión…",
@@ -15,7 +14,8 @@
     "folderLoading": "Buscando la carpeta de {{brand}}…",
     "folderNotFound": "No se encontró la carpeta de {{brand}} en tu Google Drive. Configura primero la sincronización en tu PC.",
     "folderEmpty": "La carpeta aún no contiene carpetas.",
-    "folderFailed": "No se pudo leer tu Google Drive. Inténtalo de nuevo."
+    "folderFailed": "No se pudo leer tu Google Drive. Inténtalo de nuevo.",
+    "schema": "Versión de la base de datos {{file}} de {{latest}}"
   },
   "join": {
     "open": "Unirse a un proyecto",
@@ -79,15 +79,12 @@
     "list": "Proyectos"
   },
   "project": {
-    "back": "Volver a proyectos",
-    "status": "Estado",
     "open": "Abiertas",
     "done": "Hechas en 30 días",
     "overdue": "Atrasadas",
     "dueSoon": "Vencen en 7 días",
     "nextMilestone": "Próximo hito: {{name}}, {{date}}",
     "noMilestone": "Ningún hito próximo",
-    "tasks": "Tareas",
     "groupHeading": "{{status}}, {{count}}",
     "noTasks": "Aún no hay tareas.",
     "taskLabel": "{{title}}, {{status}}",
@@ -97,12 +94,10 @@
   },
   "myDay": {
     "empty": "Nada planeado para hoy.",
-    "today": "Hoy, {{date}}",
-    "project": "Proyecto: {{name}}"
+    "today": "Hoy, {{date}}"
   },
   "task": {
     "back": "Atrás",
-    "project": "Proyecto",
     "status": "Estado",
     "priority": "Prioridad",
     "due": "Vence",
@@ -121,7 +116,9 @@
   },
   "nav": {
     "projects": "Proyectos",
-    "myDay": "Mi día"
+    "myDay": "Mi día",
+    "menu": "Más opciones",
+    "closeMenu": "Cerrar menú"
   },
   "edit": {
     "rename": "Cambiar nombre",
@@ -135,7 +132,6 @@
     "tomorrow": "Mañana",
     "nextWeek": "En una semana",
     "clearDate": "Sin fecha límite",
-    "dateLabel": "Fecha límite (AAAA-MM-DD)",
     "commentLabel": "Escribe un comentario",
     "post": "Publicar",
     "addTask": "Añadir tarea",
@@ -155,6 +151,8 @@
       "bad-person": "No se puede asignar trabajo a esa persona en este proyecto.",
       "bad-checklist-item": "Ese elemento de la lista ya no está en la tarea.",
       "recurring": "Una tarea repetitiva solo se puede marcar como hecha en el PC."
-    }
+    },
+    "previousMonth": "Mes anterior",
+    "nextMonth": "Mes siguiente"
   }
 }

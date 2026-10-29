@@ -22,7 +22,6 @@ export function MyDay({ db, version, onOpenTask }: Props) {
     <FlatList
       data={tasks}
       keyExtractor={(task) => task.id}
-      contentContainerStyle={styles.list}
       ListHeaderComponent={
         <Text style={[styles.date, { color: theme.textSecondary }]}>
           {t('mobile:myDay.today', { date: formatIsoDateShort(day) })}
@@ -35,7 +34,7 @@ export function MyDay({ db, version, onOpenTask }: Props) {
         <TaskRow
           task={item}
           theme={theme}
-          note={t('mobile:myDay.project', { name: projectName({ id: item.projectId, name: null }) })}
+          note={projectName({ id: item.projectId, name: null })}
           onPress={() => onOpenTask(item.id)}
         />
       )}
@@ -44,7 +43,12 @@ export function MyDay({ db, version, onOpenTask }: Props) {
 }
 
 const styles = StyleSheet.create({
-  list: { padding: SPACE.large },
-  date: { fontSize: 14, marginBottom: SPACE.medium },
-  empty: { fontSize: 16 }
+  date: {
+    fontSize: 13,
+    fontWeight: '600',
+    paddingHorizontal: SPACE.large,
+    paddingTop: SPACE.large,
+    paddingBottom: SPACE.small
+  },
+  empty: { fontSize: 15, paddingHorizontal: SPACE.large }
 })

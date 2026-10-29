@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { t } from '@shared/i18n/index'
 import { formatIsoDateShort, shiftIsoDate } from '@shared/dates'
@@ -16,11 +16,15 @@ import {
 import { assignablePeople, task as readTask, today, type QueryDb } from '../data/queries'
 import { Chip, editErrorText, editStyles, TextSender } from './EditBits'
 import { RADIUS, SPACE, statusColor, useTheme } from '../theme'
+import { DatePicker } from './DatePicker'
+import { TopBar, type MenuItem } from './TopBar'
 
 interface Props {
   db: QueryDb & EditDb
   taskId: string
   version: number
+  /** The ⋮ menu's entries. */
+  menu: MenuItem[]
   onBack: () => void
   /** Called after every edit that was saved, so the change is pushed and the screens re-read. */
   onEdited: () => void
@@ -28,8 +32,8 @@ interface Props {
 
 type Panel = 'title' | 'status' | 'assignee' | 'due' | null
 
-/** One task's details, and the edits the phone offers: status, title, assignee, due date, ticks, comments. */
-export function TaskDetail({ db, taskId, version, onBack, onEdited }: Props) {
+/** One task's details; tapping the title, status, assignee or due date opens its edit in place. */
+export function TaskDetail({ db, taskId, version, menu, onBack, onEdited }: Props) {
   const theme = useTheme()
   const [panel, setPanel] = useState<Panel>(null)
   const [error, setError] = useState<string | null>(null)
@@ -59,268 +63,360 @@ export function TaskDetail({ db, taskId, version, onBack, onEdited }: Props) {
     if (task !== null && attempt(() => setTaskDueDate(db, task.id, date))) setPanel(null)
   }
 
-  const back = (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={t('mobile:task.back')}
-      onPress={onBack}
-      style={styles.back}
-    >
-      <Text style={[styles.backText, { color: theme.accent }]}>{t('mobile:task.back')}</Text>
-    </Pressable>
-  )
   if (task === null) {
     return (
-      <View style={styles.container}>
-        {back}
-        <Text style={[styles.body, { color: theme.textMuted }]}>{t('mobile:task.notFound')}</Text>
-      </View>
+      <>
+        <TopBar theme={theme} title="" onBack={onBack} menu={menu} />
+        <Text style={[styles.body, styles.page, styles.missing, { color: theme.textMuted }]}>
+          {t('mobile:task.notFound')}
+        </Text>
+      </>
     )
   }
 
+  const due = task.targetDate === null ? null : formatIsoDateShort(task.targetDate)
   const facts: [string, string | null][] = [
-    [t('mobile:task.project'), projectName({ id: task.projectId, name: null })],
     [t('mobile:task.priority'), taskPriorityLabel(task.priority)],
-    [t('mobile:task.assignee'), task.assigneeName],
     [t('mobile:task.milestone'), task.milestoneName],
     [t('mobile:task.start'), task.startDate === null ? null : formatIsoDateShort(task.startDate)],
-    [t('mobile:task.due'), task.targetDate === null ? null : formatIsoDateShort(task.targetDate)],
     [t('mobile:task.estimate'), task.estimate === null ? null : String(task.estimate)],
     [t('mobile:task.labels'), task.labels.length === 0 ? null : task.labels.join(', ')]
   ]
+  const divider = { borderColor: theme.border }
+  const valueText = (text: string, muted = false) => (
+    <Text style={[styles.factValue, { color: muted ? theme.textMuted : theme.text }]}>{text}</Text>
+  )
+  /** A field that opens its choices in place, under it, when tapped. */
+  const field = (
+    name: Exclude<Panel, 'title' | null>,
+    label: string,
+    hint: string,
+    value: ReactNode
+  ) => (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityHint={hint}
+      accessibilityState={{ expanded: panel === name }}
+      onPress={() => toggle(name)}
+      style={({ pressed }) => [
+        styles.fact,
+        divider,
+        pressed && { backgroundColor: theme.surfaceSunken }
+      ]}
+    >
+      <Text style={[styles.factLabel, { color: theme.textMuted }]}>{label}</Text>
+      <View style={styles.factValueRow}>{value}</View>
+      <Text style={[styles.chevron, { color: theme.textMuted }]}>{panel === name ? '▴' : '▾'}</Text>
+    </Pressable>
+  )
+
   return (
-    <ScrollView contentContainerStyle={styles.container}>
-      {back}
-      <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>
-        {task.title}
-      </Text>
-      <View style={styles.statusRow}>
-        <View style={[styles.dot, { backgroundColor: statusColor(theme, task.status) }]} />
-        <Text
-          accessibilityLabel={`${t('mobile:task.status')}: ${taskStatusLabel(task.status)}`}
-          style={[styles.status, { color: theme.text }]}
-        >
-          {taskStatusLabel(task.status)}
-        </Text>
-      </View>
-      <View style={editStyles.row}>
-        <Chip label={t('mobile:edit.rename')} theme={theme} onPress={() => toggle('title')} />
-        <Chip
-          label={t('mobile:edit.changeStatus')}
-          theme={theme}
-          onPress={() => toggle('status')}
-        />
-        <Chip
-          label={t('mobile:edit.changeAssignee')}
-          theme={theme}
-          onPress={() => toggle('assignee')}
-        />
-        <Chip label={t('mobile:edit.changeDue')} theme={theme} onPress={() => toggle('due')} />
-      </View>
-      {error !== null && (
-        <Text
-          accessibilityRole="alert"
-          style={[editStyles.error, { color: theme.danger, backgroundColor: theme.dangerSubtle }]}
-        >
-          {error}
-        </Text>
-      )}
-      {panel === 'title' && (
-        <TextSender
-          theme={theme}
-          placeholder={t('mobile:edit.titleLabel')}
-          button={t('mobile:edit.save')}
-          initial={task.title}
-          onSend={(text) => {
-            if (!attempt(() => renameTask(db, task.id, text))) throw new Error('refused')
-            setPanel(null)
-          }}
-        />
-      )}
-      {panel === 'status' && (
-        <View style={editStyles.row}>
-          {TASK_STATUSES.map((status) => (
-            <Chip
-              key={status}
-              label={taskStatusLabel(status)}
+    <>
+      <TopBar
+        theme={theme}
+        title={projectName({ id: task.projectId, name: null })}
+        onBack={onBack}
+        menu={menu}
+      />
+      <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
+        <View style={styles.page}>
+          {panel === 'title' ? (
+            <TextSender
               theme={theme}
-              selected={status === task.status}
-              onPress={() => {
-                if (status !== task.status && attempt(() => setTaskStatus(db, task.id, status)))
-                  setPanel(null)
-              }}
-            />
-          ))}
-        </View>
-      )}
-      {panel === 'assignee' && (
-        <View style={editStyles.row}>
-          <Chip
-            label={t('mobile:edit.nobody')}
-            theme={theme}
-            selected={task.assigneeId === null}
-            onPress={() => {
-              if (task.assigneeId !== null && attempt(() => setTaskAssignee(db, task.id, null)))
+              placeholder={t('mobile:edit.titleLabel')}
+              button={t('mobile:edit.save')}
+              initial={task.title}
+              autoFocus
+              onSend={(text) => {
+                if (!attempt(() => renameTask(db, task.id, text))) throw new Error('refused')
                 setPanel(null)
-            }}
-          />
-          {people.map((person) => (
-            <Chip
-              key={person.id}
-              label={person.name}
-              theme={theme}
-              selected={person.id === task.assigneeId}
-              onPress={() => {
-                if (
-                  person.id !== task.assigneeId &&
-                  attempt(() => setTaskAssignee(db, task.id, person.id))
-                )
-                  setPanel(null)
               }}
             />
-          ))}
-        </View>
-      )}
-      {panel === 'due' && (
-        <View style={styles.dueBox}>
-          <View style={editStyles.row}>
-            <Chip label={t('mobile:edit.today')} theme={theme} onPress={() => setDue(today())} />
-            <Chip
-              label={t('mobile:edit.tomorrow')}
-              theme={theme}
-              onPress={() => setDue(shiftIsoDate(today(), 1))}
-            />
-            <Chip
-              label={t('mobile:edit.nextWeek')}
-              theme={theme}
-              onPress={() => setDue(shiftIsoDate(today(), 7))}
-            />
-            <Chip
-              label={t('mobile:edit.clearDate')}
-              theme={theme}
-              onPress={() => setDue(null)}
-            />
-          </View>
-          <TextSender
-            theme={theme}
-            placeholder={t('mobile:edit.dateLabel')}
-            button={t('mobile:edit.save')}
-            initial={task.targetDate ?? ''}
-            onSend={(text) => {
-              if (!attempt(() => setTaskDueDate(db, task.id, text.trim() === '' ? null : text.trim())))
-                throw new Error('refused')
-              setPanel(null)
-            }}
-          />
-        </View>
-      )}
-      {task.archived && (
-        <Text
-          style={[styles.notice, { color: theme.warning, backgroundColor: theme.warningSubtle }]}
-        >
-          {t('mobile:task.archived')}
-        </Text>
-      )}
-      <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-        {facts
-          .filter((fact): fact is [string, string] => fact[1] !== null)
-          .map(([label, value]) => (
-            <View
-              key={label}
-              accessible
-              accessibilityLabel={`${label}: ${value}`}
-              style={styles.fact}
-            >
-              <Text style={[styles.factLabel, { color: theme.textMuted }]}>{label}</Text>
-              <Text style={[styles.factValue, { color: theme.text }]}>{value}</Text>
-            </View>
-          ))}
-      </View>
-
-      <Text accessibilityRole="header" style={[styles.heading, { color: theme.textSecondary }]}>
-        {t('mobile:task.description')}
-      </Text>
-      <Text style={[styles.body, { color: task.description ? theme.text : theme.textMuted }]}>
-        {task.description || t('mobile:task.noDescription')}
-      </Text>
-
-      {task.checklist.length > 0 && (
-        <>
-          <Text accessibilityRole="header" style={[styles.heading, { color: theme.textSecondary }]}>
-            {t('mobile:task.checklist')}
-          </Text>
-          {task.checklist.map((line, index) => (
+          ) : (
             <Pressable
-              key={`${index}:${line.text}`}
-              accessibilityRole="checkbox"
-              accessibilityState={{ checked: line.checked }}
-              accessibilityLabel={line.text}
-              onPress={() => attempt(() => setChecklistTick(db, task.id, line.text, !line.checked))}
-              style={styles.checkRow}
+              accessibilityRole="button"
+              accessibilityHint={t('mobile:edit.rename')}
+              onPress={() => toggle('title')}
             >
-              <Text style={[styles.box, { color: line.checked ? theme.success : theme.textMuted }]}>
-                {line.checked ? '☑' : '☐'}
-              </Text>
-              <Text style={[styles.body, styles.checkText, { color: theme.text }]}>
-                {line.text}
+              <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>
+                {task.title}
               </Text>
             </Pressable>
-          ))}
-        </>
-      )}
-
-      <Text accessibilityRole="header" style={[styles.heading, { color: theme.textSecondary }]}>
-        {t('mobile:task.comments')}
-      </Text>
-      {task.comments.length === 0 && (
-        <Text style={[styles.body, { color: theme.textMuted }]}>{t('mobile:task.noComments')}</Text>
-      )}
-      {task.comments.map((comment) => (
-        <View
-          key={comment.id}
-          style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}
-        >
-          {comment.authorName !== null && (
-            <Text style={[styles.factLabel, { color: theme.textMuted }]}>{comment.authorName}</Text>
           )}
-          <Text style={[styles.body, { color: theme.text }]}>{comment.body}</Text>
+          {task.archived && (
+            <Text
+              style={[
+                styles.notice,
+                { color: theme.warning, backgroundColor: theme.warningSubtle }
+              ]}
+            >
+              {t('mobile:task.archived')}
+            </Text>
+          )}
+          {error !== null && (
+            <Text
+              accessibilityRole="alert"
+              style={[
+                editStyles.error,
+                { color: theme.danger, backgroundColor: theme.dangerSubtle }
+              ]}
+            >
+              {error}
+            </Text>
+          )}
         </View>
-      ))}
-      <TextSender
-        theme={theme}
-        placeholder={t('mobile:edit.commentLabel')}
-        button={t('mobile:edit.post')}
-        multiline
-        onSend={(text) => {
-          if (!attempt(() => void addTaskComment(db, task.id, text))) throw new Error('refused')
-        }}
-      />
-    </ScrollView>
+
+        <View style={[styles.group, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+          {field(
+            'status',
+            t('mobile:task.status'),
+            t('mobile:edit.changeStatus'),
+            <>
+              <View style={[styles.dot, { backgroundColor: statusColor(theme, task.status) }]} />
+              {valueText(taskStatusLabel(task.status))}
+            </>
+          )}
+          {panel === 'status' && (
+            <View style={[styles.panel, divider]}>
+              {TASK_STATUSES.map((status) => (
+                <Pressable
+                  key={status}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected: status === task.status }}
+                  onPress={() => {
+                    if (status === task.status) setPanel(null)
+                    else if (attempt(() => setTaskStatus(db, task.id, status))) setPanel(null)
+                  }}
+                  style={({ pressed }) => [
+                    styles.option,
+                    status === task.status && { backgroundColor: theme.accentSubtle },
+                    pressed && { backgroundColor: theme.surfaceSunken }
+                  ]}
+                >
+                  <View style={[styles.dot, { backgroundColor: statusColor(theme, status) }]} />
+                  {valueText(taskStatusLabel(status))}
+                </Pressable>
+              ))}
+            </View>
+          )}
+          {field(
+            'assignee',
+            t('mobile:task.assignee'),
+            t('mobile:edit.changeAssignee'),
+            valueText(task.assigneeName ?? t('mobile:edit.nobody'), task.assigneeName === null)
+          )}
+          {panel === 'assignee' && (
+            <View style={[styles.panel, styles.chips, divider]}>
+              <Chip
+                label={t('mobile:edit.nobody')}
+                theme={theme}
+                selected={task.assigneeId === null}
+                onPress={() => {
+                  if (task.assigneeId === null) setPanel(null)
+                  else if (attempt(() => setTaskAssignee(db, task.id, null))) setPanel(null)
+                }}
+              />
+              {people.map((person) => (
+                <Chip
+                  key={person.id}
+                  label={person.name}
+                  theme={theme}
+                  selected={person.id === task.assigneeId}
+                  onPress={() => {
+                    if (person.id === task.assigneeId) setPanel(null)
+                    else if (attempt(() => setTaskAssignee(db, task.id, person.id))) setPanel(null)
+                  }}
+                />
+              ))}
+            </View>
+          )}
+          {field(
+            'due',
+            t('mobile:task.due'),
+            t('mobile:edit.changeDue'),
+            valueText(due ?? t('mobile:edit.clearDate'), due === null)
+          )}
+          {panel === 'due' && (
+            <View style={[styles.panel, divider]}>
+              <View style={styles.chips}>
+                <Chip
+                  label={t('mobile:edit.today')}
+                  theme={theme}
+                  onPress={() => setDue(today())}
+                />
+                <Chip
+                  label={t('mobile:edit.tomorrow')}
+                  theme={theme}
+                  onPress={() => setDue(shiftIsoDate(today(), 1))}
+                />
+                <Chip
+                  label={t('mobile:edit.nextWeek')}
+                  theme={theme}
+                  onPress={() => setDue(shiftIsoDate(today(), 7))}
+                />
+                {task.targetDate !== null && (
+                  <Chip
+                    label={t('mobile:edit.clearDate')}
+                    theme={theme}
+                    onPress={() => setDue(null)}
+                  />
+                )}
+              </View>
+              <DatePicker theme={theme} value={task.targetDate} today={today()} onPick={setDue} />
+            </View>
+          )}
+          {facts
+            .filter((fact): fact is [string, string] => fact[1] !== null)
+            .map(([label, value]) => (
+              <View
+                key={label}
+                accessible
+                accessibilityLabel={`${label}: ${value}`}
+                style={[styles.fact, divider]}
+              >
+                <Text style={[styles.factLabel, { color: theme.textMuted }]}>{label}</Text>
+                <View style={styles.factValueRow}>{valueText(value)}</View>
+              </View>
+            ))}
+        </View>
+
+        <View style={styles.page}>
+          <Text accessibilityRole="header" style={[styles.heading, { color: theme.textSecondary }]}>
+            {t('mobile:task.description')}
+          </Text>
+          <Text style={[styles.body, { color: task.description ? theme.text : theme.textMuted }]}>
+            {task.description || t('mobile:task.noDescription')}
+          </Text>
+
+          {task.checklist.length > 0 && (
+            <>
+              <Text
+                accessibilityRole="header"
+                style={[styles.heading, { color: theme.textSecondary }]}
+              >
+                {t('mobile:task.checklist')}
+              </Text>
+              {task.checklist.map((line, index) => (
+                <Pressable
+                  key={`${index}:${line.text}`}
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked: line.checked }}
+                  accessibilityLabel={line.text}
+                  onPress={() =>
+                    attempt(() => setChecklistTick(db, task.id, line.text, !line.checked))
+                  }
+                  style={styles.checkRow}
+                >
+                  <View
+                    style={[
+                      styles.box,
+                      line.checked
+                        ? { backgroundColor: theme.accent, borderColor: theme.accent }
+                        : { backgroundColor: theme.surface, borderColor: theme.borderStrong }
+                    ]}
+                  >
+                    {line.checked && (
+                      <Text style={[styles.tick, { color: theme.accentContrast }]}>✓</Text>
+                    )}
+                  </View>
+                  <Text
+                    style={[
+                      styles.body,
+                      styles.checkText,
+                      { color: line.checked ? theme.textMuted : theme.text },
+                      line.checked && styles.struck
+                    ]}
+                  >
+                    {line.text}
+                  </Text>
+                </Pressable>
+              ))}
+            </>
+          )}
+
+          <Text accessibilityRole="header" style={[styles.heading, { color: theme.textSecondary }]}>
+            {t('mobile:task.comments')}
+          </Text>
+          {task.comments.length === 0 && (
+            <Text style={[styles.body, { color: theme.textMuted }]}>
+              {t('mobile:task.noComments')}
+            </Text>
+          )}
+          {task.comments.map((comment) => (
+            <View key={comment.id} style={[styles.comment, divider]}>
+              {comment.authorName !== null && (
+                <Text style={[styles.author, { color: theme.textSecondary }]}>
+                  {comment.authorName}
+                </Text>
+              )}
+              <Text style={[styles.body, { color: theme.text }]}>{comment.body}</Text>
+            </View>
+          ))}
+          <TextSender
+            theme={theme}
+            placeholder={t('mobile:edit.commentLabel')}
+            button={t('mobile:edit.post')}
+            multiline
+            onSend={(text) => {
+              if (!attempt(() => void addTaskComment(db, task.id, text))) throw new Error('refused')
+            }}
+          />
+        </View>
+      </ScrollView>
+    </>
   )
 }
 
 const styles = StyleSheet.create({
-  container: { padding: SPACE.large, gap: SPACE.small },
-  back: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' },
-  backText: { fontSize: 16 },
-  title: { fontSize: 22, fontWeight: '700' },
-  statusRow: { flexDirection: 'row', alignItems: 'center', gap: SPACE.small },
-  dot: { width: 10, height: 10, borderRadius: 5 },
-  status: { fontSize: 15, fontWeight: '600' },
+  container: { paddingVertical: SPACE.large, gap: SPACE.large },
+  page: { paddingHorizontal: SPACE.large, gap: SPACE.small },
+  missing: { paddingTop: SPACE.large },
+  title: { fontSize: 20, fontWeight: '700' },
   notice: { padding: SPACE.small, borderRadius: RADIUS, fontSize: 14 },
-  card: {
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: RADIUS,
-    padding: SPACE.medium,
-    gap: SPACE.small
+  group: { borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth },
+  fact: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACE.medium,
+    minHeight: 48,
+    paddingHorizontal: SPACE.large,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    marginTop: -StyleSheet.hairlineWidth
   },
-  fact: { flexDirection: 'row', justifyContent: 'space-between', gap: SPACE.medium },
-  factLabel: { fontSize: 13 },
-  factValue: { fontSize: 15, flexShrink: 1, textAlign: 'right' },
-  heading: { fontSize: 13, fontWeight: '600', textTransform: 'uppercase', marginTop: SPACE.medium },
-  body: { fontSize: 16 },
-  checkRow: { flexDirection: 'row', gap: SPACE.small, alignItems: 'flex-start' },
-  box: { fontSize: 18 },
+  factLabel: { fontSize: 13, width: 104 },
+  factValueRow: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: SPACE.small },
+  factValue: { fontSize: 15, flexShrink: 1 },
+  chevron: { fontSize: 12 },
+  dot: { width: 8, height: 8, borderRadius: 4 },
+  panel: {
+    paddingHorizontal: SPACE.large,
+    paddingVertical: SPACE.small,
+    gap: SPACE.small,
+    borderTopWidth: StyleSheet.hairlineWidth
+  },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACE.small },
+  option: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACE.medium,
+    minHeight: 44,
+    paddingHorizontal: SPACE.medium,
+    borderRadius: RADIUS
+  },
+  heading: { fontSize: 13, fontWeight: '600', marginTop: SPACE.small },
+  body: { fontSize: 15 },
+  checkRow: { flexDirection: 'row', gap: SPACE.medium, alignItems: 'center', minHeight: 44 },
+  box: {
+    width: 20,
+    height: 20,
+    borderWidth: 1.5,
+    borderRadius: 4,
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  tick: { fontSize: 13, fontWeight: '700', lineHeight: 15 },
   checkText: { flex: 1 },
-  dueBox: { gap: SPACE.small }
+  struck: { textDecorationLine: 'line-through' },
+  comment: { gap: 2, paddingVertical: SPACE.small, borderBottomWidth: StyleSheet.hairlineWidth },
+  author: { fontSize: 13, fontWeight: '600' }
 })

@@ -2,7 +2,6 @@
   "settings": {
     "title": "Settings",
     "open": "Settings",
-    "back": "Back",
     "googleAccount": "Google account",
     "signIn": "Sign in with Google",
     "signingIn": "Signing in…",
@@ -15,7 +14,8 @@
     "folderLoading": "Looking for {{brand}}'s folder…",
     "folderNotFound": "{{brand}}'s folder wasn't found in your Google Drive. Set up sync on your PC first.",
     "folderEmpty": "The folder has no folders in it yet.",
-    "folderFailed": "Could not read your Google Drive. Try again."
+    "folderFailed": "Could not read your Google Drive. Try again.",
+    "schema": "Database version {{file}} of {{latest}}"
   },
   "join": {
     "open": "Join a project",
@@ -79,15 +79,12 @@
     "list": "Projects"
   },
   "project": {
-    "back": "Back to projects",
-    "status": "Status",
     "open": "Open",
     "done": "Done in 30 days",
     "overdue": "Overdue",
     "dueSoon": "Due in 7 days",
     "nextMilestone": "Next milestone: {{name}}, {{date}}",
     "noMilestone": "No upcoming milestone",
-    "tasks": "Tasks",
     "groupHeading": "{{status}}, {{count}}",
     "noTasks": "No tasks yet.",
     "taskLabel": "{{title}}, {{status}}",
@@ -97,12 +94,10 @@
   },
   "myDay": {
     "empty": "Nothing planned for today.",
-    "today": "Today, {{date}}",
-    "project": "Project: {{name}}"
+    "today": "Today, {{date}}"
   },
   "task": {
     "back": "Back",
-    "project": "Project",
     "status": "Status",
     "priority": "Priority",
     "due": "Due",
@@ -121,7 +116,9 @@
   },
   "nav": {
     "projects": "Projects",
-    "myDay": "My Day"
+    "myDay": "My Day",
+    "menu": "More options",
+    "closeMenu": "Close menu"
   },
   "edit": {
     "rename": "Rename",
@@ -135,7 +132,6 @@
     "tomorrow": "Tomorrow",
     "nextWeek": "In a week",
     "clearDate": "No due date",
-    "dateLabel": "Due date (YYYY-MM-DD)",
     "commentLabel": "Write a comment",
     "post": "Post",
     "addTask": "Add task",
@@ -155,6 +151,8 @@
       "bad-person": "That person cannot be given work in this project.",
       "bad-checklist-item": "That checklist item is no longer on the task.",
       "recurring": "A repeating task can only be marked done on the PC."
-    }
+    },
+    "previousMonth": "Previous month",
+    "nextMonth": "Next month"
   }
 }

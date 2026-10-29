@@ -2,7 +2,6 @@
   "settings": {
     "title": "Einstellungen",
     "open": "Einstellungen",
-    "back": "Zurück",
     "googleAccount": "Google-Konto",
     "signIn": "Mit Google anmelden",
     "signingIn": "Anmeldung läuft …",
@@ -15,7 +14,8 @@
     "folderLoading": "Der Ordner von {{brand}} wird gesucht …",
     "folderNotFound": "Der Ordner von {{brand}} wurde in deinem Google Drive nicht gefunden. Richte zuerst die Synchronisierung an deinem PC ein.",
     "folderEmpty": "Im Ordner liegen noch keine Ordner.",
-    "folderFailed": "Dein Google Drive konnte nicht gelesen werden. Versuche es erneut."
+    "folderFailed": "Dein Google Drive konnte nicht gelesen werden. Versuche es erneut.",
+    "schema": "Datenbankversion {{file}} von {{latest}}"
   },
   "join": {
     "open": "Einem Projekt beitreten",
@@ -79,15 +79,12 @@
     "list": "Projekte"
   },
   "project": {
-    "back": "Zurück zu den Projekten",
-    "status": "Stand",
     "open": "Offen",
     "done": "Erledigt in 30 Tagen",
     "overdue": "Überfällig",
     "dueSoon": "Fällig in 7 Tagen",
     "nextMilestone": "Nächster Meilenstein: {{name}}, {{date}}",
     "noMilestone": "Kein anstehender Meilenstein",
-    "tasks": "Aufgaben",
     "groupHeading": "{{status}}, {{count}}",
     "noTasks": "Noch keine Aufgaben.",
     "taskLabel": "{{title}}, {{status}}",
@@ -97,12 +94,10 @@
   },
   "myDay": {
     "empty": "Für heute ist nichts geplant.",
-    "today": "Heute, {{date}}",
-    "project": "Projekt: {{name}}"
+    "today": "Heute, {{date}}"
   },
   "task": {
     "back": "Zurück",
-    "project": "Projekt",
     "status": "Status",
     "priority": "Priorität",
     "due": "Fällig",
@@ -121,7 +116,9 @@
   },
   "nav": {
     "projects": "Projekte",
-    "myDay": "Mein Tag"
+    "myDay": "Mein Tag",
+    "menu": "Weitere Optionen",
+    "closeMenu": "Menü schließen"
   },
   "edit": {
     "rename": "Umbenennen",
@@ -135,7 +132,6 @@
     "tomorrow": "Morgen",
     "nextWeek": "In einer Woche",
     "clearDate": "Kein Fälligkeitsdatum",
-    "dateLabel": "Fälligkeitsdatum (JJJJ-MM-TT)",
     "commentLabel": "Kommentar schreiben",
     "post": "Senden",
     "addTask": "Aufgabe hinzufügen",
@@ -155,6 +151,8 @@
       "bad-person": "Dieser Person kann in diesem Projekt keine Arbeit zugewiesen werden.",
       "bad-checklist-item": "Dieser Checklistenpunkt gehört nicht mehr zur Aufgabe.",
       "recurring": "Eine wiederkehrende Aufgabe kann nur am PC als erledigt markiert werden."
-    }
+    },
+    "previousMonth": "Vorheriger Monat",
+    "nextMonth": "Nächster Monat"
   }
 }

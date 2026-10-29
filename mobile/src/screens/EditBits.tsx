@@ -50,6 +50,7 @@ export function TextSender({
   button,
   initial = '',
   multiline,
+  autoFocus,
   onSend
 }: {
   theme: Theme
@@ -57,12 +58,21 @@ export function TextSender({
   button: string
   initial?: string
   multiline?: boolean
+  autoFocus?: boolean
   /** Sends the text; throws to keep what was typed. */
   onSend: (text: string) => void
 }) {
   const [text, setText] = useState(initial)
+  const send = () => {
+    try {
+      onSend(text)
+      setText(initial)
+    } catch {
+      // The caller shows why; the text stays so nothing typed is lost.
+    }
+  }
   return (
-    <View style={styles.sender}>
+    <View style={multiline ? styles.sender : styles.senderRow}>
       <TextInput
         accessibilityLabel={placeholder}
         placeholder={placeholder}
@@ -70,24 +80,15 @@ export function TextSender({
         value={text}
         onChangeText={setText}
         multiline={multiline}
+        autoFocus={autoFocus}
+        returnKeyType={multiline ? 'default' : 'done'}
+        onSubmitEditing={multiline ? undefined : send}
         style={[
           styles.input,
           { color: theme.text, borderColor: theme.borderStrong, backgroundColor: theme.surface }
         ]}
       />
-      <Chip
-        label={button}
-        theme={theme}
-        selected
-        onPress={() => {
-          try {
-            onSend(text)
-            setText(initial)
-          } catch {
-            // The caller shows why; the text stays so nothing typed is lost.
-          }
-        }}
-      />
+      <Chip label={button} theme={theme} selected onPress={send} />
     </View>
   )
 }
@@ -105,13 +106,16 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderRadius: RADIUS
   },
-  sender: { gap: SPACE.small, alignItems: 'flex-start' },
+  sender: { gap: SPACE.small, alignItems: 'flex-end' },
+  senderRow: { flexDirection: 'row', gap: SPACE.small, alignItems: 'center' },
   input: {
     alignSelf: 'stretch',
+    flexGrow: 1,
+    flexShrink: 1,
     minHeight: 44,
     borderWidth: 1,
     borderRadius: RADIUS,
     paddingHorizontal: SPACE.medium,
-    fontSize: 16
+    fontSize: 15
   }
 })

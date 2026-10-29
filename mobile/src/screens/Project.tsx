@@ -1,25 +1,29 @@
 import { useMemo, useState } from 'react'
-import { Pressable, SectionList, StyleSheet, Text, View } from 'react-native'
+import { SectionList, StyleSheet, Text, View } from 'react-native'
 import { t } from '@shared/i18n/index'
 import { formatIsoDateShort } from '@shared/dates'
 import { TASK_STATUSES, taskStatusLabel } from '@shared/task-labels'
 import { projectColor, projectName } from '../data/project-display'
 import { addTask, type EditDb } from '../data/edits'
 import { projectOverview, tasksByStatus, type QueryDb } from '../data/queries'
-import { RADIUS, SPACE, statusColor, useTheme, type Theme } from '../theme'
-import { Chip, editErrorText, editStyles, TextSender } from './EditBits'
+import { SPACE, statusColor, useTheme, type Theme } from '../theme'
+import { editErrorText, editStyles, TextSender } from './EditBits'
+import { TopBar, type MenuItem } from './TopBar'
 import { TaskRow } from './TaskRow'
 
 interface Props {
   db: QueryDb & EditDb
   projectId: string
   version: number
+  /** The ⋮ menu's entries. */
+  menu: MenuItem[]
   onBack: () => void
   onOpenTask: (taskId: string) => void
   /** Called after a task is added, so the change is pushed and the screens re-read. */
   onEdited: () => void
 }
 
+/** One of the Overview's numbers, in a compact row of four. */
 function Figure({
   label,
   value,
@@ -35,18 +39,20 @@ function Figure({
     <View
       accessible
       accessibilityLabel={t('mobile:project.figure', { label, value })}
-      style={[styles.figure, { backgroundColor: theme.surface, borderColor: theme.border }]}
+      style={styles.figure}
     >
       <Text style={[styles.figureValue, { color: warn && value > 0 ? theme.danger : theme.text }]}>
         {value}
       </Text>
-      <Text style={[styles.figureLabel, { color: theme.textMuted }]}>{label}</Text>
+      <Text numberOfLines={2} style={[styles.figureLabel, { color: theme.textMuted }]}>
+        {label}
+      </Text>
     </View>
   )
 }
 
-/** One project: the Overview's figures, then its tasks grouped by status. Read only. */
-export function Project({ db, projectId, version, onBack, onOpenTask, onEdited }: Props) {
+/** One project: the Overview's figures, then its tasks grouped by status; + adds a task. */
+export function Project({ db, projectId, version, menu, onBack, onOpenTask, onEdited }: Props) {
   const theme = useTheme()
   const [adding, setAdding] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -67,169 +73,178 @@ export function Project({ db, projectId, version, onBack, onOpenTask, onEdited }
   const reference = { id: projectId, name: null, color: null }
   const overview = data?.overview
   const milestone = overview?.nextMilestone ?? null
+  const addTitle = t('mobile:edit.addTask')
   return (
-    <SectionList
-      sections={sections}
-      keyExtractor={(task) => task.id}
-      contentContainerStyle={styles.list}
-      stickySectionHeadersEnabled={false}
-      ListHeaderComponent={
-        <View style={styles.header}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={t('mobile:project.back')}
-            onPress={onBack}
-            style={styles.back}
-          >
-            <Text style={[styles.backText, { color: theme.accent }]}>
-              {t('mobile:nav.projects')}
-            </Text>
-          </Pressable>
-          <View style={styles.titleRow}>
-            <View style={[styles.swatch, { backgroundColor: projectColor(reference) }]} />
-            <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>
-              {projectName(reference)}
-            </Text>
-          </View>
-          {overview !== undefined && (
-            <>
-              <Text
-                accessibilityRole="header"
-                style={[styles.heading, { color: theme.textSecondary }]}
+    <>
+      <TopBar
+        theme={theme}
+        title={projectName(reference)}
+        onBack={onBack}
+        actions={[
+          {
+            glyph: '+',
+            label: addTitle,
+            onPress: () => {
+              setError(null)
+              setAdding(!adding)
+            }
+          }
+        ]}
+        menu={menu}
+      />
+      <SectionList
+        sections={sections}
+        keyExtractor={(task) => task.id}
+        contentContainerStyle={styles.list}
+        stickySectionHeadersEnabled={false}
+        ListHeaderComponent={
+          <View>
+            {adding && (
+              <View
+                style={[
+                  styles.adder,
+                  { backgroundColor: theme.surface, borderColor: theme.border }
+                ]}
               >
-                {t('mobile:project.status')}
-              </Text>
-              <View style={styles.figures}>
-                <Figure
-                  label={t('mobile:project.open')}
-                  value={overview.keyNumbers.open}
+                <TextSender
                   theme={theme}
-                />
-                <Figure
-                  label={t('mobile:project.done')}
-                  value={overview.keyNumbers.doneInRange}
-                  theme={theme}
-                />
-                <Figure
-                  label={t('mobile:project.overdue')}
-                  value={overview.keyNumbers.overdueNow}
-                  theme={theme}
-                  warn
-                />
-                <Figure
-                  label={t('mobile:project.dueSoon')}
-                  value={overview.keyNumbers.dueNext7Days}
-                  theme={theme}
+                  placeholder={t('mobile:edit.newTaskLabel')}
+                  button={t('mobile:edit.add')}
+                  autoFocus
+                  onSend={(text) => {
+                    try {
+                      addTask(db, projectId, text)
+                    } catch (failure) {
+                      setError(editErrorText(failure))
+                      throw failure
+                    }
+                    setError(null)
+                    setAdding(false)
+                    onEdited()
+                  }}
                 />
               </View>
-              <Text style={[styles.milestone, { color: theme.textSecondary }]}>
-                {milestone === null
-                  ? t('mobile:project.noMilestone')
-                  : t('mobile:project.nextMilestone', {
-                      name: milestone.name,
-                      date: formatIsoDateShort(milestone.targetDate)
-                    })}
+            )}
+            {error !== null && (
+              <Text
+                accessibilityRole="alert"
+                style={[
+                  editStyles.error,
+                  styles.inset,
+                  { color: theme.danger, backgroundColor: theme.dangerSubtle }
+                ]}
+              >
+                {error}
               </Text>
-            </>
-          )}
-          <Text accessibilityRole="header" style={[styles.heading, { color: theme.textSecondary }]}>
-            {t('mobile:project.tasks')}
+            )}
+            {overview !== undefined && (
+              <View
+                style={[
+                  styles.overview,
+                  { backgroundColor: theme.surface, borderColor: theme.border }
+                ]}
+              >
+                <View style={styles.titleRow}>
+                  <View style={[styles.swatch, { backgroundColor: projectColor(reference) }]} />
+                  <Text
+                    numberOfLines={1}
+                    style={[styles.milestone, { color: theme.textSecondary }]}
+                  >
+                    {milestone === null
+                      ? t('mobile:project.noMilestone')
+                      : t('mobile:project.nextMilestone', {
+                          name: milestone.name,
+                          date: formatIsoDateShort(milestone.targetDate)
+                        })}
+                  </Text>
+                </View>
+                <View style={styles.figures}>
+                  <Figure
+                    label={t('mobile:project.open')}
+                    value={overview.keyNumbers.open}
+                    theme={theme}
+                  />
+                  <Figure
+                    label={t('mobile:project.done')}
+                    value={overview.keyNumbers.doneInRange}
+                    theme={theme}
+                  />
+                  <Figure
+                    label={t('mobile:project.overdue')}
+                    value={overview.keyNumbers.overdueNow}
+                    theme={theme}
+                    warn
+                  />
+                  <Figure
+                    label={t('mobile:project.dueSoon')}
+                    value={overview.keyNumbers.dueNext7Days}
+                    theme={theme}
+                  />
+                </View>
+              </View>
+            )}
+          </View>
+        }
+        ListEmptyComponent={
+          <Text style={[styles.empty, styles.inset, { color: theme.textMuted }]}>
+            {t('mobile:project.noTasks')}
           </Text>
-          <View style={editStyles.row}>
-            <Chip
-              label={t('mobile:edit.addTask')}
-              theme={theme}
-              onPress={() => {
-                setError(null)
-                setAdding(!adding)
-              }}
-            />
-          </View>
-          {error !== null && (
-            <Text
-              accessibilityRole="alert"
-              style={[editStyles.error, { color: theme.danger, backgroundColor: theme.dangerSubtle }]}
-            >
-              {error}
-            </Text>
-          )}
-          {adding && (
-            <TextSender
-              theme={theme}
-              placeholder={t('mobile:edit.newTaskLabel')}
-              button={t('mobile:edit.add')}
-              onSend={(text) => {
-                try {
-                  addTask(db, projectId, text)
-                } catch (failure) {
-                  setError(editErrorText(failure))
-                  throw failure
-                }
-                setError(null)
-                setAdding(false)
-                onEdited()
-              }}
-            />
-          )}
-        </View>
-      }
-      ListEmptyComponent={
-        <Text style={[styles.empty, { color: theme.textMuted }]}>{t('mobile:project.noTasks')}</Text>
-      }
-      renderSectionHeader={({ section }) => {
-        const heading = t('mobile:project.groupHeading', {
-          status: taskStatusLabel(section.status),
-          count: section.data.length
-        })
-        return (
-          <View style={styles.sectionHeader}>
-            <View
-              style={[styles.sectionDot, { backgroundColor: statusColor(theme, section.status) }]}
-            />
-            <Text
-              accessibilityRole="header"
-              accessibilityLabel={heading}
-              style={[styles.sectionTitle, { color: theme.text }]}
-            >
-              {heading}
-            </Text>
-          </View>
-        )
-      }}
-      renderItem={({ item }) => (
-        <TaskRow task={item} theme={theme} onPress={() => onOpenTask(item.id)} />
-      )}
-    />
+        }
+        renderSectionHeader={({ section }) => {
+          const heading = t('mobile:project.groupHeading', {
+            status: taskStatusLabel(section.status),
+            count: section.data.length
+          })
+          return (
+            <View style={[styles.sectionHeader, { borderColor: theme.border }]}>
+              <View
+                style={[styles.sectionDot, { backgroundColor: statusColor(theme, section.status) }]}
+              />
+              <Text
+                accessibilityRole="header"
+                accessibilityLabel={heading}
+                style={[styles.sectionTitle, { color: theme.textSecondary }]}
+              >
+                {heading}
+              </Text>
+            </View>
+          )
+        }}
+        renderItem={({ item }) => (
+          <TaskRow task={item} theme={theme} onPress={() => onOpenTask(item.id)} />
+        )}
+      />
+    </>
   )
 }
 
 const styles = StyleSheet.create({
-  list: { padding: SPACE.large },
-  header: { gap: SPACE.small, marginBottom: SPACE.small },
-  back: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' },
-  backText: { fontSize: 16 },
-  titleRow: { flexDirection: 'row', alignItems: 'center', gap: SPACE.medium },
-  swatch: { width: 16, height: 16, borderRadius: 4 },
-  title: { fontSize: 24, fontWeight: '700', flex: 1 },
-  heading: { fontSize: 13, fontWeight: '600', textTransform: 'uppercase', marginTop: SPACE.medium },
-  figures: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACE.small },
-  figure: {
-    flexGrow: 1,
-    flexBasis: '45%',
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: RADIUS,
-    padding: SPACE.medium
+  list: { paddingBottom: SPACE.large },
+  inset: { marginHorizontal: SPACE.large, marginTop: SPACE.small },
+  adder: { padding: SPACE.medium, borderBottomWidth: StyleSheet.hairlineWidth },
+  overview: {
+    paddingHorizontal: SPACE.large,
+    paddingVertical: SPACE.medium,
+    gap: SPACE.small,
+    borderBottomWidth: StyleSheet.hairlineWidth
   },
-  figureValue: { fontSize: 28, fontWeight: '700' },
-  figureLabel: { fontSize: 13 },
-  milestone: { fontSize: 14 },
-  empty: { fontSize: 16 },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: SPACE.small },
+  swatch: { width: 10, height: 10, borderRadius: 3 },
+  milestone: { fontSize: 13, flex: 1 },
+  figures: { flexDirection: 'row', gap: SPACE.small },
+  figure: { flex: 1 },
+  figureValue: { fontSize: 20, fontWeight: '700' },
+  figureLabel: { fontSize: 12 },
+  empty: { fontSize: 15 },
   sectionHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: SPACE.small,
-    marginVertical: SPACE.small
+    paddingHorizontal: SPACE.large,
+    paddingTop: SPACE.large,
+    paddingBottom: SPACE.small,
+    borderBottomWidth: StyleSheet.hairlineWidth
   },
-  sectionDot: { width: 10, height: 10, borderRadius: 5 },
-  sectionTitle: { fontSize: 15, fontWeight: '600' }
+  sectionDot: { width: 8, height: 8, borderRadius: 4 },
+  sectionTitle: { fontSize: 13, fontWeight: '600' }
 })

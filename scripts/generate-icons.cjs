@@ -32,6 +32,55 @@ function badgeSvg(label) {
 </svg>`
 }
 
+const MOBILE_ASSETS = path.join(projectRoot, 'mobile', 'assets')
+
+/** Where the white glyph inside the mark's rounded square is centred, and its width. */
+const GLYPH_CENTRE = { x: 128, y: 129 }
+const GLYPH_SIZE = 176
+
+/**
+ * The Play Store and Android icons, all from the mark: Play wants a full-bleed
+ * square (it rounds the corners itself), and Android's adaptive icon wants the
+ * glyph on its own, small enough for the launcher's mask to leave it whole.
+ */
+function storeAndAndroidIcons(mark) {
+  const colour = /<rect[^>]*fill="([^"]+)"/.exec(mark)[1]
+  const glyph = mark.replace(/<!--[\s\S]*?-->/g, '').replace(/<\/?svg[^>]*>|<rect[^>]*\/>/g, '')
+  // `share` is the part of the icon's width the glyph fills.
+  const framed = (share, background, body = glyph) => {
+    const side = GLYPH_SIZE / share
+    const x = GLYPH_CENTRE.x - side / 2
+    const y = GLYPH_CENTRE.y - side / 2
+    const fill = background
+      ? `<rect x="${x}" y="${y}" width="${side}" height="${side}" fill="${background}"/>`
+      : ''
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${x} ${y} ${side} ${side}">${fill}${body}</svg>`
+  }
+  const solid = (fill) =>
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"><rect width="1" height="1" fill="${fill}"/></svg>`
+  return [
+    ['play-store-512.png', framed(0.62, colour), 512],
+    // Play's feature graphic, 1024 by 500: the glyph and the name on the mark's blue.
+    [
+      'play-feature-graphic.png',
+      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 500">
+  <rect width="1024" height="500" fill="${colour}"/>
+  <g transform="translate(${245 - GLYPH_CENTRE.x * 1.3} ${250 - GLYPH_CENTRE.y * 1.3}) scale(1.3)">${glyph}</g>
+  <text x="420" y="245" font-family="Segoe UI, Arial, sans-serif" font-weight="700" font-size="104" fill="#ffffff">Ostler</text>
+  <text x="424" y="300" font-family="Segoe UI, Arial, sans-serif" font-size="31" fill="#ffffff" fill-opacity="0.85">Project Management</text>
+</svg>`,
+      1024
+    ],
+    ['icon.png', framed(0.62, colour), 1024],
+    // The adaptive icon's safe zone is the middle 66 of 108 dp.
+    ['android-icon-foreground.png', framed(0.56, null), 1024],
+    ['android-icon-background.png', solid(colour), 1024],
+    ['android-icon-monochrome.png', framed(0.56, null), 1024],
+    ['splash-icon.png', mark, 1024],
+    ['favicon.png', framed(0.62, colour), 48]
+  ]
+}
+
 function render(svg, width) {
   const { Resvg } = require('@resvg/resvg-js')
   return new Resvg(svg, {
@@ -63,6 +112,11 @@ async function main() {
   for (const label of BADGES) {
     const file = path.join(ICONS, badgeFile(label))
     fs.writeFileSync(file, render(badgeSvg(label), 32))
+    written.push(file)
+  }
+  for (const [name, svg, size] of storeAndAndroidIcons(mark)) {
+    const file = path.join(name.startsWith('play') ? ICONS : MOBILE_ASSETS, name)
+    fs.writeFileSync(file, render(svg, size))
     written.push(file)
   }
   for (const file of written) process.stdout.write(`Wrote ${path.relative(projectRoot, file)}\n`)

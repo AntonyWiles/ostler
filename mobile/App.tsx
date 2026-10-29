@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { StatusBar } from 'expo-status-bar'
 import {
   AppState,
@@ -17,6 +17,7 @@ import { Project } from './src/screens/Project'
 import { Projects } from './src/screens/Projects'
 import { Settings } from './src/screens/Settings'
 import { TaskDetail } from './src/screens/TaskDetail'
+import { TopBar, type MenuItem } from './src/screens/TopBar'
 import { useTheme } from './src/theme'
 import { BRAND } from '../src/shared/brand'
 import { findInvite } from '../src/shared/deep-link'
@@ -166,53 +167,70 @@ export default function App() {
     setScreen('task')
   }, [])
 
-  // The screens that read the database wait for it, then show the page's content.
+  // Every screen sits below the status bar on the theme's background, under its own top bar.
   const padded = [
     styles.page,
     { backgroundColor: theme.bg, paddingTop: NativeStatusBar.currentHeight ?? 0 }
   ]
-  if (screen === 'settings') return <Settings onBack={() => setScreen('home')} />
-  if (screen === 'pairing') return <Pairing pairing={pairing} onBack={() => setScreen('home')} />
+  const home = () => setScreen('home')
+  // The ⋮ menu: the screens that are not part of everyday use.
+  const menu: MenuItem[] = [
+    { label: t('mobile:settings.open'), onPress: () => setScreen('settings') },
+    { label: t('mobile:join.open'), onPress: () => setScreen('join') },
+    { label: t('mobile:pairing.open'), onPress: () => setScreen('pairing') }
+  ]
+  const page = (content: ReactNode) => (
+    <View style={padded}>
+      {content}
+      <StatusBar style="auto" />
+    </View>
+  )
+  if (screen === 'settings') return page(<Settings check={check} onBack={home} />)
+  if (screen === 'pairing') return page(<Pairing pairing={pairing} onBack={home} />)
   if (screen === 'join') {
-    return (
+    return page(
       <Join
         sync={sync}
         version={version}
         invite={pendingInvite}
         onInviteUsed={inviteUsed}
-        onBack={() => setScreen('home')}
+        onBack={home}
       />
     )
   }
   if (screen === 'project' && db !== null && projectId !== null) {
-    return (
-      <View style={padded}>
-        <Project
-          db={db}
-          projectId={projectId}
-          version={version}
-          onBack={() => setScreen('home')}
-          onOpenTask={(id) => openTask(id, 'project')}
-          onEdited={edited}
-        />
-        <StatusBar style="auto" />
-      </View>
+    return page(
+      <Project
+        db={db}
+        projectId={projectId}
+        version={version}
+        menu={menu}
+        onBack={home}
+        onOpenTask={(id) => openTask(id, 'project')}
+        onEdited={edited}
+      />
     )
   }
   if (screen === 'task' && db !== null && taskId !== null) {
-    return (
-      <View style={padded}>
-        <TaskDetail db={db} taskId={taskId} version={version} onBack={goBack} onEdited={edited} />
-        <StatusBar style="auto" />
-      </View>
+    return page(
+      <TaskDetail
+        db={db}
+        taskId={taskId}
+        version={version}
+        menu={menu}
+        onBack={goBack}
+        onEdited={edited}
+      />
     )
   }
 
-  const matches = check !== null && check.fileVersion === check.latestVersion
-
-  return (
-    <View style={padded}>
-      <View style={[styles.tabs, { borderColor: theme.border }]} accessibilityRole="tablist">
+  return page(
+    <>
+      <TopBar theme={theme} title={BRAND.name} menu={menu} />
+      <View
+        style={[styles.tabs, { backgroundColor: theme.surface, borderColor: theme.border }]}
+        accessibilityRole="tablist"
+      >
         {(['projects', 'myDay'] as const).map((name) => {
           const label = name === 'projects' ? t('mobile:nav.projects') : t('mobile:nav.myDay')
           const selected = tab === name
@@ -245,29 +263,12 @@ export default function App() {
           <Text style={[styles.line, { color: theme.textMuted }]}>Setting up the database…</Text>
         )}
         {failure !== null && (
-          <Text style={styles.bad}>The database could not be set up: {failure}</Text>
-        )}
-      </View>
-      <View style={[styles.footer, { borderColor: theme.border }]}>
-        {check !== null && (
-          <Text style={[styles.small, { color: matches ? theme.success : theme.danger }]}>
-            Database schema {check.fileVersion} of {check.latestVersion}
+          <Text style={[styles.line, styles.bad, { color: theme.danger }]}>
+            The database could not be set up: {failure}
           </Text>
         )}
-        <View style={styles.links}>
-          <Pressable accessibilityRole="button" onPress={() => setScreen('settings')}>
-            <Text style={[styles.link, { color: theme.accent }]}>{t('mobile:settings.open')}</Text>
-          </Pressable>
-          <Pressable accessibilityRole="button" onPress={() => setScreen('join')}>
-            <Text style={[styles.link, { color: theme.accent }]}>{t('mobile:join.open')}</Text>
-          </Pressable>
-          <Pressable accessibilityRole="button" onPress={() => setScreen('pairing')}>
-            <Text style={[styles.link, { color: theme.accent }]}>{t('mobile:pairing.open')}</Text>
-          </Pressable>
-        </View>
       </View>
-      <StatusBar style="auto" />
-    </View>
+    </>
   )
 }
 
@@ -277,17 +278,13 @@ const styles = StyleSheet.create({
   tabs: { flexDirection: 'row', borderBottomWidth: StyleSheet.hairlineWidth },
   tab: {
     flex: 1,
-    minHeight: 48,
+    minHeight: 44,
     alignItems: 'center',
     justifyContent: 'center',
     borderBottomWidth: 2,
     borderBottomColor: 'transparent'
   },
-  tabText: { fontSize: 16, fontWeight: '600' },
-  footer: { padding: 12, gap: 4, borderTopWidth: StyleSheet.hairlineWidth },
-  links: { flexDirection: 'row', flexWrap: 'wrap', gap: 16 },
-  link: { fontSize: 15, minHeight: 36, paddingVertical: 6 },
+  tabText: { fontSize: 15, fontWeight: '600' },
   line: { fontSize: 16, padding: 16 },
-  small: { fontSize: 12 },
-  bad: { fontSize: 16, fontWeight: '600', color: '#b42318', padding: 16 }
+  bad: { fontWeight: '600' }
 })

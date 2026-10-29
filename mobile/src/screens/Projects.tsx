@@ -3,7 +3,7 @@ import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native'
 import { t } from '@shared/i18n/index'
 import { projectColor, projectName } from '../data/project-display'
 import { projects, type QueryDb } from '../data/queries'
-import { RADIUS, SPACE, useTheme } from '../theme'
+import { SPACE, useTheme } from '../theme'
 
 interface Props {
   db: QueryDb
@@ -16,18 +16,25 @@ interface Props {
 export function Projects({ db, version, onOpenProject }: Props) {
   const theme = useTheme()
   // `version` changes when a pull changed the database; reading it re-runs the query.
-  const list = useMemo(() => (version >= 0 ? projects(db) : []), [db, version])
+  const list = useMemo(
+    () =>
+      (version >= 0 ? projects(db) : [])
+        .map((project) => ({ ...project, name: projectName(project) }))
+        .sort((a, b) => a.name.localeCompare(b.name)),
+    [db, version]
+  )
   if (list.length === 0) {
-    return <Text style={[styles.empty, { color: theme.textMuted }]}>{t('mobile:projects.empty')}</Text>
+    return (
+      <Text style={[styles.empty, { color: theme.textMuted }]}>{t('mobile:projects.empty')}</Text>
+    )
   }
   return (
     <FlatList
       accessibilityLabel={t('mobile:projects.list')}
       data={list}
       keyExtractor={(project) => project.id}
-      contentContainerStyle={styles.list}
       renderItem={({ item }) => {
-        const name = projectName(item)
+        const name = item.name
         return (
           <Pressable
             accessibilityRole="button"
@@ -37,7 +44,13 @@ export function Projects({ db, version, onOpenProject }: Props) {
               done: item.doneCount
             })}
             onPress={() => onOpenProject(item.id)}
-            style={[styles.row, { backgroundColor: theme.surface, borderColor: theme.border }]}
+            style={({ pressed }) => [
+              styles.row,
+              {
+                backgroundColor: pressed ? theme.surfaceSunken : theme.surface,
+                borderColor: theme.border
+              }
+            ]}
           >
             <View style={[styles.swatch, { backgroundColor: projectColor(item) }]} />
             <View style={styles.text}>
@@ -46,6 +59,7 @@ export function Projects({ db, version, onOpenProject }: Props) {
                 {t('mobile:projects.counts', { open: item.openCount, done: item.doneCount })}
               </Text>
             </View>
+            <Text style={[styles.chevron, { color: theme.textMuted }]}>›</Text>
           </Pressable>
         )
       }}
@@ -54,20 +68,19 @@ export function Projects({ db, version, onOpenProject }: Props) {
 }
 
 const styles = StyleSheet.create({
-  list: { padding: SPACE.large },
-  empty: { padding: SPACE.large, fontSize: 16 },
+  empty: { padding: SPACE.large, fontSize: 15 },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: SPACE.medium,
-    padding: SPACE.medium,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: RADIUS,
-    marginBottom: SPACE.small,
-    minHeight: 56
+    paddingHorizontal: SPACE.large,
+    paddingVertical: SPACE.medium,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    minHeight: 60
   },
-  swatch: { width: 14, height: 14, borderRadius: 4 },
+  swatch: { width: 12, height: 12, borderRadius: 3 },
   text: { flex: 1, gap: 2 },
-  name: { fontSize: 17, fontWeight: '600' },
-  meta: { fontSize: 13 }
+  name: { fontSize: 16, fontWeight: '600' },
+  meta: { fontSize: 13 },
+  chevron: { fontSize: 22 }
 })

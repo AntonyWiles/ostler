@@ -2,7 +2,6 @@
   "settings": {
     "title": "Impostazioni",
     "open": "Impostazioni",
-    "back": "Indietro",
     "googleAccount": "Account Google",
     "signIn": "Accedi con Google",
     "signingIn": "Accesso in corso…",
@@ -15,7 +14,8 @@
     "folderLoading": "Ricerca della cartella di {{brand}}…",
     "folderNotFound": "La cartella di {{brand}} non è stata trovata nel tuo Google Drive. Configura prima la sincronizzazione sul tuo PC.",
     "folderEmpty": "La cartella non contiene ancora cartelle.",
-    "folderFailed": "Impossibile leggere il tuo Google Drive. Riprova."
+    "folderFailed": "Impossibile leggere il tuo Google Drive. Riprova.",
+    "schema": "Versione del database {{file}} di {{latest}}"
   },
   "join": {
     "open": "Unisciti a un progetto",
@@ -79,15 +79,12 @@
     "list": "Progetti"
   },
   "project": {
-    "back": "Torna ai progetti",
-    "status": "Stato",
     "open": "Aperte",
     "done": "Completate in 30 giorni",
     "overdue": "In ritardo",
     "dueSoon": "In scadenza entro 7 giorni",
     "nextMilestone": "Prossima tappa: {{name}}, {{date}}",
     "noMilestone": "Nessuna tappa in arrivo",
-    "tasks": "Attività",
     "groupHeading": "{{status}}, {{count}}",
     "noTasks": "Ancora nessuna attività.",
     "taskLabel": "{{title}}, {{status}}",
@@ -97,12 +94,10 @@
   },
   "myDay": {
     "empty": "Niente in programma per oggi.",
-    "today": "Oggi, {{date}}",
-    "project": "Progetto: {{name}}"
+    "today": "Oggi, {{date}}"
   },
   "task": {
     "back": "Indietro",
-    "project": "Progetto",
     "status": "Stato",
     "priority": "Priorità",
     "due": "Scadenza",
@@ -121,7 +116,9 @@
   },
   "nav": {
     "projects": "Progetti",
-    "myDay": "La mia giornata"
+    "myDay": "La mia giornata",
+    "menu": "Altre opzioni",
+    "closeMenu": "Chiudi menu"
   },
   "edit": {
     "rename": "Rinomina",
@@ -135,7 +132,6 @@
     "tomorrow": "Domani",
     "nextWeek": "Tra una settimana",
     "clearDate": "Nessuna scadenza",
-    "dateLabel": "Scadenza (AAAA-MM-GG)",
     "commentLabel": "Scrivi un commento",
     "post": "Pubblica",
     "addTask": "Aggiungi attività",
@@ -155,6 +151,8 @@
       "bad-person": "A questa persona non si può assegnare lavoro in questo progetto.",
       "bad-checklist-item": "Questa voce dell'elenco non è più nell'attività.",
       "recurring": "Un'attività ripetuta si può segnare come completata solo sul PC."
-    }
+    },
+    "previousMonth": "Mese precedente",
+    "nextMonth": "Mese successivo"
   }
 }

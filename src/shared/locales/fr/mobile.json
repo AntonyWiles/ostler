@@ -2,7 +2,6 @@
   "settings": {
     "title": "Réglages",
     "open": "Réglages",
-    "back": "Retour",
     "googleAccount": "Compte Google",
     "signIn": "Se connecter avec Google",
     "signingIn": "Connexion…",
@@ -15,7 +14,8 @@
     "folderLoading": "Recherche du dossier de {{brand}}…",
     "folderNotFound": "Le dossier de {{brand}} est introuvable dans votre Google Drive. Configurez d'abord la synchronisation sur votre PC.",
     "folderEmpty": "Le dossier ne contient encore aucun dossier.",
-    "folderFailed": "Impossible de lire votre Google Drive. Réessayez."
+    "folderFailed": "Impossible de lire votre Google Drive. Réessayez.",
+    "schema": "Version de la base de données {{file}} sur {{latest}}"
   },
   "join": {
     "open": "Rejoindre un projet",
@@ -79,15 +79,12 @@
     "list": "Projets"
   },
   "project": {
-    "back": "Retour aux projets",
-    "status": "État",
     "open": "Ouvertes",
     "done": "Terminées en 30 jours",
     "overdue": "En retard",
     "dueSoon": "À rendre sous 7 jours",
     "nextMilestone": "Prochain jalon : {{name}}, {{date}}",
     "noMilestone": "Aucun jalon à venir",
-    "tasks": "Tâches",
     "groupHeading": "{{status}}, {{count}}",
     "noTasks": "Aucune tâche pour le moment.",
     "taskLabel": "{{title}}, {{status}}",
@@ -97,12 +94,10 @@
   },
   "myDay": {
     "empty": "Rien de prévu aujourd’hui.",
-    "today": "Aujourd’hui, {{date}}",
-    "project": "Projet : {{name}}"
+    "today": "Aujourd’hui, {{date}}"
   },
   "task": {
     "back": "Retour",
-    "project": "Projet",
     "status": "Statut",
     "priority": "Priorité",
     "due": "Échéance",
@@ -121,7 +116,9 @@
   },
   "nav": {
     "projects": "Projets",
-    "myDay": "Ma journée"
+    "myDay": "Ma journée",
+    "menu": "Plus d’options",
+    "closeMenu": "Fermer le menu"
   },
   "edit": {
     "rename": "Renommer",
@@ -135,7 +132,6 @@
     "tomorrow": "Demain",
     "nextWeek": "Dans une semaine",
     "clearDate": "Pas d'échéance",
-    "dateLabel": "Échéance (AAAA-MM-JJ)",
     "commentLabel": "Écrire un commentaire",
     "post": "Publier",
     "addTask": "Ajouter une tâche",
@@ -155,6 +151,8 @@
       "bad-person": "Cette personne ne peut pas recevoir de travail dans ce projet.",
       "bad-checklist-item": "Cet élément de la liste n'est plus sur la tâche.",
       "recurring": "Une tâche récurrente ne peut être terminée que sur le PC."
-    }
+    },
+    "previousMonth": "Mois précédent",
+    "nextMonth": "Mois suivant"
   }
 }
