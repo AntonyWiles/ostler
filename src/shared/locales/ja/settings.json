@@ -787,6 +787,7 @@
     "whereToKeep": "{{brand}} はどこに保存しますか?",
     "anotherFolder": "別のフォルダー…",
     "anotherFolderHint": "ネットワーク ドライブ上のフォルダーなど、PC 間で共有している任意のフォルダー。",
+    "driveHint": "Google ドライブに保存されます。この PC にフォルダーは作られません。",
     "keepHere": "ここに保存",
     "cancel": "キャンセル",
     "foundIn": "{{place}} にスペースが見つかりました。",

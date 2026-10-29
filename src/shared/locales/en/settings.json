@@ -191,6 +191,7 @@
     "whereToKeep": "Where should {{brand}} keep them?",
     "anotherFolder": "Another folder…",
     "anotherFolderHint": "Any folder your PCs share, such as one on a network drive.",
+    "driveHint": "Kept in your Google Drive, with no folder on this PC.",
     "keepHere": "Keep them here",
     "cancel": "Cancel",
     "foundIn": "Found your space in {{place}}.",

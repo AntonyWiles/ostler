@@ -19,6 +19,7 @@
  * entry in the config store (name, colour, no folder) is made by the caller from
  * what `joinShare` returns.
  */
+import * as path from 'node:path'
 import { createHash, randomUUID } from 'node:crypto'
 import { initialsFromName } from '@shared/people'
 import { paletteColorFor } from '@shared/project-colors'
@@ -35,7 +36,7 @@ import {
   type KeySource
 } from './envelope'
 import { SyncTransportError, type SyncTransport } from './folder-transport'
-import { isDriveLocation } from './drive-transport'
+import { driveLocation, isDriveLocation, parseDriveLocation } from './drive-transport'
 import { type SnapshotProject } from './snapshot-file'
 import { loadSnapshot, readSnapshotFile, snapshotsNewestFirst, writeSnapshot } from './snapshots'
 import { newerGeneration, refreshKeys, unreadRoster } from './rotation'
@@ -93,6 +94,28 @@ export interface Invite {
 /** A share kept on a sync server: its `folder` is the space's https address. */
 export function isServerLocation(folder: string): boolean {
   return /^https?:\/\//i.test(folder)
+}
+
+/**
+ * A place inside another place: a Drive place extends its sub-path, a folder is joined with the
+ * path rules of this PC. A sync server space is refused (the personal space is never on a server).
+ */
+export function joinPlace(place: string, child: string): string {
+  if (isDriveLocation(place)) {
+    const { folderId, subPath } = parseDriveLocation(place)
+    return driveLocation(folderId, subPath === '' ? child : `${subPath}/${child}`)
+  }
+  if (isServerLocation(place)) throw new SharingError('not-an-invite')
+  return path.join(place, child)
+}
+
+/** The place that holds `place` (`path.dirname` for a folder); a Drive folder with no sub-path is returned as it is. */
+export function parentPlace(place: string): string {
+  if (isDriveLocation(place)) {
+    const { folderId, subPath } = parseDriveLocation(place)
+    return driveLocation(folderId, subPath.split('/').filter(Boolean).slice(0, -1).join('/'))
+  }
+  return path.dirname(place)
 }
 
 /** A share kept somewhere other than a folder on this PC: a sync server space or a Drive folder. */

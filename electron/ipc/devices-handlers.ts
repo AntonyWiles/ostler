@@ -2,20 +2,25 @@ import { dialog, type BrowserWindow } from 'electron'
 import * as fs from 'node:fs'
 import * as os from 'node:os'
 import * as path from 'node:path'
-import { IPC_CHANNELS, type PersonalSpaceState } from '@shared/ostler-api'
+import { DRIVE_PLACE_CHOICE, IPC_CHANNELS, type PersonalSpaceState } from '@shared/ostler-api'
 import { t } from '@shared/i18n'
 import { RemoveMemberError } from '../services/sync/rotation'
 import {
   findPersonalSpace,
+  PERSONAL_FOLDER,
   personalSpaceIn,
   PersonalSpaceError
 } from '../services/sync/personal-space'
+import type { DriveSyncSettings } from '../services/sync/drive-sync-settings'
+import { joinPlace, readShareFile } from '../services/sync/sharing'
 import { syncedRoots, syncPlaces } from '../services/sync/share-folder-finder'
 import type { SyncService } from '../services/sync/sync-service'
 import { handleIpc } from './handle-ipc'
 
 export interface DevicesHandlerDependencies {
   syncService: SyncService
+  /** Google Drive (mobile plan, phase 5); null when it can't be kept. */
+  driveSync: DriveSyncSettings | null
   dataDir: string
   getMainWindow(): BrowserWindow | null
 }
@@ -31,6 +36,7 @@ const DEVICE_NAME_MAX = 100
  */
 export function registerDevicesHandlers({
   syncService,
+  driveSync,
   dataDir,
   getMainWindow
 }: DevicesHandlerDependencies): void {
@@ -73,6 +79,13 @@ export function registerDevicesHandlers({
    * has now (the renderer only names one main listed), or, without one, a folder the person picks.
    */
   const chooseRoot = async (place: unknown): Promise<string | null> => {
+    if (place === DRIVE_PLACE_CHOICE) {
+      // Ostler's own folder in My Drive, through the connected Google account; no folder on this PC.
+      if (!driveSync?.ready()) throw new Error(t('errors:sharing.no-drive-account'))
+      const root = await driveSync.rootPlace(true)
+      if (!root) throw new Error(t('errors:sharing.no-drive-account'))
+      return root
+    }
     if (typeof place === 'string') {
       const wanted = path.resolve(place).toLowerCase()
       const match = syncPlaces(process.env, fs).find(
@@ -84,11 +97,28 @@ export function registerDevicesHandlers({
     return pickFolder(t('errors:personalSpace.chooseFolder'))
   }
 
-  /** The personal space's folder: this PC's own, the one the person chose, or one a synced root holds. */
-  const spaceFolder = (): string | null =>
+  /**
+   * The personal space in Ostler's folder in this account's Drive, when there is one (the same
+   * account on another PC made it); null when Drive is not ready or holds no space.
+   */
+  const driveSpace = async (): Promise<string | null> => {
+    if (!driveSync?.ready()) return null
+    try {
+      const root = await driveSync.rootPlace(false)
+      if (!root) return null
+      await readShareFile(driveSync.open(joinPlace(root, PERSONAL_FOLDER)))
+      return root
+    } catch {
+      return null
+    }
+  }
+
+  /** The personal space's folder: this PC's own, the one the person chose, or one a synced root or Drive holds. */
+  const spaceFolder = async (): Promise<string | null> =>
     syncService.personalSpaceFolder() ??
     chosenSpace ??
-    findPersonalSpace(syncedRoots(process.env, fs), fs)
+    findPersonalSpace(syncedRoots(process.env, fs), fs) ??
+    (await driveSpace())
 
   const refuse = (error: unknown): never => {
     if (error instanceof PersonalSpaceError) {
@@ -119,10 +149,11 @@ export function registerDevicesHandlers({
         pulled: syncService.personalPulled(),
         devices,
         requests: await syncService.pendingPairingRequests(own).catch(() => []),
-        places: []
+        places: [],
+        driveReady: false
       }
     }
-    const folder = spaceFolder()
+    const folder = await spaceFolder()
     if (folder) {
       // A device is waiting for the keys another device writes; it joins once they are there.
       const result = await syncService.completePairing(folder).catch(() => 'waiting' as const)
@@ -144,7 +175,8 @@ export function registerDevicesHandlers({
       pulled: false,
       devices: [],
       requests: [],
-      places: syncPlaces(process.env, fs)
+      places: syncPlaces(process.env, fs),
+      driveReady: driveSync?.ready() ?? false
     }
   }
 
@@ -176,7 +208,7 @@ export function registerDevicesHandlers({
   handleIpc(
     IPC_CHANNELS.REQUEST_PAIRING,
     async (_event, name?: unknown): Promise<PersonalSpaceState> => {
-      const folder = spaceFolder()
+      const folder = await spaceFolder()
       if (!folder) throw new Error(t('errors:personalSpace.noFolderFound'))
       await syncService.requestPairing(folder, deviceName(name)).catch(refuse)
       requested = true

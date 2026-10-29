@@ -1,3 +1,4 @@
+import { BRAND } from '@shared/brand'
 import { sharePlaceKind } from '@shared/sync-place'
 
 export { SYNC_PROVIDER_NAMES } from '@shared/sync-place'
@@ -7,6 +8,8 @@ export { SYNC_PROVIDER_NAMES } from '@shared/sync-place'
  * rather than a drive-letter path. A folder in no known sync service is shown as it is.
  */
 export function placeOf(folder: string): string {
+  // A personal space in Drive: Ostler's own folder in My Drive.
+  if (folder.startsWith('gdrive:')) return ['Google Drive', 'My Drive', BRAND.name].join(' › ')
   const parts = folder.split(/[\\/]+/).filter(Boolean)
   const kind = sharePlaceKind(folder)
   if (kind === 'google-drive') {

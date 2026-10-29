@@ -3036,7 +3036,8 @@ export interface OstlerAPI {
   /** This PC's personal space: its devices, and the devices asking to join with their codes. */
   getPersonalSpace(): Promise<Result<PersonalSpaceState>>
   /**
-   * Makes this PC's personal space in `place`, one of the state's `places`, or, without one, in a
+   * Makes this PC's personal space in `place`, one of the state's `places` or
+   * `DRIVE_PLACE_CHOICE` (Google Drive, when the state's `driveReady`), or, without one, in a
    * folder the person picks in main's picker. Null when the person cancels.
    */
   createPersonalSpace(

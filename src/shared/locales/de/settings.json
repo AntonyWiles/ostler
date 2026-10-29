@@ -806,6 +806,7 @@
     "whereToKeep": "Wo soll {{brand}} sie aufbewahren?",
     "anotherFolder": "Anderer Ordner…",
     "anotherFolderHint": "Jeder Ordner, den Ihre PCs teilen, etwa einer auf einem Netzlaufwerk.",
+    "driveHint": "In Ihrem Google Drive gespeichert, ohne Ordner auf diesem PC.",
     "keepHere": "Hier aufbewahren",
     "cancel": "Abbrechen",
     "foundIn": "Ihr Bereich wurde in {{place}} gefunden.",

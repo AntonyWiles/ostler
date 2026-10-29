@@ -825,6 +825,7 @@
     "whereToKeep": "Dove deve conservarli {{brand}}?",
     "anotherFolder": "Un’altra cartella…",
     "anotherFolderHint": "Qualsiasi cartella condivisa dai tuoi PC, ad esempio su un’unità di rete.",
+    "driveHint": "Conservato nel tuo Google Drive, senza alcuna cartella su questo PC.",
     "keepHere": "Conservali qui",
     "cancel": "Annulla",
     "foundIn": "Il tuo spazio è stato trovato in {{place}}.",

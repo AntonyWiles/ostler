@@ -32,6 +32,12 @@ export interface SyncPlaceView {
   folder: string
 }
 
+/**
+ * The `place` that `createPersonalSpace` takes for "keep it in Google Drive": the space goes in
+ * Ostler's own folder in My Drive, not in a folder on this PC.
+ */
+export const DRIVE_PLACE_CHOICE = 'gdrive:'
+
 export interface PersonalSpaceState {
   /** This PC has a personal space. */
   on: boolean
@@ -51,4 +57,6 @@ export interface PersonalSpaceState {
   requests: PairingRequestView[]
   /** While the space is off: the sync apps' folders on this PC it can be kept in. */
   places: SyncPlaceView[]
+  /** Google Drive sync is ready (a connected account can use Drive), so the space can be kept there. */
+  driveReady: boolean
 }

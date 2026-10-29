@@ -67,6 +67,7 @@ export function DevicesSection() {
           {state.folder === null && (
             <KeepInStep
               places={state.places}
+              driveReady={state.driveReady}
               busy={busy !== null}
               onCreate={(place) =>
                 void run('create', () => window.ostlerAPI.createPersonalSpace(undefined, place))

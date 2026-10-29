@@ -227,3 +227,8 @@ export class FolderTransport implements SyncTransport {
     }
   }
 }
+
+/** Opens a folder on this PC as a transport; the default way to open a place that is a folder. */
+export function openFolderTransport(folder: string): SyncTransport {
+  return new FolderTransport(folder)
+}

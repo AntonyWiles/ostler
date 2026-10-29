@@ -37,9 +37,11 @@ import { newDeviceId } from '@shared/sync/clock'
 import { quote, tableShape } from '../change-history/recorder'
 import { withSyncApplying } from './capture'
 import { newProjectKey, type IdentityKeys } from './change-file'
-import { FolderTransport, SyncTransportError, type SyncTransport } from './folder-transport'
+import { openFolderTransport, SyncTransportError, type SyncTransport } from './folder-transport'
+import { isDriveLocation } from './drive-transport'
 import { unwrapWithBoxKey, wrapForBoxKey, refreshKeys, removeMember } from './rotation'
 import {
+  joinPlace,
   readShareFile,
   refreshMembers,
   SHARE_FORMAT_VERSION,
@@ -127,9 +129,18 @@ interface RequestBody {
   createdAt: number
 }
 
-/** The folder that holds `Personal/` and `devices/` for a space. */
+/**
+ * Opens the transport for a place: a folder on this PC or a Drive place (the service passes its
+ * own; without one, a place is a folder).
+ */
+export type OpenTransport = (place: string) => SyncTransport
+
+/**
+ * The folder that holds `Personal/` and `devices/` for a space. In Google Drive the root already
+ * is Ostler's own folder, so it is the space itself.
+ */
 export function spaceFolderUnder(root: string): string {
-  return path.join(root, SPACE_FOLDER)
+  return isDriveLocation(root) ? root : path.join(root, SPACE_FOLDER)
 }
 
 /**
@@ -203,15 +214,18 @@ export function personalSpaceIn(chosen: string, fsImpl: FinderFs = fs): SpaceInF
 export async function createPersonalSpace(
   db: Database.Database,
   root: string,
-  deviceName: string
+  deviceName: string,
+  openTransport: OpenTransport = openFolderTransport
 ): Promise<string> {
   if (personalShareOf(db)) throw new PersonalSpaceError('already-personal')
   const name = checkedName(deviceName)
   const space = spaceFolderUnder(root)
-  const personal = path.join(space, PERSONAL_FOLDER)
-  if (fs.existsSync(path.join(personal, 'share.json'))) throw new PersonalSpaceError('wrong-folder')
+  const personal = joinPlace(space, PERSONAL_FOLDER)
+  const transport = openTransport(personal)
+  if ((await transport.list('')).includes('share.json')) {
+    throw new PersonalSpaceError('wrong-folder')
+  }
 
-  const transport = new FolderTransport(personal)
   const identity = identityKeys(db)
   personKeys(db)
   const shareId = randomUUID()
@@ -257,7 +271,7 @@ export async function createPersonalSpace(
   })
   // This device's own certificate: a PC that joins reads the person key from it (pairingCodeInSpace).
   await writeIfMissing(
-    devicesFolder(space),
+    devicesFolder(space, openTransport),
     `${pairingDeviceId(identity.publicKey)}.ostlerdevice`,
     Buffer.from(JSON.stringify(thisDeviceCertificate(db, name)), 'utf8')
   )
@@ -289,7 +303,8 @@ export const pairingDeviceId = deviceIdOf
 export async function requestPairing(
   db: Database.Database,
   spaceFolder: string,
-  deviceName: string
+  deviceName: string,
+  openTransport: OpenTransport = openFolderTransport
 ): Promise<string> {
   if (personalShareOf(db)) throw new PersonalSpaceError('already-personal')
   const name = checkedName(deviceName)
@@ -302,7 +317,7 @@ export async function requestPairing(
   }
   const deviceId = pairingDeviceId(identity.publicKey)
   await writeIfMissing(
-    devicesFolder(spaceFolder),
+    devicesFolder(spaceFolder, openTransport),
     `requests/${deviceId}.ostlerrequest`,
     signedRequest(Buffer.from(JSON.stringify(body), 'utf8'), identity)
   )
@@ -316,9 +331,10 @@ export async function requestPairing(
  */
 export async function pairingCodeInSpace(
   db: Database.Database,
-  spaceFolder: string
+  spaceFolder: string,
+  openTransport: OpenTransport = openFolderTransport
 ): Promise<string | null> {
-  const devices = devicesFolder(spaceFolder)
+  const devices = devicesFolder(spaceFolder, openTransport)
   for (const relativePath of await devices.list('')) {
     if (!relativePath.endsWith('.ostlerdevice')) continue
     const certificate = await readCertificateFile(devices, relativePath)
@@ -336,9 +352,10 @@ export async function pairingCodeInSpace(
  */
 export async function pendingRequests(
   db: Database.Database,
-  spaceFolder: string
+  spaceFolder: string,
+  openTransport: OpenTransport = openFolderTransport
 ): Promise<PendingRequest[]> {
-  const devices = devicesFolder(spaceFolder)
+  const devices = devicesFolder(spaceFolder, openTransport)
   const person = personKeys(db).publicKey
   const pending: PendingRequest[] = []
   for (const relativePath of await devices.list('requests')) {
@@ -363,11 +380,12 @@ export async function pendingRequests(
 export async function allowDevice(
   db: Database.Database,
   spaceFolder: string,
-  deviceId: string
+  deviceId: string,
+  openTransport: OpenTransport = openFolderTransport
 ): Promise<void> {
   const personal = personalShareOf(db)
   if (!personal) throw new PersonalSpaceError('no-personal-space')
-  const devices = devicesFolder(spaceFolder)
+  const devices = devicesFolder(spaceFolder, openTransport)
   const request = DEVICE_ID_PATTERN.test(deviceId) ? await readRequest(devices, deviceId) : null
   if (!request) throw new PersonalSpaceError('no-such-request')
 
@@ -417,13 +435,14 @@ export async function allowDevice(
  */
 export async function completePairing(
   db: Database.Database,
-  spaceFolder: string
+  spaceFolder: string,
+  openTransport: OpenTransport = openFolderTransport
 ): Promise<'waiting' | 'paired'> {
   if (personalShareOf(db)) return 'paired'
   const identity = identityKeys(db)
   const box = boxKeys(db)
   const deviceId = pairingDeviceId(identity.publicKey)
-  const devices = devicesFolder(spaceFolder)
+  const devices = devicesFolder(spaceFolder, openTransport)
   const wrapped = await readOrNull(devices, `${deviceId}.ostlerkeys`)
   if (!wrapped) return 'waiting'
 
@@ -441,8 +460,8 @@ export async function completePairing(
     throw new PersonalSpaceError('bad-keys')
   }
 
-  const personFolder = path.join(spaceFolder, PERSONAL_FOLDER)
-  const personalTransport = new FolderTransport(personFolder)
+  const personFolder = joinPlace(spaceFolder, PERSONAL_FOLDER)
+  const personalTransport = openTransport(personFolder)
   // The share file must be the one the keys were made for.
   const share = await readShareFile(personalTransport).catch(() => null)
   if (!share || share.shareId !== payload.shareId || share.projectId !== PERSONAL_PROJECT_ID) {
@@ -513,12 +532,12 @@ export async function removeDevice(
   db: Database.Database,
   spaceFolder: string,
   deviceId: string,
-  openTransport: (folder: string) => SyncTransport = (folder) => new FolderTransport(folder)
+  openTransport: OpenTransport = openFolderTransport
 ): Promise<void> {
   const personal = personalShareOf(db)
   if (!personal) throw new PersonalSpaceError('no-personal-space')
   if (!DEVICE_ID_PATTERN.test(deviceId)) throw new PersonalSpaceError('no-such-device')
-  const devices = devicesFolder(spaceFolder)
+  const devices = devicesFolder(spaceFolder, openTransport)
   const certificate = await readCertificate(devices, deviceId)
   const person = personKeys(db)
   if (!certificate || certificate.personPublicKey !== person.publicKey) {
@@ -560,11 +579,12 @@ export async function removeDevice(
  */
 export async function applyRevocations(
   db: Database.Database,
-  spaceFolder: string
+  spaceFolder: string,
+  openTransport: OpenTransport = openFolderTransport
 ): Promise<number> {
   const personal = personalShareOf(db)
   if (!personal) return 0
-  const devices = devicesFolder(spaceFolder)
+  const devices = devicesFolder(spaceFolder, openTransport)
   const person = personKeys(db).publicKey
   let applied = 0
   for (const relativePath of await devices.list('')) {
@@ -629,8 +649,8 @@ function personalShareOf(db: Database.Database): PersonalShareRow | null {
   )
 }
 
-function devicesFolder(spaceFolder: string): FolderTransport {
-  return new FolderTransport(path.join(spaceFolder, DEVICES_FOLDER))
+function devicesFolder(spaceFolder: string, openTransport: OpenTransport): SyncTransport {
+  return openTransport(joinPlace(spaceFolder, DEVICES_FOLDER))
 }
 
 function pairingContext(deviceId: string): string {

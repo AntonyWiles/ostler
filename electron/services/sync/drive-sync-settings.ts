@@ -99,6 +99,17 @@ export class DriveSyncSettings {
     return driveLocation(await this.client.createFolder(name, projects))
   }
 
+  /**
+   * The brand's folder in My Drive as a Drive place: where the personal space lives (it holds
+   * `Personal/`, `Projects/` and `devices/`). Made when `create` is true; else null when there is none yet.
+   */
+  async rootPlace(create: boolean): Promise<string | null> {
+    if (!this.ready()) throw new SharingError('no-drive-account')
+    if (create) return driveLocation(await this.rootFolder())
+    const found = oldest(await this.client.findInRoot(BRAND.name))
+    return found ? driveLocation(found) : null
+  }
+
   /** The brand's folder in the root of My Drive, made when there is none; the oldest of several. */
   private async rootFolder(): Promise<string> {
     const found = oldest(await this.client.findInRoot(BRAND.name))

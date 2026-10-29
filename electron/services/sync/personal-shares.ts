@@ -114,17 +114,22 @@ export function folderRelativeTo(root: string, folder: string): string | null {
   return relative.split(path.sep).join('/')
 }
 
-/**
- * A project's folder in `Projects/`: its name and the first eight characters of its id. A folder
- * already there gets " 2", " 3", … after the name, so nothing is ever written into another folder.
- */
-export function pickProjectFolder(projectsFolder: string, name: string, projectId: string): string {
+/** The name of a project's folder in `Projects/`: its name and the first eight characters of its id. */
+export function projectFolderName(name: string, projectId: string): string {
   const clean =
     name
       .replace(/[<>:"/\\|?*]/g, '-')
       .trim()
       .replace(/[. ]+$/, '') || 'Project'
-  const base = `${clean} (${projectId.slice(0, 8)})`
+  return `${clean} (${projectId.slice(0, 8)})`
+}
+
+/**
+ * A project's folder in `Projects/`: its name and the first eight characters of its id. A folder
+ * already there gets " 2", " 3", … after the name, so nothing is ever written into another folder.
+ */
+export function pickProjectFolder(projectsFolder: string, name: string, projectId: string): string {
+  const base = projectFolderName(name, projectId)
   let candidate = path.join(projectsFolder, base)
   for (let copy = 2; fs.existsSync(candidate); copy++) {
     candidate = path.join(projectsFolder, `${base} ${copy}`)

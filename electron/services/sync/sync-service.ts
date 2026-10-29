@@ -43,7 +43,9 @@ import {
   inviteFor,
   isServerLocation,
   isSharedPlace,
+  joinPlace,
   joinShare,
+  parentPlace,
   refreshMembers,
   shareProject,
   SharingError,
@@ -71,6 +73,7 @@ import {
   holdsShare,
   inviteShareId,
   pickProjectFolder,
+  projectFolderName,
   PROJECTS_FOLDER,
   readShareEntries,
   rememberJoinedInvite,
@@ -518,10 +521,18 @@ export class SyncService {
       if (this.shareRow(projectId)) continue
       const project = this.options.projectSettings(projectId)
       if (!project) continue
-      const projectsFolder = path.join(space, PROJECTS_FOLDER)
+      const projectsFolder = joinPlace(space, PROJECTS_FOLDER)
       try {
-        fs.mkdirSync(projectsFolder, { recursive: true })
-        await this.share(projectId, pickProjectFolder(projectsFolder, project.name, projectId))
+        if (isDriveLocation(space)) {
+          // In Drive the folder is made when the first file is written; the id keeps the name unique.
+          await this.share(
+            projectId,
+            joinPlace(projectsFolder, projectFolderName(project.name, projectId))
+          )
+        } else {
+          fs.mkdirSync(projectsFolder, { recursive: true })
+          await this.share(projectId, pickProjectFolder(projectsFolder, project.name, projectId))
+        }
       } catch (error) {
         this.options.logError('A project could not be shared into the personal space:', error)
       }
@@ -617,7 +628,8 @@ export class SyncService {
   /** The root that holds the personal space (`<root>/Ostler`'s parent); null without a personal space. */
   private spaceRoot(): string | null {
     const space = this.personalSpaceFolder()
-    return space ? path.dirname(space) : null
+    // A personal space in Drive has no folder on this PC.
+    return space && !isDriveLocation(space) ? path.dirname(space) : null
   }
 
   // ─── Personal space (prompt 09) ─────────────────────────────────────────
@@ -625,33 +637,33 @@ export class SyncService {
   /** The space folder (the Ostler folder) of this PC's personal share; null when it has none. */
   personalSpaceFolder(): string | null {
     const row = this.shareRow(PERSONAL_PROJECT_ID)
-    return row ? path.dirname(row.folder) : null
+    return row ? parentPlace(row.folder) : null
   }
 
   /** Makes this PC's personal share in `root` and starts running it. */
   async createPersonalSpace(root: string, deviceName: string): Promise<void> {
-    await createPersonalSpace(this.db, root, deviceName)
+    await createPersonalSpace(this.db, root, deviceName, this.opener)
     this.openPersonal()
   }
 
   /** Asks the personal share in `spaceFolder` to let this PC join; returns the device id. */
   requestPairing(spaceFolder: string, deviceName: string): Promise<string> {
-    return requestPairing(this.db, spaceFolder, deviceName)
+    return requestPairing(this.db, spaceFolder, deviceName, this.opener)
   }
 
   /** The devices asking to join, with their codes (this PC must already be paired). */
   pendingPairingRequests(spaceFolder: string): Promise<PendingRequest[]> {
-    return pendingRequests(this.db, spaceFolder)
+    return pendingRequests(this.db, spaceFolder, this.opener)
   }
 
   /** Lets a requesting device in (this PC must already be paired). */
   allowDevice(spaceFolder: string, deviceId: string): Promise<void> {
-    return allowDevice(this.db, spaceFolder, deviceId)
+    return allowDevice(this.db, spaceFolder, deviceId, this.opener)
   }
 
   /** The six-digit code this PC shows while it waits to join the space in `spaceFolder`; null until the space holds a certificate. */
   joinCodeFor(spaceFolder: string): Promise<string | null> {
-    return pairingCodeInSpace(this.db, spaceFolder)
+    return pairingCodeInSpace(this.db, spaceFolder, this.opener)
   }
 
   /** Whether the personal share has been pulled once in full on this run. */
@@ -661,7 +673,7 @@ export class SyncService {
 
   /** This PC's side of pairing: `'paired'` once it has joined the personal share. */
   async completePairing(spaceFolder: string): Promise<'waiting' | 'paired'> {
-    const result = await completePairing(this.db, spaceFolder)
+    const result = await completePairing(this.db, spaceFolder, this.opener)
     if (result === 'paired') this.openPersonal()
     return result
   }
@@ -681,7 +693,7 @@ export class SyncService {
     let failure: unknown = null
     await this.enqueue(running, async () => {
       try {
-        await removeDevice(this.db, spaceFolder, deviceId, (folder) => this.transportFor(folder))
+        await removeDevice(this.db, spaceFolder, deviceId, this.opener)
         const keys = this.keysFor(PERSONAL_PROJECT_ID)
         if (keys) await writeSnapshot(this.db, running.transport, PERSONAL_PROJECT_ID, keys)
       } catch (error) {
@@ -720,9 +732,9 @@ export class SyncService {
     this.stopPairingWatch = () => undefined
     const space = this.personalSpaceFolder()
     if (!space || this.stopped) return
-    const devices = this.transportFor(path.join(space, DEVICES_FOLDER))
+    const devices = this.transportFor(joinPlace(space, DEVICES_FOLDER))
     const check = (): void => {
-      void pendingRequests(this.db, space)
+      void pendingRequests(this.db, space, this.opener)
         .then((requests) => {
           for (const request of requests) {
             if (this.announcedRequests.has(request.deviceId)) continue
@@ -878,7 +890,7 @@ export class SyncService {
     )
     if (running.personal) {
       // A revoked device's member is removed here too, whichever PC wrote the revocation.
-      await applyRevocations(this.db, path.dirname(running.folder))
+      await applyRevocations(this.db, parentPlace(running.folder), this.opener)
       // Projects this person has on another device are joined here; one removed there is left (prompt 11).
       const folderProblems = await this.followEntries(running)
       await this.writeEntries(running.transport)
@@ -984,6 +996,9 @@ export class SyncService {
         .get({ projectId }) as ShareRow | undefined) ?? null
     )
   }
+
+  /** Opens any place (folder, Drive or server) the way this service does; handed to the personal space. */
+  private readonly opener = (place: string): SyncTransport => this.transportFor(place)
 
   private transportFor(folder: string): SyncTransport {
     const opened = this.options.openTransport?.(folder)

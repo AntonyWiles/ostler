@@ -825,6 +825,7 @@
     "whereToKeep": "Onde o {{brand}} deve guardá-los?",
     "anotherFolder": "Outra pasta…",
     "anotherFolderHint": "Qualquer pasta que seus PCs compartilham, como uma em uma unidade de rede.",
+    "driveHint": "Guardado no seu Google Drive, sem nenhuma pasta neste PC.",
     "keepHere": "Guardar aqui",
     "cancel": "Cancelar",
     "foundIn": "Seu espaço foi encontrado em {{place}}.",

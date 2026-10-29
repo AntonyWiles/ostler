@@ -1323,7 +1323,12 @@ function registerHandlers(): void {
       dataDir,
       getMainWindow: dialogParent
     })
-    registerDevicesHandlers({ syncService, dataDir, getMainWindow: dialogParent })
+    registerDevicesHandlers({
+      syncService,
+      driveSync: driveSyncSettings,
+      dataDir,
+      getMainWindow: dialogParent
+    })
   }
   if (accountsService) {
     registerAccountHandlers(accountsService, {

@@ -15,7 +15,8 @@ const OFF: PersonalSpaceState = {
   pulled: false,
   devices: [],
   requests: [],
-  places: []
+  places: [],
+  driveReady: false
 }
 
 const ON: PersonalSpaceState = {
@@ -30,7 +31,8 @@ const ON: PersonalSpaceState = {
     { deviceId: 'b'.repeat(32), name: 'Laptop', isThisDevice: false, revoked: false }
   ],
   requests: [],
-  places: []
+  places: [],
+  driveReady: false
 }
 
 const renderSection = () =>
