@@ -858,6 +858,7 @@
     "upToItems_other": "Bis zu {{count}} Elemente können angehängt werden"
   },
   "workItemDrawer": {
+    "readOnlyTask": "Sie können nur Aufgaben ändern, die Ihnen zugewiesen sind. Diese ist schreibgeschützt.",
     "title": "Titel",
     "status": "Status",
     "queuedAgentStatusFollows": "In der Warteschlange für einen Agenten: Der Status folgt dem Agentenlauf",

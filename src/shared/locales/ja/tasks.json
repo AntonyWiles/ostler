@@ -808,6 +808,7 @@
     "upToItems_other": "最大{{count}}件の項目を添付できます"
   },
   "workItemDrawer": {
+    "readOnlyTask": "変更できるのは自分に割り当てられたタスクだけです。このタスクは読み取り専用です。",
     "title": "タイトル",
     "status": "ステータス",
     "queuedAgentStatusFollows": "エージェント用にキュー待ち: ステータスはエージェントの実行に従います",

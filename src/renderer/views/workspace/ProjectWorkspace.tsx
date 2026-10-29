@@ -135,7 +135,7 @@ function ViewRenderedMark({ ready, viewKey }: { ready: boolean; viewKey: string 
  * Says so when this PC only views a shared project (D9). The database refuses
  * the edits themselves, so no control needs to be hidden for this to hold.
  */
-function ViewerNotice({ projectId }: { projectId: string }) {
+export function ViewerNotice({ projectId }: { projectId: string }) {
   const [role, setRole] = useState<'viewer' | 'contributor' | null>(null)
   useEffect(() => {
     const load = () =>

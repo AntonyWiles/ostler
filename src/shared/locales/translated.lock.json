@@ -8731,6 +8731,7 @@
   "tasks:workItemDrawer.preview": "324b134f57",
   "tasks:workItemDrawer.priority": "d60dbba079",
   "tasks:workItemDrawer.queuedAgentStatusFollows": "142a6bb010",
+  "tasks:workItemDrawer.readOnlyTask": "14ccbc13aa",
   "tasks:workItemDrawer.record": "0862bceaf9",
   "tasks:workItemDrawer.restorable30Days": "b6a44929cf",
   "tasks:workItemDrawer.retry": "942087cc2d",

@@ -834,3 +834,13 @@ button.task-library-list__open:hover .task-library-list__title {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+/* A task this person may not edit: the fields are disabled together (the database refuses edits). */
+.task-drawer__lock {
+  display: grid;
+  gap: var(--space-500);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}

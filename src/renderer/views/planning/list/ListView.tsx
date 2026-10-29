@@ -21,6 +21,8 @@ import { shortcut } from '../../../navigation/shortcuts'
 import { applyTaskFilters, useTaskView } from '../../../hooks/useTaskFilters'
 import { useHiddenTasks } from '../../../hooks/useHiddenTasks'
 import { ASSIGNEE_ME, ASSIGNEE_NOBODY, type TaskFilter } from '@shared/task-filter'
+import { useMyShareRole } from '../../../hooks/useMyShareRole'
+import { capabilitiesOf } from '@shared/share-roles'
 import { usePeople } from '../../../context/PeopleContext'
 import { useProjectEstimateUnit, useProjectTaskPrefix } from '../../../context/OstlerContext'
 import {
@@ -387,6 +389,7 @@ export function ListView({
   someday?: boolean
 }) {
   const people = usePeople()
+  const canCreate = capabilitiesOf(useMyShareRole(ws.projectId)).createTasks
   const announce = useAnnounce()
   const estimateUnit = useProjectEstimateUnit(ws.projectId)
   const taskPrefix = useProjectTaskPrefix(ws.projectId)
@@ -835,7 +838,12 @@ export function ListView({
         title={t('views:listView.noTasksYet')}
         description={t('views:listView.tasksStepsProjectAdd', { keys: shortcut('new-task').keys })}
         action={
-          <Button variant="primary" icon={Plus} onClick={() => ws.openWorkItemCreate()}>
+          <Button
+            variant="primary"
+            icon={Plus}
+            disabled={!canCreate}
+            onClick={() => ws.openWorkItemCreate()}
+          >
             {t('views:listView.newTask')}
           </Button>
         }

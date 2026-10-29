@@ -808,6 +808,7 @@
     "upToItems_other": "最多可附加 {{count}} 个条目"
   },
   "workItemDrawer": {
+    "readOnlyTask": "你只能修改分配给你的任务。此任务为只读。",
     "title": "标题",
     "status": "状态",
     "queuedAgentStatusFollows": "已加入智能体队列：其状态跟随智能体运行",

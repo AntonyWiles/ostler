@@ -908,6 +908,7 @@
     "upToItems_other": "Até {{count}} itens podem ser anexados"
   },
   "workItemDrawer": {
+    "readOnlyTask": "Você só pode alterar tarefas atribuídas a você. Esta é somente leitura.",
     "title": "Título",
     "status": "Status",
     "queuedAgentStatusFollows": "Enfileirada para um agente: o status acompanha a execução do agente",

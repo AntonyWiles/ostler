@@ -863,6 +863,7 @@
     "upToItems_other": "Up to {{count}} items can be attached"
   },
   "workItemDrawer": {
+    "readOnlyTask": "You can only change tasks assigned to you. This one is read-only.",
     "title": "Title",
     "status": "Status",
     "queuedAgentStatusFollows": "Queued for an agent: its status follows the agent run",
