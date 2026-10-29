@@ -153,6 +153,7 @@ import { PLAN_FIRST_CHOICES, type PlanFirstChoice } from '@shared/plan-first'
 import { taskKey } from '@shared/task-key'
 import { attachChangeRecorder } from './change-history/recorder'
 import { myRoleOf } from './sync/roles'
+import { autoFollowTask } from './follow-service'
 import { statusUpdateHealthLabel } from '@shared/status-updates'
 import type { TeamEvent } from './webhook-service'
 
@@ -622,18 +623,16 @@ export class PlanningService {
     this.changedListener = listener
   }
 
-  private autoFollowListener: ((projectId: string, taskId: string) => void) | null = null
-
-  /** Called when a person creates, is assigned or comments on a task here, so they follow it (prompt 15). */
-  setAutoFollowListener(listener: ((projectId: string, taskId: string) => void) | null): void {
-    this.autoFollowListener = listener
-  }
-
-  /** Only a person's own action follows: agents and rules do not make Me follow anything. */
+  /**
+   * A person creates, is assigned or comments on a task here, so they follow it (prompt 15). Only
+   * a person's own action follows: agents and rules do not make Me follow anything, and neither do
+   * the records of a new project (a template, a demo, an import), which nobody chose one by one.
+   * Written on this connection, so inside a transaction it joins it rather than waiting on its lock.
+   */
   private autoFollow(projectId: string, taskId: string, actor: PlanningActor): void {
-    if (actor.kind !== 'human' || !this.autoFollowListener) return
+    if (actor.kind !== 'human' || this.pendingProjectIds.has(projectId)) return
     try {
-      this.autoFollowListener(projectId, taskId)
+      autoFollowTask(this.db, projectId, taskId, Date.now())
     } catch (error) {
       console.error('Auto follow failed:', error)
     }

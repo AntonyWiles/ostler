@@ -53,12 +53,7 @@ export class FollowService {
 
   /** Follows when nothing was chosen yet for the task; never overrides a follow or an unfollow. */
   autoFollow(projectId: string, taskId: string): void {
-    this.db
-      .prepare(
-        `INSERT OR IGNORE INTO task_follows (work_item_id, project_id, followed_at, following)
-         VALUES (?, ?, ?, 1)`
-      )
-      .run(taskId, projectId, this.now())
+    autoFollowTask(this.db, projectId, taskId, this.now())
   }
 
   /** Which of these tasks are followed. */
@@ -76,4 +71,20 @@ export class FollowService {
     }
     return followed
   }
+}
+
+/**
+ * The automatic follow on any connection. Planning writes it on its own, so a follow made inside
+ * one of its transactions joins it instead of waiting on the write lock from a second connection.
+ */
+export function autoFollowTask(
+  db: Database.Database,
+  projectId: string,
+  taskId: string,
+  now: number
+): void {
+  db.prepare(
+    `INSERT OR IGNORE INTO task_follows (work_item_id, project_id, followed_at, following)
+     VALUES (?, ?, ?, 1)`
+  ).run(taskId, projectId, now)
 }

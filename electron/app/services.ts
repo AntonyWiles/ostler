@@ -2068,9 +2068,6 @@ export async function createAppServices(dir: string): Promise<AppServices> {
     reopenMilestone: (milestoneId) =>
       planningService.updateMilestone(milestoneId, { status: 'active' })
   })
-  planningService.setAutoFollowListener((projectId, taskId) =>
-    followService.autoFollow(projectId, taskId)
-  )
   daysOffService = new DaysOffService(databasePath, {
     // Days off travel to your other PCs; a project's own people do not (migration 78).
     personExists: (id) => peopleService.inAddressBook(id)
