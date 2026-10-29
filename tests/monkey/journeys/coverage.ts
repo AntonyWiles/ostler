@@ -120,7 +120,7 @@ const sweep: Phase = {
         await lookAround(context, place)
       })
     }
-    for (const place of ['Search', 'Timesheet', 'Workload']) {
+    for (const place of ['Search', 'Timesheet', 'Workload', 'Team']) {
       await attempt(context, `Open ${place} from the command palette`, async () => {
         await fromPalette(context, place)
         await lookAround(context, place)
