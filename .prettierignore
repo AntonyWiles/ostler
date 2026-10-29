@@ -12,3 +12,8 @@ docs/user-guide/16-keyboard-shortcuts.md
 CODE_OF_CONDUCT.md
 # Agent worktrees: whole copies of the repository, which are not ours to format.
 .claude
+# The Android app has its own tooling (mobile/package.json); these are its generated folders.
+mobile/node_modules
+mobile/android
+mobile/ios
+mobile/.expo

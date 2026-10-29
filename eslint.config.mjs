@@ -9,7 +9,7 @@ export default tseslint.config(
   ...tseslint.configs.recommended,
   {
     // .claude/ holds agent worktrees (whole copies of the repository), which are not ours to lint.
-    ignores: ['out/**', 'dist/**', 'node_modules/**', '.claude/**']
+    ignores: ['out/**', 'dist/**', 'node_modules/**', '.claude/**', 'mobile/**']
   },
   {
     files: ['scripts/**/*.cjs'],

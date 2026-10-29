@@ -53,3 +53,9 @@ ui-audit-shots/
 
 # Scratch readability screenshots
 /readability-shots/
+
+# The Android app (mobile/): its dependencies, generated native projects and Expo cache.
+mobile/node_modules/
+mobile/android/
+mobile/ios/
+mobile/.expo/
