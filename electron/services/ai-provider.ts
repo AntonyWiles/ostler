@@ -8,6 +8,13 @@ import {
   type AIProvider
 } from '@shared/ostler-api'
 import { logAiCall } from './ai-call-logger'
+import {
+  parseSseJson,
+  REQUEST_START_TIMEOUT_MS,
+  streamSse,
+  withProviderStream,
+  type ProviderStream
+} from './ai-stream'
 import { t } from '@shared/i18n'
 
 /**
@@ -467,98 +474,27 @@ async function throwProviderError(
 }
 
 /**
- * How long a provider has to start responding, and how long a stream that did
- * start may then go silent.
- *
- * One overall deadline cannot express this: a long generation is legitimate,
- * an open socket with nothing coming down it is not. Node's fetch applies no
- * timeout of its own, so without these a stalled provider left the calling IPC
- * handler pending forever and the UI waiting on a reply that never came.
+ * Sends one streamed request under the stream's watchdog and records its
+ * status; a refusal throws with the provider's own words.
  */
-const REQUEST_START_TIMEOUT_MS = 60_000
-const STREAM_IDLE_TIMEOUT_MS = 120_000
-
-interface StreamWatchdog {
-  signal: AbortSignal
-  /** Restarts the idle countdown; call for every chunk that arrives. */
-  keepAlive(): void
-  /** Stops the countdown once the request is finished, either way. */
-  stop(): void
-  /** Which limit aborted the request, if this watchdog is why it aborted. */
-  readonly firedAt: 'start' | 'idle' | null
-}
-
-function startStreamWatchdog(): StreamWatchdog {
-  const controller = new AbortController()
-  let timer: ReturnType<typeof setTimeout> | null = null
-  let firedAt: 'start' | 'idle' | null = null
-  const arm = (ms: number, reason: 'start' | 'idle'): void => {
-    if (timer) clearTimeout(timer)
-    timer = setTimeout(() => {
-      firedAt = reason
-      controller.abort()
-    }, ms)
-  }
-  arm(REQUEST_START_TIMEOUT_MS, 'start')
-  return {
-    signal: controller.signal,
-    keepAlive: () => arm(STREAM_IDLE_TIMEOUT_MS, 'idle'),
-    stop: () => {
-      if (timer) clearTimeout(timer)
-      timer = null
-    },
-    get firedAt() {
-      return firedAt
-    }
-  }
-}
-
-/** Turns a bare `AbortError` into something that says which limit was hit. */
-function describeStreamFailure(
-  error: unknown,
-  watchdog: StreamWatchdog,
-  provider: string
-): unknown {
-  if (watchdog.firedAt === 'start') {
-    return new Error(
-      t('errors:aiProvider.didNotStartResponding', {
-        provider,
-        REQUEST_START_TIMEOUT_MS: REQUEST_START_TIMEOUT_MS / 1000
-      })
-    )
-  }
-  if (watchdog.firedAt === 'idle') {
-    return new Error(
-      `${provider} stopped sending output for ${STREAM_IDLE_TIMEOUT_MS / 1000}s; the response is incomplete.`
-    )
-  }
-  return error
-}
-
-/**
- * Decoded text off a response body, feeding the watchdog on every chunk.
- *
- * The `finally` matters as much as the loop: a consumer that stops reading
- * part-way runs this generator's `return`, and without cancelling the reader
- * there the connection stayed open with nobody draining it.
- */
-async function* readResponseStream(
-  res: Response,
-  watchdog: StreamWatchdog
-): AsyncGenerator<string, void, unknown> {
-  if (!res.body) throw new Error('No response body')
-  const reader = res.body.getReader()
-  const decoder = new TextDecoder()
-  try {
-    while (true) {
-      const { done, value } = await reader.read()
-      if (done) return
-      watchdog.keepAlive()
-      yield decoder.decode(value, { stream: true })
-    }
-  } finally {
-    await reader.cancel().catch(() => undefined)
-  }
+async function openStream(
+  stream: ProviderStream,
+  url: string,
+  headers: Record<string, string>,
+  body: unknown,
+  provider: string,
+  context?: Parameters<typeof throwProviderError>[2]
+): Promise<Response> {
+  const res = await aiFetch(url, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify(body),
+    signal: stream.watchdog.signal
+  })
+  stream.status = res.status
+  stream.watchdog.keepAlive()
+  if (!res.ok) await throwProviderError(res, provider, context)
+  return res
 }
 
 export class OpenAICompatibleProvider implements AIProviderInterface {
@@ -582,112 +518,41 @@ export class OpenAICompatibleProvider implements AIProviderInterface {
       ...chatCompletionsEffort(this.baseUrl, options.effort),
       stream: options.stream
     }
-    const started = Date.now()
-    let accumulated = ''
-    let statusForLog: number | undefined
-    const watchdog = startStreamWatchdog()
-    try {
-      const res = await aiFetch(providerEndpointUrl(this.baseUrl, 'chat/completions'), {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...bearerHeader(this.apiKey),
-          ...openCodeSessionHeaders(this.baseUrl, this.sessionId)
-        },
-        body: JSON.stringify(requestBody),
-        signal: watchdog.signal
-      })
-      statusForLog = res.status
-      watchdog.keepAlive()
-
-      if (!res.ok) {
-        await throwProviderError(res, this.providerName, {
-          endpoint: 'chat/completions',
-          model: requestModel
-        })
-      }
-
-      let buffer = ''
-
-      for await (const text of readResponseStream(res, watchdog)) {
-        buffer += text
-        const lines = buffer.split('\n')
-        buffer = lines.pop() || ''
-
-        for (const line of lines) {
-          if (line.trim() === '') continue
-          if (line.startsWith('data: ')) {
-            const data = line.slice(6)
-            if (data === '[DONE]') {
-              logAiCall({
-                kind: 'openai-compatible',
-                provider: this.providerName,
-                baseUrl: this.baseUrl,
-                model: requestModel,
-                endpoint: 'chat/completions',
-                request: requestBody,
-                response: accumulated,
-                responseStatus: statusForLog,
-                durationMs: Date.now() - started
-              })
-              return
-            }
-            try {
-              const parsed = JSON.parse(data)
-              if (parsed.choices?.[0]?.delta?.content) {
-                accumulated += parsed.choices[0].delta.content
-                yield parsed.choices[0].delta.content
-              }
-            } catch {
-              // Ignore parse errors for incomplete chunks
-            }
-          }
-        }
-      }
-
-      // SSE gateways are allowed to finish without a trailing newline. Process
-      // the buffered final event instead of silently dropping the last JSON
-      // characters from a structured response.
-      if (buffer.startsWith('data: ')) {
-        try {
-          const parsed = JSON.parse(buffer.slice(6))
-          if (parsed.choices?.[0]?.delta?.content) {
-            accumulated += parsed.choices[0].delta.content
-            yield parsed.choices[0].delta.content
-          }
-        } catch {
-          // The stream ended with an incomplete event; there is no safe text to yield.
-        }
-      }
-
-      logAiCall({
+    yield* withProviderStream(
+      this.providerName,
+      {
         kind: 'openai-compatible',
         provider: this.providerName,
         baseUrl: this.baseUrl,
         model: requestModel,
         endpoint: 'chat/completions',
-        request: requestBody,
-        response: accumulated,
-        responseStatus: statusForLog,
-        durationMs: Date.now() - started
-      })
-    } catch (rawError) {
-      const error = describeStreamFailure(rawError, watchdog, this.providerName)
-      logAiCall({
-        kind: 'openai-compatible',
-        provider: this.providerName,
-        baseUrl: this.baseUrl,
-        model: requestModel,
-        endpoint: 'chat/completions',
-        request: requestBody,
-        response: accumulated || undefined,
-        responseStatus: statusForLog,
-        error: error instanceof Error ? error.message : String(error),
-        durationMs: Date.now() - started
-      })
-      throw error
-    } finally {
-      watchdog.stop()
+        request: requestBody
+      },
+      (stream) => this.chatInner(requestBody, requestModel, stream)
+    )
+  }
+
+  private async *chatInner(
+    requestBody: Record<string, unknown>,
+    requestModel: string,
+    stream: ProviderStream
+  ): AsyncGenerator<string, void, unknown> {
+    const res = await openStream(
+      stream,
+      providerEndpointUrl(this.baseUrl, 'chat/completions'),
+      {
+        'Content-Type': 'application/json',
+        ...bearerHeader(this.apiKey),
+        ...openCodeSessionHeaders(this.baseUrl, this.sessionId)
+      },
+      requestBody,
+      this.providerName,
+      { endpoint: 'chat/completions', model: requestModel }
+    )
+    for await (const { data } of streamSse(res, stream.watchdog)) {
+      const parsed = parseSseJson<{ choices?: { delta?: { content?: string } }[] }>(data)
+      const content = parsed?.choices?.[0]?.delta?.content
+      if (content) yield content
     }
   }
 
@@ -787,118 +652,52 @@ export class OpenAIResponsesProvider implements AIProviderInterface {
       ...(options.effort ? { reasoning: { effort: options.effort } } : {}),
       stream: options.stream
     }
-    const started = Date.now()
-    let accumulated = ''
-    const watchdog = startStreamWatchdog()
-    try {
-      for await (const chunk of this.chatInner(requestBody, requestModel, watchdog)) {
-        accumulated += chunk
-        yield chunk
-      }
-      logAiCall({
+    yield* withProviderStream(
+      this.providerName,
+      {
         kind: 'openai-responses',
         provider: this.providerName,
         baseUrl: this.baseUrl,
         model: requestModel,
         endpoint: 'responses',
-        request: requestBody,
-        response: accumulated,
-        durationMs: Date.now() - started
-      })
-    } catch (rawError) {
-      const error = describeStreamFailure(rawError, watchdog, this.providerName)
-      logAiCall({
-        kind: 'openai-responses',
-        provider: this.providerName,
-        baseUrl: this.baseUrl,
-        model: requestModel,
-        endpoint: 'responses',
-        request: requestBody,
-        response: accumulated || undefined,
-        error: error instanceof Error ? error.message : String(error),
-        durationMs: Date.now() - started
-      })
-      throw error
-    } finally {
-      watchdog.stop()
-    }
+        request: requestBody
+      },
+      (stream) => this.chatInner(requestBody, requestModel, stream)
+    )
   }
 
   private async *chatInner(
     requestBody: Record<string, unknown>,
     requestModel: string,
-    watchdog: StreamWatchdog
+    stream: ProviderStream
   ): AsyncGenerator<string, void, unknown> {
-    const res = await aiFetch(providerEndpointUrl(this.baseUrl, 'responses'), {
-      method: 'POST',
-      headers: {
+    const res = await openStream(
+      stream,
+      providerEndpointUrl(this.baseUrl, 'responses'),
+      {
         'Content-Type': 'application/json',
         ...bearerHeader(this.apiKey),
         ...openCodeSessionHeaders(this.baseUrl, this.sessionId)
       },
-      body: JSON.stringify(requestBody),
-      signal: watchdog.signal
-    })
-    watchdog.keepAlive()
-
-    if (!res.ok) {
-      await throwProviderError(res, this.providerName, {
-        endpoint: 'responses',
-        model: requestModel
-      })
-    }
-
-    let buffer = ''
+      requestBody,
+      this.providerName,
+      { endpoint: 'responses', model: requestModel }
+    )
     let emittedDelta = false
-
-    for await (const text of readResponseStream(res, watchdog)) {
-      buffer += text
-      const lines = buffer.split('\n')
-      buffer = lines.pop() || ''
-
-      for (const line of lines) {
-        if (!line.startsWith('data: ')) continue
-        const data = line.slice(6)
-        if (data === '[DONE]') return
-
-        try {
-          const parsed = JSON.parse(data) as {
-            type?: string
-            delta?: string
-            text?: string
-            response?: { output?: Array<{ content?: Array<{ text?: string }> }> }
-          }
-          if (parsed.type === 'response.output_text.delta' && parsed.delta) {
-            emittedDelta = true
-            yield parsed.delta
-          } else if (!emittedDelta && parsed.type === 'response.output_text.done' && parsed.text) {
-            // Some Responses-compatible gateways emit only a completed-text
-            // event instead of text deltas.
-            yield parsed.text
-          } else if (!emittedDelta && parsed.type === 'response.completed') {
-            const text = parsed.response?.output
-              ?.flatMap((item) => item.content ?? [])
-              .map((content) => content.text ?? '')
-              .join('')
-            if (text) yield text
-          }
-        } catch {
-          // Ignore malformed or incomplete stream events.
-        }
-      }
-    }
-
-    if (!buffer.startsWith('data: ')) return
-    try {
-      const parsed = JSON.parse(buffer.slice(6)) as {
+    for await (const { data } of streamSse(res, stream.watchdog)) {
+      const parsed = parseSseJson<{
         type?: string
         delta?: string
         text?: string
         response?: { output?: Array<{ content?: Array<{ text?: string }> }> }
-      }
+      }>(data)
+      if (!parsed) continue
       if (parsed.type === 'response.output_text.delta' && parsed.delta) {
+        emittedDelta = true
         yield parsed.delta
       } else if (!emittedDelta && parsed.type === 'response.output_text.done' && parsed.text) {
+        // Some Responses-compatible gateways emit only a completed-text
+        // event instead of text deltas.
         yield parsed.text
       } else if (!emittedDelta && parsed.type === 'response.completed') {
         const text = parsed.response?.output
@@ -907,8 +706,6 @@ export class OpenAIResponsesProvider implements AIProviderInterface {
           .join('')
         if (text) yield text
       }
-    } catch {
-      // The stream ended with an incomplete event; there is no safe text to yield.
     }
   }
 
@@ -1028,90 +825,43 @@ export class AnthropicProvider implements AIProviderInterface {
   ): AsyncGenerator<string, void, unknown> {
     const requestModel = normalizeOpenCodeModelId(this.baseUrl, options.model)
     const requestBody = anthropicMessagesBody(messages, { ...options, model: requestModel })
-    const started = Date.now()
-    let accumulated = ''
-    const watchdog = startStreamWatchdog()
-    try {
-      for await (const chunk of this.chatInner(requestBody, watchdog)) {
-        accumulated += chunk
-        yield chunk
-      }
-      logAiCall({
+    yield* withProviderStream(
+      this.providerName,
+      {
         kind: 'anthropic',
         provider: this.providerName,
         baseUrl: this.baseUrl,
         model: requestModel,
         endpoint: 'messages',
-        request: requestBody,
-        response: accumulated,
-        durationMs: Date.now() - started
-      })
-    } catch (rawError) {
-      const error = describeStreamFailure(rawError, watchdog, this.providerName)
-      logAiCall({
-        kind: 'anthropic',
-        provider: this.providerName,
-        baseUrl: this.baseUrl,
-        model: requestModel,
-        endpoint: 'messages',
-        request: requestBody,
-        response: accumulated || undefined,
-        error: error instanceof Error ? error.message : String(error),
-        durationMs: Date.now() - started
-      })
-      throw error
-    } finally {
-      watchdog.stop()
-    }
+        request: requestBody
+      },
+      (stream) => this.chatInner(requestBody, stream)
+    )
   }
 
   private async *chatInner(
     requestBody: Record<string, unknown>,
-    watchdog: StreamWatchdog
+    stream: ProviderStream
   ): AsyncGenerator<string, void, unknown> {
-    const res = await aiFetch(providerEndpointUrl(this.baseUrl, 'messages'), {
-      method: 'POST',
-      headers: {
+    const res = await openStream(
+      stream,
+      providerEndpointUrl(this.baseUrl, 'messages'),
+      {
         'Content-Type': 'application/json',
         'x-api-key': this.apiKey,
         'anthropic-version': '2023-06-01',
         ...openCodeSessionHeaders(this.baseUrl, this.sessionId)
       },
-      body: JSON.stringify(requestBody),
-      signal: watchdog.signal
-    })
-    watchdog.keepAlive()
-
-    if (!res.ok) await throwProviderError(res, this.providerName)
-
-    let buffer = ''
+      requestBody,
+      this.providerName
+    )
     // One Anthropic SSE event is an `event:` line followed by a `data:` line.
-    // This has to outlive a single read: declared inside the loop, a chunk
-    // boundary falling between those two lines reset it to '', and every text
-    // delta whose `event:` arrived in the previous chunk was silently dropped.
-    let currentEvent = ''
-
-    for await (const text of readResponseStream(res, watchdog)) {
-      buffer += text
-      const lines = buffer.split('\n')
-      buffer = lines.pop() || ''
-
-      for (const line of lines) {
-        if (line.trim() === '') continue
-        if (line.startsWith('event: ')) {
-          currentEvent = line.slice(7)
-        } else if (line.startsWith('data: ')) {
-          const data = line.slice(6)
-          try {
-            const parsed = JSON.parse(data)
-            if (currentEvent === 'content_block_delta' && parsed.delta?.type === 'text_delta') {
-              yield parsed.delta.text
-            }
-          } catch {
-            // Ignore parse errors
-          }
-        }
-      }
+    // streamSse keeps the name across reads, so a chunk boundary between the
+    // two cannot drop the text delta.
+    for await (const { event, data } of streamSse(res, stream.watchdog)) {
+      if (event !== 'content_block_delta') continue
+      const parsed = parseSseJson<{ delta?: { type?: string; text?: string } }>(data)
+      if (parsed?.delta?.type === 'text_delta' && parsed.delta.text) yield parsed.delta.text
     }
   }
 
@@ -1191,99 +941,55 @@ export class GoogleProvider implements AIProviderInterface {
         ...googleThinkingConfig(options.effort)
       }
     }
-    const started = Date.now()
-    let accumulated = ''
-    const watchdog = startStreamWatchdog()
-    try {
-      for await (const chunk of this.chatInner(options.model, requestBody, watchdog)) {
-        accumulated += chunk
-        yield chunk
-      }
-      logAiCall({
+    yield* withProviderStream(
+      'Google',
+      {
         kind: 'google',
         baseUrl: this.baseUrl,
         model: options.model,
         endpoint: 'streamGenerateContent',
-        request: requestBody,
-        response: accumulated,
-        durationMs: Date.now() - started
-      })
-    } catch (rawError) {
-      const error = describeStreamFailure(rawError, watchdog, 'Google')
-      logAiCall({
-        kind: 'google',
-        baseUrl: this.baseUrl,
-        model: options.model,
-        endpoint: 'streamGenerateContent',
-        request: requestBody,
-        response: accumulated || undefined,
-        error: error instanceof Error ? error.message : String(error),
-        durationMs: Date.now() - started
-      })
-      throw error
-    } finally {
-      watchdog.stop()
-    }
+        request: requestBody
+      },
+      (stream) => this.chatInner(options.model, requestBody, stream)
+    )
   }
 
   /**
    * `alt=sse` asks Gemini for a Server-Sent Events stream, so each event is a
    * complete `data:` JSON object.
    *
-   * The previous reader regex-scraped `"text": "..."` pairs straight out of
-   * the raw body and then cleared the buffer on any match, which threw away
+   * An earlier reader regex-scraped `"text": "..."` pairs straight out of the
+   * raw body and then cleared the buffer on any match, which threw away
    * whatever partial event followed the last complete one -- output the user
    * never saw. It also matched any field named `text` anywhere in the payload.
    */
   private async *chatInner(
     model: string,
     requestBody: unknown,
-    watchdog: StreamWatchdog
+    stream: ProviderStream
   ): AsyncGenerator<string, void, unknown> {
-    const endpoint = `${this.baseUrl}/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse`
-    const res = await aiFetch(endpoint, {
-      method: 'POST',
-      headers: {
+    const res = await openStream(
+      stream,
+      `${this.baseUrl}/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse`,
+      {
         'Content-Type': 'application/json',
         // The key travels as a header rather than a query parameter: a URL is
         // the part of a request that ends up in logs and error text.
         'x-goog-api-key': this.apiKey
       },
-      body: JSON.stringify(requestBody),
-      signal: watchdog.signal
-    })
-    watchdog.keepAlive()
-
-    if (!res.ok) await throwProviderError(res, 'Google')
-
-    let buffer = ''
-
-    const emit = function* (payload: string): Generator<string, void, unknown> {
-      if (!payload || payload === '[DONE]') return
-      try {
-        const parsed = JSON.parse(payload) as {
-          candidates?: { content?: { parts?: { text?: string }[] } }[]
+      requestBody,
+      'Google'
+    )
+    for await (const { data } of streamSse(res, stream.watchdog)) {
+      const parsed = parseSseJson<{
+        candidates?: { content?: { parts?: { text?: string }[] } }[]
+      }>(data.trim())
+      for (const candidate of parsed?.candidates ?? []) {
+        for (const part of candidate.content?.parts ?? []) {
+          if (part.text) yield part.text
         }
-        for (const candidate of parsed.candidates ?? []) {
-          for (const part of candidate.content?.parts ?? []) {
-            if (part.text) yield part.text
-          }
-        }
-      } catch {
-        // A malformed or partial event carries no text worth yielding.
       }
     }
-
-    for await (const text of readResponseStream(res, watchdog)) {
-      buffer += text
-      const lines = buffer.split('\n')
-      buffer = lines.pop() || ''
-      for (const line of lines) {
-        if (!line.startsWith('data: ')) continue
-        yield* emit(line.slice(6).trim())
-      }
-    }
-    if (buffer.startsWith('data: ')) yield* emit(buffer.slice(6).trim())
   }
 
   async testConnection(
