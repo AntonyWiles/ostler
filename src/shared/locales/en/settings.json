@@ -197,7 +197,11 @@
     "foundIn": "Found your space in {{place}}.",
     "notFoundYet": "Already set up on another PC? {{brand}} looks for it in OneDrive, Google Drive and Dropbox. If it's in another folder, or hasn't finished syncing to this PC, choose its folder.",
     "chooseSpaceFolder": "Choose the folder…",
-    "chooseOtherSpaceFolder": "Choose a different folder…"
+    "chooseOtherSpaceFolder": "Choose a different folder…",
+    "stopWaiting": "Stop waiting",
+    "noDeviceCanAllow": "Don’t have your other device any more?",
+    "startNewExplain": "If the device that made this space is gone, start a new space here instead. The old one in {{place}} moves into a folder named “Old personal space” with today's date; nothing is deleted. Any device still using the old space has to join the new one.",
+    "startNew": "Start a new space here"
   },
   "connectionsSection": {
     "automationApi": "Automation API",

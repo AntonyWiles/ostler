@@ -69,10 +69,11 @@ export default function App() {
   const [pendingInvite, setPendingInvite] = useState<string | null>(null)
   const dbRef = useRef<OstlerDatabase | null>(null)
 
-  // The database stays open for the life of the app: the sync loop writes to it.
+  // The database stays open for the life of the app: the sync loop writes to it. It is never
+  // closed here: a fast refresh re-runs effects, and the other effects still hold this handle.
   useEffect(() => {
     try {
-      const opened = openDatabase()
+      const opened = dbRef.current ?? openDatabase()
       dbRef.current = opened
       const result = checkDatabase(opened)
       setDb(opened)
@@ -84,10 +85,6 @@ export default function App() {
       const message = error instanceof Error ? error.message : String(error)
       console.log(`OSTLER07 FAIL ${message}`)
       setFailure(message)
-    }
-    return () => {
-      dbRef.current?.close()
-      dbRef.current = null
     }
   }, [])
 
@@ -170,7 +167,10 @@ export default function App() {
   }, [])
 
   // The screens that read the database wait for it, then show the page's content.
-  const padded = [styles.page, { backgroundColor: theme.bg, paddingTop: NativeStatusBar.currentHeight ?? 0 }]
+  const padded = [
+    styles.page,
+    { backgroundColor: theme.bg, paddingTop: NativeStatusBar.currentHeight ?? 0 }
+  ]
   if (screen === 'settings') return <Settings onBack={() => setScreen('home')} />
   if (screen === 'pairing') return <Pairing pairing={pairing} onBack={() => setScreen('home')} />
   if (screen === 'join') {
@@ -225,7 +225,9 @@ export default function App() {
               onPress={() => setTab(name)}
               style={[styles.tab, selected && { borderBottomColor: theme.accent }]}
             >
-              <Text style={[styles.tabText, { color: selected ? theme.accent : theme.textSecondary }]}>
+              <Text
+                style={[styles.tabText, { color: selected ? theme.accent : theme.textSecondary }]}
+              >
                 {label}
               </Text>
             </Pressable>

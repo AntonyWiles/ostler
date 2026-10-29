@@ -44,6 +44,20 @@ export const SPACE_FOLDER = 'Ostler'
 export const PERSONAL_FOLDER = 'Personal'
 /** The folder for pairing and revocation files, next to the personal share. */
 export const DEVICES_FOLDER = 'devices'
+/** A space's own folders: the ones a space set aside is moved out of, so a new one can start there. */
+export const SPACE_OWN_FOLDERS = [PERSONAL_FOLDER, DEVICES_FOLDER] as const
+
+/**
+ * The folder, inside the space, that an old personal space's own folders are moved into when this
+ * device starts a new one in its place: "Old personal space 2026-10-29", then "… (2)" when taken.
+ */
+export function oldSpaceFolderName(now: Date, taken: ReadonlySet<string>): string {
+  const base = `Old personal space ${now.toISOString().slice(0, 10)}`
+  const lower = new Set([...taken].map((name) => name.toLowerCase()))
+  let name = base
+  for (let n = 2; lower.has(name.toLowerCase()); n += 1) name = `${base} (${n})`
+  return name
+}
 
 export const REQUEST_MAGIC = Buffer.from('OSTLERDR', 'ascii')
 export const REQUEST_VERSION = 1
@@ -285,7 +299,10 @@ export function signedRequest(body: Buffer, identity: IdentityKeys): Buffer {
 }
 
 /** The body of a request whose signature checks against the device key it names; else null. */
-export async function readRequest(devices: SyncTransport, deviceId: string): Promise<RequestBody | null> {
+export async function readRequest(
+  devices: SyncTransport,
+  deviceId: string
+): Promise<RequestBody | null> {
   const bytes = await readOrNull(devices, `requests/${deviceId}.ostlerrequest`)
   if (!bytes || bytes.length < REQUEST_MAGIC.length + 5 + ED25519_SIGNATURE_BYTES) return null
   try {
@@ -483,7 +500,10 @@ export function publicKeyOf(base64: string) {
   return createPublicKey({ key: Buffer.from(base64, 'base64'), format: 'der', type: 'spki' })
 }
 
-export async function readOrNull(transport: SyncTransport, relativePath: string): Promise<Buffer | null> {
+export async function readOrNull(
+  transport: SyncTransport,
+  relativePath: string
+): Promise<Buffer | null> {
   try {
     return await transport.read(relativePath)
   } catch {

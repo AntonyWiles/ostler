@@ -223,8 +223,8 @@ describe('the phone pairs as one of the persons devices (mobile plan, prompt 10)
     expect(pairingErrorKey('no-space')).toBe('mobile:pairing.errors.noSpace')
 
     // A folder named for the brand that holds no personal share is no space either.
-    drive.entries.set('brand', {
-      id: 'brand',
+    drive.entries.set('brandFolder0001', {
+      id: 'brandFolder0001',
       name: BRAND.name,
       mimeType: DRIVE_FOLDER_MIME,
       createdTime: '2026-01-02T00:00:00.000Z',

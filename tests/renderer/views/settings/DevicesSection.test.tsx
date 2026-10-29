@@ -184,6 +184,54 @@ describe('Settings › Devices', () => {
     ).toBeInTheDocument()
   })
 
+  it('stops waiting when the person asks, back to the start', async () => {
+    const found = { ...OFF, folder: 'C:\\Users\\ann\\Dropbox\\Ostler' }
+    const cancelPairing = vi.fn(async (): Promise<Result<PersonalSpaceState>> => ({
+      ok: true,
+      value: found
+    }))
+    installOstlerApi({
+      getPersonalSpace: async () => ({
+        ok: true,
+        value: { ...found, waitingForApproval: true, joinCode: '654321' }
+      }),
+      cancelPairing
+    })
+    renderSection()
+    fireEvent.click(await screen.findByRole('button', { name: 'Stop waiting' }))
+    expect(
+      await screen.findByRole('button', { name: 'Set up from my other device' })
+    ).toBeInTheDocument()
+    expect(cancelPairing).toHaveBeenCalledTimes(1)
+  })
+
+  it('starts a new space only after the person opens the explanation, and says why it failed', async () => {
+    const found = { ...OFF, folder: 'C:\\Users\\ann\\Dropbox\\Ostler' }
+    const startNewPersonalSpace = vi
+      .fn<() => Promise<Result<PersonalSpaceState>>>()
+      .mockResolvedValueOnce({ ok: false, error: 'Could not move the old space aside.' })
+      .mockResolvedValueOnce({ ok: true, value: { ...ON, folder: found.folder } })
+    installOstlerApi({
+      getPersonalSpace: async () => ({
+        ok: true,
+        value: { ...found, waitingForApproval: true, joinCode: '654321' }
+      }),
+      startNewPersonalSpace
+    })
+    renderSection()
+    expect(await screen.findByText(/It shows 654321\./)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Start a new space here' })).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Don’t have your other device any more?' }))
+    expect(screen.getByText(/moves into a folder named “Old personal space”/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Start a new space here' }))
+    expect(await screen.findByText('Could not move the old space aside.')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Start a new space here' }))
+    expect(await screen.findByText('Laptop')).toBeInTheDocument()
+    expect(startNewPersonalSpace).toHaveBeenCalledTimes(2)
+  })
+
   it('lets the person choose the space folder when none is found, and says why one is refused', async () => {
     const choosePersonalSpace = vi
       .fn<() => Promise<Result<PersonalSpaceState | null>>>()

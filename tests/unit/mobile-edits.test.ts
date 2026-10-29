@@ -3,7 +3,6 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { WatchedProject } from '../../src/shared/ostler-api'
 import type { EditDb } from '../../mobile/src/data/edits'
 
 const { PlanningService } = await import('../../electron/services/planning-service')
@@ -20,9 +19,6 @@ const human = { kind: 'human' as const }
 const PROJECT = 'p1'
 const NOW = new Date(2026, 9, 16, 8, 0)
 
-const watched = (id: string) =>
-  ({ id, name: 'House', color: '#3b82f6', enabled: true, estimateUnit: 'points' }) as WatchedProject
-
 /** The tables the desktop's task edits write to. */
 const TABLES = [
   'planning_work_items',
@@ -38,7 +34,10 @@ const TABLES = [
 const GENERATED = new Set(['id'])
 const UNGENERATED_ID_TABLES = new Set(['planning_work_items', 'planning_milestones'])
 
-function dump(db: Database.Database, replace: Record<string, string> = {}): Record<string, string[]> {
+function dump(
+  db: Database.Database,
+  replace: Record<string, string> = {}
+): Record<string, string[]> {
   const result: Record<string, string[]> = {}
   for (const table of TABLES) {
     const rows = db.prepare(`SELECT * FROM ${table}`).all() as Record<string, unknown>[]
@@ -71,7 +70,10 @@ describe('the phone edits a task the way the desktop does (mobile plan, prompt 1
     const planning = new PlanningService(seedPath, () => [PROJECT])
     const people = new PeopleService(seedPath)
     anna = people.create({ name: 'Anna' }).id
-    const milestone = planning.createMilestone(PROJECT, { name: 'Handover', targetDate: '2026-11-20' })
+    const milestone = planning.createMilestone(PROJECT, {
+      name: 'Handover',
+      targetDate: '2026-11-20'
+    })
     ids.main = planning.createWorkItem(
       PROJECT,
       {

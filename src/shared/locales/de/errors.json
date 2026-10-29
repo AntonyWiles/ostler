@@ -980,6 +980,7 @@
     "no-personal-space": "Richten Sie zuerst Ihren persönlichen Bereich ein.",
     "noFolderFound": "{{brand}} hat Ihren persönlichen Bereich auf diesem PC nicht gefunden. Wählen Sie den Ordner, der ihn enthält, oder warten Sie, bis OneDrive, Google Drive oder Dropbox ihn hierher synchronisiert hat.",
     "wrong-folder": "Dieser Ordner enthält bereits einen persönlichen Bereich. Wählen Sie einen anderen Ordner.",
+    "setAsideFailed": "Der alte Bereich konnte nicht verschoben werden. Prüfe, ob sein Ordner noch erreichbar ist, und versuche es erneut.",
     "bad-name": "Geben Sie diesem Gerät einen Namen.",
     "no-such-request": "Dieses Gerät möchte nicht mehr beitreten.",
     "no-such-device": "Dieses Gerät gehört nicht zu Ihren Geräten.",

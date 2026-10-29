@@ -812,7 +812,11 @@
     "foundIn": "Ihr Bereich wurde in {{place}} gefunden.",
     "notFoundYet": "Schon auf einem anderen PC eingerichtet? {{brand}} sucht ihn in OneDrive, Google Drive und Dropbox. Liegt er in einem anderen Ordner oder ist er noch nicht fertig auf diesen PC synchronisiert, wählen Sie seinen Ordner.",
     "chooseSpaceFolder": "Ordner wählen…",
-    "chooseOtherSpaceFolder": "Anderen Ordner wählen…"
+    "chooseOtherSpaceFolder": "Anderen Ordner wählen…",
+    "stopWaiting": "Nicht mehr warten",
+    "noDeviceCanAllow": "Dein anderes Gerät gibt es nicht mehr?",
+    "startNewExplain": "Wenn das Gerät, das diesen Bereich angelegt hat, nicht mehr da ist, lege hier einen neuen Bereich an. Der alte in {{place}} wird in einen Ordner „Old personal space“ mit dem heutigen Datum verschoben; nichts wird gelöscht. Geräte, die den alten Bereich noch nutzen, müssen dem neuen beitreten.",
+    "startNew": "Hier einen neuen Bereich anlegen"
   },
   "email": {
     "title": "E-Mail",

@@ -37,7 +37,7 @@ const BOARD = `${KEPT} AND archived_at IS NULL`
 
 export interface ProjectSummary {
   id: string
-  /** From the `projects` row when this database has one (the phone does not); else null. */
+  /** Always null: no database keeps a `projects` table (migration 0002); see project-display.ts. */
   name: string | null
   color: string | null
   taskCount: number
@@ -59,22 +59,17 @@ export function projects(db: QueryDb): ProjectSummary[] {
        FROM planning_work_items WHERE ${BOARD} GROUP BY project_id`
     )
     .all() as CountRow[]
+  // Migration 0002 drops the `projects` table, so names and colours come from elsewhere
+  // (project-display.ts); only the planning tables say which projects exist.
   const known = db
     .prepare(
       `SELECT project_id FROM planning_work_items WHERE deleted_at IS NULL
-       UNION SELECT project_id FROM planning_milestones
-       UNION SELECT id FROM projects`
+       UNION SELECT project_id FROM planning_milestones`
     )
-    .all() as { project_id?: string; id?: string }[]
-  const rows = db.prepare('SELECT id, name, color FROM projects').all() as {
-    id: string
-    name: string
-    color: string | null
-  }[]
-  const settings = new Map(rows.map((row) => [row.id, row]))
+    .all() as { project_id: string | null }[]
   const totals = new Map(counts.map((row) => [row.project_id, row]))
   const ids = new Set(
-    known.map((row) => row.project_id ?? row.id).filter((id): id is string => typeof id === 'string')
+    known.map((row) => row.project_id).filter((id): id is string => typeof id === 'string')
   )
   ids.delete(PERSONAL_PROJECT_ID)
   return [...ids]
@@ -84,8 +79,8 @@ export function projects(db: QueryDb): ProjectSummary[] {
       const done = count?.done ?? 0
       return {
         id,
-        name: settings.get(id)?.name ?? null,
-        color: settings.get(id)?.color ?? null,
+        name: null,
+        color: null,
         taskCount: total,
         openCount: total - done,
         doneCount: done
@@ -209,7 +204,9 @@ function stringList(json: string | null | undefined): string[] {
   if (!json) return []
   try {
     const parsed: unknown = JSON.parse(json)
-    return Array.isArray(parsed) ? parsed.filter((value): value is string => typeof value === 'string') : []
+    return Array.isArray(parsed)
+      ? parsed.filter((value): value is string => typeof value === 'string')
+      : []
   } catch {
     return []
   }
@@ -321,7 +318,9 @@ interface MilestoneRow {
  */
 export function projectReportInputs(db: QueryDb, projectId: string): ProjectReportInputs {
   const rows = db
-    .prepare(`SELECT * FROM planning_work_items WHERE project_id = ? AND ${KEPT} ORDER BY order_key`)
+    .prepare(
+      `SELECT * FROM planning_work_items WHERE project_id = ? AND ${KEPT} ORDER BY order_key`
+    )
     .all(projectId) as FullItemRow[]
   const linkRows = db
     .prepare(

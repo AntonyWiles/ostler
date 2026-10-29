@@ -39,6 +39,8 @@ import {
   PERSONAL_FOLDER,
   PersonalSpaceError,
   SPACE_FOLDER,
+  SPACE_OWN_FOLDERS,
+  oldSpaceFolderName,
   REQUEST_PATTERN,
   DEVICE_ID_PATTERN,
   checkedName,
@@ -199,18 +201,44 @@ export function personalSpaceIn(chosen: string, fsImpl: FinderFs = fs): SpaceInF
 }
 
 /**
+ * Moves the own folders (`Personal/`, `devices/`) of the personal space in the folder `space` into
+ * a new "Old personal space …" folder inside it, so a new space can start there; the sync app
+ * carries the move to the other devices. Nothing is deleted. Returns that folder's name.
+ * Google Drive spaces go through `DriveSyncSettings.setAsideSpace`.
+ */
+export function setAsideFolderSpace(space: string, now: Date, fsImpl: typeof fs = fs): string {
+  const name = oldSpaceFolderName(now, new Set(fsImpl.readdirSync(space)))
+  const own = SPACE_OWN_FOLDERS.filter((folder) => fsImpl.existsSync(path.join(space, folder)))
+  if (own.length === 0) return name
+  fsImpl.mkdirSync(path.join(space, name))
+  for (const folder of own) {
+    fsImpl.renameSync(path.join(space, folder), path.join(space, name, folder))
+  }
+  return name
+}
+
+/**
  * Makes this PC's personal share in `root`: a new person key if there is none, the share
  * with its key, this PC's member file and a first snapshot. Returns the space folder.
  */
-export async function createPersonalSpace(
+export function createPersonalSpace(
   db: Database.Database,
   root: string,
   deviceName: string,
   openTransport: OpenTransport = openFolderTransport
 ): Promise<string> {
+  return createPersonalSpaceAt(db, spaceFolderUnder(root), deviceName, openTransport)
+}
+
+/** As `createPersonalSpace`, in the space folder itself (one whose old space was set aside). */
+export async function createPersonalSpaceAt(
+  db: Database.Database,
+  space: string,
+  deviceName: string,
+  openTransport: OpenTransport = openFolderTransport
+): Promise<string> {
   if (personalShareOf(db)) throw new PersonalSpaceError('already-personal')
   const name = checkedName(deviceName)
-  const space = spaceFolderUnder(root)
   const personal = joinPlace(space, PERSONAL_FOLDER)
   const transport = openTransport(personal)
   if ((await transport.list('')).includes('share.json')) {
@@ -466,4 +494,3 @@ export function devicesOf(db: Database.Database): PersonalDevice[] {
 }
 
 // ─── Helpers ────────────────────────────────────────────────────────────
-

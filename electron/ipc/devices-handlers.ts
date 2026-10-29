@@ -9,8 +9,10 @@ import {
   findPersonalSpace,
   PERSONAL_FOLDER,
   personalSpaceIn,
-  PersonalSpaceError
+  PersonalSpaceError,
+  setAsideFolderSpace
 } from '../services/sync/personal-space'
+import { isDriveLocation } from '../services/sync/drive-transport'
 import type { DriveSyncSettings } from '../services/sync/drive-sync-settings'
 import { joinPlace, readShareFile } from '../services/sync/sharing'
 import { syncedRoots, syncPlaces } from '../services/sync/share-folder-finder'
@@ -228,6 +230,39 @@ export function registerDevicesHandlers({
       await syncService.requestPairing(folder, deviceName(name)).catch(refuse)
       chosenSpace = folder
       requested = true
+      return stateOf()
+    }
+  )
+
+  handleIpc(IPC_CHANNELS.CANCEL_PAIRING, (): Promise<PersonalSpaceState> => {
+    requested = false
+    chosenSpace = null
+    return stateOf()
+  })
+
+  // A space whose devices are all gone can let no one in: set its folders aside and start anew.
+  handleIpc(
+    IPC_CHANNELS.START_NEW_PERSONAL_SPACE,
+    async (_event, name?: unknown): Promise<PersonalSpaceState> => {
+      if (syncService.personalSpaceFolder()) {
+        throw new Error(t('errors:personalSpace.already-personal'))
+      }
+      const folder = await spaceFolder()
+      if (!folder) throw new Error(t('errors:personalSpace.noFolderFound'))
+      try {
+        if (isDriveLocation(folder)) {
+          if (!driveSync?.ready()) throw new Error(t('errors:sharing.no-drive-account'))
+          await driveSync.setAsideSpace(folder, new Date())
+        } else {
+          setAsideFolderSpace(folder, new Date(), fs)
+        }
+      } catch (error) {
+        console.error('[devices] Could not set the old personal space aside:', error)
+        throw new Error(t('errors:personalSpace.setAsideFailed'))
+      }
+      requested = false
+      chosenSpace = null
+      await syncService.createPersonalSpaceAt(folder, deviceName(name)).catch(refuse)
       return stateOf()
     }
   )

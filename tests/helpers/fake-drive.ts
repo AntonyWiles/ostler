@@ -125,4 +125,14 @@ export class FakeDrive implements DriveClient {
   async grantAccess(fileId: string, email: string, role: 'writer' | 'reader'): Promise<void> {
     this.grants.push({ fileId, email, role })
   }
+
+  async move(fileId: string, fromParentId: string, toParentId: string): Promise<void> {
+    this.calls.push(`move ${fileId}`)
+    const entry = this.entries.get(fileId)
+    if (!entry || entry.parent !== fromParentId || !this.entries.has(toParentId)) {
+      throw new DriveError(404)
+    }
+    entry.parent = toParentId
+    this.changeLog.push({ fileId, parent: toParentId })
+  }
 }

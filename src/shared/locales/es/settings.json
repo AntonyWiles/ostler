@@ -831,7 +831,11 @@
     "foundIn": "Se encontró tu espacio en {{place}}.",
     "notFoundYet": "¿Ya está configurado en otro PC? {{brand}} lo busca en OneDrive, Google Drive y Dropbox. Si está en otra carpeta, o aún no ha terminado de sincronizarse en este PC, elige su carpeta.",
     "chooseSpaceFolder": "Elegir la carpeta…",
-    "chooseOtherSpaceFolder": "Elegir otra carpeta…"
+    "chooseOtherSpaceFolder": "Elegir otra carpeta…",
+    "stopWaiting": "Dejar de esperar",
+    "noDeviceCanAllow": "¿Ya no tienes tu otro dispositivo?",
+    "startNewExplain": "Si el dispositivo que creó este espacio ya no está, crea aquí un espacio nuevo. El antiguo en {{place}} se mueve a una carpeta llamada «Old personal space» con la fecha de hoy; no se borra nada. Cualquier dispositivo que aún use el espacio antiguo tendrá que unirse al nuevo.",
+    "startNew": "Crear un espacio nuevo aquí"
   },
   "email": {
     "title": "Correo electrónico",

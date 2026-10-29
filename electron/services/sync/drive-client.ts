@@ -35,6 +35,8 @@ export interface DriveClient {
   grantAccess(fileId: string, email: string, role: 'writer' | 'reader'): Promise<void>
   /** Folders named `name` directly in the account's root. */
   findInRoot(name: string): Promise<DriveFile[]>
+  /** Moves a file or folder from one folder into another; nothing is copied or deleted. */
+  move(fileId: string, fromParentId: string, toParentId: string): Promise<void>
 }
 
 export interface DriveRequest {
@@ -215,6 +217,18 @@ export class GoogleDriveClient implements DriveClient {
         `?sendNotificationEmail=true&supportsAllDrives=true`,
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ type: 'user', role, emailAddress: email })
+    })
+  }
+
+  async move(fileId: string, fromParentId: string, toParentId: string): Promise<void> {
+    await this.send({
+      method: 'PATCH',
+      url:
+        `${API}/files/${encodeURIComponent(fileId)}` +
+        `?addParents=${encodeURIComponent(toParentId)}` +
+        `&removeParents=${encodeURIComponent(fromParentId)}&supportsAllDrives=true`,
+      headers: { 'Content-Type': 'application/json' },
+      body: '{}'
     })
   }
 

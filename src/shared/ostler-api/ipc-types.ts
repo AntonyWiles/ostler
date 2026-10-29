@@ -1077,6 +1077,8 @@ export const IPC_CHANNELS = {
   CREATE_PERSONAL_SPACE: 'ostler:create-personal-space',
   REQUEST_PAIRING: 'ostler:request-pairing',
   CHOOSE_PERSONAL_SPACE: 'ostler:choose-personal-space',
+  CANCEL_PAIRING: 'ostler:cancel-pairing',
+  START_NEW_PERSONAL_SPACE: 'ostler:start-new-personal-space',
   ALLOW_DEVICE: 'ostler:allow-device',
   REMOVE_DEVICE: 'ostler:remove-device',
   LIST_ACCOUNTS: 'ostler:list-accounts',
@@ -3051,6 +3053,13 @@ export interface OstlerAPI {
    * folder, or one it is somewhere inside). Null when the person cancels.
    */
   choosePersonalSpace(deviceName?: string): Promise<Result<PersonalSpaceState | null>>
+  /** Stops waiting to join; the request stays in the space, harmless, until a device answers it. */
+  cancelPairing(): Promise<Result<PersonalSpaceState>>
+  /**
+   * For a space no device can let this one into: moves the found space's own folders aside (into
+   * "Old personal space …" in the same place; nothing deleted) and makes this PC's new space there.
+   */
+  startNewPersonalSpace(deviceName?: string): Promise<Result<PersonalSpaceState>>
   /** Lets a device that asked to join in, once its code matches on both screens. */
   allowDevice(deviceId: string): Promise<Result<PersonalSpaceState>>
   /** Removes one of this person's devices from the personal space and from the shared projects. */

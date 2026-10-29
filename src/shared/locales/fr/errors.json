@@ -988,6 +988,7 @@
     "no-personal-space": "Configurez d’abord votre espace personnel.",
     "noFolderFound": "{{brand}} n’a pas trouvé votre espace personnel sur ce PC. Choisissez le dossier qui le contient, ou attendez que OneDrive, Google Drive ou Dropbox ait fini de le synchroniser ici.",
     "wrong-folder": "Ce dossier contient déjà un espace personnel. Choisissez un autre dossier.",
+    "setAsideFailed": "Impossible de mettre l’ancien espace de côté. Vérifiez que son dossier est toujours accessible, puis réessayez.",
     "bad-name": "Donnez un nom à cet appareil.",
     "no-such-request": "Cet appareil ne demande plus à rejoindre.",
     "no-such-device": "Cet appareil ne fait pas partie des vôtres.",

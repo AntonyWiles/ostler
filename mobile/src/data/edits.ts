@@ -11,7 +11,7 @@
  *
  * Not done on the phone, because each needs state the phone does not have: automation rules
  * (D45), the next occurrence of a repeating task, the search index and the planning of new due
- * reminders. A repeating task therefore cannot be marked Done here (`EditRefused('recurring')`).
+ * reminders (a changed due date only drops the old one). A repeating task therefore cannot be marked Done here (`EditRefused('recurring')`).
  */
 import { v4 as uuidv4 } from 'uuid'
 import { compareIsoDates, isIsoDate } from '@shared/dates'
@@ -92,8 +92,7 @@ function guarded<T>(run: () => T): T {
 
 function requireTask(db: EditDb, taskId: string): TaskRow {
   const row = db.prepare('SELECT * FROM planning_work_items WHERE id = ?').get(taskId) as
-    | TaskRow
-    | undefined
+    TaskRow | undefined
   if (!row || row.deleted_at !== null) throw new EditRefused('not-found')
   return row
 }
@@ -158,19 +157,13 @@ interface TaskChanges {
 }
 
 /** The part of `PlanningService.updateWorkItem` the phone does, for the four fields it edits. */
-function updateTask(
-  db: EditDb,
-  taskId: string,
-  changes: TaskChanges,
-  options: EditOptions
-): void {
+function updateTask(db: EditDb, taskId: string, changes: TaskChanges, options: EditOptions): void {
   guarded(() => {
     const current = requireTask(db, taskId)
     const personId = options.personId ?? null
     const at = options.now ?? Date.now()
 
-    const title =
-      changes.title === undefined ? current.title : validTitle(changes.title)
+    const title = changes.title === undefined ? current.title : validTitle(changes.title)
     const status = changes.status === undefined ? current.status : changes.status
     if (!TASK_STATUSES.includes(status)) throw new EditRefused('bad-status')
     const assigneeId = changes.assigneeId === undefined ? current.assignee_id : changes.assigneeId
@@ -189,11 +182,7 @@ function updateTask(
       }
       if (!isIsoDate(targetDate)) throw new EditRefused('bad-date')
     }
-    if (
-      current.start_date &&
-      targetDate &&
-      compareIsoDates(current.start_date, targetDate) > 0
-    ) {
+    if (current.start_date && targetDate && compareIsoDates(current.start_date, targetDate) > 0) {
       throw new EditRefused('start-after-due')
     }
     const statusChanged = status !== current.status
@@ -218,8 +207,14 @@ function updateTask(
       if (title !== current.title) recordTitle(db, current, title, personId, at)
       if (assigneeId !== current.assignee_id)
         recordChange(db, current, 'assignee', current.assignee_id, assigneeId, personId, at)
-      if (targetDate !== current.target_date)
+      if (targetDate !== current.target_date) {
         recordChange(db, current, 'dueDate', current.target_date, targetDate, personId, at)
+        // A due reminder planned for the old date no longer fits (`PlanningReminders.syncTask`);
+        // the phone plans no new one, so a moved date has none until the PC next plans it.
+        db.prepare(
+          "DELETE FROM reminders WHERE work_item_id = ? AND kind = 'due' AND delivered_at IS NULL"
+        ).run(taskId)
+      }
 
       if (statusChanged) {
         db.prepare(
@@ -333,7 +328,15 @@ export function setChecklistTick(
           'DELETE FROM planning_checklist_checks WHERE work_item_id = ? AND criterion_text = ?'
         ).run(taskId, text)
       }
-      recordChange(db, current, 'checklistTick', undefined, { text, checked }, options.personId ?? null, at)
+      recordChange(
+        db,
+        current,
+        'checklistTick',
+        undefined,
+        { text, checked },
+        options.personId ?? null,
+        at
+      )
     })()
   })
 }
@@ -356,7 +359,17 @@ export function addTaskComment(
         `INSERT INTO planning_comments
            (id, project_id, work_item_id, author_person_id, author_kind, body, created_at, updated_at, deleted_at, rule_name)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, ?)`
-      ).run(id, current.project_id, taskId, options.personId ?? null, 'human', body.trim(), at, at, null)
+      ).run(
+        id,
+        current.project_id,
+        taskId,
+        options.personId ?? null,
+        'human',
+        body.trim(),
+        at,
+        at,
+        null
+      )
     })()
     return id
   })

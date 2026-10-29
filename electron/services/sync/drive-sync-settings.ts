@@ -24,6 +24,7 @@ import {
   parseDriveLocation,
   pollerSubscription
 } from './drive-transport'
+import { oldSpaceFolderName, SPACE_OWN_FOLDERS } from './pairing'
 import { SharingError } from './sharing'
 
 const PROJECTS_FOLDER = 'Projects'
@@ -108,6 +109,37 @@ export class DriveSyncSettings {
     if (create) return driveLocation(await this.rootFolder())
     const found = oldest(await this.client.findInRoot(BRAND.name))
     return found ? driveLocation(found) : null
+  }
+
+  /**
+   * Moves the own folders (`Personal/`, `devices/`) of the personal space at the Drive place `space`
+   * into a new "Old personal space …" folder inside it, so a new space can start there. Nothing is
+   * deleted. Returns that folder's name.
+   */
+  async setAsideSpace(space: string, now: Date): Promise<string> {
+    if (!this.ready()) throw new SharingError('no-drive-account')
+    const { folderId, subPath } = parseDriveLocation(space)
+    let spaceId = folderId
+    for (const segment of subPath.split('/').filter(Boolean)) {
+      const child = oldest(
+        (await this.client.listChildren(spaceId)).filter(
+          (file) => file.name === segment && file.mimeType === DRIVE_FOLDER_MIME
+        )
+      )
+      if (!child) throw new SharingError('not-an-invite')
+      spaceId = child
+    }
+    const children = await this.client.listChildren(spaceId)
+    const name = oldSpaceFolderName(now, new Set(children.map((file) => file.name)))
+    const own = children.filter(
+      (file) =>
+        file.mimeType === DRIVE_FOLDER_MIME &&
+        (SPACE_OWN_FOLDERS as readonly string[]).includes(file.name)
+    )
+    if (own.length === 0) return name
+    const holder = await this.client.createFolder(name, spaceId)
+    for (const folder of own) await this.client.move(folder.id, spaceId, holder)
+    return name
   }
 
   /** The brand's folder in the root of My Drive, made when there is none; the oldest of several. */

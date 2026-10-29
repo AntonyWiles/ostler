@@ -827,6 +827,7 @@
     "no-personal-space": "Set up your personal space first.",
     "noFolderFound": "{{brand}} could not find your personal space on this PC. Choose the folder that holds it, or wait for OneDrive, Google Drive or Dropbox to finish syncing it here.",
     "wrong-folder": "That folder already holds a personal space. Choose another folder.",
+    "setAsideFailed": "Couldn't move the old space aside. Check you can still reach its folder, then try again.",
     "bad-name": "Give this device a name.",
     "no-such-request": "That device is no longer asking to join.",
     "no-such-device": "That device is not one of yours.",

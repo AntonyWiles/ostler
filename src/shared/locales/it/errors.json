@@ -988,6 +988,7 @@
     "no-personal-space": "Configura prima il tuo spazio personale.",
     "noFolderFound": "{{brand}} non ha trovato il tuo spazio personale su questo PC. Scegli la cartella che lo contiene, oppure attendi che OneDrive, Google Drive o Dropbox finisca di sincronizzarlo qui.",
     "wrong-folder": "Quella cartella contiene già uno spazio personale. Scegli un’altra cartella.",
+    "setAsideFailed": "Impossibile spostare da parte il vecchio spazio. Controlla che la sua cartella sia ancora raggiungibile e riprova.",
     "bad-name": "Dai un nome a questo dispositivo.",
     "no-such-request": "Quel dispositivo non chiede più di unirsi.",
     "no-such-device": "Quel dispositivo non è uno dei tuoi.",

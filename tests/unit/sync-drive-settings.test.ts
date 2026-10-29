@@ -62,20 +62,20 @@ describe('DriveSyncSettings.grantAccess', () => {
     const drive = new FakeDrive()
     const grant = vi.spyOn(drive, 'grantAccess').mockResolvedValue(undefined)
     const sync = settings(drive)
-    await sync.grantAccess(driveLocation('folder-1'), 'ben@example.com', 'writer')
-    await sync.grantAccess(driveLocation('folder-1'), 'cat@example.com', 'reader')
-    expect(grant).toHaveBeenNthCalledWith(1, 'folder-1', 'ben@example.com', 'writer')
-    expect(grant).toHaveBeenNthCalledWith(2, 'folder-1', 'cat@example.com', 'reader')
+    await sync.grantAccess(driveLocation('folder-0001'), 'ben@example.com', 'writer')
+    await sync.grantAccess(driveLocation('folder-0001'), 'cat@example.com', 'reader')
+    expect(grant).toHaveBeenNthCalledWith(1, 'folder-0001', 'ben@example.com', 'writer')
+    expect(grant).toHaveBeenNthCalledWith(2, 'folder-0001', 'cat@example.com', 'reader')
   })
 
   it('refuses a place that is not a Drive folder, and a PC with no Drive account', async () => {
     const drive = new FakeDrive()
     const grant = vi.spyOn(drive, 'grantAccess').mockResolvedValue(undefined)
     await expect(
-      settings(drive).grantAccess('C:\Shared\Garden', 'ben@example.com', 'writer')
+      settings(drive).grantAccess('C:\\Shared\\Garden', 'ben@example.com', 'writer')
     ).rejects.toMatchObject({ reason: 'not-an-invite' })
     await expect(
-      settings(drive, []).grantAccess(driveLocation('folder-1'), 'ben@example.com', 'writer')
+      settings(drive, []).grantAccess(driveLocation('folder-0001'), 'ben@example.com', 'writer')
     ).rejects.toBeInstanceOf(SharingError)
     expect(grant).not.toHaveBeenCalled()
   })

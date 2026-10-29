@@ -972,6 +972,7 @@
     "no-personal-space": "请先设置你的个人空间。",
     "noFolderFound": "{{brand}} 在这台电脑上找不到你的个人空间。请选择包含它的文件夹，或等待 OneDrive、Google Drive 或 Dropbox 将它同步到这里。",
     "wrong-folder": "该文件夹已包含一个个人空间。请选择其他文件夹。",
+    "setAsideFailed": "无法移走旧空间。请确认仍能访问它的文件夹,然后重试。",
     "bad-name": "请为此设备命名。",
     "no-such-request": "该设备已不再请求加入。",
     "no-such-device": "该设备不是你的设备。",

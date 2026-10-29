@@ -87,6 +87,7 @@ import {
   applyRevocations,
   completePairing,
   createPersonalSpace,
+  createPersonalSpaceAt,
   devicesOf,
   pairingCodeInSpace,
   DEVICES_FOLDER,
@@ -643,6 +644,12 @@ export class SyncService {
   /** Makes this PC's personal share in `root` and starts running it. */
   async createPersonalSpace(root: string, deviceName: string): Promise<void> {
     await createPersonalSpace(this.db, root, deviceName, this.opener)
+    this.openPersonal()
+  }
+
+  /** Makes this PC's personal share in the space folder itself (after the old one was set aside). */
+  async createPersonalSpaceAt(spaceFolder: string, deviceName: string): Promise<void> {
+    await createPersonalSpaceAt(this.db, spaceFolder, deviceName, this.opener)
     this.openPersonal()
   }
 

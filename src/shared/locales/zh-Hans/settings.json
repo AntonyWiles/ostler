@@ -793,7 +793,11 @@
     "foundIn": "已在 {{place}} 中找到你的空间。",
     "notFoundYet": "已在另一台电脑上设置？{{brand}} 会在 OneDrive、Google Drive 和 Dropbox 中查找。如果它在其他文件夹中，或尚未同步到这台电脑，请选择它的文件夹。",
     "chooseSpaceFolder": "选择文件夹…",
-    "chooseOtherSpaceFolder": "选择其他文件夹…"
+    "chooseOtherSpaceFolder": "选择其他文件夹…",
+    "stopWaiting": "停止等待",
+    "noDeviceCanAllow": "另一台设备已经不在了?",
+    "startNewExplain": "如果创建这个空间的设备已经不在了,请在这里新建一个空间。{{place}} 中的旧空间会移到一个名为“Old personal space”并带有今天日期的文件夹里,不会删除任何内容。仍在使用旧空间的设备需要加入新空间。",
+    "startNew": "在这里新建空间"
   },
   "email": {
     "title": "电子邮件",
