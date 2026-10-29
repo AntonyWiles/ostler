@@ -1,4 +1,5 @@
 import type { ExpoConfig } from 'expo/config'
+import { withAppBuildGradle, type ConfigPlugin } from 'expo/config-plugins'
 import path from 'path'
 import { loadModuleSync } from '@expo/require-utils'
 import type { BRAND as BrandType } from '../src/shared/brand'
@@ -15,6 +16,41 @@ const { BRAND } = loadModuleSync(path.join(__dirname, '../src/shared/brand.ts'))
 const IOS_URL_SCHEME =
   process.env.OSTLER_GOOGLE_IOS_URL_SCHEME ?? 'com.googleusercontent.apps.ostler-android-only'
 
+/**
+ * Signs release builds with the Play upload key named in the user's own
+ * `%USERPROFILE%\.gradle\gradle.properties` (OSTLER_UPLOAD_*; docs/mobile/releasing.md). Without
+ * those properties a release build keeps the debug key, which Play refuses. Done here, not by
+ * hand, so `npx expo prebuild --clean` keeps it.
+ */
+const withReleaseSigning: ConfigPlugin = (expoConfig) =>
+  withAppBuildGradle(expoConfig, (gradle) => {
+    let contents = gradle.modResults.contents
+    if (contents.includes('OSTLER_UPLOAD_STORE_FILE')) return gradle
+    contents = contents.replace(
+      /signingConfigs \{\n(\s*)debug \{/,
+      (match, indent: string) =>
+        `signingConfigs {\n` +
+        `${indent}if (findProperty('OSTLER_UPLOAD_STORE_FILE')) {\n` +
+        `${indent}    release {\n` +
+        `${indent}        storeFile file(OSTLER_UPLOAD_STORE_FILE)\n` +
+        `${indent}        storePassword OSTLER_UPLOAD_STORE_PASSWORD\n` +
+        `${indent}        keyAlias OSTLER_UPLOAD_KEY_ALIAS\n` +
+        `${indent}        keyPassword OSTLER_UPLOAD_KEY_PASSWORD\n` +
+        `${indent}    }\n` +
+        `${indent}}\n` +
+        match.slice('signingConfigs {\n'.length)
+    )
+    contents = contents.replace(
+      /(release \{[^}]*?)signingConfig signingConfigs\.debug/,
+      "$1signingConfig findProperty('OSTLER_UPLOAD_STORE_FILE') ? signingConfigs.release : signingConfigs.debug"
+    )
+    if (!contents.includes('signingConfigs.release')) {
+      throw new Error('withReleaseSigning: build.gradle no longer has the expected shape')
+    }
+    gradle.modResults.contents = contents
+    return gradle
+  })
+
 const config: ExpoConfig = {
   name: BRAND.name,
   slug: BRAND.appUserModelId.replace(/[^a-z0-9]+/gi, '-').toLowerCase(),
@@ -26,6 +62,8 @@ const config: ExpoConfig = {
   platforms: ['android'],
   android: {
     package: BRAND.appUserModelId,
+    // Raise by one for every bundle uploaded to Play; Play refuses a number it has seen.
+    versionCode: 1,
     adaptiveIcon: {
       backgroundColor: '#E6F4FE',
       foregroundImage: './assets/android-icon-foreground.png',
@@ -41,4 +79,4 @@ const config: ExpoConfig = {
   ]
 }
 
-export default config
+export default withReleaseSigning(config)
