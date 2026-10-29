@@ -225,6 +225,7 @@ describe('no invite, or the wrong one', () => {
       grant: undefined,
       invitePrivateKey: undefined
     })
+    await ann.service.syncNow(PROJECT)
     const before = filesUnder(share)
     expect(await refusalOf(eve.join(forged, share))).toBe('invite-does-not-fit')
     expect(eve.service.stateOf(PROJECT)).toBeNull()
