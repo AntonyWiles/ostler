@@ -1,23 +1,63 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { t } from '@shared/i18n/index'
-import { formatIsoDateShort } from '@shared/dates'
-import { taskPriorityLabel, taskStatusLabel } from '@shared/task-labels'
+import { formatIsoDateShort, shiftIsoDate } from '@shared/dates'
+import { TASK_STATUSES, taskPriorityLabel, taskStatusLabel } from '@shared/task-labels'
 import { projectName } from '../data/project-display'
-import { task as readTask, type QueryDb } from '../data/queries'
+import {
+  addTaskComment,
+  renameTask,
+  setChecklistTick,
+  setTaskAssignee,
+  setTaskDueDate,
+  setTaskStatus,
+  type EditDb
+} from '../data/edits'
+import { assignablePeople, task as readTask, today, type QueryDb } from '../data/queries'
+import { Chip, editErrorText, editStyles, TextSender } from './EditBits'
 import { RADIUS, SPACE, statusColor, useTheme } from '../theme'
 
 interface Props {
-  db: QueryDb
+  db: QueryDb & EditDb
   taskId: string
   version: number
   onBack: () => void
+  /** Called after every edit that was saved, so the change is pushed and the screens re-read. */
+  onEdited: () => void
 }
 
-/** One task's details. Read only: editing arrives with the next step of the phone app. */
-export function TaskDetail({ db, taskId, version, onBack }: Props) {
+type Panel = 'title' | 'status' | 'assignee' | 'due' | null
+
+/** One task's details, and the edits the phone offers: status, title, assignee, due date, ticks, comments. */
+export function TaskDetail({ db, taskId, version, onBack, onEdited }: Props) {
   const theme = useTheme()
+  const [panel, setPanel] = useState<Panel>(null)
+  const [error, setError] = useState<string | null>(null)
   const task = useMemo(() => (version >= 0 ? readTask(db, taskId) : null), [db, taskId, version])
+
+  const people = useMemo(
+    () => (task !== null && panel === 'assignee' ? assignablePeople(db, task.projectId) : []),
+    [db, task, panel]
+  )
+  /** Runs one edit; true when it was saved. A refusal (a Viewer, a bad date) is shown, not thrown. */
+  const attempt = (edit: () => void): boolean => {
+    try {
+      edit()
+    } catch (failure) {
+      setError(editErrorText(failure))
+      return false
+    }
+    setError(null)
+    onEdited()
+    return true
+  }
+  const toggle = (name: Exclude<Panel, null>) => {
+    setError(null)
+    setPanel(panel === name ? null : name)
+  }
+  const setDue = (date: string | null) => {
+    if (task !== null && attempt(() => setTaskDueDate(db, task.id, date))) setPanel(null)
+  }
 
   const back = (
     <Pressable
@@ -63,6 +103,117 @@ export function TaskDetail({ db, taskId, version, onBack }: Props) {
           {taskStatusLabel(task.status)}
         </Text>
       </View>
+      <View style={editStyles.row}>
+        <Chip label={t('mobile:edit.rename')} theme={theme} onPress={() => toggle('title')} />
+        <Chip
+          label={t('mobile:edit.changeStatus')}
+          theme={theme}
+          onPress={() => toggle('status')}
+        />
+        <Chip
+          label={t('mobile:edit.changeAssignee')}
+          theme={theme}
+          onPress={() => toggle('assignee')}
+        />
+        <Chip label={t('mobile:edit.changeDue')} theme={theme} onPress={() => toggle('due')} />
+      </View>
+      {error !== null && (
+        <Text
+          accessibilityRole="alert"
+          style={[editStyles.error, { color: theme.danger, backgroundColor: theme.dangerSubtle }]}
+        >
+          {error}
+        </Text>
+      )}
+      {panel === 'title' && (
+        <TextSender
+          theme={theme}
+          placeholder={t('mobile:edit.titleLabel')}
+          button={t('mobile:edit.save')}
+          initial={task.title}
+          onSend={(text) => {
+            if (!attempt(() => renameTask(db, task.id, text))) throw new Error('refused')
+            setPanel(null)
+          }}
+        />
+      )}
+      {panel === 'status' && (
+        <View style={editStyles.row}>
+          {TASK_STATUSES.map((status) => (
+            <Chip
+              key={status}
+              label={taskStatusLabel(status)}
+              theme={theme}
+              selected={status === task.status}
+              onPress={() => {
+                if (status !== task.status && attempt(() => setTaskStatus(db, task.id, status)))
+                  setPanel(null)
+              }}
+            />
+          ))}
+        </View>
+      )}
+      {panel === 'assignee' && (
+        <View style={editStyles.row}>
+          <Chip
+            label={t('mobile:edit.nobody')}
+            theme={theme}
+            selected={task.assigneeId === null}
+            onPress={() => {
+              if (task.assigneeId !== null && attempt(() => setTaskAssignee(db, task.id, null)))
+                setPanel(null)
+            }}
+          />
+          {people.map((person) => (
+            <Chip
+              key={person.id}
+              label={person.name}
+              theme={theme}
+              selected={person.id === task.assigneeId}
+              onPress={() => {
+                if (
+                  person.id !== task.assigneeId &&
+                  attempt(() => setTaskAssignee(db, task.id, person.id))
+                )
+                  setPanel(null)
+              }}
+            />
+          ))}
+        </View>
+      )}
+      {panel === 'due' && (
+        <View style={styles.dueBox}>
+          <View style={editStyles.row}>
+            <Chip label={t('mobile:edit.today')} theme={theme} onPress={() => setDue(today())} />
+            <Chip
+              label={t('mobile:edit.tomorrow')}
+              theme={theme}
+              onPress={() => setDue(shiftIsoDate(today(), 1))}
+            />
+            <Chip
+              label={t('mobile:edit.nextWeek')}
+              theme={theme}
+              onPress={() => setDue(shiftIsoDate(today(), 7))}
+            />
+            <Chip
+              label={t('mobile:edit.clearDate')}
+              theme={theme}
+              onPress={() => setDue(null)}
+            />
+          </View>
+          <TextSender
+            theme={theme}
+            placeholder={t('mobile:edit.dateLabel')}
+            button={t('mobile:edit.save')}
+            initial={task.targetDate ?? ''}
+            onSend={(text) => {
+              if (!attempt(() => setTaskDueDate(db, task.id, text.trim() === '' ? null : text.trim())))
+                throw new Error('refused')
+              setPanel(null)
+            }}
+          />
+        </View>
+      )}
       {task.archived && (
         <Text
           style={[styles.notice, { color: theme.warning, backgroundColor: theme.warningSubtle }]}
@@ -99,12 +250,12 @@ export function TaskDetail({ db, taskId, version, onBack }: Props) {
             {t('mobile:task.checklist')}
           </Text>
           {task.checklist.map((line, index) => (
-            <View
+            <Pressable
               key={`${index}:${line.text}`}
-              accessible
-              accessibilityLabel={`${line.text}, ${
-                line.checked ? t('mobile:task.checked') : t('mobile:task.unchecked')
-              }`}
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: line.checked }}
+              accessibilityLabel={line.text}
+              onPress={() => attempt(() => setChecklistTick(db, task.id, line.text, !line.checked))}
               style={styles.checkRow}
             >
               <Text style={[styles.box, { color: line.checked ? theme.success : theme.textMuted }]}>
@@ -113,7 +264,7 @@ export function TaskDetail({ db, taskId, version, onBack }: Props) {
               <Text style={[styles.body, styles.checkText, { color: theme.text }]}>
                 {line.text}
               </Text>
-            </View>
+            </Pressable>
           ))}
         </>
       )}
@@ -135,7 +286,15 @@ export function TaskDetail({ db, taskId, version, onBack }: Props) {
           <Text style={[styles.body, { color: theme.text }]}>{comment.body}</Text>
         </View>
       ))}
-      <Text style={[styles.note, { color: theme.textMuted }]}>{t('mobile:task.readOnly')}</Text>
+      <TextSender
+        theme={theme}
+        placeholder={t('mobile:edit.commentLabel')}
+        button={t('mobile:edit.post')}
+        multiline
+        onSend={(text) => {
+          if (!attempt(() => void addTaskComment(db, task.id, text))) throw new Error('refused')
+        }}
+      />
     </ScrollView>
   )
 }
@@ -163,5 +322,5 @@ const styles = StyleSheet.create({
   checkRow: { flexDirection: 'row', gap: SPACE.small, alignItems: 'flex-start' },
   box: { fontSize: 18 },
   checkText: { flex: 1 },
-  note: { fontSize: 13, marginTop: SPACE.large }
+  dueBox: { gap: SPACE.small }
 })

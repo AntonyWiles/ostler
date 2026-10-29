@@ -481,3 +481,25 @@ export function projectOverview(db: QueryDb, projectId: string, now = Date.now()
 export function today(now = Date.now()): string {
   return localIsoDate(now)
 }
+
+// ─── What the edit controls offer ───────────────────────────────────────
+
+export interface PersonChoice {
+  id: string
+  name: string
+}
+
+/**
+ * The people a task of this project can be given to: the address book and the project's own
+ * people, not archived (`PlanningService.assigneeId`'s rule). The PC's own Me does not travel,
+ * so it is not on the phone.
+ */
+export function assignablePeople(db: QueryDb, projectId: string): PersonChoice[] {
+  return db
+    .prepare(
+      `SELECT id, name FROM people
+       WHERE archived_at IS NULL AND (project_id IS NULL OR project_id = ?)
+       ORDER BY name COLLATE NOCASE, id`
+    )
+    .all(projectId) as PersonChoice[]
+}

@@ -124,11 +124,44 @@
     "comments": "Kommentare",
     "noComments": "Keine Kommentare.",
     "archived": "Diese Aufgabe ist archiviert.",
-    "notFound": "Diese Aufgabe ist nicht mehr auf dem Telefon.",
-    "readOnly": "Aufgaben kannst du hier lesen; Bearbeiten folgt später."
+    "notFound": "Diese Aufgabe ist nicht mehr auf dem Telefon."
   },
   "nav": {
     "projects": "Projekte",
     "myDay": "Mein Tag"
+  },
+  "edit": {
+    "rename": "Umbenennen",
+    "changeStatus": "Status ändern",
+    "changeAssignee": "Zuweisen",
+    "changeDue": "Fälligkeitsdatum",
+    "titleLabel": "Aufgabentitel",
+    "save": "Speichern",
+    "nobody": "Niemand",
+    "today": "Heute",
+    "tomorrow": "Morgen",
+    "nextWeek": "In einer Woche",
+    "clearDate": "Kein Fälligkeitsdatum",
+    "dateLabel": "Fälligkeitsdatum (JJJJ-MM-TT)",
+    "commentLabel": "Kommentar schreiben",
+    "post": "Senden",
+    "addTask": "Aufgabe hinzufügen",
+    "newTaskLabel": "Titel der neuen Aufgabe",
+    "add": "Hinzufügen",
+    "failed": "Die Änderung konnte nicht gespeichert werden.",
+    "refused": {
+      "read-only": "Du hast nur Leserechte für dieses Projekt und kannst es nicht ändern.",
+      "not-found": "Diese Aufgabe ist nicht mehr auf dem Telefon.",
+      "title-required": "Schreibe zuerst einen Titel.",
+      "title-too-long": "Der Titel ist zu lang (höchstens 200 Zeichen).",
+      "comment-required": "Schreibe zuerst etwas.",
+      "comment-too-long": "Der Kommentar ist zu lang.",
+      "bad-date": "Verwende ein Datum wie 2026-12-31.",
+      "start-after-due": "Eine Aufgabe kann nicht nach ihrer Fälligkeit beginnen.",
+      "bad-status": "Das ist kein Status.",
+      "bad-person": "Dieser Person kann in diesem Projekt keine Arbeit zugewiesen werden.",
+      "bad-checklist-item": "Dieser Checklistenpunkt gehört nicht mehr zur Aufgabe.",
+      "recurring": "Eine wiederkehrende Aufgabe kann nur am PC als erledigt markiert werden."
+    }
   }
 }

@@ -124,11 +124,44 @@
     "comments": "评论",
     "noComments": "没有评论。",
     "archived": "此任务已归档。",
-    "notFound": "此任务已不在手机上。",
-    "readOnly": "你可以在这里阅读任务；编辑功能稍后推出。"
+    "notFound": "此任务已不在手机上。"
   },
   "nav": {
     "projects": "项目",
     "myDay": "我的一天"
+  },
+  "edit": {
+    "rename": "重命名",
+    "changeStatus": "更改状态",
+    "changeAssignee": "指派",
+    "changeDue": "截止日期",
+    "titleLabel": "任务标题",
+    "save": "保存",
+    "nobody": "无人",
+    "today": "今天",
+    "tomorrow": "明天",
+    "nextWeek": "一周后",
+    "clearDate": "无截止日期",
+    "dateLabel": "截止日期（YYYY-MM-DD）",
+    "commentLabel": "写评论",
+    "post": "发布",
+    "addTask": "添加任务",
+    "newTaskLabel": "新任务标题",
+    "add": "添加",
+    "failed": "无法保存此更改。",
+    "refused": {
+      "read-only": "你对此项目只有查看权限，无法更改。",
+      "not-found": "此任务已不在手机上。",
+      "title-required": "请先写标题。",
+      "title-too-long": "标题太长（最多 200 个字符）。",
+      "comment-required": "请先写点内容。",
+      "comment-too-long": "评论太长。",
+      "bad-date": "请使用类似 2026-12-31 的日期。",
+      "start-after-due": "任务不能在截止日期之后开始。",
+      "bad-status": "这不是有效的状态。",
+      "bad-person": "无法在此项目中向该人员分配工作。",
+      "bad-checklist-item": "该清单项已不在任务中。",
+      "recurring": "重复任务只能在电脑上标记为完成。"
+    }
   }
 }

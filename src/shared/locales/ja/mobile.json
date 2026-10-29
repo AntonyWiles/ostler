@@ -124,11 +124,44 @@
     "comments": "コメント",
     "noComments": "コメントはありません。",
     "archived": "このタスクはアーカイブされています。",
-    "notFound": "このタスクはもうスマートフォンにありません。",
-    "readOnly": "ここではタスクを読めます。編集は後で追加されます。"
+    "notFound": "このタスクはもうスマートフォンにありません。"
   },
   "nav": {
     "projects": "プロジェクト",
     "myDay": "今日の予定"
+  },
+  "edit": {
+    "rename": "名前を変更",
+    "changeStatus": "ステータスを変更",
+    "changeAssignee": "担当者",
+    "changeDue": "期限",
+    "titleLabel": "タスク名",
+    "save": "保存",
+    "nobody": "担当なし",
+    "today": "今日",
+    "tomorrow": "明日",
+    "nextWeek": "1週間後",
+    "clearDate": "期限なし",
+    "dateLabel": "期限（YYYY-MM-DD）",
+    "commentLabel": "コメントを書く",
+    "post": "投稿",
+    "addTask": "タスクを追加",
+    "newTaskLabel": "新しいタスク名",
+    "add": "追加",
+    "failed": "変更を保存できませんでした。",
+    "refused": {
+      "read-only": "このプロジェクトは閲覧のみのため、変更できません。",
+      "not-found": "このタスクはもうスマートフォンにありません。",
+      "title-required": "先にタスク名を入力してください。",
+      "title-too-long": "タスク名が長すぎます（200文字まで）。",
+      "comment-required": "先に何か入力してください。",
+      "comment-too-long": "コメントが長すぎます。",
+      "bad-date": "2026-12-31 のような日付を使ってください。",
+      "start-after-due": "タスクは期限より後に開始できません。",
+      "bad-status": "そのステータスは使えません。",
+      "bad-person": "この人にはこのプロジェクトで作業を割り当てられません。",
+      "bad-checklist-item": "そのチェックリスト項目はもうタスクにありません。",
+      "recurring": "繰り返しタスクを完了にできるのはPCだけです。"
+    }
   }
 }

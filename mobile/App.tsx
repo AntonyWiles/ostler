@@ -153,6 +153,12 @@ export default function App() {
     return () => subscription.remove()
   }, [screen, goBack])
 
+  // An edit made on this phone: push it to Drive soon, and re-read what the screens show.
+  const edited = useCallback(() => {
+    sync?.noteLocalWrite()
+    setVersion((n) => n + 1)
+  }, [sync])
+
   const openProject = useCallback((id: string) => {
     setProjectId(id)
     setScreen('project')
@@ -187,6 +193,7 @@ export default function App() {
           version={version}
           onBack={() => setScreen('home')}
           onOpenTask={(id) => openTask(id, 'project')}
+          onEdited={edited}
         />
         <StatusBar style="auto" />
       </View>
@@ -195,7 +202,7 @@ export default function App() {
   if (screen === 'task' && db !== null && taskId !== null) {
     return (
       <View style={padded}>
-        <TaskDetail db={db} taskId={taskId} version={version} onBack={goBack} />
+        <TaskDetail db={db} taskId={taskId} version={version} onBack={goBack} onEdited={edited} />
         <StatusBar style="auto" />
       </View>
     )

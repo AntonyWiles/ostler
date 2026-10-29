@@ -124,11 +124,44 @@
     "comments": "Comentarios",
     "noComments": "Sin comentarios.",
     "archived": "Esta tarea está archivada.",
-    "notFound": "Esta tarea ya no está en el teléfono.",
-    "readOnly": "Aquí puedes leer las tareas; editarlas llegará más adelante."
+    "notFound": "Esta tarea ya no está en el teléfono."
   },
   "nav": {
     "projects": "Proyectos",
     "myDay": "Mi día"
+  },
+  "edit": {
+    "rename": "Cambiar nombre",
+    "changeStatus": "Cambiar estado",
+    "changeAssignee": "Asignar",
+    "changeDue": "Fecha límite",
+    "titleLabel": "Título de la tarea",
+    "save": "Guardar",
+    "nobody": "Nadie",
+    "today": "Hoy",
+    "tomorrow": "Mañana",
+    "nextWeek": "En una semana",
+    "clearDate": "Sin fecha límite",
+    "dateLabel": "Fecha límite (AAAA-MM-DD)",
+    "commentLabel": "Escribe un comentario",
+    "post": "Publicar",
+    "addTask": "Añadir tarea",
+    "newTaskLabel": "Título de la nueva tarea",
+    "add": "Añadir",
+    "failed": "No se pudo guardar el cambio.",
+    "refused": {
+      "read-only": "Solo tienes acceso de lectura a este proyecto, así que no puedes cambiarlo.",
+      "not-found": "Esta tarea ya no está en el teléfono.",
+      "title-required": "Escribe un título primero.",
+      "title-too-long": "El título es demasiado largo (200 caracteres como máximo).",
+      "comment-required": "Escribe algo primero.",
+      "comment-too-long": "El comentario es demasiado largo.",
+      "bad-date": "Usa una fecha como 2026-12-31.",
+      "start-after-due": "Una tarea no puede empezar después de su fecha límite.",
+      "bad-status": "Eso no es un estado.",
+      "bad-person": "No se puede asignar trabajo a esa persona en este proyecto.",
+      "bad-checklist-item": "Ese elemento de la lista ya no está en la tarea.",
+      "recurring": "Una tarea repetitiva solo se puede marcar como hecha en el PC."
+    }
   }
 }

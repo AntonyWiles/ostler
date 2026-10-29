@@ -124,11 +124,44 @@
     "comments": "Comments",
     "noComments": "No comments.",
     "archived": "This task is archived.",
-    "notFound": "This task is no longer on the phone.",
-    "readOnly": "You can read tasks here; editing comes later."
+    "notFound": "This task is no longer on the phone."
   },
   "nav": {
     "projects": "Projects",
     "myDay": "My Day"
+  },
+  "edit": {
+    "rename": "Rename",
+    "changeStatus": "Change status",
+    "changeAssignee": "Assign",
+    "changeDue": "Due date",
+    "titleLabel": "Task title",
+    "save": "Save",
+    "nobody": "Nobody",
+    "today": "Today",
+    "tomorrow": "Tomorrow",
+    "nextWeek": "In a week",
+    "clearDate": "No due date",
+    "dateLabel": "Due date (YYYY-MM-DD)",
+    "commentLabel": "Write a comment",
+    "post": "Post",
+    "addTask": "Add task",
+    "newTaskLabel": "New task title",
+    "add": "Add",
+    "failed": "The change could not be saved.",
+    "refused": {
+      "read-only": "You have view-only access to this project, so you cannot change it.",
+      "not-found": "This task is no longer on the phone.",
+      "title-required": "Write a title first.",
+      "title-too-long": "The title is too long (200 characters at most).",
+      "comment-required": "Write something first.",
+      "comment-too-long": "The comment is too long.",
+      "bad-date": "Use a date like 2026-12-31.",
+      "start-after-due": "A task cannot start after it is due.",
+      "bad-status": "That is not a status.",
+      "bad-person": "That person cannot be given work in this project.",
+      "bad-checklist-item": "That checklist item is no longer on the task.",
+      "recurring": "A repeating task can only be marked done on the PC."
+    }
   }
 }

@@ -1,19 +1,23 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { Pressable, SectionList, StyleSheet, Text, View } from 'react-native'
 import { t } from '@shared/i18n/index'
 import { formatIsoDateShort } from '@shared/dates'
 import { TASK_STATUSES, taskStatusLabel } from '@shared/task-labels'
 import { projectColor, projectName } from '../data/project-display'
+import { addTask, type EditDb } from '../data/edits'
 import { projectOverview, tasksByStatus, type QueryDb } from '../data/queries'
 import { RADIUS, SPACE, statusColor, useTheme, type Theme } from '../theme'
+import { Chip, editErrorText, editStyles, TextSender } from './EditBits'
 import { TaskRow } from './TaskRow'
 
 interface Props {
-  db: QueryDb
+  db: QueryDb & EditDb
   projectId: string
   version: number
   onBack: () => void
   onOpenTask: (taskId: string) => void
+  /** Called after a task is added, so the change is pushed and the screens re-read. */
+  onEdited: () => void
 }
 
 function Figure({
@@ -42,8 +46,10 @@ function Figure({
 }
 
 /** One project: the Overview's figures, then its tasks grouped by status. Read only. */
-export function Project({ db, projectId, version, onBack, onOpenTask }: Props) {
+export function Project({ db, projectId, version, onBack, onOpenTask, onEdited }: Props) {
   const theme = useTheme()
+  const [adding, setAdding] = useState(false)
+  const [error, setError] = useState<string | null>(null)
   const data = useMemo(
     () =>
       version >= 0
@@ -129,6 +135,42 @@ export function Project({ db, projectId, version, onBack, onOpenTask }: Props) {
           <Text accessibilityRole="header" style={[styles.heading, { color: theme.textSecondary }]}>
             {t('mobile:project.tasks')}
           </Text>
+          <View style={editStyles.row}>
+            <Chip
+              label={t('mobile:edit.addTask')}
+              theme={theme}
+              onPress={() => {
+                setError(null)
+                setAdding(!adding)
+              }}
+            />
+          </View>
+          {error !== null && (
+            <Text
+              accessibilityRole="alert"
+              style={[editStyles.error, { color: theme.danger, backgroundColor: theme.dangerSubtle }]}
+            >
+              {error}
+            </Text>
+          )}
+          {adding && (
+            <TextSender
+              theme={theme}
+              placeholder={t('mobile:edit.newTaskLabel')}
+              button={t('mobile:edit.add')}
+              onSend={(text) => {
+                try {
+                  addTask(db, projectId, text)
+                } catch (failure) {
+                  setError(editErrorText(failure))
+                  throw failure
+                }
+                setError(null)
+                setAdding(false)
+                onEdited()
+              }}
+            />
+          )}
         </View>
       }
       ListEmptyComponent={

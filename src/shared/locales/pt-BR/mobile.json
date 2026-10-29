@@ -124,11 +124,44 @@
     "comments": "Comentários",
     "noComments": "Sem comentários.",
     "archived": "Esta tarefa está arquivada.",
-    "notFound": "Esta tarefa não está mais no celular.",
-    "readOnly": "Aqui você pode ler as tarefas; a edição virá depois."
+    "notFound": "Esta tarefa não está mais no celular."
   },
   "nav": {
     "projects": "Projetos",
     "myDay": "Meu dia"
+  },
+  "edit": {
+    "rename": "Renomear",
+    "changeStatus": "Mudar status",
+    "changeAssignee": "Atribuir",
+    "changeDue": "Prazo",
+    "titleLabel": "Título da tarefa",
+    "save": "Salvar",
+    "nobody": "Ninguém",
+    "today": "Hoje",
+    "tomorrow": "Amanhã",
+    "nextWeek": "Em uma semana",
+    "clearDate": "Sem prazo",
+    "dateLabel": "Prazo (AAAA-MM-DD)",
+    "commentLabel": "Escreva um comentário",
+    "post": "Publicar",
+    "addTask": "Adicionar tarefa",
+    "newTaskLabel": "Título da nova tarefa",
+    "add": "Adicionar",
+    "failed": "Não foi possível salvar a alteração.",
+    "refused": {
+      "read-only": "Você tem acesso somente leitura a este projeto, então não pode alterá-lo.",
+      "not-found": "Esta tarefa não está mais no telefone.",
+      "title-required": "Escreva um título primeiro.",
+      "title-too-long": "O título é longo demais (no máximo 200 caracteres).",
+      "comment-required": "Escreva algo primeiro.",
+      "comment-too-long": "O comentário é longo demais.",
+      "bad-date": "Use uma data como 2026-12-31.",
+      "start-after-due": "Uma tarefa não pode começar depois do prazo.",
+      "bad-status": "Isso não é um status.",
+      "bad-person": "Não é possível atribuir trabalho a essa pessoa neste projeto.",
+      "bad-checklist-item": "Esse item da lista não está mais na tarefa.",
+      "recurring": "Uma tarefa recorrente só pode ser marcada como concluída no PC."
+    }
   }
 }

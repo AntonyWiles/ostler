@@ -124,11 +124,44 @@
     "comments": "Commenti",
     "noComments": "Nessun commento.",
     "archived": "Questa attività è archiviata.",
-    "notFound": "Questa attività non è più sul telefono.",
-    "readOnly": "Qui puoi leggere le attività; la modifica arriverà più avanti."
+    "notFound": "Questa attività non è più sul telefono."
   },
   "nav": {
     "projects": "Progetti",
     "myDay": "La mia giornata"
+  },
+  "edit": {
+    "rename": "Rinomina",
+    "changeStatus": "Cambia stato",
+    "changeAssignee": "Assegna",
+    "changeDue": "Scadenza",
+    "titleLabel": "Titolo dell'attività",
+    "save": "Salva",
+    "nobody": "Nessuno",
+    "today": "Oggi",
+    "tomorrow": "Domani",
+    "nextWeek": "Tra una settimana",
+    "clearDate": "Nessuna scadenza",
+    "dateLabel": "Scadenza (AAAA-MM-GG)",
+    "commentLabel": "Scrivi un commento",
+    "post": "Pubblica",
+    "addTask": "Aggiungi attività",
+    "newTaskLabel": "Titolo della nuova attività",
+    "add": "Aggiungi",
+    "failed": "Non è stato possibile salvare la modifica.",
+    "refused": {
+      "read-only": "Hai accesso in sola lettura a questo progetto, quindi non puoi modificarlo.",
+      "not-found": "Questa attività non è più sul telefono.",
+      "title-required": "Scrivi prima un titolo.",
+      "title-too-long": "Il titolo è troppo lungo (al massimo 200 caratteri).",
+      "comment-required": "Scrivi prima qualcosa.",
+      "comment-too-long": "Il commento è troppo lungo.",
+      "bad-date": "Usa una data come 2026-12-31.",
+      "start-after-due": "Un'attività non può iniziare dopo la sua scadenza.",
+      "bad-status": "Non è uno stato.",
+      "bad-person": "A questa persona non si può assegnare lavoro in questo progetto.",
+      "bad-checklist-item": "Questa voce dell'elenco non è più nell'attività.",
+      "recurring": "Un'attività ripetuta si può segnare come completata solo sul PC."
+    }
   }
 }

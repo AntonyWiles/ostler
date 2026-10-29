@@ -124,11 +124,44 @@
     "comments": "Commentaires",
     "noComments": "Aucun commentaire.",
     "archived": "Cette tâche est archivée.",
-    "notFound": "Cette tâche n’est plus sur le téléphone.",
-    "readOnly": "Vous pouvez lire les tâches ici ; la modification viendra plus tard."
+    "notFound": "Cette tâche n’est plus sur le téléphone."
   },
   "nav": {
     "projects": "Projets",
     "myDay": "Ma journée"
+  },
+  "edit": {
+    "rename": "Renommer",
+    "changeStatus": "Changer le statut",
+    "changeAssignee": "Assigner",
+    "changeDue": "Échéance",
+    "titleLabel": "Titre de la tâche",
+    "save": "Enregistrer",
+    "nobody": "Personne",
+    "today": "Aujourd'hui",
+    "tomorrow": "Demain",
+    "nextWeek": "Dans une semaine",
+    "clearDate": "Pas d'échéance",
+    "dateLabel": "Échéance (AAAA-MM-JJ)",
+    "commentLabel": "Écrire un commentaire",
+    "post": "Publier",
+    "addTask": "Ajouter une tâche",
+    "newTaskLabel": "Titre de la nouvelle tâche",
+    "add": "Ajouter",
+    "failed": "La modification n'a pas pu être enregistrée.",
+    "refused": {
+      "read-only": "Vous avez un accès en lecture seule à ce projet, vous ne pouvez donc pas le modifier.",
+      "not-found": "Cette tâche n'est plus sur le téléphone.",
+      "title-required": "Écrivez d'abord un titre.",
+      "title-too-long": "Le titre est trop long (200 caractères au maximum).",
+      "comment-required": "Écrivez d'abord quelque chose.",
+      "comment-too-long": "Le commentaire est trop long.",
+      "bad-date": "Utilisez une date comme 2026-12-31.",
+      "start-after-due": "Une tâche ne peut pas commencer après son échéance.",
+      "bad-status": "Ce n'est pas un statut.",
+      "bad-person": "Cette personne ne peut pas recevoir de travail dans ce projet.",
+      "bad-checklist-item": "Cet élément de la liste n'est plus sur la tâche.",
+      "recurring": "Une tâche récurrente ne peut être terminée que sur le PC."
+    }
   }
 }
