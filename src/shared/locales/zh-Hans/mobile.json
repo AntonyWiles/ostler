@@ -1,0 +1,20 @@
+{
+  "settings": {
+    "title": "设置",
+    "open": "设置",
+    "back": "返回",
+    "googleAccount": "Google 账号",
+    "signIn": "使用 Google 登录",
+    "signingIn": "正在登录…",
+    "signedInAs": "已登录为 {{email}}",
+    "signOut": "退出登录",
+    "signInAgain": "Google 要求你重新登录。",
+    "signInFailed": "登录失败，请重试。",
+    "playServicesMissing": "此手机上无法使用 Google Play 服务。",
+    "folderHeading": "{{brand}} 的云端硬盘文件夹中的文件夹",
+    "folderLoading": "正在查找 {{brand}} 的文件夹…",
+    "folderNotFound": "在你的 Google 云端硬盘中未找到 {{brand}} 的文件夹。请先在电脑上设置同步。",
+    "folderEmpty": "该文件夹中还没有文件夹。",
+    "folderFailed": "无法读取你的 Google 云端硬盘，请重试。"
+  }
+}

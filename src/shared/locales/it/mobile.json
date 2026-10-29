@@ -1,0 +1,20 @@
+{
+  "settings": {
+    "title": "Impostazioni",
+    "open": "Impostazioni",
+    "back": "Indietro",
+    "googleAccount": "Account Google",
+    "signIn": "Accedi con Google",
+    "signingIn": "Accesso in corso…",
+    "signedInAs": "Accesso eseguito come {{email}}",
+    "signOut": "Esci",
+    "signInAgain": "Google ti ha chiesto di accedere di nuovo.",
+    "signInFailed": "L'accesso non è riuscito. Riprova.",
+    "playServicesMissing": "Google Play Services non è disponibile su questo telefono.",
+    "folderHeading": "Cartelle nella cartella Drive di {{brand}}",
+    "folderLoading": "Ricerca della cartella di {{brand}}…",
+    "folderNotFound": "La cartella di {{brand}} non è stata trovata nel tuo Google Drive. Configura prima la sincronizzazione sul tuo PC.",
+    "folderEmpty": "La cartella non contiene ancora cartelle.",
+    "folderFailed": "Impossibile leggere il tuo Google Drive. Riprova."
+  }
+}

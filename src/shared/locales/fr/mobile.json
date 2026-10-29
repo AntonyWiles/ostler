@@ -1,0 +1,20 @@
+{
+  "settings": {
+    "title": "Réglages",
+    "open": "Réglages",
+    "back": "Retour",
+    "googleAccount": "Compte Google",
+    "signIn": "Se connecter avec Google",
+    "signingIn": "Connexion…",
+    "signedInAs": "Connecté en tant que {{email}}",
+    "signOut": "Se déconnecter",
+    "signInAgain": "Google vous a demandé de vous reconnecter.",
+    "signInFailed": "La connexion a échoué. Réessayez.",
+    "playServicesMissing": "Google Play Services n'est pas disponible sur ce téléphone.",
+    "folderHeading": "Dossiers dans le dossier Drive de {{brand}}",
+    "folderLoading": "Recherche du dossier de {{brand}}…",
+    "folderNotFound": "Le dossier de {{brand}} est introuvable dans votre Google Drive. Configurez d'abord la synchronisation sur votre PC.",
+    "folderEmpty": "Le dossier ne contient encore aucun dossier.",
+    "folderFailed": "Impossible de lire votre Google Drive. Réessayez."
+  }
+}

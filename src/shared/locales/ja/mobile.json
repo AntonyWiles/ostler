@@ -1,0 +1,20 @@
+{
+  "settings": {
+    "title": "設定",
+    "open": "設定",
+    "back": "戻る",
+    "googleAccount": "Google アカウント",
+    "signIn": "Google でログイン",
+    "signingIn": "ログインしています…",
+    "signedInAs": "{{email}} でログイン中",
+    "signOut": "ログアウト",
+    "signInAgain": "Google から再ログインを求められました。",
+    "signInFailed": "ログインできませんでした。もう一度お試しください。",
+    "playServicesMissing": "このスマートフォンでは Google Play 開発者サービスを利用できません。",
+    "folderHeading": "{{brand}} の Drive フォルダ内のフォルダ",
+    "folderLoading": "{{brand}} のフォルダを探しています…",
+    "folderNotFound": "Google ドライブに {{brand}} のフォルダが見つかりませんでした。先にパソコンで同期を設定してください。",
+    "folderEmpty": "このフォルダにはまだフォルダがありません。",
+    "folderFailed": "Google ドライブを読み取れませんでした。もう一度お試しください。"
+  }
+}

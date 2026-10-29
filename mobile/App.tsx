@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { StatusBar } from 'expo-status-bar'
-import { StyleSheet, Text, View } from 'react-native'
+import { Pressable, StyleSheet, Text, View } from 'react-native'
+import { Settings } from './src/screens/Settings'
+import { t } from '@shared/i18n/index'
 import { LATEST_SCHEMA_VERSION, migrate, openDatabase, readSchemaVersion } from './src/db/database'
 
 interface Check {
@@ -27,6 +29,7 @@ function checkDatabase(): Check {
 export default function App() {
   const [check, setCheck] = useState<Check | null>(null)
   const [failure, setFailure] = useState<string | null>(null)
+  const [screen, setScreen] = useState<'home' | 'settings'>('home')
 
   useEffect(() => {
     try {
@@ -41,6 +44,8 @@ export default function App() {
       setFailure(message)
     }
   }, [])
+
+  if (screen === 'settings') return <Settings onBack={() => setScreen('home')} />
 
   const matches = check !== null && check.fileVersion === check.latestVersion
 
@@ -61,6 +66,9 @@ export default function App() {
       {check === null && failure === null && (
         <Text style={styles.line}>Setting up the database…</Text>
       )}
+      <Pressable accessibilityRole="button" onPress={() => setScreen('settings')}>
+        <Text style={styles.link}>{t('mobile:settings.open')}</Text>
+      </Pressable>
       <StatusBar style="auto" />
     </View>
   )
@@ -68,6 +76,7 @@ export default function App() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 8 },
+  link: { fontSize: 16, color: '#1d4ed8', marginTop: 16 },
   line: { fontSize: 16 },
   good: { fontSize: 18, fontWeight: '600', color: '#1a7f37' },
   bad: { fontSize: 18, fontWeight: '600', color: '#b42318' }

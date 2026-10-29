@@ -6,6 +6,7 @@ import desktop from './desktop.json'
 import errors from './errors.json'
 import help from './help.json'
 import library from './library.json'
+import mobile from './mobile.json'
 import navigation from './navigation.json'
 import onboarding from './onboarding.json'
 import projects from './projects.json'
@@ -23,6 +24,7 @@ export default {
   errors,
   help,
   library,
+  mobile,
   navigation,
   onboarding,
   projects,

@@ -1,0 +1,20 @@
+{
+  "settings": {
+    "title": "Ajustes",
+    "open": "Ajustes",
+    "back": "Atrás",
+    "googleAccount": "Cuenta de Google",
+    "signIn": "Iniciar sesión con Google",
+    "signingIn": "Iniciando sesión…",
+    "signedInAs": "Sesión iniciada como {{email}}",
+    "signOut": "Cerrar sesión",
+    "signInAgain": "Google te ha pedido que vuelvas a iniciar sesión.",
+    "signInFailed": "No se pudo iniciar sesión. Inténtalo de nuevo.",
+    "playServicesMissing": "Google Play Services no está disponible en este teléfono.",
+    "folderHeading": "Carpetas en la carpeta de Drive de {{brand}}",
+    "folderLoading": "Buscando la carpeta de {{brand}}…",
+    "folderNotFound": "No se encontró la carpeta de {{brand}} en tu Google Drive. Configura primero la sincronización en tu PC.",
+    "folderEmpty": "La carpeta aún no contiene carpetas.",
+    "folderFailed": "No se pudo leer tu Google Drive. Inténtalo de nuevo."
+  }
+}

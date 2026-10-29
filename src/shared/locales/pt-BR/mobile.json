@@ -1,0 +1,20 @@
+{
+  "settings": {
+    "title": "Configurações",
+    "open": "Configurações",
+    "back": "Voltar",
+    "googleAccount": "Conta do Google",
+    "signIn": "Entrar com o Google",
+    "signingIn": "Entrando…",
+    "signedInAs": "Conectado como {{email}}",
+    "signOut": "Sair",
+    "signInAgain": "O Google pediu que você entre novamente.",
+    "signInFailed": "Não foi possível entrar. Tente novamente.",
+    "playServicesMissing": "O Google Play Services não está disponível neste telefone.",
+    "folderHeading": "Pastas na pasta do Drive de {{brand}}",
+    "folderLoading": "Procurando a pasta de {{brand}}…",
+    "folderNotFound": "A pasta de {{brand}} não foi encontrada no seu Google Drive. Configure primeiro a sincronização no seu PC.",
+    "folderEmpty": "A pasta ainda não tem nenhuma pasta.",
+    "folderFailed": "Não foi possível ler o seu Google Drive. Tente novamente."
+  }
+}

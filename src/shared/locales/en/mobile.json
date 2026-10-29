@@ -1,0 +1,20 @@
+{
+  "settings": {
+    "title": "Settings",
+    "open": "Settings",
+    "back": "Back",
+    "googleAccount": "Google account",
+    "signIn": "Sign in with Google",
+    "signingIn": "Signing in…",
+    "signedInAs": "Signed in as {{email}}",
+    "signOut": "Sign out",
+    "signInAgain": "Google asked you to sign in again.",
+    "signInFailed": "Sign-in did not work. Try again.",
+    "playServicesMissing": "Google Play services is not available on this phone.",
+    "folderHeading": "Folders in {{brand}}'s Drive folder",
+    "folderLoading": "Looking for {{brand}}'s folder…",
+    "folderNotFound": "{{brand}}'s folder wasn't found in your Google Drive. Set up sync on your PC first.",
+    "folderEmpty": "The folder has no folders in it yet.",
+    "folderFailed": "Could not read your Google Drive. Try again."
+  }
+}

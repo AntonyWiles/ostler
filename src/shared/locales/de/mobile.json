@@ -1,0 +1,20 @@
+{
+  "settings": {
+    "title": "Einstellungen",
+    "open": "Einstellungen",
+    "back": "Zurück",
+    "googleAccount": "Google-Konto",
+    "signIn": "Mit Google anmelden",
+    "signingIn": "Anmeldung läuft …",
+    "signedInAs": "Angemeldet als {{email}}",
+    "signOut": "Abmelden",
+    "signInAgain": "Google hat dich gebeten, dich erneut anzumelden.",
+    "signInFailed": "Die Anmeldung hat nicht geklappt. Versuche es erneut.",
+    "playServicesMissing": "Google Play-Dienste sind auf diesem Telefon nicht verfügbar.",
+    "folderHeading": "Ordner im Drive-Ordner von {{brand}}",
+    "folderLoading": "Der Ordner von {{brand}} wird gesucht …",
+    "folderNotFound": "Der Ordner von {{brand}} wurde in deinem Google Drive nicht gefunden. Richte zuerst die Synchronisierung an deinem PC ein.",
+    "folderEmpty": "Im Ordner liegen noch keine Ordner.",
+    "folderFailed": "Dein Google Drive konnte nicht gelesen werden. Versuche es erneut."
+  }
+}
