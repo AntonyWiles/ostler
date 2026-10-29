@@ -16,5 +16,38 @@
     "folderNotFound": "Le dossier de {{brand}} est introuvable dans votre Google Drive. Configurez d'abord la synchronisation sur votre PC.",
     "folderEmpty": "Le dossier ne contient encore aucun dossier.",
     "folderFailed": "Impossible de lire votre Google Drive. Réessayez."
+  },
+  "join": {
+    "open": "Rejoindre un projet",
+    "title": "Rejoindre un projet partagé",
+    "intro": "Collez l'invitation reçue ou ouvrez son lien sur ce téléphone.",
+    "pastePlaceholder": "Collez l'invitation ou le lien ici",
+    "button": "Rejoindre",
+    "joining": "Connexion en cours…",
+    "signInFirst": "Connectez-vous d'abord avec Google dans les Réglages.",
+    "joined": "Vous avez rejoint {{name}}.",
+    "noInviteInLink": "Ce lien ne contient pas d'invitation.",
+    "projectsHeading": "Projets partagés",
+    "noProjects": "Aucun projet partagé pour l'instant.",
+    "unnamedProject": "Projet partagé",
+    "tasks": "Tâches : {{count}}",
+    "syncNow": "Synchroniser maintenant",
+    "status": {
+      "catchingUp": "Mise à jour…",
+      "upToDate": "À jour",
+      "problems": "Certaines modifications n'ont pas encore pu être lues",
+      "cannotReach": "Google Drive est inaccessible"
+    },
+    "errors": {
+      "notDriveInvite": "Cette invitation concerne un dossier sur un ordinateur ou un serveur. Un téléphone ne peut rejoindre que des projets partagés via Google Drive.",
+      "notAnInvite": "Ce n'est pas une invitation.",
+      "alreadyShared": "Ce téléphone a déjà rejoint ce projet.",
+      "wrongFolder": "L'invitation ne correspond pas au dossier du projet dans Google Drive.",
+      "oldInvite": "Cette invitation est périmée. Demandez-en une nouvelle.",
+      "noSnapshot": "Le projet n'est pas encore prêt à être rejoint. Réessayez dans une minute.",
+      "doesNotFit": "Cette invitation ne permet pas d'ouvrir le projet. Demandez-en une nouvelle.",
+      "noDriveAccount": "Connectez-vous d'abord avec Google dans les Réglages.",
+      "failed": "L'inscription n'a pas fonctionné. Vérifiez votre connexion et réessayez."
+    }
   }
 }

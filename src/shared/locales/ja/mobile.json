@@ -16,5 +16,38 @@
     "folderNotFound": "Google ドライブに {{brand}} のフォルダが見つかりませんでした。先にパソコンで同期を設定してください。",
     "folderEmpty": "このフォルダにはまだフォルダがありません。",
     "folderFailed": "Google ドライブを読み取れませんでした。もう一度お試しください。"
+  },
+  "join": {
+    "open": "プロジェクトに参加",
+    "title": "共有プロジェクトに参加",
+    "intro": "受け取った招待を貼り付けるか、このスマートフォンでそのリンクを開いてください。",
+    "pastePlaceholder": "招待またはリンクをここに貼り付け",
+    "button": "参加",
+    "joining": "参加中…",
+    "signInFirst": "先に設定で Google にログインしてください。",
+    "joined": "{{name}} に参加しました。",
+    "noInviteInLink": "そのリンクには招待が含まれていません。",
+    "projectsHeading": "共有プロジェクト",
+    "noProjects": "共有プロジェクトはまだありません。",
+    "unnamedProject": "共有プロジェクト",
+    "tasks": "タスク: {{count}}",
+    "syncNow": "今すぐ同期",
+    "status": {
+      "catchingUp": "更新中…",
+      "upToDate": "最新です",
+      "problems": "読み込めていない変更があります",
+      "cannotReach": "Google ドライブに接続できません"
+    },
+    "errors": {
+      "notDriveInvite": "この招待はパソコン上のフォルダまたはサーバー向けです。スマートフォンは Google ドライブで共有されたプロジェクトにのみ参加できます。",
+      "notAnInvite": "これは招待ではありません。",
+      "alreadyShared": "このスマートフォンはすでにそのプロジェクトに参加しています。",
+      "wrongFolder": "招待が Google ドライブ上のプロジェクトのフォルダと一致しません。",
+      "oldInvite": "この招待は古くなっています。新しい招待を依頼してください。",
+      "noSnapshot": "プロジェクトはまだ参加できる状態ではありません。1 分後にもう一度お試しください。",
+      "doesNotFit": "この招待ではプロジェクトを開けません。新しい招待を依頼してください。",
+      "noDriveAccount": "先に設定で Google にログインしてください。",
+      "failed": "参加できませんでした。接続を確認してもう一度お試しください。"
+    }
   }
 }

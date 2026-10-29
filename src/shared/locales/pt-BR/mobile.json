@@ -16,5 +16,38 @@
     "folderNotFound": "A pasta de {{brand}} não foi encontrada no seu Google Drive. Configure primeiro a sincronização no seu PC.",
     "folderEmpty": "A pasta ainda não tem nenhuma pasta.",
     "folderFailed": "Não foi possível ler o seu Google Drive. Tente novamente."
+  },
+  "join": {
+    "open": "Entrar em um projeto",
+    "title": "Entrar em um projeto compartilhado",
+    "intro": "Cole o convite que você recebeu ou abra o link dele neste telefone.",
+    "pastePlaceholder": "Cole o convite ou o link aqui",
+    "button": "Entrar",
+    "joining": "Entrando…",
+    "signInFirst": "Primeiro entre com o Google em Configurações.",
+    "joined": "Você entrou em {{name}}.",
+    "noInviteInLink": "Esse link não tem nenhum convite.",
+    "projectsHeading": "Projetos compartilhados",
+    "noProjects": "Ainda não há projetos compartilhados.",
+    "unnamedProject": "Projeto compartilhado",
+    "tasks": "Tarefas: {{count}}",
+    "syncNow": "Sincronizar agora",
+    "status": {
+      "catchingUp": "Atualizando…",
+      "upToDate": "Atualizado",
+      "problems": "Algumas alterações ainda não puderam ser lidas",
+      "cannotReach": "Não foi possível acessar o Google Drive"
+    },
+    "errors": {
+      "notDriveInvite": "Este convite é para uma pasta em um computador ou um servidor. Um telefone só pode entrar em projetos compartilhados pelo Google Drive.",
+      "notAnInvite": "Isso não é um convite.",
+      "alreadyShared": "Este telefone já entrou nesse projeto.",
+      "wrongFolder": "O convite não corresponde à pasta do projeto no Google Drive.",
+      "oldInvite": "Este convite está desatualizado. Peça um novo.",
+      "noSnapshot": "O projeto ainda não está pronto para receber participantes. Tente de novo em um minuto.",
+      "doesNotFit": "Este convite não consegue abrir o projeto. Peça um novo.",
+      "noDriveAccount": "Primeiro entre com o Google em Configurações.",
+      "failed": "Não foi possível entrar. Verifique sua conexão e tente de novo."
+    }
   }
 }

@@ -16,5 +16,38 @@
     "folderNotFound": "La cartella di {{brand}} non è stata trovata nel tuo Google Drive. Configura prima la sincronizzazione sul tuo PC.",
     "folderEmpty": "La cartella non contiene ancora cartelle.",
     "folderFailed": "Impossibile leggere il tuo Google Drive. Riprova."
+  },
+  "join": {
+    "open": "Unisciti a un progetto",
+    "title": "Unisciti a un progetto condiviso",
+    "intro": "Incolla l'invito che hai ricevuto oppure apri il suo link su questo telefono.",
+    "pastePlaceholder": "Incolla qui l'invito o il link",
+    "button": "Unisciti",
+    "joining": "Accesso in corso…",
+    "signInFirst": "Accedi prima con Google nelle Impostazioni.",
+    "joined": "Ti sei unito a {{name}}.",
+    "noInviteInLink": "Quel link non contiene alcun invito.",
+    "projectsHeading": "Progetti condivisi",
+    "noProjects": "Ancora nessun progetto condiviso.",
+    "unnamedProject": "Progetto condiviso",
+    "tasks": "Attività: {{count}}",
+    "syncNow": "Sincronizza ora",
+    "status": {
+      "catchingUp": "Aggiornamento in corso…",
+      "upToDate": "Aggiornato",
+      "problems": "Alcune modifiche non si sono ancora potute leggere",
+      "cannotReach": "Impossibile raggiungere Google Drive"
+    },
+    "errors": {
+      "notDriveInvite": "Questo invito riguarda una cartella su un computer o un server. Un telefono può unirsi solo a progetti condivisi tramite Google Drive.",
+      "notAnInvite": "Questo non è un invito.",
+      "alreadyShared": "Questo telefono si è già unito a quel progetto.",
+      "wrongFolder": "L'invito non corrisponde alla cartella del progetto in Google Drive.",
+      "oldInvite": "Questo invito è scaduto. Chiedine uno nuovo.",
+      "noSnapshot": "Il progetto non è ancora pronto per l'accesso. Riprova tra un minuto.",
+      "doesNotFit": "Questo invito non può aprire il progetto. Chiedine uno nuovo.",
+      "noDriveAccount": "Accedi prima con Google nelle Impostazioni.",
+      "failed": "L'operazione non è riuscita. Controlla la connessione e riprova."
+    }
   }
 }

@@ -16,7 +16,7 @@
  * `sync_shares` row of kind `'personal'` exists, under the project id `'~personal'`.
  */
 import type Database from 'better-sqlite3'
-import { HybridClock, type ClockStamp } from '@shared/sync/clock'
+import { formatStamp, HybridClock, parseStamp, type ClockStamp } from '@shared/sync/clock'
 import { openChangeContext } from './platform'
 import { NOW_MS, quote, rowKey, tableShape, type TableShape } from '../change-history/table-shape'
 import {
@@ -39,51 +39,165 @@ const clocks = new Map<string, HybridClock>()
 /** Runs `fn` while applying changes from another PC: nothing it writes is captured. Nests. */
 export function withSyncApplying<T>(fn: () => T): T {
   applying += 1
+  publishApplying()
   try {
     return fn()
   } finally {
     applying -= 1
+    publishApplying()
   }
 }
 
 /** A stamp read from another PC's change: moves every local clock past it, so later local changes sort after it. */
 export function observeRemoteStamp(stamp: ClockStamp): void {
   for (const clock of clocks.values()) clock.receive(stamp)
+  for (const db of tableConnections) {
+    const devices = db
+      .prepare('SELECT device FROM ostler_sync_clock UNION SELECT device_id FROM sync_shares')
+      .all() as { device: string }[]
+    for (const { device } of devices) {
+      const clock = new HybridClock(device, Date.now, readTableClock(db, device))
+      clock.receive(stamp)
+      writeTableClock(db, clock.last as ClockStamp)
+    }
+  }
 }
 
-/** Attaches the sync capture triggers to this connection (once; a no-op without `sync_shares`). */
-export function attachSyncCapture(db: Database.Database): void {
+/**
+ * How the triggers learn three things: whether changes are being applied, who the actor is, and the
+ * stamp for a change. On the desktop these are SQL functions registered on the connection. The phone's
+ * database cannot register functions (op-sqlite has no such call), so there the same three answers
+ * are read from two TEMP tables, `ostler_sync_state` and `ostler_sync_clock`, which this module keeps
+ * up to date; the triggers advance the clock rows themselves (`tick`).
+ */
+interface CaptureSql {
+  /** An expression: 1 while applying changes from another PC. */
+  applying: string
+  /** An expression: 'human' or 'system'. */
+  actor: string
+  /** An expression for the stamp of the change being captured, after `tick` ran. */
+  stamp(deviceSql: string): string
+  /** Statements run before the outbox insert to advance the device's clock; empty when `stamp` does it. */
+  tick(deviceSql: string): string
+}
+
+const FUNCTION_SQL: CaptureSql = {
+  applying: 'ostler_sync_applying()',
+  actor: 'ostler_sync_actor()',
+  stamp: (device) => `ostler_sync_stamp(${device})`,
+  tick: () => ''
+}
+
+/** The same clock as `HybridClock.tick`, in SQL: the wall time is the later of the stored one and now; the counter counts stamps within one wall time. */
+const TABLE_SQL: CaptureSql = {
+  applying: '(SELECT applying > 0 FROM ostler_sync_state)',
+  actor: '(SELECT actor FROM ostler_sync_state)',
+  stamp: (device) =>
+    `(SELECT printf('%015d-%06d-%s', wall, counter, device) FROM ostler_sync_clock WHERE device = ${device})`,
+  tick: (device) =>
+    `INSERT INTO ostler_sync_clock (device, wall, counter) VALUES (${device}, ${NOW_MS}, 0)
+     ON CONFLICT (device) DO UPDATE SET counter = CASE WHEN excluded.wall > wall THEN 0 ELSE counter + 1 END, wall = MAX(wall, excluded.wall);`
+}
+
+/** Connections that keep their answers in tables: `withSyncApplying` and the clock helpers write them. */
+const tableConnections = new Set<Database.Database>()
+
+/** Stops keeping a table-mode connection's capture state up to date (call before closing it). */
+export function releaseSyncCapture(db: Database.Database): void {
+  tableConnections.delete(db)
+}
+
+function publishApplying(): void {
+  for (const db of tableConnections) {
+    try {
+      db.prepare('UPDATE ostler_sync_state SET applying = ?').run(applying)
+    } catch {
+      tableConnections.delete(db)
+    }
+  }
+}
+
+function readTableClock(db: Database.Database, device: string): ClockStamp | null {
+  const row = db.prepare('SELECT wall, counter FROM ostler_sync_clock WHERE device = ?').get(device) as
+    | { wall: number; counter: number }
+    | undefined
+  return row ? formatStamp({ wall: row.wall, counter: row.counter, device }) : null
+}
+
+function writeTableClock(db: Database.Database, stamp: ClockStamp): void {
+  const { wall, counter, device } = parseStamp(stamp)
+  db.prepare(
+    'INSERT OR REPLACE INTO ostler_sync_clock (device, wall, counter) VALUES (?, ?, ?)'
+  ).run(device, wall, counter)
+}
+
+/**
+ * Attaches the sync capture triggers to this connection (once; a no-op without `sync_shares`).
+ * `answers: 'tables'` is for a connection that cannot register SQL functions (the phone).
+ */
+export function attachSyncCapture(
+  db: Database.Database,
+  options: { answers?: 'functions' | 'tables' } = {}
+): void {
   if (attached.has(db)) return
   const hasShares = db
     .prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'sync_shares'")
     .get()
   if (!hasShares) return
   attached.add(db)
+  const tables = options.answers === 'tables'
+  const sql = tables ? TABLE_SQL : FUNCTION_SQL
 
   const devices = db.prepare('SELECT DISTINCT device_id FROM sync_shares').all() as {
     device_id: string
   }[]
-  for (const { device_id } of devices) seedClock(db, device_id)
-
-  db.function('ostler_sync_applying', { deterministic: false }, () => (applying > 0 ? 1 : 0))
-  db.function('ostler_sync_actor', { deterministic: false }, () =>
-    openChangeContext() ? 'human' : 'system'
-  )
-  db.function('ostler_sync_stamp', { deterministic: false }, (device: unknown) => {
-    if (typeof device !== 'string') return null
-    return clockFor(device).tick()
-  })
+  if (tables) {
+    db.exec(`CREATE TEMP TABLE IF NOT EXISTS ostler_sync_state (applying INTEGER NOT NULL, actor TEXT NOT NULL);
+      CREATE TEMP TABLE IF NOT EXISTS ostler_sync_clock (device TEXT PRIMARY KEY, wall INTEGER NOT NULL, counter INTEGER NOT NULL);
+      DELETE FROM ostler_sync_state;
+      INSERT INTO ostler_sync_state (applying, actor) VALUES (${applying > 0 ? 1 : 0}, 'human');`)
+    for (const { device_id } of devices) {
+      const last = lastStampOf(db, device_id)
+      if (last !== null && readTableClock(db, device_id) === null) writeTableClock(db, last)
+    }
+    tableConnections.add(db)
+  } else {
+    for (const { device_id } of devices) seedClock(db, device_id)
+    db.function('ostler_sync_applying', { deterministic: false }, () => (applying > 0 ? 1 : 0))
+    db.function('ostler_sync_actor', { deterministic: false }, () =>
+      openChangeContext() ? 'human' : 'system'
+    )
+    db.function('ostler_sync_stamp', { deterministic: false }, (device: unknown) => {
+      if (typeof device !== 'string') return null
+      return clockFor(device).tick()
+    })
+  }
   for (const table of Object.keys(SYNCED_TABLES)) {
     const shape = tableShape(db, table)
     if (!shape) continue
-    db.exec(triggersFor(shape, projectCapture(SYNCED_TABLES[table])))
-    db.exec(guardTriggersFor(shape, SYNCED_TABLES[table]))
+    db.exec(triggersFor(shape, projectCapture(SYNCED_TABLES[table]), sql))
+    db.exec(guardTriggersFor(shape, SYNCED_TABLES[table], sql))
   }
   for (const table of Object.keys(PERSONAL_TABLES)) {
     const shape = tableShape(db, table)
     if (!shape) continue
-    db.exec(triggersFor(shape, personalCapture(shape, PERSONAL_TABLES[table])))
+    db.exec(triggersFor(shape, personalCapture(shape, PERSONAL_TABLES[table]), sql))
   }
+}
+
+/** The latest stamp already stored for `device`, from the outbox and the field stamps; null when none. */
+function lastStampOf(db: Database.Database, device: string): ClockStamp | null {
+  const pattern = `%-${device}`
+  const outbox = db
+    .prepare('SELECT MAX(stamp) AS stamp FROM sync_outbox WHERE stamp LIKE ?')
+    .get(pattern) as { stamp: string | null }
+  const fields = db
+    .prepare('SELECT MAX(stamp) AS stamp FROM sync_field_stamps WHERE stamp LIKE ?')
+    .get(pattern) as { stamp: string | null }
+  return [outbox.stamp, fields.stamp].reduce<string | null>(
+    (largest, stamp) => (stamp !== null && (largest === null || stamp > largest) ? stamp : largest),
+    null
+  )
 }
 
 /**
@@ -92,22 +206,20 @@ export function attachSyncCapture(db: Database.Database): void {
  */
 function seedClock(db: Database.Database, device: string): void {
   if (clocks.has(device)) return
-  const pattern = `%-${device}`
-  const outbox = db
-    .prepare('SELECT MAX(stamp) AS stamp FROM sync_outbox WHERE stamp LIKE ?')
-    .get(pattern) as { stamp: string | null }
-  const fields = db
-    .prepare('SELECT MAX(stamp) AS stamp FROM sync_field_stamps WHERE stamp LIKE ?')
-    .get(pattern) as { stamp: string | null }
-  const last = [outbox.stamp, fields.stamp].reduce<string | null>(
-    (largest, stamp) => (stamp !== null && (largest === null || stamp > largest) ? stamp : largest),
-    null
-  )
-  clocks.set(device, new HybridClock(device, Date.now, last))
+  clocks.set(device, new HybridClock(device, Date.now, lastStampOf(db, device)))
 }
 
 /** A new stamp from this device's clock, for a change sync itself makes here (a renumbered task). */
 export function localStamp(device: string): ClockStamp {
+  // The connection that keeps this device's clock in tables, if any (a process may hold both kinds).
+  const db = [...tableConnections].find((candidate) =>
+    candidate.prepare('SELECT 1 FROM sync_shares WHERE device_id = ?').get(device)
+  )
+  if (db) {
+    const stamp = new HybridClock(device, Date.now, readTableClock(db, device)).tick()
+    writeTableClock(db, stamp)
+    return stamp
+  }
   return clockFor(device).tick()
 }
 
@@ -180,7 +292,7 @@ function personalCapture(shape: TableShape, entry: PersonalTable): Capture {
  * controls. A Viewer may still write their own comments. Received changes run
  * inside `withSyncApplying`, which these triggers let through.
  */
-function guardTriggersFor(shape: TableShape, entry: SyncedTable): string {
+function guardTriggersFor(shape: TableShape, entry: SyncedTable, sql: CaptureSql): string {
   const { table } = shape
   const link = entry.project
   const viewer = (prefix: 'OLD.' | 'NEW.') =>
@@ -191,7 +303,7 @@ function guardTriggersFor(shape: TableShape, entry: SyncedTable): string {
       : '0'
   const refuse = (suffix: string, when: string, timing: string, op: string) =>
     `CREATE TEMP TRIGGER IF NOT EXISTS ${quote(`ostler_sync_guard_${table}_${suffix}`)} ${timing} ${op} ON main.${quote(table)}
-    WHEN NOT ostler_sync_applying() AND ${when} BEGIN SELECT RAISE(ABORT, 'ostler:read-only'); END;`
+    WHEN NOT ${sql.applying} AND ${when} BEGIN SELECT RAISE(ABORT, 'ostler:read-only'); END;`
   return [
     refuse('insert', `${viewer('NEW.')} AND NOT (${own('NEW.')})`, 'BEFORE', 'INSERT'),
     refuse(
@@ -204,7 +316,7 @@ function guardTriggersFor(shape: TableShape, entry: SyncedTable): string {
   ].join('\n')
 }
 
-function triggersFor(shape: TableShape, capture: Capture): string {
+function triggersFor(shape: TableShape, capture: Capture, sql: CaptureSql): string {
   const { table } = shape
   const columns = capture.columns.length > 0 ? capture.columns : shape.columns
   const key = capture.key ?? shape.keyColumns
@@ -213,10 +325,11 @@ function triggersFor(shape: TableShape, capture: Capture): string {
     capture.skipRow ? ` AND NOT (${capture.skipRow.replace(/\bROW\./g, prefix)})` : ''
   // The outbox row, then its field stamps (read back by id, so the stamp is not made twice).
   const outbox = (prefix: 'OLD.' | 'NEW.', op: 'upsert' | 'delete', columnsSql: string) => {
-    const insert = `INSERT INTO sync_outbox (project_id, table_name, row_key, op, columns, stamp, actor_kind, actor_person_id, created_at)
+    const insert = `${sql.tick(device(prefix))}
+     INSERT INTO sync_outbox (project_id, table_name, row_key, op, columns, stamp, actor_kind, actor_person_id, created_at)
      VALUES (${scope(prefix)}, '${table}', ${rowKey(key, prefix)}, '${op}', ${columnsSql},
-       ostler_sync_stamp(${device(prefix)}), ostler_sync_actor(),
-       CASE ostler_sync_actor() WHEN 'human' THEN (SELECT id FROM people WHERE is_me = 1) END, ${NOW_MS});`
+       ${sql.stamp(device(prefix))}, ${sql.actor},
+       CASE ${sql.actor} WHEN 'human' THEN (SELECT id FROM people WHERE is_me = 1) END, ${NOW_MS});`
     const stamps =
       op === 'upsert'
         ? `INSERT OR REPLACE INTO sync_field_stamps (table_name, row_key, column_name, stamp, project_id)
@@ -240,14 +353,14 @@ function triggersFor(shape: TableShape, capture: Capture): string {
   const name = (suffix: string) => quote(`ostler_sync_${table}_${suffix}`)
   return `
     CREATE TEMP TRIGGER IF NOT EXISTS ${name('insert')} AFTER INSERT ON main.${quote(table)}
-    WHEN NOT ostler_sync_applying() AND ${shared('NEW.')}${keep('NEW.')} BEGIN ${outbox('NEW.', 'upsert', image('NEW.'))} END;
+    WHEN NOT ${sql.applying} AND ${shared('NEW.')}${keep('NEW.')} BEGIN ${outbox('NEW.', 'upsert', image('NEW.'))} END;
     CREATE TEMP TRIGGER IF NOT EXISTS ${name('update')} AFTER UPDATE ON main.${quote(table)}
-    WHEN NOT ostler_sync_applying() AND ${shared('NEW.')} AND ${rowKey(key, 'OLD.')} IS ${rowKey(key, 'NEW.')}
+    WHEN NOT ${sql.applying} AND ${shared('NEW.')} AND ${rowKey(key, 'OLD.')} IS ${rowKey(key, 'NEW.')}
       AND ${anyChange}${keep('NEW.')} BEGIN ${outbox('NEW.', 'upsert', changed)} END;
     CREATE TEMP TRIGGER IF NOT EXISTS ${name('rekey')} AFTER UPDATE ON main.${quote(table)}
-    WHEN NOT ostler_sync_applying() AND ${shared('NEW.')} AND ${rowKey(key, 'OLD.')} IS NOT ${rowKey(key, 'NEW.')}${keep('NEW.')}
+    WHEN NOT ${sql.applying} AND ${shared('NEW.')} AND ${rowKey(key, 'OLD.')} IS NOT ${rowKey(key, 'NEW.')}${keep('NEW.')}
       BEGIN ${outbox('OLD.', 'delete', "'{}'")} ${outbox('NEW.', 'upsert', image('NEW.'))} END;
     CREATE TEMP TRIGGER IF NOT EXISTS ${name('delete')} AFTER DELETE ON main.${quote(table)}
-    WHEN NOT ostler_sync_applying() AND ${shared('OLD.')}${keep('OLD.')} BEGIN ${outbox('OLD.', 'delete', "'{}'")} END;
+    WHEN NOT ${sql.applying} AND ${shared('OLD.')}${keep('OLD.')} BEGIN ${outbox('OLD.', 'delete', "'{}'")} END;
   `
 }

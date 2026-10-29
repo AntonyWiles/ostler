@@ -16,5 +16,38 @@
     "folderNotFound": "在你的 Google 云端硬盘中未找到 {{brand}} 的文件夹。请先在电脑上设置同步。",
     "folderEmpty": "该文件夹中还没有文件夹。",
     "folderFailed": "无法读取你的 Google 云端硬盘，请重试。"
+  },
+  "join": {
+    "open": "加入项目",
+    "title": "加入共享项目",
+    "intro": "粘贴你收到的邀请，或在这部手机上打开邀请链接。",
+    "pastePlaceholder": "在此粘贴邀请或链接",
+    "button": "加入",
+    "joining": "正在加入…",
+    "signInFirst": "请先在设置中使用 Google 登录。",
+    "joined": "已加入 {{name}}。",
+    "noInviteInLink": "该链接中没有邀请。",
+    "projectsHeading": "共享项目",
+    "noProjects": "还没有共享项目。",
+    "unnamedProject": "共享项目",
+    "tasks": "任务：{{count}}",
+    "syncNow": "立即同步",
+    "status": {
+      "catchingUp": "正在更新…",
+      "upToDate": "已是最新",
+      "problems": "有些更改暂时无法读取",
+      "cannotReach": "无法连接 Google 云端硬盘"
+    },
+    "errors": {
+      "notDriveInvite": "此邀请针对电脑上的文件夹或服务器。手机只能加入通过 Google 云端硬盘共享的项目。",
+      "notAnInvite": "这不是邀请。",
+      "alreadyShared": "这部手机已经加入了该项目。",
+      "wrongFolder": "邀请与 Google 云端硬盘中的项目文件夹不匹配。",
+      "oldInvite": "此邀请已过期，请重新索取。",
+      "noSnapshot": "该项目尚未准备好加入，请一分钟后再试。",
+      "doesNotFit": "此邀请无法打开该项目，请重新索取。",
+      "noDriveAccount": "请先在设置中使用 Google 登录。",
+      "failed": "加入失败。请检查网络连接后重试。"
+    }
   }
 }

@@ -15,6 +15,7 @@
     "src/shared/templates/**/*.json",
     "src/shared/locales/**/*.json",
     "tests/unit/**/*.ts",
-    "tests/integration/**/*.ts"
+    "tests/integration/**/*.ts",
+    "mobile/src/sync/phone-sync.ts"
   ]
 }

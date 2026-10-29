@@ -1,9 +1,21 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { StatusBar } from 'expo-status-bar'
-import { Pressable, StyleSheet, Text, View } from 'react-native'
+import { AppState, Linking, Pressable, StyleSheet, Text, View } from 'react-native'
+import { Join } from './src/screens/Join'
 import { Settings } from './src/screens/Settings'
+import { BRAND } from '../src/shared/brand'
+import { findInvite } from '../src/shared/deep-link'
 import { t } from '@shared/i18n/index'
-import { LATEST_SCHEMA_VERSION, migrate, openDatabase, readSchemaVersion } from './src/db/database'
+import {
+  LATEST_SCHEMA_VERSION,
+  migrate,
+  openDatabase,
+  readSchemaVersion,
+  type OstlerDatabase
+} from './src/db/database'
+import { currentAccount } from './src/google/account'
+import type { PhoneSync } from './src/sync/phone-sync'
+import { createPhoneSync } from './src/sync/phone-sync-runtime'
 
 interface Check {
   fileVersion: number
@@ -11,29 +23,34 @@ interface Check {
   migratedFrom: number
 }
 
-/** Opens the database, brings it up to date with the desktop's migrations and reports versions. */
-function checkDatabase(): Check {
-  const db = openDatabase()
-  try {
-    const { from } = migrate(db)
-    return {
-      fileVersion: readSchemaVersion(db),
-      latestVersion: LATEST_SCHEMA_VERSION,
-      migratedFrom: from
-    }
-  } finally {
-    db.close()
+/** Brings the open database up to date with the desktop's migrations and reports versions. */
+function checkDatabase(db: OstlerDatabase): Check {
+  const { from } = migrate(db)
+  return {
+    fileVersion: readSchemaVersion(db),
+    latestVersion: LATEST_SCHEMA_VERSION,
+    migratedFrom: from
   }
 }
 
 export default function App() {
   const [check, setCheck] = useState<Check | null>(null)
   const [failure, setFailure] = useState<string | null>(null)
-  const [screen, setScreen] = useState<'home' | 'settings'>('home')
+  const [screen, setScreen] = useState<'home' | 'settings' | 'join'>('home')
+  const [db, setDb] = useState<OstlerDatabase | null>(null)
+  const [signedIn, setSignedIn] = useState(false)
+  const [sync, setSync] = useState<PhoneSync | null>(null)
+  const [version, setVersion] = useState(0)
+  const [pendingInvite, setPendingInvite] = useState<string | null>(null)
+  const dbRef = useRef<OstlerDatabase | null>(null)
 
+  // The database stays open for the life of the app: the sync loop writes to it.
   useEffect(() => {
     try {
-      const result = checkDatabase()
+      const opened = openDatabase()
+      dbRef.current = opened
+      const result = checkDatabase(opened)
+      setDb(opened)
       console.log(
         `OSTLER07 schema file=${result.fileVersion} latest=${result.latestVersion} from=${result.migratedFrom}`
       )
@@ -43,9 +60,67 @@ export default function App() {
       console.log(`OSTLER07 FAIL ${message}`)
       setFailure(message)
     }
+    return () => {
+      dbRef.current?.close()
+      dbRef.current = null
+    }
   }, [])
 
+  // Whether Google still holds this phone's sign-in; asked again whenever the person leaves Settings.
+  useEffect(() => {
+    if (screen === 'settings') return
+    let alive = true
+    void currentAccount().then((account) => {
+      if (alive) setSignedIn(account !== null)
+    })
+    return () => {
+      alive = false
+    }
+  }, [screen])
+
+  // The sync loop exists while signed in, and runs only while the app is in the foreground.
+  useEffect(() => {
+    if (db === null || !signedIn) return
+    const created = createPhoneSync(db, () => setVersion((n) => n + 1))
+    setSync(created)
+    if (AppState.currentState === 'active') created.start()
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') created.start()
+      else void created.stop()
+    })
+    return () => {
+      subscription.remove()
+      setSync(null)
+      void created.dispose()
+    }
+  }, [db, signedIn])
+
+  // An invite link (`<scheme>://join/<invite>`) opens the Join screen and joins.
+  const openLink = useCallback((url: string | null | undefined) => {
+    const invite = url == null ? null : findInvite(url, BRAND.urlScheme)
+    if (invite === null) return
+    setPendingInvite(invite)
+    setScreen('join')
+  }, [])
+  useEffect(() => {
+    void Linking.getInitialURL().then(openLink)
+    const subscription = Linking.addEventListener('url', ({ url }) => openLink(url))
+    return () => subscription.remove()
+  }, [openLink])
+  const inviteUsed = useCallback(() => setPendingInvite(null), [])
+
   if (screen === 'settings') return <Settings onBack={() => setScreen('home')} />
+  if (screen === 'join') {
+    return (
+      <Join
+        sync={sync}
+        version={version}
+        invite={pendingInvite}
+        onInviteUsed={inviteUsed}
+        onBack={() => setScreen('home')}
+      />
+    )
+  }
 
   const matches = check !== null && check.fileVersion === check.latestVersion
 
@@ -68,6 +143,9 @@ export default function App() {
       )}
       <Pressable accessibilityRole="button" onPress={() => setScreen('settings')}>
         <Text style={styles.link}>{t('mobile:settings.open')}</Text>
+      </Pressable>
+      <Pressable accessibilityRole="button" onPress={() => setScreen('join')}>
+        <Text style={styles.link}>{t('mobile:join.open')}</Text>
       </Pressable>
       <StatusBar style="auto" />
     </View>

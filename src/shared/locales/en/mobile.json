@@ -16,5 +16,38 @@
     "folderNotFound": "{{brand}}'s folder wasn't found in your Google Drive. Set up sync on your PC first.",
     "folderEmpty": "The folder has no folders in it yet.",
     "folderFailed": "Could not read your Google Drive. Try again."
+  },
+  "join": {
+    "open": "Join a project",
+    "title": "Join a shared project",
+    "intro": "Paste the invite you were sent, or open its link on this phone.",
+    "pastePlaceholder": "Paste the invite or link here",
+    "button": "Join",
+    "joining": "Joining…",
+    "signInFirst": "Sign in with Google in Settings first.",
+    "joined": "Joined {{name}}.",
+    "noInviteInLink": "That link has no invite in it.",
+    "projectsHeading": "Shared projects",
+    "noProjects": "No shared projects yet.",
+    "unnamedProject": "Shared project",
+    "tasks": "Tasks: {{count}}",
+    "syncNow": "Sync now",
+    "status": {
+      "catchingUp": "Catching up…",
+      "upToDate": "Up to date",
+      "problems": "Some changes could not be read yet",
+      "cannotReach": "Cannot reach Google Drive"
+    },
+    "errors": {
+      "notDriveInvite": "This invite is for a folder on a computer or a server. A phone can only join projects shared through Google Drive.",
+      "notAnInvite": "That is not an invite.",
+      "alreadyShared": "This phone has already joined that project.",
+      "wrongFolder": "The invite does not match the project's folder in Google Drive.",
+      "oldInvite": "This invite is out of date. Ask for a new one.",
+      "noSnapshot": "The project is not ready to join yet. Try again in a minute.",
+      "doesNotFit": "This invite cannot open the project. Ask for a new one.",
+      "noDriveAccount": "Sign in with Google in Settings first.",
+      "failed": "Joining did not work. Check your connection and try again."
+    }
   }
 }

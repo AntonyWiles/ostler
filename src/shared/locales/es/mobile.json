@@ -16,5 +16,38 @@
     "folderNotFound": "No se encontró la carpeta de {{brand}} en tu Google Drive. Configura primero la sincronización en tu PC.",
     "folderEmpty": "La carpeta aún no contiene carpetas.",
     "folderFailed": "No se pudo leer tu Google Drive. Inténtalo de nuevo."
+  },
+  "join": {
+    "open": "Unirse a un proyecto",
+    "title": "Unirse a un proyecto compartido",
+    "intro": "Pega la invitación que te enviaron o abre su enlace en este teléfono.",
+    "pastePlaceholder": "Pega aquí la invitación o el enlace",
+    "button": "Unirse",
+    "joining": "Uniéndose…",
+    "signInFirst": "Primero inicia sesión con Google en Ajustes.",
+    "joined": "Te has unido a {{name}}.",
+    "noInviteInLink": "Ese enlace no contiene ninguna invitación.",
+    "projectsHeading": "Proyectos compartidos",
+    "noProjects": "Aún no hay proyectos compartidos.",
+    "unnamedProject": "Proyecto compartido",
+    "tasks": "Tareas: {{count}}",
+    "syncNow": "Sincronizar ahora",
+    "status": {
+      "catchingUp": "Poniéndose al día…",
+      "upToDate": "Al día",
+      "problems": "Algunos cambios aún no se pudieron leer",
+      "cannotReach": "No se puede acceder a Google Drive"
+    },
+    "errors": {
+      "notDriveInvite": "Esta invitación es para una carpeta de un ordenador o un servidor. Un teléfono solo puede unirse a proyectos compartidos mediante Google Drive.",
+      "notAnInvite": "Eso no es una invitación.",
+      "alreadyShared": "Este teléfono ya se ha unido a ese proyecto.",
+      "wrongFolder": "La invitación no coincide con la carpeta del proyecto en Google Drive.",
+      "oldInvite": "Esta invitación está caducada. Pide una nueva.",
+      "noSnapshot": "El proyecto aún no está listo para unirse. Inténtalo de nuevo en un minuto.",
+      "doesNotFit": "Esta invitación no puede abrir el proyecto. Pide una nueva.",
+      "noDriveAccount": "Primero inicia sesión con Google en Ajustes.",
+      "failed": "No se pudo unir. Comprueba tu conexión e inténtalo de nuevo."
+    }
   }
 }

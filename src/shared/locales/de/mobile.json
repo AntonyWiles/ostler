@@ -16,5 +16,38 @@
     "folderNotFound": "Der Ordner von {{brand}} wurde in deinem Google Drive nicht gefunden. Richte zuerst die Synchronisierung an deinem PC ein.",
     "folderEmpty": "Im Ordner liegen noch keine Ordner.",
     "folderFailed": "Dein Google Drive konnte nicht gelesen werden. Versuche es erneut."
+  },
+  "join": {
+    "open": "Einem Projekt beitreten",
+    "title": "Einem geteilten Projekt beitreten",
+    "intro": "Füge die erhaltene Einladung ein oder öffne ihren Link auf diesem Telefon.",
+    "pastePlaceholder": "Einladung oder Link hier einfügen",
+    "button": "Beitreten",
+    "joining": "Beitritt läuft…",
+    "signInFirst": "Melde dich zuerst in den Einstellungen mit Google an.",
+    "joined": "{{name}} beigetreten.",
+    "noInviteInLink": "In diesem Link steckt keine Einladung.",
+    "projectsHeading": "Geteilte Projekte",
+    "noProjects": "Noch keine geteilten Projekte.",
+    "unnamedProject": "Geteiltes Projekt",
+    "tasks": "Aufgaben: {{count}}",
+    "syncNow": "Jetzt synchronisieren",
+    "status": {
+      "catchingUp": "Wird aktualisiert…",
+      "upToDate": "Auf dem neuesten Stand",
+      "problems": "Einige Änderungen konnten noch nicht gelesen werden",
+      "cannotReach": "Google Drive ist nicht erreichbar"
+    },
+    "errors": {
+      "notDriveInvite": "Diese Einladung gilt für einen Ordner auf einem Computer oder einen Server. Ein Telefon kann nur Projekten beitreten, die über Google Drive geteilt werden.",
+      "notAnInvite": "Das ist keine Einladung.",
+      "alreadyShared": "Dieses Telefon ist dem Projekt bereits beigetreten.",
+      "wrongFolder": "Die Einladung passt nicht zum Ordner des Projekts in Google Drive.",
+      "oldInvite": "Diese Einladung ist veraltet. Bitte um eine neue.",
+      "noSnapshot": "Das Projekt ist noch nicht bereit zum Beitreten. Versuche es in einer Minute erneut.",
+      "doesNotFit": "Mit dieser Einladung lässt sich das Projekt nicht öffnen. Bitte um eine neue.",
+      "noDriveAccount": "Melde dich zuerst in den Einstellungen mit Google an.",
+      "failed": "Der Beitritt hat nicht geklappt. Prüfe deine Verbindung und versuche es erneut."
+    }
   }
 }
