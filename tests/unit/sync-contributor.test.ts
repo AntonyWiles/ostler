@@ -335,6 +335,7 @@ describe('every PC keeps only a Contributor’s allowed changes', () => {
   it('still applies edits made while they were an Editor, before the demotion', async () => {
     rename(dbB, 'item-3', 'Edited as Editor')
     await push(dbB)
+    await pull(dbA)
     await writeRoleChange(dbA, transport(), PROJECT, personOf(dbB), 'contributor')
     const atA = await pull(dbA)
     expect(atA.problems).toEqual([])
