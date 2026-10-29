@@ -1,22 +1,11 @@
-import {
-  useCallback,
-  useEffect,
-  useId,
-  useState,
-  type RefObject,
-  type KeyboardEvent,
-  type ReactNode,
-  type SyntheticEvent
-} from 'react'
+import type { RefObject } from 'react'
 import type { LinkTargetKind, SearchResult } from '@shared/ostler-api'
 import { BRAND } from '@shared/brand'
 import { itemLinkUrl } from '@shared/item-links'
 import { t } from '@shared/i18n'
 import { ITEM_LINK_ICONS, itemKindLabel } from '../ui/Markdown'
 import { Icon } from '../ui/icons'
-import { cx } from '../ui/cx'
-import { useDismissable } from './useDismissable'
-import '../ui/Markdown.css'
+import { useTextTriggerPicker, type TextTriggerPicker } from './useTextTriggerPicker'
 
 const KINDS: readonly LinkTargetKind[] = ['task', 'milestone', 'decision', 'library']
 const LIMIT = 8
@@ -75,21 +64,7 @@ export async function searchLinkTargets(
     .map((hit) => ({ kind: hit.type, id: hit.id, projectId: hit.projectId, title: hit.title }))
 }
 
-type Option = LinkTargetOption
-
-export interface ItemLinkPicker {
-  /** Spread on the textarea: its keys, caret moves and accessible relations. */
-  inputProps: {
-    onKeyDown: (event: KeyboardEvent<HTMLTextAreaElement>) => void
-    onSelect: (event: SyntheticEvent<HTMLTextAreaElement>) => void
-    'aria-autocomplete': 'list'
-    'aria-controls'?: string
-    'aria-activedescendant'?: string
-  }
-  /** The picker, shown while `[[` is being typed; render it after the textarea. */
-  picker: ReactNode
-  open: boolean
-}
+export type ItemLinkPicker = TextTriggerPicker
 
 /**
  * Typing `[[` in a text (N4.4a): a picker of the project's tasks,
@@ -112,137 +87,27 @@ export function useItemLinkPicker({
   /** The textarea the text is typed in. */
   textRef: RefObject<HTMLTextAreaElement | null>
 }): ItemLinkPicker {
-  const listId = useId()
-  const element = textRef
-  const [caret, setCaret] = useState<number | null>(null)
-  const [dismissed, setDismissed] = useState<number | null>(null)
-  const [options, setOptions] = useState<Option[]>([])
-  const [active, setActive] = useState(0)
-
-  const trigger = caret === null ? null : findLinkTrigger(value, caret)
-  const open = projectId !== null && trigger !== null && trigger.start !== dismissed
-  const query = open ? trigger.query.trim() : ''
-
-  const readCaret = useCallback(() => {
-    const node = element.current
-    setCaret(node ? node.selectionStart : null)
-  }, [])
-
-  // The caret moves with every keystroke; read it after React has the new value.
-  useEffect(() => {
-    readCaret()
-  }, [value, readCaret])
-
-  // Leaving the text closes the picker; coming back reads the caret again.
-  useEffect(() => {
-    const node = element.current
-    if (!node) return
-    const leave = () => setCaret(null)
-    node.addEventListener('blur', leave)
-    node.addEventListener('focus', readCaret)
-    return () => {
-      node.removeEventListener('blur', leave)
-      node.removeEventListener('focus', readCaret)
-    }
-  }, [element, readCaret])
-
-  useEffect(() => {
-    if (!open || query === '' || projectId === null) {
-      setOptions([])
-      return
-    }
-    let live = true
-    const timer = window.setTimeout(() => {
-      searchLinkTargets(projectId, query).then(
-        (found) => {
-          if (!live) return
-          setOptions(found)
-          setActive(0)
-        },
-        // A failed search leaves the list as it was.
-        () => {}
-      )
-    }, SEARCH_DELAY_MS)
-    return () => {
-      live = false
-      window.clearTimeout(timer)
-    }
-  }, [open, query, projectId])
-
-  const insert = (option: Option) => {
-    if (!trigger || caret === null) return
-    const link = `[${linkWords(option.title)}](${itemLinkUrl(option, BRAND.urlScheme)})`
-    const next = value.slice(0, trigger.start) + link + value.slice(caret)
-    const at = trigger.start + link.length
-    onChange(next)
-    setOptions([])
-    requestAnimationFrame(() => {
-      const node = element.current
-      if (!node) return
-      node.focus()
-      node.setSelectionRange(at, at)
-      setCaret(at)
-    })
-  }
-
-  const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (!open || options.length === 0) return
-    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-      event.preventDefault()
-      const step = event.key === 'ArrowDown' ? 1 : -1
-      setActive((current) => (current + step + options.length) % options.length)
-    } else if (event.key === 'Enter' && !event.shiftKey && !event.ctrlKey && !event.metaKey) {
-      event.preventDefault()
-      event.stopPropagation()
-      insert(options[Math.min(active, options.length - 1)])
-    }
-  }
-
-  // Esc closes the picker, not the drawer or dialog around it, and leaves the typed text.
-  const escape = useDismissable(() => setDismissed(trigger?.start ?? null), {
-    enabled: open,
-    closeOnBackdrop: false
+  return useTextTriggerPicker<LinkTargetOption>({
+    value,
+    onChange,
+    textRef,
+    enabled: projectId !== null,
+    findTrigger: findLinkTrigger,
+    search: (query) =>
+      projectId === null ? Promise.resolve([]) : searchLinkTargets(projectId, query),
+    searchDelayMs: SEARCH_DELAY_MS,
+    openWhenEmpty: true,
+    insertText: (option) => `[${linkWords(option.title)}](${itemLinkUrl(option, BRAND.urlScheme)})`,
+    optionKey: (option) => `${option.kind}:${option.id}`,
+    renderOption: (option) => (
+      <>
+        <Icon icon={ITEM_LINK_ICONS[option.kind]} />
+        <span className="ui-item-link-picker__title">{option.title}</span>
+        <span className="ui-item-link-picker__kind">{itemKindLabel(option.kind)}</span>
+      </>
+    ),
+    label: (query) =>
+      query === '' ? t('common:itemLinks.pickerHint') : t('common:itemLinks.picker'),
+    empty: () => t('common:itemLinks.noMatches')
   })
-
-  const optionId = (index: number) => `${listId}-option-${index}`
-  const picker = open ? (
-    <div className="ui-item-link-picker" ref={escape.ref}>
-      <div className="ui-item-link-picker__label" id={`${listId}-label`}>
-        {query === '' ? t('common:itemLinks.pickerHint') : t('common:itemLinks.picker')}
-      </div>
-      <ul role="listbox" id={listId} aria-labelledby={`${listId}-label`}>
-        {options.map((option, index) => (
-          <li
-            key={`${option.kind}:${option.id}`}
-            id={optionId(index)}
-            role="option"
-            aria-selected={index === active}
-            className={cx('ui-item-link-picker__option', index === active && 'is-active')}
-            // Keep the caret in the textarea while choosing with the mouse.
-            onMouseDown={(event) => event.preventDefault()}
-            onClick={() => insert(option)}
-          >
-            <Icon icon={ITEM_LINK_ICONS[option.kind]} />
-            <span className="ui-item-link-picker__title">{option.title}</span>
-            <span className="ui-item-link-picker__kind">{itemKindLabel(option.kind)}</span>
-          </li>
-        ))}
-      </ul>
-      {query !== '' && options.length === 0 && (
-        <div className="ui-item-link-picker__empty">{t('common:itemLinks.noMatches')}</div>
-      )}
-    </div>
-  ) : null
-
-  return {
-    inputProps: {
-      onKeyDown,
-      onSelect: readCaret,
-      'aria-autocomplete': 'list',
-      ...(open ? { 'aria-controls': listId } : {}),
-      ...(open && options.length > 0 ? { 'aria-activedescendant': optionId(active) } : {})
-    },
-    picker,
-    open
-  }
 }

@@ -33,6 +33,12 @@ export function nextRovingIndex(
   return null
 }
 
+/** One step forward or back through `count` items, wrapping round; 0 when there are none. */
+export function stepIndex(current: number, step: 1 | -1, count: number): number {
+  if (count <= 0) return 0
+  return (((current + step) % count) + count) % count
+}
+
 /**
  * Typeahead: the first enabled item after `current` whose label starts with
  * `query` (case-insensitive), wrapping round. Null when nothing matches.

@@ -1,3 +1,4 @@
+import { stepIndex } from '../../ui/roving'
 import { useEffect, useId, useMemo, useState, type KeyboardEvent } from 'react'
 import { BRAND } from '@shared/brand'
 import { cloudFileOf, type CloudFileService } from '@shared/cloud-file-link'
@@ -248,8 +249,8 @@ export function LinkDialog({
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       if (shown.length === 0) return
       event.preventDefault()
-      const step = event.key === 'ArrowDown' ? 1 : -1
-      setActive((current) => (current + step + shown.length) % shown.length)
+      const step = event.key === 'ArrowDown' ? 1 : (-1 as const)
+      setActive((current) => stepIndex(current, step, shown.length))
     } else if (event.key === 'Enter') {
       event.preventDefault()
       const option = shown[Math.min(active, shown.length - 1)]

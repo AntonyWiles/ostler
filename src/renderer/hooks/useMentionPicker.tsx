@@ -1,22 +1,11 @@
-import {
-  useCallback,
-  useEffect,
-  useId,
-  useState,
-  type RefObject,
-  type KeyboardEvent,
-  type ReactNode,
-  type SyntheticEvent
-} from 'react'
+import type { RefObject } from 'react'
 import type { Person } from '@shared/ostler-api'
 import { BRAND } from '@shared/brand'
 import { mentionLink } from '@shared/mentions'
 import { t } from '@shared/i18n'
 import { usePeople } from '../context/PeopleContext'
 import { Avatar } from '../ui/Avatar'
-import { cx } from '../ui/cx'
-import { useDismissable } from './useDismissable'
-import '../ui/Markdown.css'
+import { useTextTriggerPicker, type TextTriggerPicker } from './useTextTriggerPicker'
 
 const LIMIT = 8
 
@@ -48,18 +37,7 @@ export function matchPeople(people: readonly Person[], query: string): Person[] 
   return [...starts, ...contains].slice(0, LIMIT)
 }
 
-export interface MentionPicker {
-  /** Spread on the textarea (after the item-link picker's): its keys, caret moves and accessible relations. */
-  inputProps: {
-    onKeyDown: (event: KeyboardEvent<HTMLTextAreaElement>) => void
-    onSelect: (event: SyntheticEvent<HTMLTextAreaElement>) => void
-    'aria-controls'?: string
-    'aria-activedescendant'?: string
-  }
-  /** The picker, shown while `@` is being typed; render it after the textarea. */
-  picker: ReactNode
-  open: boolean
-}
+export type MentionPicker = TextTriggerPicker
 
 /**
  * Typing `@` in a comment (prompt 14): a picker of the project's people (the
@@ -79,109 +57,22 @@ export function useMentionPicker({
   onChange: (next: string) => void
   textRef: RefObject<HTMLTextAreaElement | null>
 }): MentionPicker {
-  const listId = useId()
   const people = usePeople()
-  const [caret, setCaret] = useState<number | null>(null)
-  const [dismissed, setDismissed] = useState<number | null>(null)
-  const [active, setActive] = useState(0)
-
-  const trigger = caret === null ? null : findMentionTrigger(value, caret)
-  const query = trigger?.query ?? ''
-  const options =
-    projectId !== null && trigger !== null ? matchPeople(people.offered(projectId), query) : []
-  const open = trigger !== null && trigger.start !== dismissed && options.length > 0
-
-  useEffect(() => setActive(0), [query])
-
-  const readCaret = useCallback(() => {
-    const node = textRef.current
-    setCaret(node ? node.selectionStart : null)
-  }, [textRef])
-
-  // The caret moves with every keystroke; read it after React has the new value.
-  useEffect(() => {
-    readCaret()
-  }, [value, readCaret])
-
-  useEffect(() => {
-    const node = textRef.current
-    if (!node) return
-    const leave = () => setCaret(null)
-    node.addEventListener('blur', leave)
-    node.addEventListener('focus', readCaret)
-    return () => {
-      node.removeEventListener('blur', leave)
-      node.removeEventListener('focus', readCaret)
-    }
-  }, [textRef, readCaret])
-
-  const insert = (person: Person) => {
-    if (!trigger || caret === null) return
-    const link = `${mentionLink(person, BRAND.urlScheme)} `
-    const next = value.slice(0, trigger.start) + link + value.slice(caret)
-    const at = trigger.start + link.length
-    onChange(next)
-    requestAnimationFrame(() => {
-      const node = textRef.current
-      if (!node) return
-      node.focus()
-      node.setSelectionRange(at, at)
-      setCaret(at)
-    })
-  }
-
-  const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (!open) return
-    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-      event.preventDefault()
-      const step = event.key === 'ArrowDown' ? 1 : -1
-      setActive((current) => (current + step + options.length) % options.length)
-    } else if (event.key === 'Enter' && !event.shiftKey && !event.ctrlKey && !event.metaKey) {
-      event.preventDefault()
-      event.stopPropagation()
-      insert(options[Math.min(active, options.length - 1)])
-    }
-  }
-
-  // Esc closes the picker, not the drawer or dialog around it, and leaves the typed text.
-  const escape = useDismissable(() => setDismissed(trigger?.start ?? null), {
-    enabled: open,
-    closeOnBackdrop: false
+  return useTextTriggerPicker<Person>({
+    value,
+    onChange,
+    textRef,
+    enabled: projectId !== null,
+    findTrigger: findMentionTrigger,
+    options: (query) => (projectId === null ? [] : matchPeople(people.offered(projectId), query)),
+    insertText: (person) => `${mentionLink(person, BRAND.urlScheme)} `,
+    optionKey: (person) => person.id,
+    renderOption: (person) => (
+      <>
+        <Avatar name={person.name} color={person.color} initials={person.initials} size="sm" />
+        <span className="ui-item-link-picker__title">{person.name}</span>
+      </>
+    ),
+    label: () => t('common:mentions.picker')
   })
-
-  const optionId = (index: number) => `${listId}-option-${index}`
-  const picker = open ? (
-    <div className="ui-item-link-picker" ref={escape.ref}>
-      <div className="ui-item-link-picker__label" id={`${listId}-label`}>
-        {t('common:mentions.picker')}
-      </div>
-      <ul role="listbox" id={listId} aria-labelledby={`${listId}-label`}>
-        {options.map((person, index) => (
-          <li
-            key={person.id}
-            id={optionId(index)}
-            role="option"
-            aria-selected={index === active}
-            className={cx('ui-item-link-picker__option', index === active && 'is-active')}
-            // Keep the caret in the textarea while choosing with the mouse.
-            onMouseDown={(event) => event.preventDefault()}
-            onClick={() => insert(person)}
-          >
-            <Avatar name={person.name} color={person.color} initials={person.initials} size="sm" />
-            <span className="ui-item-link-picker__title">{person.name}</span>
-          </li>
-        ))}
-      </ul>
-    </div>
-  ) : null
-
-  return {
-    inputProps: {
-      onKeyDown,
-      onSelect: readCaret,
-      ...(open ? { 'aria-controls': listId, 'aria-activedescendant': optionId(active) } : {})
-    },
-    picker,
-    open
-  }
 }

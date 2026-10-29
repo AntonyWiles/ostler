@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { nextRovingIndex, typeaheadIndex } from '../../src/renderer/ui/roving'
+import { nextRovingIndex, stepIndex, typeaheadIndex } from '../../src/renderer/ui/roving'
 
 const NONE = [false, false, false, false]
 
@@ -59,5 +59,17 @@ describe('typeaheadIndex', () => {
     expect(typeaheadIndex('a', 0, labels, disabled)).toBe(0)
     expect(typeaheadIndex('z', 0, labels, enabled)).toBeNull()
     expect(typeaheadIndex('', 0, labels, enabled)).toBeNull()
+  })
+})
+
+describe('stepIndex', () => {
+  it('steps forward and back, wrapping round', () => {
+    expect(stepIndex(0, 1, 3)).toBe(1)
+    expect(stepIndex(2, 1, 3)).toBe(0)
+    expect(stepIndex(0, -1, 3)).toBe(2)
+  })
+
+  it('is 0 when there is nothing to step through', () => {
+    expect(stepIndex(4, 1, 0)).toBe(0)
   })
 })
