@@ -7,7 +7,7 @@ import type { OstlerDatabase } from '../db/database'
 import { createPhoneDriveClient } from '../google/drive'
 import { PhoneSync, type SyncDatabase } from './phone-sync'
 import { PhonePairing } from './phone-pairing'
-import { rememberProjectName } from './project-names'
+import { rememberProjectColor, rememberProjectName } from './project-names'
 
 /** A name the other members will recognise: the phone's model, else the app's name. */
 function deviceName(): string {
@@ -47,6 +47,7 @@ export function createPhoneSync(
     // Projects that arrive from the personal space have no screen to name them, so they are named here.
     onJoined: (result) => {
       if (result.project?.name) rememberProjectName(result.projectId, result.project.name)
+      rememberProjectColor(result.projectId, result.project?.color)
     },
     onChanged
   })

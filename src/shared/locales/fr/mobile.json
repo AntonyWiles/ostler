@@ -71,5 +71,64 @@
       "badKeys": "Les informations de votre PC ne correspondaient pas. Sur votre PC, autorisez à nouveau ce téléphone, puis réessayez.",
       "failed": "L'association n'a pas fonctionné. Vérifiez votre connexion et réessayez."
     }
+  },
+  "projects": {
+    "title": "Projets",
+    "unnamed": "Projet sans nom",
+    "empty": "Aucun projet sur ce téléphone pour le moment. Rejoignez un projet partagé ou configurez-le depuis votre autre appareil.",
+    "counts": "{{open}} ouvertes, {{done}} terminées",
+    "rowLabel": "{{name}}, {{open}} ouvertes, {{done}} terminées",
+    "list": "Projets"
+  },
+  "project": {
+    "back": "Retour aux projets",
+    "status": "État",
+    "open": "Ouvertes",
+    "done": "Terminées en 30 jours",
+    "overdue": "En retard",
+    "dueSoon": "À rendre sous 7 jours",
+    "nextMilestone": "Prochain jalon : {{name}}, {{date}}",
+    "noMilestone": "Aucun jalon à venir",
+    "tasks": "Tâches",
+    "groupHeading": "{{status}}, {{count}}",
+    "noTasks": "Aucune tâche pour le moment.",
+    "taskLabel": "{{title}}, {{status}}",
+    "taskLabelDue": "{{title}}, {{status}}, à rendre le {{date}}",
+    "due": "Échéance {{date}}",
+    "figure": "{{label}} : {{value}}"
+  },
+  "myDay": {
+    "title": "Ma journée",
+    "empty": "Rien de prévu aujourd’hui.",
+    "today": "Aujourd’hui, {{date}}",
+    "taskDone": "Terminée",
+    "taskNotDone": "Non terminée",
+    "project": "Projet : {{name}}"
+  },
+  "task": {
+    "back": "Retour",
+    "project": "Projet",
+    "status": "Statut",
+    "priority": "Priorité",
+    "due": "Échéance",
+    "start": "Début",
+    "assignee": "Assignée à",
+    "milestone": "Jalon",
+    "estimate": "Estimation",
+    "labels": "Étiquettes",
+    "description": "Description",
+    "noDescription": "Aucune description.",
+    "checklist": "Liste de contrôle",
+    "checked": "Fait",
+    "unchecked": "Non fait",
+    "comments": "Commentaires",
+    "noComments": "Aucun commentaire.",
+    "archived": "Cette tâche est archivée.",
+    "notFound": "Cette tâche n’est plus sur le téléphone.",
+    "readOnly": "Vous pouvez lire les tâches ici ; la modification viendra plus tard."
+  },
+  "nav": {
+    "projects": "Projets",
+    "myDay": "Ma journée"
   }
 }

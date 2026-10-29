@@ -71,5 +71,64 @@
       "badKeys": "来自电脑的信息不匹配。请在电脑上重新允许这部手机，然后重试。",
       "failed": "配对没有成功。请检查网络连接后重试。"
     }
+  },
+  "projects": {
+    "title": "项目",
+    "unnamed": "未命名项目",
+    "empty": "这部手机上还没有项目。请加入共享项目，或从你的另一台设备进行设置。",
+    "counts": "{{open}} 项未完成，{{done}} 项已完成",
+    "rowLabel": "{{name}}，{{open}} 项未完成，{{done}} 项已完成",
+    "list": "项目"
+  },
+  "project": {
+    "back": "返回项目",
+    "status": "状态",
+    "open": "未完成",
+    "done": "30 天内完成",
+    "overdue": "已逾期",
+    "dueSoon": "7 天内到期",
+    "nextMilestone": "下一个里程碑：{{name}}，{{date}}",
+    "noMilestone": "没有即将到来的里程碑",
+    "tasks": "任务",
+    "groupHeading": "{{status}}，{{count}}",
+    "noTasks": "还没有任务。",
+    "taskLabel": "{{title}}，{{status}}",
+    "taskLabelDue": "{{title}}，{{status}}，截止 {{date}}",
+    "due": "截止 {{date}}",
+    "figure": "{{label}}：{{value}}"
+  },
+  "myDay": {
+    "title": "我的一天",
+    "empty": "今天没有安排。",
+    "today": "今天，{{date}}",
+    "taskDone": "已完成",
+    "taskNotDone": "未完成",
+    "project": "项目：{{name}}"
+  },
+  "task": {
+    "back": "返回",
+    "project": "项目",
+    "status": "状态",
+    "priority": "优先级",
+    "due": "截止",
+    "start": "开始",
+    "assignee": "负责人",
+    "milestone": "里程碑",
+    "estimate": "估算",
+    "labels": "标签",
+    "description": "描述",
+    "noDescription": "没有描述。",
+    "checklist": "检查清单",
+    "checked": "已完成",
+    "unchecked": "未完成",
+    "comments": "评论",
+    "noComments": "没有评论。",
+    "archived": "此任务已归档。",
+    "notFound": "此任务已不在手机上。",
+    "readOnly": "你可以在这里阅读任务；编辑功能稍后推出。"
+  },
+  "nav": {
+    "projects": "项目",
+    "myDay": "我的一天"
   }
 }

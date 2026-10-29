@@ -71,5 +71,64 @@
       "badKeys": "I dati del PC non corrispondevano. Sul PC consenti di nuovo questo telefono, poi riprova.",
       "failed": "L'abbinamento non è riuscito. Controlla la connessione e riprova."
     }
+  },
+  "projects": {
+    "title": "Progetti",
+    "unnamed": "Progetto senza nome",
+    "empty": "Nessun progetto su questo telefono per ora. Unisciti a un progetto condiviso o configuralo dall’altro dispositivo.",
+    "counts": "{{open}} aperte, {{done}} completate",
+    "rowLabel": "{{name}}, {{open}} aperte, {{done}} completate",
+    "list": "Progetti"
+  },
+  "project": {
+    "back": "Torna ai progetti",
+    "status": "Stato",
+    "open": "Aperte",
+    "done": "Completate in 30 giorni",
+    "overdue": "In ritardo",
+    "dueSoon": "In scadenza entro 7 giorni",
+    "nextMilestone": "Prossima tappa: {{name}}, {{date}}",
+    "noMilestone": "Nessuna tappa in arrivo",
+    "tasks": "Attività",
+    "groupHeading": "{{status}}, {{count}}",
+    "noTasks": "Ancora nessuna attività.",
+    "taskLabel": "{{title}}, {{status}}",
+    "taskLabelDue": "{{title}}, {{status}}, scade il {{date}}",
+    "due": "Scade il {{date}}",
+    "figure": "{{label}}: {{value}}"
+  },
+  "myDay": {
+    "title": "La mia giornata",
+    "empty": "Niente in programma per oggi.",
+    "today": "Oggi, {{date}}",
+    "taskDone": "Completata",
+    "taskNotDone": "Non completata",
+    "project": "Progetto: {{name}}"
+  },
+  "task": {
+    "back": "Indietro",
+    "project": "Progetto",
+    "status": "Stato",
+    "priority": "Priorità",
+    "due": "Scadenza",
+    "start": "Inizio",
+    "assignee": "Assegnata a",
+    "milestone": "Tappa",
+    "estimate": "Stima",
+    "labels": "Etichette",
+    "description": "Descrizione",
+    "noDescription": "Nessuna descrizione.",
+    "checklist": "Lista di controllo",
+    "checked": "Fatto",
+    "unchecked": "Da fare",
+    "comments": "Commenti",
+    "noComments": "Nessun commento.",
+    "archived": "Questa attività è archiviata.",
+    "notFound": "Questa attività non è più sul telefono.",
+    "readOnly": "Qui puoi leggere le attività; la modifica arriverà più avanti."
+  },
+  "nav": {
+    "projects": "Progetti",
+    "myDay": "La mia giornata"
   }
 }

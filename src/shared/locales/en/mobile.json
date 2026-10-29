@@ -71,5 +71,64 @@
       "badKeys": "The details from your PC did not match. On your PC, allow this phone again, then try again.",
       "failed": "Pairing did not work. Check your connection and try again."
     }
+  },
+  "projects": {
+    "title": "Projects",
+    "unnamed": "Untitled project",
+    "empty": "No projects on this phone yet. Join a shared project, or set up from your other device.",
+    "counts": "{{open}} open, {{done}} done",
+    "rowLabel": "{{name}}, {{open}} open, {{done}} done",
+    "list": "Projects"
+  },
+  "project": {
+    "back": "Back to projects",
+    "status": "Status",
+    "open": "Open",
+    "done": "Done in 30 days",
+    "overdue": "Overdue",
+    "dueSoon": "Due in 7 days",
+    "nextMilestone": "Next milestone: {{name}}, {{date}}",
+    "noMilestone": "No upcoming milestone",
+    "tasks": "Tasks",
+    "groupHeading": "{{status}}, {{count}}",
+    "noTasks": "No tasks yet.",
+    "taskLabel": "{{title}}, {{status}}",
+    "taskLabelDue": "{{title}}, {{status}}, due {{date}}",
+    "due": "Due {{date}}",
+    "figure": "{{label}}: {{value}}"
+  },
+  "myDay": {
+    "title": "My Day",
+    "empty": "Nothing planned for today.",
+    "today": "Today, {{date}}",
+    "taskDone": "Done",
+    "taskNotDone": "Not done",
+    "project": "Project: {{name}}"
+  },
+  "task": {
+    "back": "Back",
+    "project": "Project",
+    "status": "Status",
+    "priority": "Priority",
+    "due": "Due",
+    "start": "Starts",
+    "assignee": "Assigned to",
+    "milestone": "Milestone",
+    "estimate": "Estimate",
+    "labels": "Labels",
+    "description": "Description",
+    "noDescription": "No description.",
+    "checklist": "Checklist",
+    "checked": "Done",
+    "unchecked": "Not done",
+    "comments": "Comments",
+    "noComments": "No comments.",
+    "archived": "This task is archived.",
+    "notFound": "This task is no longer on the phone.",
+    "readOnly": "You can read tasks here; editing comes later."
+  },
+  "nav": {
+    "projects": "Projects",
+    "myDay": "My Day"
   }
 }

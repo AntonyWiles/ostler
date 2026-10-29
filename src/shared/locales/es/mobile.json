@@ -71,5 +71,64 @@
       "badKeys": "Los datos de tu PC no coincidían. En tu PC, vuelve a permitir este teléfono e inténtalo de nuevo.",
       "failed": "La vinculación no funcionó. Comprueba tu conexión e inténtalo de nuevo."
     }
+  },
+  "projects": {
+    "title": "Proyectos",
+    "unnamed": "Proyecto sin nombre",
+    "empty": "Aún no hay proyectos en este teléfono. Únete a un proyecto compartido o configúralo desde tu otro dispositivo.",
+    "counts": "{{open}} abiertas, {{done}} hechas",
+    "rowLabel": "{{name}}, {{open}} abiertas, {{done}} hechas",
+    "list": "Proyectos"
+  },
+  "project": {
+    "back": "Volver a proyectos",
+    "status": "Estado",
+    "open": "Abiertas",
+    "done": "Hechas en 30 días",
+    "overdue": "Atrasadas",
+    "dueSoon": "Vencen en 7 días",
+    "nextMilestone": "Próximo hito: {{name}}, {{date}}",
+    "noMilestone": "Ningún hito próximo",
+    "tasks": "Tareas",
+    "groupHeading": "{{status}}, {{count}}",
+    "noTasks": "Aún no hay tareas.",
+    "taskLabel": "{{title}}, {{status}}",
+    "taskLabelDue": "{{title}}, {{status}}, vence {{date}}",
+    "due": "Vence {{date}}",
+    "figure": "{{label}}: {{value}}"
+  },
+  "myDay": {
+    "title": "Mi día",
+    "empty": "Nada planeado para hoy.",
+    "today": "Hoy, {{date}}",
+    "taskDone": "Hecha",
+    "taskNotDone": "Sin hacer",
+    "project": "Proyecto: {{name}}"
+  },
+  "task": {
+    "back": "Atrás",
+    "project": "Proyecto",
+    "status": "Estado",
+    "priority": "Prioridad",
+    "due": "Vence",
+    "start": "Empieza",
+    "assignee": "Asignada a",
+    "milestone": "Hito",
+    "estimate": "Estimación",
+    "labels": "Etiquetas",
+    "description": "Descripción",
+    "noDescription": "Sin descripción.",
+    "checklist": "Lista de comprobación",
+    "checked": "Hecho",
+    "unchecked": "Sin hacer",
+    "comments": "Comentarios",
+    "noComments": "Sin comentarios.",
+    "archived": "Esta tarea está archivada.",
+    "notFound": "Esta tarea ya no está en el teléfono.",
+    "readOnly": "Aquí puedes leer las tareas; editarlas llegará más adelante."
+  },
+  "nav": {
+    "projects": "Proyectos",
+    "myDay": "Mi día"
   }
 }

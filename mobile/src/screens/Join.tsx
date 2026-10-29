@@ -4,7 +4,7 @@ import { BRAND } from '../../../src/shared/brand'
 import { findInvite } from '../../../src/shared/deep-link'
 import { t } from '@shared/i18n/index'
 import { joinErrorKey, type PhoneSync, type SharedProject } from '../sync/phone-sync'
-import { projectNameOf, rememberProjectName } from '../sync/project-names'
+import { projectNameOf, rememberProjectColor, rememberProjectName } from '../sync/project-names'
 
 const STATUS_KEY = {
   'catching-up': 'mobile:join.status.catchingUp',
@@ -50,6 +50,7 @@ export function Join({ sync, version, invite, onInviteUsed, onBack }: Props) {
         const result = await sync.join(found)
         const name = result.project?.name ?? t('mobile:join.unnamedProject')
         rememberProjectName(result.projectId, name)
+        rememberProjectColor(result.projectId, result.project?.color)
         setText('')
         setNotice({ good: true, message: t('mobile:join.joined', { name }) })
       } catch (error) {

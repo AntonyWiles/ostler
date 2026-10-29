@@ -71,5 +71,64 @@
       "badKeys": "PC からの情報が一致しませんでした。PC でこの電話をもう一度許可してから、お試しください。",
       "failed": "ペアリングできませんでした。接続を確認して、もう一度お試しください。"
     }
+  },
+  "projects": {
+    "title": "プロジェクト",
+    "unnamed": "名前のないプロジェクト",
+    "empty": "このスマートフォンにはまだプロジェクトがありません。共有プロジェクトに参加するか、もう一台のデバイスから設定してください。",
+    "counts": "未完了 {{open}}、完了 {{done}}",
+    "rowLabel": "{{name}}、未完了 {{open}}、完了 {{done}}",
+    "list": "プロジェクト"
+  },
+  "project": {
+    "back": "プロジェクトに戻る",
+    "status": "状況",
+    "open": "未完了",
+    "done": "30日間の完了",
+    "overdue": "期限超過",
+    "dueSoon": "7日以内に期限",
+    "nextMilestone": "次のマイルストーン: {{name}}、{{date}}",
+    "noMilestone": "予定のマイルストーンはありません",
+    "tasks": "タスク",
+    "groupHeading": "{{status}}、{{count}}",
+    "noTasks": "タスクはまだありません。",
+    "taskLabel": "{{title}}、{{status}}",
+    "taskLabelDue": "{{title}}、{{status}}、期限 {{date}}",
+    "due": "期限 {{date}}",
+    "figure": "{{label}}: {{value}}"
+  },
+  "myDay": {
+    "title": "今日の予定",
+    "empty": "今日の予定はありません。",
+    "today": "今日、{{date}}",
+    "taskDone": "完了",
+    "taskNotDone": "未完了",
+    "project": "プロジェクト: {{name}}"
+  },
+  "task": {
+    "back": "戻る",
+    "project": "プロジェクト",
+    "status": "ステータス",
+    "priority": "優先度",
+    "due": "期限",
+    "start": "開始",
+    "assignee": "担当者",
+    "milestone": "マイルストーン",
+    "estimate": "見積もり",
+    "labels": "ラベル",
+    "description": "説明",
+    "noDescription": "説明はありません。",
+    "checklist": "チェックリスト",
+    "checked": "完了",
+    "unchecked": "未完了",
+    "comments": "コメント",
+    "noComments": "コメントはありません。",
+    "archived": "このタスクはアーカイブされています。",
+    "notFound": "このタスクはもうスマートフォンにありません。",
+    "readOnly": "ここではタスクを読めます。編集は後で追加されます。"
+  },
+  "nav": {
+    "projects": "プロジェクト",
+    "myDay": "今日の予定"
   }
 }

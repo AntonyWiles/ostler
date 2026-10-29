@@ -1,9 +1,23 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { StatusBar } from 'expo-status-bar'
-import { AppState, Linking, Pressable, StyleSheet, Text, View } from 'react-native'
+import {
+  AppState,
+  BackHandler,
+  Linking,
+  Pressable,
+  StatusBar as NativeStatusBar,
+  StyleSheet,
+  Text,
+  View
+} from 'react-native'
 import { Join } from './src/screens/Join'
 import { Pairing } from './src/screens/Pairing'
+import { MyDay } from './src/screens/MyDay'
+import { Project } from './src/screens/Project'
+import { Projects } from './src/screens/Projects'
 import { Settings } from './src/screens/Settings'
+import { TaskDetail } from './src/screens/TaskDetail'
+import { useTheme } from './src/theme'
 import { BRAND } from '../src/shared/brand'
 import { findInvite } from '../src/shared/deep-link'
 import { t } from '@shared/i18n/index'
@@ -38,7 +52,15 @@ function checkDatabase(db: OstlerDatabase): Check {
 export default function App() {
   const [check, setCheck] = useState<Check | null>(null)
   const [failure, setFailure] = useState<string | null>(null)
-  const [screen, setScreen] = useState<'home' | 'settings' | 'join' | 'pairing'>('home')
+  const theme = useTheme()
+  const [screen, setScreen] = useState<
+    'home' | 'settings' | 'join' | 'pairing' | 'project' | 'task'
+  >('home')
+  const [tab, setTab] = useState<'projects' | 'myDay'>('projects')
+  const [projectId, setProjectId] = useState<string | null>(null)
+  const [taskId, setTaskId] = useState<string | null>(null)
+  // Where Back from a task goes: the project it was opened from, or the home lists.
+  const [taskFrom, setTaskFrom] = useState<'project' | 'home'>('home')
   const [db, setDb] = useState<OstlerDatabase | null>(null)
   const [signedIn, setSignedIn] = useState(false)
   const [sync, setSync] = useState<PhoneSync | null>(null)
@@ -117,6 +139,32 @@ export default function App() {
   }, [openLink])
   const inviteUsed = useCallback(() => setPendingInvite(null), [])
 
+  const goBack = useCallback(() => {
+    if (screen === 'task') setScreen(taskFrom)
+    else setScreen('home')
+  }, [screen, taskFrom])
+  // The phone's Back button steps out of a screen instead of closing the app.
+  useEffect(() => {
+    if (screen === 'home') return
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      goBack()
+      return true
+    })
+    return () => subscription.remove()
+  }, [screen, goBack])
+
+  const openProject = useCallback((id: string) => {
+    setProjectId(id)
+    setScreen('project')
+  }, [])
+  const openTask = useCallback((id: string, from: 'project' | 'home') => {
+    setTaskId(id)
+    setTaskFrom(from)
+    setScreen('task')
+  }, [])
+
+  // The screens that read the database wait for it, then show the page's content.
+  const padded = [styles.page, { backgroundColor: theme.bg, paddingTop: NativeStatusBar.currentHeight ?? 0 }]
   if (screen === 'settings') return <Settings onBack={() => setScreen('home')} />
   if (screen === 'pairing') return <Pairing pairing={pairing} onBack={() => setScreen('home')} />
   if (screen === 'join') {
@@ -130,44 +178,107 @@ export default function App() {
       />
     )
   }
+  if (screen === 'project' && db !== null && projectId !== null) {
+    return (
+      <View style={padded}>
+        <Project
+          db={db}
+          projectId={projectId}
+          version={version}
+          onBack={() => setScreen('home')}
+          onOpenTask={(id) => openTask(id, 'project')}
+        />
+        <StatusBar style="auto" />
+      </View>
+    )
+  }
+  if (screen === 'task' && db !== null && taskId !== null) {
+    return (
+      <View style={padded}>
+        <TaskDetail db={db} taskId={taskId} version={version} onBack={goBack} />
+        <StatusBar style="auto" />
+      </View>
+    )
+  }
 
   const matches = check !== null && check.fileVersion === check.latestVersion
 
   return (
-    <View style={styles.container}>
-      {failure !== null && (
-        <Text style={styles.bad}>The database could not be set up: {failure}</Text>
-      )}
-      {check !== null && (
-        <>
-          <Text style={styles.line}>Database schema version: {check.fileVersion}</Text>
-          <Text style={styles.line}>Latest known version: {check.latestVersion}</Text>
-          <Text style={matches ? styles.good : styles.bad}>
-            {matches ? 'Versions match' : 'Versions differ'}
+    <View style={padded}>
+      <View style={[styles.tabs, { borderColor: theme.border }]} accessibilityRole="tablist">
+        {(['projects', 'myDay'] as const).map((name) => {
+          const label = name === 'projects' ? t('mobile:nav.projects') : t('mobile:nav.myDay')
+          const selected = tab === name
+          return (
+            <Pressable
+              key={name}
+              accessibilityRole="tab"
+              accessibilityLabel={label}
+              accessibilityState={{ selected }}
+              onPress={() => setTab(name)}
+              style={[styles.tab, selected && { borderBottomColor: theme.accent }]}
+            >
+              <Text style={[styles.tabText, { color: selected ? theme.accent : theme.textSecondary }]}>
+                {label}
+              </Text>
+            </Pressable>
+          )
+        })}
+      </View>
+      <View style={styles.content}>
+        {db !== null && tab === 'projects' && (
+          <Projects db={db} version={version} onOpenProject={openProject} />
+        )}
+        {db !== null && tab === 'myDay' && (
+          <MyDay db={db} version={version} onOpenTask={(id) => openTask(id, 'home')} />
+        )}
+        {db === null && failure === null && (
+          <Text style={[styles.line, { color: theme.textMuted }]}>Setting up the database…</Text>
+        )}
+        {failure !== null && (
+          <Text style={styles.bad}>The database could not be set up: {failure}</Text>
+        )}
+      </View>
+      <View style={[styles.footer, { borderColor: theme.border }]}>
+        {check !== null && (
+          <Text style={[styles.small, { color: matches ? theme.success : theme.danger }]}>
+            Database schema {check.fileVersion} of {check.latestVersion}
           </Text>
-        </>
-      )}
-      {check === null && failure === null && (
-        <Text style={styles.line}>Setting up the database…</Text>
-      )}
-      <Pressable accessibilityRole="button" onPress={() => setScreen('settings')}>
-        <Text style={styles.link}>{t('mobile:settings.open')}</Text>
-      </Pressable>
-      <Pressable accessibilityRole="button" onPress={() => setScreen('join')}>
-        <Text style={styles.link}>{t('mobile:join.open')}</Text>
-      </Pressable>
-      <Pressable accessibilityRole="button" onPress={() => setScreen('pairing')}>
-        <Text style={styles.link}>{t('mobile:pairing.open')}</Text>
-      </Pressable>
+        )}
+        <View style={styles.links}>
+          <Pressable accessibilityRole="button" onPress={() => setScreen('settings')}>
+            <Text style={[styles.link, { color: theme.accent }]}>{t('mobile:settings.open')}</Text>
+          </Pressable>
+          <Pressable accessibilityRole="button" onPress={() => setScreen('join')}>
+            <Text style={[styles.link, { color: theme.accent }]}>{t('mobile:join.open')}</Text>
+          </Pressable>
+          <Pressable accessibilityRole="button" onPress={() => setScreen('pairing')}>
+            <Text style={[styles.link, { color: theme.accent }]}>{t('mobile:pairing.open')}</Text>
+          </Pressable>
+        </View>
+      </View>
       <StatusBar style="auto" />
     </View>
   )
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 8 },
-  link: { fontSize: 16, color: '#1d4ed8', marginTop: 16 },
-  line: { fontSize: 16 },
-  good: { fontSize: 18, fontWeight: '600', color: '#1a7f37' },
-  bad: { fontSize: 18, fontWeight: '600', color: '#b42318' }
+  page: { flex: 1 },
+  content: { flex: 1 },
+  tabs: { flexDirection: 'row', borderBottomWidth: StyleSheet.hairlineWidth },
+  tab: {
+    flex: 1,
+    minHeight: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderBottomWidth: 2,
+    borderBottomColor: 'transparent'
+  },
+  tabText: { fontSize: 16, fontWeight: '600' },
+  footer: { padding: 12, gap: 4, borderTopWidth: StyleSheet.hairlineWidth },
+  links: { flexDirection: 'row', flexWrap: 'wrap', gap: 16 },
+  link: { fontSize: 15, minHeight: 36, paddingVertical: 6 },
+  line: { fontSize: 16, padding: 16 },
+  small: { fontSize: 12 },
+  bad: { fontSize: 16, fontWeight: '600', color: '#b42318', padding: 16 }
 })

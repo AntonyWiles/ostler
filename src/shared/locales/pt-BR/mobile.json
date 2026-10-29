@@ -71,5 +71,64 @@
       "badKeys": "Os dados do PC não combinaram. No PC, permita este celular de novo e tente outra vez.",
       "failed": "O pareamento não funcionou. Verifique sua conexão e tente de novo."
     }
+  },
+  "projects": {
+    "title": "Projetos",
+    "unnamed": "Projeto sem nome",
+    "empty": "Ainda não há projetos neste celular. Entre em um projeto compartilhado ou configure a partir do seu outro dispositivo.",
+    "counts": "{{open}} abertas, {{done}} concluídas",
+    "rowLabel": "{{name}}, {{open}} abertas, {{done}} concluídas",
+    "list": "Projetos"
+  },
+  "project": {
+    "back": "Voltar aos projetos",
+    "status": "Situação",
+    "open": "Abertas",
+    "done": "Concluídas em 30 dias",
+    "overdue": "Atrasadas",
+    "dueSoon": "Vencem em 7 dias",
+    "nextMilestone": "Próximo marco: {{name}}, {{date}}",
+    "noMilestone": "Nenhum marco próximo",
+    "tasks": "Tarefas",
+    "groupHeading": "{{status}}, {{count}}",
+    "noTasks": "Ainda não há tarefas.",
+    "taskLabel": "{{title}}, {{status}}",
+    "taskLabelDue": "{{title}}, {{status}}, vence {{date}}",
+    "due": "Vence {{date}}",
+    "figure": "{{label}}: {{value}}"
+  },
+  "myDay": {
+    "title": "Meu dia",
+    "empty": "Nada planejado para hoje.",
+    "today": "Hoje, {{date}}",
+    "taskDone": "Concluída",
+    "taskNotDone": "Não concluída",
+    "project": "Projeto: {{name}}"
+  },
+  "task": {
+    "back": "Voltar",
+    "project": "Projeto",
+    "status": "Status",
+    "priority": "Prioridade",
+    "due": "Vence",
+    "start": "Começa",
+    "assignee": "Atribuída a",
+    "milestone": "Marco",
+    "estimate": "Estimativa",
+    "labels": "Etiquetas",
+    "description": "Descrição",
+    "noDescription": "Sem descrição.",
+    "checklist": "Lista de verificação",
+    "checked": "Feito",
+    "unchecked": "Não feito",
+    "comments": "Comentários",
+    "noComments": "Sem comentários.",
+    "archived": "Esta tarefa está arquivada.",
+    "notFound": "Esta tarefa não está mais no celular.",
+    "readOnly": "Aqui você pode ler as tarefas; a edição virá depois."
+  },
+  "nav": {
+    "projects": "Projetos",
+    "myDay": "Meu dia"
   }
 }

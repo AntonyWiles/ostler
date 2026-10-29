@@ -71,5 +71,64 @@
       "badKeys": "Die Angaben deines PCs passten nicht. Erlaube dieses Telefon am PC erneut und versuche es dann noch einmal.",
       "failed": "Die Kopplung hat nicht geklappt. Prüfe deine Verbindung und versuche es erneut."
     }
+  },
+  "projects": {
+    "title": "Projekte",
+    "unnamed": "Projekt ohne Namen",
+    "empty": "Auf diesem Telefon sind noch keine Projekte. Tritt einem geteilten Projekt bei oder richte es von deinem anderen Gerät aus ein.",
+    "counts": "{{open}} offen, {{done}} erledigt",
+    "rowLabel": "{{name}}, {{open}} offen, {{done}} erledigt",
+    "list": "Projekte"
+  },
+  "project": {
+    "back": "Zurück zu den Projekten",
+    "status": "Stand",
+    "open": "Offen",
+    "done": "Erledigt in 30 Tagen",
+    "overdue": "Überfällig",
+    "dueSoon": "Fällig in 7 Tagen",
+    "nextMilestone": "Nächster Meilenstein: {{name}}, {{date}}",
+    "noMilestone": "Kein anstehender Meilenstein",
+    "tasks": "Aufgaben",
+    "groupHeading": "{{status}}, {{count}}",
+    "noTasks": "Noch keine Aufgaben.",
+    "taskLabel": "{{title}}, {{status}}",
+    "taskLabelDue": "{{title}}, {{status}}, fällig {{date}}",
+    "due": "Fällig {{date}}",
+    "figure": "{{label}}: {{value}}"
+  },
+  "myDay": {
+    "title": "Mein Tag",
+    "empty": "Für heute ist nichts geplant.",
+    "today": "Heute, {{date}}",
+    "taskDone": "Erledigt",
+    "taskNotDone": "Nicht erledigt",
+    "project": "Projekt: {{name}}"
+  },
+  "task": {
+    "back": "Zurück",
+    "project": "Projekt",
+    "status": "Status",
+    "priority": "Priorität",
+    "due": "Fällig",
+    "start": "Beginnt",
+    "assignee": "Zugewiesen an",
+    "milestone": "Meilenstein",
+    "estimate": "Schätzung",
+    "labels": "Labels",
+    "description": "Beschreibung",
+    "noDescription": "Keine Beschreibung.",
+    "checklist": "Checkliste",
+    "checked": "Erledigt",
+    "unchecked": "Nicht erledigt",
+    "comments": "Kommentare",
+    "noComments": "Keine Kommentare.",
+    "archived": "Diese Aufgabe ist archiviert.",
+    "notFound": "Diese Aufgabe ist nicht mehr auf dem Telefon.",
+    "readOnly": "Aufgaben kannst du hier lesen; Bearbeiten folgt später."
+  },
+  "nav": {
+    "projects": "Projekte",
+    "myDay": "Mein Tag"
   }
 }
