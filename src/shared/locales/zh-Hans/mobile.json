@@ -26,7 +26,6 @@
     "joining": "正在加入…",
     "signInFirst": "请先在设置中使用 Google 登录。",
     "joined": "已加入 {{name}}。",
-    "noInviteInLink": "该链接中没有邀请。",
     "projectsHeading": "共享项目",
     "noProjects": "还没有共享项目。",
     "unnamedProject": "共享项目",
@@ -73,7 +72,6 @@
     }
   },
   "projects": {
-    "title": "项目",
     "unnamed": "未命名项目",
     "empty": "这部手机上还没有项目。请加入共享项目，或从你的另一台设备进行设置。",
     "counts": "{{open}} 项未完成，{{done}} 项已完成",
@@ -98,11 +96,8 @@
     "figure": "{{label}}：{{value}}"
   },
   "myDay": {
-    "title": "我的一天",
     "empty": "今天没有安排。",
     "today": "今天，{{date}}",
-    "taskDone": "已完成",
-    "taskNotDone": "未完成",
     "project": "项目：{{name}}"
   },
   "task": {
@@ -119,8 +114,6 @@
     "description": "描述",
     "noDescription": "没有描述。",
     "checklist": "检查清单",
-    "checked": "已完成",
-    "unchecked": "未完成",
     "comments": "评论",
     "noComments": "没有评论。",
     "archived": "此任务已归档。",

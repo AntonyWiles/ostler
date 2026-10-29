@@ -26,7 +26,6 @@
     "joining": "Joining…",
     "signInFirst": "Sign in with Google in Settings first.",
     "joined": "Joined {{name}}.",
-    "noInviteInLink": "That link has no invite in it.",
     "projectsHeading": "Shared projects",
     "noProjects": "No shared projects yet.",
     "unnamedProject": "Shared project",
@@ -73,7 +72,6 @@
     }
   },
   "projects": {
-    "title": "Projects",
     "unnamed": "Untitled project",
     "empty": "No projects on this phone yet. Join a shared project, or set up from your other device.",
     "counts": "{{open}} open, {{done}} done",
@@ -98,11 +96,8 @@
     "figure": "{{label}}: {{value}}"
   },
   "myDay": {
-    "title": "My Day",
     "empty": "Nothing planned for today.",
     "today": "Today, {{date}}",
-    "taskDone": "Done",
-    "taskNotDone": "Not done",
     "project": "Project: {{name}}"
   },
   "task": {
@@ -119,8 +114,6 @@
     "description": "Description",
     "noDescription": "No description.",
     "checklist": "Checklist",
-    "checked": "Done",
-    "unchecked": "Not done",
     "comments": "Comments",
     "noComments": "No comments.",
     "archived": "This task is archived.",

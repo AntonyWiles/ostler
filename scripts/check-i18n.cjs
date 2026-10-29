@@ -31,7 +31,8 @@ const SOURCE_LANGUAGE = 'en'
 const LOCK_FILE = path.join(LOCALES, 'translated.lock.json')
 const DEFAULT_NAMESPACE = 'common'
 // scripts/: the user guide's shortcuts page is written from strings (generate-shortcuts-doc.cjs).
-const CODE_ROOTS = ['src', 'electron', 'scripts']
+// The Android app (mobile/) reads the same resources, under the mobile namespace.
+const CODE_ROOTS = ['src', 'electron', 'scripts', 'mobile/src', 'mobile/App.tsx']
 
 /**
  * Files in src/renderer that may hold raw text, by path relative to
@@ -428,7 +429,10 @@ function check({
   const used = new Set()
   const prefixes = new Set()
   for (const codeRoot of CODE_ROOTS) {
-    for (const file of walk(path.join(root, codeRoot))) {
+    const rootPath = path.join(root, codeRoot)
+    if (!fs.existsSync(rootPath)) continue
+    const files = fs.statSync(rootPath).isDirectory() ? walk(rootPath) : [rootPath]
+    for (const file of files) {
       const source = fs.readFileSync(file, 'utf8')
       const relative = path.relative(root, file).replace(/\\/g, '/')
       const sf = parse(source, file)

@@ -26,7 +26,6 @@
     "joining": "Uniéndose…",
     "signInFirst": "Primero inicia sesión con Google en Ajustes.",
     "joined": "Te has unido a {{name}}.",
-    "noInviteInLink": "Ese enlace no contiene ninguna invitación.",
     "projectsHeading": "Proyectos compartidos",
     "noProjects": "Aún no hay proyectos compartidos.",
     "unnamedProject": "Proyecto compartido",
@@ -73,7 +72,6 @@
     }
   },
   "projects": {
-    "title": "Proyectos",
     "unnamed": "Proyecto sin nombre",
     "empty": "Aún no hay proyectos en este teléfono. Únete a un proyecto compartido o configúralo desde tu otro dispositivo.",
     "counts": "{{open}} abiertas, {{done}} hechas",
@@ -98,11 +96,8 @@
     "figure": "{{label}}: {{value}}"
   },
   "myDay": {
-    "title": "Mi día",
     "empty": "Nada planeado para hoy.",
     "today": "Hoy, {{date}}",
-    "taskDone": "Hecha",
-    "taskNotDone": "Sin hacer",
     "project": "Proyecto: {{name}}"
   },
   "task": {
@@ -119,8 +114,6 @@
     "description": "Descripción",
     "noDescription": "Sin descripción.",
     "checklist": "Lista de comprobación",
-    "checked": "Hecho",
-    "unchecked": "Sin hacer",
     "comments": "Comentarios",
     "noComments": "Sin comentarios.",
     "archived": "Esta tarea está archivada.",

@@ -26,7 +26,6 @@
     "joining": "参加中…",
     "signInFirst": "先に設定で Google にログインしてください。",
     "joined": "{{name}} に参加しました。",
-    "noInviteInLink": "そのリンクには招待が含まれていません。",
     "projectsHeading": "共有プロジェクト",
     "noProjects": "共有プロジェクトはまだありません。",
     "unnamedProject": "共有プロジェクト",
@@ -73,7 +72,6 @@
     }
   },
   "projects": {
-    "title": "プロジェクト",
     "unnamed": "名前のないプロジェクト",
     "empty": "このスマートフォンにはまだプロジェクトがありません。共有プロジェクトに参加するか、もう一台のデバイスから設定してください。",
     "counts": "未完了 {{open}}、完了 {{done}}",
@@ -98,11 +96,8 @@
     "figure": "{{label}}: {{value}}"
   },
   "myDay": {
-    "title": "今日の予定",
     "empty": "今日の予定はありません。",
     "today": "今日、{{date}}",
-    "taskDone": "完了",
-    "taskNotDone": "未完了",
     "project": "プロジェクト: {{name}}"
   },
   "task": {
@@ -119,8 +114,6 @@
     "description": "説明",
     "noDescription": "説明はありません。",
     "checklist": "チェックリスト",
-    "checked": "完了",
-    "unchecked": "未完了",
     "comments": "コメント",
     "noComments": "コメントはありません。",
     "archived": "このタスクはアーカイブされています。",

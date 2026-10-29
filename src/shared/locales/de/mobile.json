@@ -26,7 +26,6 @@
     "joining": "Beitritt läuft…",
     "signInFirst": "Melde dich zuerst in den Einstellungen mit Google an.",
     "joined": "{{name}} beigetreten.",
-    "noInviteInLink": "In diesem Link steckt keine Einladung.",
     "projectsHeading": "Geteilte Projekte",
     "noProjects": "Noch keine geteilten Projekte.",
     "unnamedProject": "Geteiltes Projekt",
@@ -73,7 +72,6 @@
     }
   },
   "projects": {
-    "title": "Projekte",
     "unnamed": "Projekt ohne Namen",
     "empty": "Auf diesem Telefon sind noch keine Projekte. Tritt einem geteilten Projekt bei oder richte es von deinem anderen Gerät aus ein.",
     "counts": "{{open}} offen, {{done}} erledigt",
@@ -98,11 +96,8 @@
     "figure": "{{label}}: {{value}}"
   },
   "myDay": {
-    "title": "Mein Tag",
     "empty": "Für heute ist nichts geplant.",
     "today": "Heute, {{date}}",
-    "taskDone": "Erledigt",
-    "taskNotDone": "Nicht erledigt",
     "project": "Projekt: {{name}}"
   },
   "task": {
@@ -119,8 +114,6 @@
     "description": "Beschreibung",
     "noDescription": "Keine Beschreibung.",
     "checklist": "Checkliste",
-    "checked": "Erledigt",
-    "unchecked": "Nicht erledigt",
     "comments": "Kommentare",
     "noComments": "Keine Kommentare.",
     "archived": "Diese Aufgabe ist archiviert.",
