@@ -11,7 +11,7 @@
  * question is never asked again for that pair.
  */
 import type Database from 'better-sqlite3'
-import { quote, tableShape } from '../change-history/recorder'
+import { quote, tableShape } from '../change-history/table-shape'
 import { PERSON_COLUMN, rowPersonIds } from './records'
 import { SYNCED_TABLES } from './synced-tables'
 

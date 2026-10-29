@@ -11,6 +11,14 @@
 import * as fs from 'node:fs'
 import * as path from 'node:path'
 import { randomBytes } from 'node:crypto'
+import {
+  isHiddenOrTemp,
+  segmentsOf,
+  SyncTransportError,
+  type SyncTransportErrorReason
+} from './transport-paths'
+
+export { isHiddenOrTemp, segmentsOf, SyncTransportError, type SyncTransportErrorReason }
 
 /** Where sync files are kept. Paths are relative, with `/` between segments. */
 export interface SyncTransport {
@@ -23,13 +31,6 @@ export interface SyncTransport {
   watch(onChange: () => void): () => void
 }
 
-export type SyncTransportErrorReason = 'bad-path' | 'exists'
-export class SyncTransportError extends Error {
-  constructor(readonly reason: SyncTransportErrorReason) {
-    super(`Sync folder refused: ${reason}`)
-  }
-}
-
 export interface FolderTransportOptions {
   /** How often the folder is scanned even without file events; default 30 000 ms. */
   scanIntervalMs?: number
@@ -37,11 +38,6 @@ export interface FolderTransportOptions {
 
 const DEBOUNCE_MS = 500
 const DEFAULT_SCAN_INTERVAL_MS = 30_000
-
-/** Hidden and temporary files are never listed. */
-export function isHiddenOrTemp(name: string): boolean {
-  return name.startsWith('.') || name.endsWith('.tmp')
-}
 
 /** Windows paths compare without case. */
 function foldCase(p: string): string {
@@ -55,28 +51,6 @@ function isInside(parent: string, child: string): boolean {
     relative === '' ||
     (relative !== '..' && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative))
   )
-}
-
-/**
- * Splits a relative path into segments. Refuses backslashes, colons, a leading
- * slash, empty segments and `.` or `..` segments. The empty path is only
- * allowed when `allowRoot` is set (the root folder).
- */
-export function segmentsOf(relativePath: string, allowRoot: boolean): string[] {
-  if (relativePath === '') {
-    if (allowRoot) return []
-    throw new SyncTransportError('bad-path')
-  }
-  if (relativePath.includes('\\') || relativePath.includes(':') || relativePath.startsWith('/')) {
-    throw new SyncTransportError('bad-path')
-  }
-  const segments = relativePath.split('/')
-  for (const segment of segments) {
-    if (segment === '' || segment === '.' || segment === '..') {
-      throw new SyncTransportError('bad-path')
-    }
-  }
-  return segments
 }
 
 async function exists(file: string): Promise<boolean> {

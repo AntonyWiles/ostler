@@ -6,12 +6,8 @@
  * so same-named folders in a parent are read as one folder, and of two same-named files the
  * oldest wins. Platform-neutral: nothing here touches Electron or the file system.
  */
-import {
-  isHiddenOrTemp,
-  segmentsOf,
-  SyncTransportError,
-  type SyncTransport
-} from './folder-transport'
+import { isHiddenOrTemp, segmentsOf, SyncTransportError } from './transport-paths'
+import type { SyncTransport } from './folder-transport'
 import { DRIVE_FOLDER_MIME, DriveError, type DriveClient, type DriveFile } from './drive-client'
 import type { DriveChangesPoller } from './drive-changes'
 

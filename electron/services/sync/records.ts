@@ -13,10 +13,10 @@
  * Every file is a sealed envelope (envelope.ts), written once. The newest stamp
  * wins; `sync_records` keeps the newest seen and a hash of its content.
  */
-import { createHash } from 'node:crypto'
+import { createHash } from './platform'
 import type Database from 'better-sqlite3'
 import { compareStamps } from '@shared/sync/clock'
-import { quote, tableShape } from '../change-history/recorder'
+import { quote, tableShape } from '../change-history/table-shape'
 import { localStamp, observeRemoteStamp, withSyncApplying } from './capture'
 import {
   openEnvelope,
@@ -26,7 +26,8 @@ import {
   type SealKeys,
   type KeySource
 } from './envelope'
-import { SyncTransportError, type SyncTransport } from './folder-transport'
+import { SyncTransportError } from './transport-paths'
+import type { SyncTransport } from './folder-transport'
 import { isSnapshotProject, type SnapshotProject } from './snapshot-file'
 import { roleOf } from './roles'
 import { senderOf } from './sync-runner'

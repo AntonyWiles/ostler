@@ -18,11 +18,12 @@ import {
   type ChangeBatch,
   type SyncChange
 } from './change-file'
-import { SyncTransportError, type SyncTransport } from './folder-transport'
+import { SyncTransportError } from './transport-paths'
+import type { SyncTransport } from './folder-transport'
 import { type SealKeys, type KeySource } from './envelope'
 import { roleAtSequence } from './roles'
 import { PERSONAL_TABLES } from './synced-tables'
-import { openSecret } from '../../safe-storage'
+import { openSecret } from './platform'
 
 export interface PushResult {
   /** Changes written; 0 when the outbox was empty. */

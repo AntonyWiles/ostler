@@ -20,10 +20,11 @@ import {
   createPublicKey,
   sign,
   verify,
-  randomBytes
-} from 'node:crypto'
-import { constants as bufferConstants } from 'node:buffer'
-import { gunzipSync, gzipSync } from 'node:zlib'
+  randomBytes,
+  gunzipSync,
+  gzipSync,
+  bufferConstants
+} from './platform'
 
 export type SyncFileRefusal =
   | 'not-a-change-file'

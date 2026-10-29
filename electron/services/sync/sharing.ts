@@ -19,8 +19,7 @@
  * entry in the config store (name, colour, no folder) is made by the caller from
  * what `joinShare` returns.
  */
-import * as path from 'node:path'
-import { createHash, randomUUID } from 'node:crypto'
+import { createHash, randomUUID, path } from './platform'
 import { initialsFromName } from '@shared/people'
 import { paletteColorFor } from '@shared/project-colors'
 import type Database from 'better-sqlite3'
@@ -35,7 +34,8 @@ import {
   type EnvelopeKind,
   type KeySource
 } from './envelope'
-import { SyncTransportError, type SyncTransport } from './folder-transport'
+import { SyncTransportError } from './transport-paths'
+import type { SyncTransport } from './folder-transport'
 import { driveLocation, isDriveLocation, parseDriveLocation } from './drive-transport'
 import { type SnapshotProject } from './snapshot-file'
 import { loadSnapshot, readSnapshotFile, snapshotsNewestFirst, writeSnapshot } from './snapshots'

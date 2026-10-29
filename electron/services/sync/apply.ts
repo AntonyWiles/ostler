@@ -22,8 +22,8 @@
  */
 import type Database from 'better-sqlite3'
 import { compareStamps, parseStamp } from '@shared/sync/clock'
-import { quote, tableShape, type TableShape } from '../change-history/recorder'
-import { sealSecret } from '../../safe-storage'
+import { quote, tableShape, type TableShape } from '../change-history/table-shape'
+import { sealSecret } from './platform'
 import { localStamp, observeRemoteStamp, withSyncApplying } from './capture'
 import type { SyncChange } from './change-file'
 import {

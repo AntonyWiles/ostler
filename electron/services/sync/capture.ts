@@ -17,8 +17,8 @@
  */
 import type Database from 'better-sqlite3'
 import { HybridClock, type ClockStamp } from '@shared/sync/clock'
-import { openChangeContext } from '../change-history/context'
-import { NOW_MS, quote, rowKey, tableShape, type TableShape } from '../change-history/recorder'
+import { openChangeContext } from './platform'
+import { NOW_MS, quote, rowKey, tableShape, type TableShape } from '../change-history/table-shape'
 import {
   PERSONAL_PROJECT_ID,
   PERSONAL_TABLES,

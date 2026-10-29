@@ -7,7 +7,7 @@
  * `docs/plans/integrations/shared-folder-sync.md`.
  */
 
-import { generateKeyPairSync, randomBytes } from 'node:crypto'
+import { generateKeyPairSync, randomBytes } from './platform'
 import {
   openEnvelope,
   PROJECT_KEY_BYTES,

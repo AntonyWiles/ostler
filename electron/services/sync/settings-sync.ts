@@ -11,7 +11,7 @@
  * A setting this PC changed and has not sent yet wins over an older file that arrives for it:
  * the change is what the person just did here, and it is sent next, with a newer stamp.
  */
-import { createHash } from 'node:crypto'
+import { createHash } from './platform'
 import type Database from 'better-sqlite3'
 import type { OstlerConfig, OstlerConfigUpdate } from '@shared/ostler-api/config-types'
 import { personalSettings } from '@shared/sync/device-only-settings'
@@ -24,7 +24,8 @@ import {
   type SealKeys,
   type SyncFileRefusal
 } from './envelope'
-import { SyncTransportError, type SyncTransport } from './folder-transport'
+import { SyncTransportError } from './transport-paths'
+import type { SyncTransport } from './folder-transport'
 
 /** The folder inside the personal share that holds the settings files. */
 const SETTINGS_FOLDER = 'settings'

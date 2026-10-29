@@ -27,9 +27,9 @@ import {
   generateKeyPairSync,
   sign,
   verify
-} from 'node:crypto'
+} from './platform'
 import type Database from 'better-sqlite3'
-import { openSecret, sealSecret } from '../../safe-storage'
+import { openSecret, sealSecret } from './platform'
 import { newIdentityKeys, type IdentityKeys } from './change-file'
 
 const PROJECT_KEY_BYTES = 32

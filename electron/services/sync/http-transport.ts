@@ -13,12 +13,8 @@
  * Every call carries the PC's sign-in as a bearer token, goes only to the
  * space's own origin and never follows a redirect.
  */
-import {
-  isHiddenOrTemp,
-  segmentsOf,
-  SyncTransportError,
-  type SyncTransport
-} from './folder-transport'
+import { isHiddenOrTemp, segmentsOf, SyncTransportError } from './transport-paths'
+import type { SyncTransport } from './folder-transport'
 
 export interface HttpTransportOptions {
   fetch(url: string, init: RequestInit): Promise<Response>

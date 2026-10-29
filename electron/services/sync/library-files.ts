@@ -12,7 +12,7 @@
  * item's file this PC doesn't have yet, checks its hash, and hands it to the
  * Library, which stores it and makes its own thumbnail and text.
  */
-import { createHash } from 'node:crypto'
+import { createHash } from './platform'
 import type Database from 'better-sqlite3'
 import {
   openEnvelope,
@@ -22,7 +22,8 @@ import {
   type SealKeys,
   type KeySource
 } from './envelope'
-import { SyncTransportError, type SyncTransport } from './folder-transport'
+import { SyncTransportError } from './transport-paths'
+import type { SyncTransport } from './folder-transport'
 
 /** Larger files are reported as a problem, never silently skipped. */
 export const MAX_LIBRARY_FILE_BYTES = 512 * 1024 * 1024

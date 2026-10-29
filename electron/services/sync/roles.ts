@@ -34,7 +34,7 @@
  * takes the first founder file, one whose signer names itself with no role
  * before, as the founder: trust on first use.
  */
-import { createHash, createPrivateKey, createPublicKey, hkdfSync, sign, verify } from 'node:crypto'
+import { createHash, createPrivateKey, createPublicKey, hkdfSync, sign, verify } from './platform'
 import type Database from 'better-sqlite3'
 import type { ShareRole } from '@shared/ostler-api/sharing-types'
 import { Refusal } from '@shared/refusal'

@@ -27,11 +27,12 @@ import {
   generateKeyPairSync,
   hkdfSync,
   randomBytes
-} from 'node:crypto'
+} from './platform'
 import type Database from 'better-sqlite3'
 import { newProjectKey } from './change-file'
 import { openEnvelope, sealEnvelope, type EnvelopeKind, type SyncFileRefusal } from './envelope'
-import { SyncTransportError, type SyncTransport } from './folder-transport'
+import { SyncTransportError } from './transport-paths'
+import type { SyncTransport } from './folder-transport'
 import { signerOf, wasOwner } from './roles'
 import { personOfMemberFile } from './sharing'
 import {

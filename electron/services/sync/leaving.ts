@@ -13,7 +13,8 @@ import {
   type KeySource,
   type SealKeys
 } from './envelope'
-import { SyncTransportError, type SyncTransport } from './folder-transport'
+import { SyncTransportError } from './transport-paths'
+import type { SyncTransport } from './folder-transport'
 
 export class LeftFileError extends Error {
   constructor(readonly reason: string) {
