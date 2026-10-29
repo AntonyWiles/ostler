@@ -4,6 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { PlanningService } from '../../electron/services/planning-service'
+import { deleteProjectRows } from '../../electron/services/project-removal-service'
 import { SignOffService } from '../../electron/services/sign-off-service'
 import { createMigratedDatabase } from '../helpers/database'
 
@@ -156,6 +157,12 @@ describe('sign-offs', () => {
     planning.deleteWorkItem(made.id, human)
     planning.deleteMilestone(m.id)
     planning.deleteDecision(d.id)
+    expect(raw.prepare('SELECT COUNT(*) AS n FROM planning_sign_offs').get()).toEqual({ n: 0 })
+  })
+
+  it('removing a whole project deletes its sign-offs', () => {
+    signOffs.request({ item: { kind: 'task', id: task().id }, approverPersonId: ANA })
+    deleteProjectRows(raw, PROJECT)
     expect(raw.prepare('SELECT COUNT(*) AS n FROM planning_sign_offs').get()).toEqual({ n: 0 })
   })
 })
