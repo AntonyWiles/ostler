@@ -1073,6 +1073,8 @@ const api: OstlerAPI = {
     ipcRenderer.invoke(IPC_CHANNELS.SHARE_PROJECT, projectId, place),
   shareProjectOnServer: (projectId) =>
     ipcRenderer.invoke(IPC_CHANNELS.SHARE_PROJECT_ON_SERVER, projectId),
+  shareProjectOnDrive: (projectId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.SHARE_PROJECT_ON_DRIVE, projectId),
   copyShareInvite: (projectId, role) =>
     ipcRenderer.invoke(IPC_CHANNELS.COPY_SHARE_INVITE, projectId, role),
   emailShareInvite: (projectId, role, to) =>

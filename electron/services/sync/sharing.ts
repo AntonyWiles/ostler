@@ -35,6 +35,7 @@ import {
   type KeySource
 } from './envelope'
 import { SyncTransportError, type SyncTransport } from './folder-transport'
+import { isDriveLocation } from './drive-transport'
 import { type SnapshotProject } from './snapshot-file'
 import { loadSnapshot, readSnapshotFile, snapshotsNewestFirst, writeSnapshot } from './snapshots'
 import { newerGeneration, refreshKeys, unreadRoster } from './rotation'
@@ -94,6 +95,11 @@ export function isServerLocation(folder: string): boolean {
   return /^https?:\/\//i.test(folder)
 }
 
+/** A share kept somewhere other than a folder on this PC: a sync server space or a Drive folder. */
+export function isSharedPlace(folder: string): boolean {
+  return isServerLocation(folder) || isDriveLocation(folder)
+}
+
 export interface MemberProblem {
   path: string
   reason: string
@@ -125,6 +131,7 @@ export class SharingError extends Error {
       | 'old-invite'
       | 'invite-does-not-fit'
       | 'no-sync-server'
+      | 'no-drive-account'
       | 'cannot-write-folder'
   ) {
     super(`Sharing refused: ${reason}`)
@@ -247,7 +254,7 @@ export function inviteFor(
     projectKey,
     generation,
     previousKeys,
-    ...(isServerLocation(share.folder) ? { location: share.folder } : {}),
+    ...(isSharedPlace(share.folder) ? { location: share.folder } : {}),
     ...founderField(db, share.share_id),
     grant: signGrant(db, share.share_id, role),
     invitePrivateKey: inviteKeyFor(db, share.share_id, role).privateKey
@@ -597,7 +604,7 @@ export function parseInvite(text: string): Invite {
     !Array.isArray(olderKeys) ||
     olderKeys.length !== keyGeneration ||
     !olderKeys.every((key) => typeof key === 'string') ||
-    (location !== undefined && !serverLocationFits(location)) ||
+    (location !== undefined && !locationFits(location)) ||
     (invitePrivateKey !== undefined && typeof invitePrivateKey !== 'string')
   ) {
     throw new SharingError('not-an-invite')
@@ -619,9 +626,13 @@ export function parseInvite(text: string): Invite {
   }
 }
 
-/** An https space address with no user name or password (http only on this computer). */
-function serverLocationFits(location: unknown): location is string {
+/**
+ * A Drive place, or an https space address with no user name or password (http only on this
+ * computer).
+ */
+function locationFits(location: unknown): location is string {
   if (typeof location !== 'string' || location.length > 2048) return false
+  if (isDriveLocation(location)) return true
   try {
     const url = new URL(location)
     if (url.username || url.password || url.search || url.hash) return false

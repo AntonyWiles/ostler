@@ -26,6 +26,7 @@ import type {
   ShareStatus
 } from '@shared/ostler-api/sharing-types'
 import { canWriteIn, FolderTransport, type SyncTransport } from './folder-transport'
+import { isDriveLocation } from './drive-transport'
 import { retryWaiting } from './apply'
 import { pullLibraryFiles, pushLibraryFiles, type LibraryFileStore } from './library-files'
 import { pullRecords, pushRecords } from './records'
@@ -41,6 +42,7 @@ import {
   forgetUnfinishedShares,
   inviteFor,
   isServerLocation,
+  isSharedPlace,
   joinShare,
   refreshMembers,
   shareProject,
@@ -137,6 +139,8 @@ export interface SyncServiceOptions {
   logError(message: string, error: unknown): void
   /** A share kept on a sync server (phase 7): its space, signed in. */
   openServer?(location: string): SyncTransport
+  /** A share kept in a Google Drive folder (`gdrive:<folderId>`), through this PC's Drive account. */
+  openDrive?(place: string): SyncTransport
   /** Tests: the folder transport, and timer lengths. */
   openTransport?(folder: string): SyncTransport
   pushCheckMs?: number
@@ -276,7 +280,7 @@ export class SyncService {
     const project = this.options.projectSettings(projectId)
     if (!project) throw new Error('Project not found')
     // Refused before anything is kept: some folders a sync app shows can't hold files.
-    if (!isServerLocation(folder) && !(await canWriteIn(folder))) {
+    if (!isSharedPlace(folder) && !(await canWriteIn(folder))) {
       throw new SharingError('cannot-write-folder')
     }
     const transport = this.transportFor(folder)
@@ -546,7 +550,7 @@ export class SyncService {
 
   /** What a share's entry says about it: its folder relative to the space's root, or its server address. */
   private publishable(share: ShareRow): ShareToPublish {
-    const location = isServerLocation(share.folder) ? share.folder : null
+    const location = isSharedPlace(share.folder) ? share.folder : null
     const root = this.spaceRoot()
     return {
       projectId: share.project_id,
@@ -981,6 +985,10 @@ export class SyncService {
   private transportFor(folder: string): SyncTransport {
     const opened = this.options.openTransport?.(folder)
     if (opened) return opened
+    if (isDriveLocation(folder)) {
+      if (!this.options.openDrive) throw new SharingError('no-drive-account')
+      return this.options.openDrive(folder)
+    }
     if (isServerLocation(folder)) {
       if (!this.options.openServer) throw new SharingError('no-sync-server')
       return this.options.openServer(folder)

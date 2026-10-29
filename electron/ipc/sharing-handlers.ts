@@ -14,6 +14,8 @@ import { PersonLinkError } from '../services/sync/person-links'
 import { inviteMessage } from '../services/sync/invite-message'
 import { emailRefusal, sendEmail } from '../services/email-sender'
 import { parseInvite, SharingError } from '../services/sync/sharing'
+import type { DriveSyncSettings } from '../services/sync/drive-sync-settings'
+import { isDriveLocation } from '../services/sync/drive-transport'
 import {
   findShareFolder,
   JOIN_FOLDER_LIMITS,
@@ -31,6 +33,8 @@ export interface SharingHandlerDependencies {
   syncService: SyncService
   /** The sync server (integrations phase 7); null when it can't be kept. */
   syncServer: SyncServerSettings | null
+  /** Google Drive (mobile plan, phase 3); null when it can't be kept. */
+  driveSync: DriveSyncSettings | null
   configStore: ConfigStore
   dataDir: string
   getMainWindow(): BrowserWindow | null
@@ -45,6 +49,7 @@ export interface SharingHandlerDependencies {
 export function registerSharingHandlers({
   syncService,
   syncServer,
+  driveSync,
   configStore,
   dataDir,
   getMainWindow
@@ -189,6 +194,16 @@ export function registerSharingHandlers({
     return syncService.stateOf(projectId)
   })
 
+  // Through Google Drive: a new folder for the project in this PC's Drive, no folder on disk.
+  handleIpc(IPC_CHANNELS.SHARE_PROJECT_ON_DRIVE, async (_event, projectId: string) => {
+    const project = requireProject(projectId)
+    if (!driveSync?.ready()) throw new Error(t('errors:sharing.no-drive-account'))
+    const location = await driveSync.newProjectFolder(project.name).catch(refuse)
+    await syncService.share(projectId, location).catch(refuse)
+    copyInviteMessage(projectId, project.name, syncService.invite(projectId))
+    return syncService.stateOf(projectId)
+  })
+
   handleIpc(IPC_CHANNELS.COPY_SHARE_INVITE, (_event, projectId: string, role?: unknown) => {
     const project = requireProject(projectId)
     let invite: string | null
@@ -226,7 +241,7 @@ export function registerSharingHandlers({
     }
   )
 
-  /** Where an invite's project is kept, if the invite says (a sync server space). */
+  /** Where an invite's project is kept, if the invite says (a sync server space or a Drive folder). */
   const inviteLocation = (invite: string): { shareId: string; location?: string } => {
     let parsed: ReturnType<typeof parseInvite>
     try {
@@ -234,7 +249,9 @@ export function registerSharingHandlers({
     } catch (error) {
       return refuse(error)
     }
-    if (parsed.location && !syncServer?.canOpen(parsed.location)) {
+    if (parsed.location && isDriveLocation(parsed.location)) {
+      if (!driveSync?.ready()) throw new Error(t('errors:sharing.no-drive-account'))
+    } else if (parsed.location && !syncServer?.canOpen(parsed.location)) {
       throw new Error(t('errors:sharing.no-sync-server'))
     }
     return { shareId: parsed.shareId, location: parsed.location }
@@ -247,7 +264,7 @@ export function registerSharingHandlers({
     async (_event, value: unknown): Promise<JoinShareResult | null> => {
       const { invite, pendingId } = inviteFrom(value)
       const { shareId, location } = inviteLocation(invite)
-      // An invite to a project on the sync server says where it is: no folder to find.
+      // An invite to a project on the sync server or in Drive says where it is: no folder to find.
       if (location) return joinInto(invite, location, pendingId)
       const folder = await findJoinFolder(shareId)
       if (!folder) return { waiting: true }

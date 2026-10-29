@@ -90,6 +90,7 @@ import { SyncService } from '../services/sync/sync-service'
 import { registerJoinedProject } from '../services/sync/joined-project'
 import { syncedRoots } from '../services/sync/share-folder-finder'
 import { SyncServerSettings } from '../services/sync/sync-server-settings'
+import { DriveSyncSettings } from '../services/sync/drive-sync-settings'
 import { readPolicy, systemPolicySources } from '../services/policy'
 import { registerPolicyHandlers } from '../ipc/policy-handlers'
 import { registerProjectCareHandlers } from '../ipc/project-care-handlers'
@@ -263,6 +264,7 @@ let projectAiSettingsService!: ProjectAiSettingsService
 let libraryService!: LibraryService
 let syncService: SyncService | null = null
 let syncServerSettings: SyncServerSettings | null = null
+let driveSyncSettings: DriveSyncSettings | null = null
 /** The organisation's policy (integrations phase 7), read once at start. */
 let orgPolicy: OrgPolicy = EMPTY_POLICY
 let accountsService: ConnectedAccountsService | null = null
@@ -1315,6 +1317,7 @@ function registerHandlers(): void {
     registerSharingHandlers({
       syncService,
       syncServer: syncServerSettings,
+      driveSync: driveSyncSettings,
       configStore,
       dataDir,
       getMainWindow: dialogParent
@@ -2132,8 +2135,18 @@ export async function createAppServices(dir: string): Promise<AppServices> {
     fetch: (url, init) => net.fetch(url, init)
   })
   syncServerSettings = serverSettings
+  // Google Drive (mobile plan, phase 3): shares kept in a Drive folder, through one Google account.
+  const driveSync = new DriveSyncSettings({
+    accountsWithDrive: () => accountsForServer?.accountsWith('sync.drive') ?? [],
+    call: (accountId, url, call) => {
+      if (!accountsForServer) return Promise.reject(new Error('No connected accounts'))
+      return accountsForServer.call(accountId, url, call)
+    }
+  })
+  driveSyncSettings = driveSync
   syncService = new SyncService({
     openServer: (location) => serverSettings.open(location),
+    openDrive: (place) => driveSync.open(place),
     databasePath,
     library: libraryService,
     projectSettings: (projectId) => {

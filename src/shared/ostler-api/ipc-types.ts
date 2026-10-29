@@ -1106,6 +1106,7 @@ export const IPC_CHANNELS = {
   SET_SYNC_SERVER: 'ostler:set-sync-server',
   CLEAR_SYNC_SERVER: 'ostler:clear-sync-server',
   SHARE_PROJECT_ON_SERVER: 'ostler:share-project-on-server',
+  SHARE_PROJECT_ON_DRIVE: 'ostler:share-project-on-drive',
 
   // Code workspace (embedded file browser/editor/command runner)
   CODE_LIST_DIRECTORY: 'ostler:code-list-directory',
@@ -2976,6 +2977,8 @@ export interface OstlerAPI {
    * the clipboard; whoever joins needs no folder.
    */
   shareProjectOnServer(projectId: string): Promise<Result<ShareState>>
+  /** Shares a project through a new folder in this PC's Google Drive (mobile plan, phase 3). */
+  shareProjectOnDrive(projectId: string): Promise<Result<ShareState>>
   /**
    * Puts the project's invite message on the clipboard, giving the joiner `role` (an
    * Editor by default): the steps to get the shared folder and the join link. Only an
