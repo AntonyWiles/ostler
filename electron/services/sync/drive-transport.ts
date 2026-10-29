@@ -13,6 +13,7 @@ import {
   type SyncTransport
 } from './folder-transport'
 import { DRIVE_FOLDER_MIME, DriveError, type DriveClient, type DriveFile } from './drive-client'
+import type { DriveChangesPoller } from './drive-changes'
 
 const PREFIX = 'gdrive:'
 const LOCATION = /^gdrive:([A-Za-z0-9_-]{10,200})(?:\/(.+))?$/
@@ -45,8 +46,11 @@ export function parseDriveLocation(place: string): { folderId: string; subPath: 
 }
 
 export interface DriveTransportOptions {
-  /** Called with a change callback when Drive can say what changed (prompt 03b); returns a stop function. */
-  subscribe?: (onChange: () => void) => () => void
+  /**
+   * Called with a change callback, and the transport asking, when Drive can say what changed
+   * (see `pollerSubscription`); returns a stop function.
+   */
+  subscribe?: (onChange: () => void, transport: DriveTransport) => () => void
   /** How often the folder is listed when there is no `subscribe`; default 60 000 ms. */
   pollMs?: number
 }
@@ -56,6 +60,14 @@ const isGoogleApp = (file: DriveFile): boolean =>
   file.mimeType.startsWith('application/vnd.google-apps.') && !isFolder(file)
 const byAge = (a: DriveFile, b: DriveFile): number =>
   a.createdTime < b.createdTime ? -1 : a.createdTime > b.createdTime ? 1 : a.id < b.id ? -1 : 1
+
+/** The `subscribe` option that lets a `DriveChangesPoller` wake a transport when its folders change. */
+export function pollerSubscription(
+  poller: DriveChangesPoller
+): NonNullable<DriveTransportOptions['subscribe']> {
+  return (onChange, transport) =>
+    poller.subscribe((parents) => parents.some((id) => transport.ownsFolder(id)), onChange)
+}
 
 export class DriveTransport implements SyncTransport {
   private readonly folderId: string
@@ -72,6 +84,13 @@ export class DriveTransport implements SyncTransport {
     const parsed = parseDriveLocation(place)
     this.folderId = parsed.folderId
     this.baseSegments = parsed.subPath === '' ? [] : parsed.subPath.split('/')
+  }
+
+  /** True for the Drive folder and any folder below it this transport has resolved so far. */
+  ownsFolder(id: string): boolean {
+    if (id === this.folderId) return true
+    for (const ids of this.cache.values()) if (ids.includes(id)) return true
+    return false
   }
 
   async list(prefix: string): Promise<string[]> {
@@ -140,7 +159,7 @@ export class DriveTransport implements SyncTransport {
     }
 
     if (this.options.subscribe) {
-      const stopSubscription = this.options.subscribe(fire)
+      const stopSubscription = this.options.subscribe(fire, this)
       return () => {
         stopped = true
         clearTimeout(cooldown)
