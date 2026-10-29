@@ -17,6 +17,16 @@ import type { HarnessService } from './harness-service'
 import type { PlanningService } from './planning-service'
 
 /**
+ * `queueWorkItemForHarness` bound to the app's planning and harness services,
+ * with the work item's attachments filled in: what the IPC handlers queue with.
+ */
+export type QueueWorkItemForHarness = (
+  project: WatchedProject,
+  workItemId: string,
+  options?: { allowUnmetDependencies?: boolean; runChoice?: AgentRunChoice }
+) => { workItem: PlanningWorkItem; task: HarnessTask }
+
+/**
  * Reserves a harness handoff for a planning work item and adds/reprioritizes
  * its queue entry. The one queueing path for the desktop app, the dispatcher
  * and the automation API, so none of them can skip a check the others make.

@@ -1,12 +1,7 @@
 import type { BrowserWindow } from 'electron'
+import type { QueueWorkItemForHarness } from '../services/task-intake'
 import { handleApi } from './handle-ipc'
-import {
-  stripProposalBlocks,
-  type AIHaltState,
-  type HarnessTask,
-  type PlanningWorkItem,
-  type WatchedProject
-} from '@shared/ostler-api'
+import { stripProposalBlocks, type AIHaltState, type WatchedProject } from '@shared/ostler-api'
 import type { ConfigStore } from '../config-store'
 import { isAiHalted, setAiHalted } from '../services/ai-halt'
 import { activeAiRequestCount } from '../services/ai-provider'
@@ -33,13 +28,7 @@ export interface AiHandlerDependencies {
   openCodeRunnerService: OpenCodeRunnerService
   getMainWindow(): BrowserWindow | null
   getProject(projectId: string): WatchedProject
-  queueWorkItemForHarness(
-    project: WatchedProject,
-    workItemId: string
-  ): {
-    workItem: PlanningWorkItem
-    task: HarnessTask
-  }
+  queueWorkItemForHarness: QueueWorkItemForHarness
   notifyHarnessState(project: WatchedProject): void
   /** The project's AI profile. */
   projectAiSettings: ProjectAiSettingsService

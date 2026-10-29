@@ -16,7 +16,6 @@ import type {
   PlanningWorkItemStatus,
   HarnessProjectState,
   ProjectStateUpdate,
-  HarnessTask,
   TaskSplitJob,
   WatchedProject,
   WorkItemAttachment
@@ -59,7 +58,8 @@ import { TaskSplitJobService } from '../services/task-split-job-service'
 import { buildReadinessReport } from '../../src/shared/planning-readiness'
 import {
   formatPlanningTaskDetails,
-  queueWorkItemForHarness as queueWorkItemForHarnessService
+  queueWorkItemForHarness as queueWorkItemForHarnessService,
+  type QueueWorkItemForHarness
 } from '../services/task-intake'
 import { runWorkItemHousekeeping } from '../services/work-item-housekeeping'
 import { syncAgentWorkItemStatus as syncAgentWorkItem } from '../services/agent-status-sync'
@@ -219,7 +219,6 @@ import {
   createOtherWindowsNotifier,
   registerOstlerWindow
 } from '../services/send-to-window'
-import type { AgentRunChoice } from '@shared/agent-model'
 import { rewriteLiveListBody } from '../services/live-lists'
 
 // ─── State ──────────────────────────────────────────────────────────────────
@@ -1475,10 +1474,8 @@ function scheduledQueueDeps(): ScheduledQueueDeps {
 
 /** Reserves a harness handoff for a planning work item and adds/reprioritizes its queue entry. */
 function queueWorkItemForHarness(
-  project: WatchedProject,
-  workItemId: string,
-  options: { allowUnmetDependencies?: boolean; runChoice?: AgentRunChoice } = {}
-): { workItem: PlanningWorkItem; task: HarnessTask } {
+  ...[project, workItemId, options = {}]: Parameters<QueueWorkItemForHarness>
+): ReturnType<QueueWorkItemForHarness> {
   return queueWorkItemForHarnessService(planningService, harnessService, project, workItemId, {
     ...options,
     attachments: agentAttachmentsFor(project.id, workItemId)

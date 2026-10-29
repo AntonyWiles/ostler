@@ -4,6 +4,7 @@ import {
   type ApiProjectArgs,
   type ApiValue
 } from '@shared/ostler-api/api-channels'
+import type { QueueWorkItemForHarness } from '../services/task-intake'
 import { handleIpc, projectIpcHandlers, handleApi } from './handle-ipc'
 import { copyPromptWithSecrets } from './agent-prompt-handlers'
 import { syncAgentWorkItemStatus } from '../services/agent-status-sync'
@@ -39,7 +40,6 @@ import type {
   PlanningIterationDeletion,
   UpdatePlanningIterationInput,
   CreatePlanningWorkItemInput,
-  HarnessTask,
   PlanningHarnessHandoff,
   PlanningLabelDeletion,
   CreatePlanningFieldInput,
@@ -49,7 +49,6 @@ import type {
   UpdatePlanningFieldInput,
   ActivityQuery,
   PlanningComment,
-  PlanningWorkItem,
   PlanningWorkItemScope,
   PlanningWorkItemStatus,
   UpdatePlanningDecisionInput,
@@ -83,7 +82,6 @@ import {
 } from '../services/planning-deletion'
 import { buildReadinessReport } from '../../src/shared/planning-readiness'
 import { t } from '@shared/i18n'
-import type { AgentRunChoice } from '@shared/agent-model'
 import { validateAgentRunChoice } from '../services/agent-run-model'
 import { checkTemplateBodyAgent, runPlaybook, validatePlaybookAgent } from '../services/playbooks'
 import { queryLiveLists } from '../services/live-lists'
@@ -95,14 +93,7 @@ export interface PlanningHandlerDependencies {
   harnessService: HarnessService
   planningService: PlanningService
   getProject(projectId: string): WatchedProject
-  queueWorkItemForHarness(
-    project: WatchedProject,
-    workItemId: string,
-    options?: { allowUnmetDependencies?: boolean; runChoice?: AgentRunChoice }
-  ): {
-    workItem: PlanningWorkItem
-    task: HarnessTask
-  }
+  queueWorkItemForHarness: QueueWorkItemForHarness
   /** A work item's agent-visible attachments, as every queue path lists them. */
   agentAttachmentsFor?(projectId: string, workItemId: string): WorkItemAttachment[]
   notifyHarnessState(project: WatchedProject): void
@@ -141,6 +132,12 @@ export function registerPlanningHandlers({
   const { projectApi, mutatingApi } = projectIpcHandlers(getProject, notifyHarnessState)
   // Every change made from the desktop app is the human's, and the human is Me (P5.2).
   const human = () => planningService.humanActor()
+  // A record's project, through getProject, so finding it is also the access check.
+  const workItemProject = (workItemId: string) =>
+    getProject(planningService.getWorkItem(workItemId).projectId)
+  const goalProject = (goalId: string) => getProject(planningService.getGoal(goalId).projectId)
+  const commentProject = (commentId: string) =>
+    getProject(planningService.getComment(commentId).projectId)
 
   projectApi('getPlanningGoals', (project) => planningService.listGoals(project.id))
   projectApi('createPlanningGoal', (project, input: CreatePlanningGoalInput) =>
@@ -153,7 +150,7 @@ export function registerPlanningHandlers({
     }
   )
   handleApi('deletePlanningGoal', async (_event, goalId: string) => {
-    getProject(planningService.getGoal(goalId).projectId)
+    goalProject(goalId)
     planningService.deleteGoal(goalId)
     return undefined
   })
@@ -416,7 +413,7 @@ export function registerPlanningHandlers({
         ? updateWorkItemThroughQueue(
             planningService,
             harnessService,
-            getProject(planningService.getWorkItem(workItemId).projectId),
+            workItemProject(workItemId),
             workItemId,
             updates,
             human()
@@ -486,7 +483,7 @@ export function registerPlanningHandlers({
     }
   )
   handleApi('deletePlanningWorkItem', async (_event, workItemId: string) => {
-    const project = getProject(planningService.getWorkItem(workItemId).projectId)
+    const project = workItemProject(workItemId)
     const { clearedHandoff } = deleteWorkItem(
       planningService,
       harnessService,
@@ -497,8 +494,6 @@ export function registerPlanningHandlers({
     if (clearedHandoff) notifyHarnessState(project)
     return undefined
   })
-  const workItemProject = (workItemId: string) =>
-    getProject(planningService.getWorkItem(workItemId).projectId)
   handleApi(
     'setPlanningChecklistItemChecked',
     async (_event, workItemId: string, criterionText: string, checked: boolean) => {
@@ -715,8 +710,6 @@ export function registerPlanningHandlers({
       notifyPlanningChanged(project)
       return comment
     })
-  const commentProject = (commentId: string) =>
-    getProject(planningService.getComment(commentId).projectId)
   commentIpc(
     'addPlanningComment',
     (workItemId, body) => planningService.addComment(workItemId, body, human()),
