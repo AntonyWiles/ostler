@@ -50,3 +50,6 @@ tools/window-screenshot/*.png
 ui-audit-shots/
 
 .claude/allow-tests
+
+# Scratch readability screenshots
+/readability-shots/
