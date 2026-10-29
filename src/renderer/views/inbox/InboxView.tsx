@@ -68,6 +68,12 @@ const KINDS: Record<InboxItemKind, { label: string; icon: LucideIcon }> = {
     },
     icon: MessageSquare
   },
+  signOff: {
+    get label() {
+      return t('views:inboxView.signOff')
+    },
+    icon: ClipboardCheck
+  },
   triage: {
     get label() {
       return t('views:inboxView.triage')
@@ -209,6 +215,8 @@ export function InboxView() {
     else if (item.kind === 'triage' && item.projectId)
       navigate(projectPath(item.projectId, 'triage'))
     else if (item.projectId && item.taskId) navigate(taskPath(item.projectId, item.taskId))
+    else if (item.projectId && item.decisionId)
+      navigate(itemPath('decision', item.projectId, item.decisionId))
     else if (item.projectId && item.milestoneId)
       navigate(itemPath('milestone', item.projectId, item.milestoneId))
     else if (

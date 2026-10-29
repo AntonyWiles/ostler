@@ -130,7 +130,12 @@
     "mentionedByPerson": "{{name}} vous a mentionné",
     "mentionedYou": "Vous avez été mentionné dans un commentaire",
     "taskChangedByPerson": "{{name}} a modifié « {{title}} »",
-    "taskChanged": "Quelqu’un a modifié « {{title}} »"
+    "taskChanged": "Quelqu’un a modifié « {{title}} »",
+    "someone": "Quelqu’un",
+    "signOffRequestedByPerson": "{{name}} demande votre validation",
+    "signOffRequested": "On vous a demandé de valider quelque chose",
+    "signOffApproved": "{{name}} a validé",
+    "signOffSentBack": "{{name}} a renvoyé"
   },
   "inboxSources": {
     "roundStarted": "{{name}} a été lancé",
@@ -170,7 +175,9 @@
     "scheduledAlreadyQueued": "Non mise en file : elle est déjà en file ou en cours",
     "scheduledRefused": "Non mise en file : {{reason}}",
     "mentionedBy": "{{name}} vous a mentionné · {{projectName}}",
-    "mentioned": "Vous avez été mentionné · {{projectName}}"
+    "mentioned": "Vous avez été mentionné · {{projectName}}",
+    "signOffAskedBy": "{{name}} demande votre validation · {{projectName}}",
+    "signOffAsked": "Votre validation est demandée · {{projectName}}"
   },
   "reminderService": {
     "openInboxSeeThem": "Ouvrez la Boîte de réception pour les voir.",

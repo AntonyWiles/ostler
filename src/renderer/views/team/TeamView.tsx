@@ -22,6 +22,7 @@ type SortKey =
   | 'overdue'
   | 'dueThisWeek'
   | 'blocked'
+  | 'waitingForSignOff'
   | 'stalled'
   | 'hours'
   | 'away'
@@ -38,6 +39,7 @@ const COLUMNS: { key: SortKey; label: string }[] = [
   { key: 'overdue', label: 'views:team.overdue' },
   { key: 'dueThisWeek', label: 'views:team.dueThisWeek' },
   { key: 'blocked', label: 'views:team.blocked' },
+  { key: 'waitingForSignOff', label: 'views:team.signOff' },
   { key: 'stalled', label: 'views:team.stalled' },
   { key: 'hours', label: 'views:team.hours' },
   { key: 'away', label: 'views:team.away' },
@@ -62,6 +64,8 @@ function sortValue(line: Line, key: SortKey): string | number | null {
       return row.dueThisWeek
     case 'blocked':
       return row.blocked
+    case 'waitingForSignOff':
+      return row.waitingForSignOff
     case 'stalled':
       return row.stalled
     case 'hours':
@@ -320,6 +324,7 @@ export function TeamView() {
                     >
                       {row.blocked}
                     </td>
+                    <td className="tabular-nums">{row.waitingForSignOff}</td>
                     <td className="tabular-nums">{row.stalled}</td>
                     <td>
                       <span className="tabular-nums">

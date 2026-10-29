@@ -121,6 +121,7 @@ import { registerFollowHandlers } from '../ipc/follow-handlers'
 import { FollowService } from '../services/follow-service'
 import { registerSignOffHandlers } from '../ipc/sign-off-handlers'
 import { SignOffService } from '../services/sign-off-service'
+import type { SignOffArrived } from '../services/sync/sync-runner'
 import { TeamService } from '../services/team-service'
 import { registerTasksFromTextHandlers } from '../ipc/tasks-from-text-handlers'
 import { registerFilterFromWordsHandlers } from '../ipc/filter-from-words-handlers'
@@ -168,6 +169,7 @@ import {
   importSource,
   agentLimitSource,
   mentionSource,
+  signOffSource,
   reminderSource,
   ruleNoticeSource,
   roundSource,
@@ -1902,6 +1904,10 @@ export async function createAppServices(dir: string): Promise<AppServices> {
     'mentions',
     mentionSource(planningService.database, () => configStore.getProjects())
   )
+  inboxService.registerSource(
+    'signOffs',
+    signOffSource(planningService.database, () => configStore.getProjects())
+  )
   inboxService.registerSource('questions', agentInbox.questions)
   inboxService.registerSource('reviews', agentInbox.reviews)
   inboxService.registerSource('plans', agentInbox.plans)
@@ -2211,6 +2217,51 @@ export async function createAppServices(dir: string): Promise<AppServices> {
     fetch: (url, init) => net.fetch(url, init)
   })
   syncServerSettings = serverSettings
+  // A sign-off asked of Me, or answered for Me, by another PC (prompt 17): a notice that opens the item.
+  const notifySignOff = (
+    type: 'sign_off_requested' | 'sign_off_answered',
+    event: SignOffArrived
+  ): void => {
+    let title: string
+    try {
+      title =
+        event.itemKind === 'task'
+          ? planningService.getWorkItem(event.itemId).title
+          : event.itemKind === 'decision'
+            ? planningService.getDecision(event.itemId).title
+            : (planningService.listMilestones(event.projectId).find((m) => m.id === event.itemId)
+                ?.name ?? '')
+    } catch {
+      return // Deleted again before the notice: nothing to say.
+    }
+    if (!title) return
+    const sender = event.byPersonId
+      ? peopleService
+          .list({ includeArchived: true })
+          .find((person) => person.id === event.byPersonId)
+      : undefined
+    const name = sender?.name ?? t('desktop:services.someone')
+    const text =
+      type === 'sign_off_requested'
+        ? sender
+          ? t('desktop:services.signOffRequestedByPerson', { name })
+          : t('desktop:services.signOffRequested')
+        : t(
+            event.state === 'approved'
+              ? 'desktop:services.signOffApproved'
+              : 'desktop:services.signOffSentBack',
+            { name }
+          )
+    notificationService?.notify(
+      type,
+      text,
+      title,
+      event.projectId,
+      event.itemKind === 'task'
+        ? { kind: 'task', projectId: event.projectId, taskId: event.itemId }
+        : { kind: event.itemKind, projectId: event.projectId, id: event.itemId }
+    )
+  }
   syncService = new SyncService({
     openServer: (location) => serverSettings.open(location),
     databasePath,
@@ -2313,6 +2364,9 @@ export async function createAppServices(dir: string): Promise<AppServices> {
         { kind: 'task', projectId, taskId }
       )
     },
+    // A sign-off was asked of Me, or one Me asked for was answered, on another PC (prompt 17).
+    onSignOffRequested: (event) => notifySignOff('sign_off_requested', event),
+    onSignOffAnswered: (event) => notifySignOff('sign_off_answered', event),
     // Another person changed or commented on a task, in a pull (prompt 15): a notice if Me follows it.
     onTaskChanged: ({ projectId, taskId, byPersonId }) => {
       if (!followService.isFollowing(taskId)) return

@@ -787,6 +787,7 @@ export const IPC_CHANNELS = {
   SEND_BACK_SIGN_OFF: 'ostler:send-back-sign-off',
   CANCEL_SIGN_OFF: 'ostler:cancel-sign-off',
   LIST_SIGN_OFFS_WAITING_FOR_ME: 'ostler:list-sign-offs-waiting-for-me',
+  LIST_SIGN_OFFS_FOR_PROJECT: 'ostler:list-sign-offs-for-project',
   LIST_TEAMS: 'ostler:list-teams',
   CREATE_TEAM: 'ostler:create-team',
   UPDATE_TEAM: 'ostler:update-team',
@@ -2146,6 +2147,8 @@ export interface OstlerAPI {
   cancelSignOff(id: string): Promise<Result<void>>
   /** The sign-offs waiting for Me, across projects. */
   listSignOffsWaitingForMe(): Promise<Result<SignOff[]>>
+  /** Every sign-off of a project, for the Board's badges. */
+  listSignOffsForProject(projectId: string): Promise<Result<SignOff[]>>
   /** Teams (D1): the person's own groups of people. Archived ones only with `includeArchived`. */
   listTeams(options?: { includeArchived?: boolean }): Promise<Result<Team[]>>
   createTeam(input: CreateTeamInput): Promise<Result<Team>>

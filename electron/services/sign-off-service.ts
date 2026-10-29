@@ -75,6 +75,16 @@ export class SignOffService {
     ).map(toSignOff)
   }
 
+  forProject(projectId: string): SignOff[] {
+    return (
+      this.db
+        .prepare(
+          `SELECT * FROM planning_sign_offs WHERE project_id = ? ORDER BY requested_at DESC, id`
+        )
+        .all(projectId) as SignOffRow[]
+    ).map(toSignOff)
+  }
+
   /** What is waiting for this person, across the projects that are on. */
   waitingFor(personId: string): SignOff[] {
     const projects = new Set(this.deps.projectIds())

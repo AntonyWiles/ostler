@@ -53,7 +53,8 @@
     "progress": "进行中",
     "newToday": "今天新增",
     "couldntChange": "无法更改“{{taskTitle}}”",
-    "overdue": "逾期"
+    "overdue": "逾期",
+    "waitingForSignOff": "等待您的签核"
   },
   "weeklyReview": {
     "start": "每周回顾",
@@ -242,7 +243,8 @@
     "weeklyReview": "每周回顾",
     "statusUpdate": "状态更新",
     "triage": "待分拣",
-    "mention": "提及"
+    "mention": "提及",
+    "signOff": "签核"
   },
   "calendarEvents": {
     "event": "事件",
@@ -1820,6 +1822,7 @@
     "couldntLoad": "无法加载团队：{{error}}",
     "emptyTitle": "没有可显示的人",
     "emptyBody": "在 设置 › 成员 中创建团队或添加成员，即可在此查看他们的工作。",
-    "peopleSettings": "打开成员设置"
+    "peopleSettings": "打开成员设置",
+    "signOff": "签核"
   }
 }

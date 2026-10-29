@@ -21,6 +21,8 @@ export interface TeamOverviewRow {
   dueThisWeek: number
   /** Open tasks with an open blocker. */
   blocked: number
+  /** Open tasks of theirs that wait for someone's sign-off. */
+  waitingForSignOff: number
   /** Started tasks (not Backlog or Ready) not changed for seven days. */
   stalled: number
   /** Hours of finished time entries this week, in all projects. */

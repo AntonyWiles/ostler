@@ -581,6 +581,8 @@ const api: OstlerAPI = {
   sendBackSignOff: (id, note) => ipcRenderer.invoke(IPC_CHANNELS.SEND_BACK_SIGN_OFF, id, note),
   cancelSignOff: (id) => ipcRenderer.invoke(IPC_CHANNELS.CANCEL_SIGN_OFF, id),
   listSignOffsWaitingForMe: () => ipcRenderer.invoke(IPC_CHANNELS.LIST_SIGN_OFFS_WAITING_FOR_ME),
+  listSignOffsForProject: (projectId: string) =>
+    ipcRenderer.invoke(IPC_CHANNELS.LIST_SIGN_OFFS_FOR_PROJECT, projectId),
   listTeams: (options) => ipcRenderer.invoke(IPC_CHANNELS.LIST_TEAMS, options),
   createTeam: (input) => ipcRenderer.invoke(IPC_CHANNELS.CREATE_TEAM, input),
   updateTeam: (teamId, updates) => ipcRenderer.invoke(IPC_CHANNELS.UPDATE_TEAM, teamId, updates),

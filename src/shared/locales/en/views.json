@@ -55,7 +55,8 @@
     "progress": "In progress",
     "newToday": "New today",
     "couldntChange": "Couldn't change \"{{taskTitle}}\"",
-    "overdue": "Overdue"
+    "overdue": "Overdue",
+    "waitingForSignOff": "Waiting for your sign-off"
   },
   "weeklyReview": {
     "start": "Weekly review",
@@ -255,7 +256,8 @@
     "weeklyReview": "Weekly review",
     "statusUpdate": "Status update",
     "triage": "To triage",
-    "mention": "Mention"
+    "mention": "Mention",
+    "signOff": "Sign-off"
   },
   "calendarEvents": {
     "event": "event",
@@ -1970,6 +1972,7 @@
     "couldntLoad": "Couldn't load the team: {{error}}",
     "emptyTitle": "No one to show",
     "emptyBody": "Make a team in Settings › People, or add people there, to see their work here.",
-    "peopleSettings": "Open People settings"
+    "peopleSettings": "Open People settings",
+    "signOff": "Sign-off"
   }
 }

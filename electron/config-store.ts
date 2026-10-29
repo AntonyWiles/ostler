@@ -881,6 +881,18 @@ export const CONFIG_MIGRATIONS: readonly ConfigMigration[] = [
         notifications.onFollowedTaskChanged = true
       config.notifications = notifications
     }
+  },
+  {
+    // A sign-off asked of you, or answered, raises a notice: on (prompt 17).
+    version: 52,
+    name: 'sign-off-notice',
+    up: (config) => {
+      const notifications: Record<string, unknown> = isRecord(config.notifications)
+        ? config.notifications
+        : {}
+      if (typeof notifications.onSignOff !== 'boolean') notifications.onSignOff = true
+      config.notifications = notifications
+    }
   }
 ]
 

@@ -349,6 +349,14 @@ function DesktopGroup() {
         }
       />
       <Switch
+        label={t('settings:notificationsSection.whenSignOff')}
+        checked={notifications.onSignOff}
+        disabled={off}
+        onChange={(event) =>
+          void saveConfig({ notifications: { onSignOff: event.target.checked } })
+        }
+      />
+      <Switch
         label={t('settings:notificationsSection.whenFollowedTaskChanged')}
         checked={notifications.onFollowedTaskChanged}
         disabled={off}

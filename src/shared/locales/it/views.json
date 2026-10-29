@@ -55,7 +55,8 @@
     "progress": "In corso",
     "newToday": "Nuove oggi",
     "couldntChange": "Impossibile modificare “{{taskTitle}}”",
-    "overdue": "In ritardo"
+    "overdue": "In ritardo",
+    "waitingForSignOff": "In attesa della tua approvazione"
   },
   "weeklyReview": {
     "start": "Revisione settimanale",
@@ -266,7 +267,8 @@
     "weeklyReview": "Revisione settimanale",
     "statusUpdate": "Aggiornamento di stato",
     "triage": "Da smistare",
-    "mention": "Menzione"
+    "mention": "Menzione",
+    "signOff": "Approvazione"
   },
   "calendarEvents": {
     "event": "evento",
@@ -2106,6 +2108,7 @@
     "couldntLoad": "Impossibile caricare la squadra: {{error}}",
     "emptyTitle": "Nessuno da mostrare",
     "emptyBody": "Crea una squadra in Impostazioni › Persone, o aggiungi persone lì, per vederne il lavoro qui.",
-    "peopleSettings": "Apri le impostazioni Persone"
+    "peopleSettings": "Apri le impostazioni Persone",
+    "signOff": "Approvazione"
   }
 }

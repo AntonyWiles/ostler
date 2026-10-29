@@ -64,6 +64,19 @@ export interface ChangedTask {
   byPersonId: string | null
 }
 
+/** A sign-off request or answer a received change wrote (prompt 17): the row as it now stands. */
+export interface ArrivedSignOff {
+  projectId: string
+  signOffId: string
+  itemKind: 'task' | 'decision' | 'milestone'
+  itemId: string
+  approverPersonId: string
+  requestedByPersonId: string | null
+  state: 'waiting' | 'approved' | 'changes'
+  /** The person who made the change; null when the change carried none. */
+  byPersonId: string | null
+}
+
 export interface ApplyResult {
   /** Changes that wrote at least one field (or deleted a row). */
   applied: number
@@ -77,6 +90,8 @@ export interface ApplyResult {
   mentioned: MentionedComment[]
   /** Tasks this call changed, or commented on, in the order they were applied. */
   changed: ChangedTask[]
+  /** Sign-off rows this call wrote, in the order they were applied. */
+  signOffs: ArrivedSignOff[]
 }
 
 /**
@@ -98,6 +113,9 @@ interface Context {
   assigned: AssignedTask[]
   mentioned: MentionedComment[]
   changed: ChangedTask[]
+  signOffs: ArrivedSignOff[]
+  /** The sign-off row of the savepoint being applied; kept only if that savepoint commits. */
+  inFlightSignOff: ArrivedSignOff | null
   /** The assignee change of the savepoint being applied; kept only if that savepoint commits. */
   inFlight: AssignedTask | null
   /** The mention of the savepoint being applied; kept only if that savepoint commits. */
@@ -162,7 +180,8 @@ export function applyChanges(
     pending: countPending(ctx),
     assigned: ctx.assigned,
     mentioned: ctx.mentioned,
-    changed: ctx.changed
+    changed: ctx.changed,
+    signOffs: ctx.signOffs
   }
 }
 
@@ -190,6 +209,8 @@ function newContext(
     assigned: [],
     mentioned: [],
     changed: [],
+    signOffs: [],
+    inFlightSignOff: null,
     inFlight: null,
     inFlightMention: null,
     inFlightChange: null
@@ -248,7 +269,8 @@ export function retryWaiting(db: Database.Database, shareId: string): ApplyResul
     pending: countPending(ctx),
     assigned: ctx.assigned,
     mentioned: ctx.mentioned,
-    changed: ctx.changed
+    changed: ctx.changed,
+    signOffs: ctx.signOffs
   }
 }
 
@@ -257,11 +279,13 @@ function attempt(ctx: Context, change: Change): Outcome {
   ctx.inFlight = null
   ctx.inFlightMention = null
   ctx.inFlightChange = null
+  ctx.inFlightSignOff = null
   try {
     const outcome = ctx.db.transaction(() => applyOne(ctx, change))()
     if (outcome === 'applied' && ctx.inFlight) ctx.assigned.push(ctx.inFlight)
     if (outcome === 'applied' && ctx.inFlightMention) ctx.mentioned.push(ctx.inFlightMention)
     if (outcome === 'applied' && ctx.inFlightChange) ctx.changed.push(ctx.inFlightChange)
+    if (outcome === 'applied' && ctx.inFlightSignOff) ctx.signOffs.push(ctx.inFlightSignOff)
     return outcome
   } catch (error) {
     const code = errorCode(error)
@@ -466,6 +490,7 @@ function applyUpsert(
   }
   // Only a comment that is new here can mention anyone; an edit adding a mention later says nothing.
   if (shape.table === COMMENTS && !found) noteMentions(ctx, change)
+  if (shape.table === SIGN_OFFS) noteSignOff(ctx, change)
   for (const column of winners) writeStamp(ctx, change, column, change.stamp)
   return 'applied'
 }
@@ -633,6 +658,38 @@ function writeStamp(ctx: Context, change: Change, column: string, stamp: string)
 
 const WORK_ITEMS = 'planning_work_items'
 const COMMENTS = 'planning_comments'
+const SIGN_OFFS = 'planning_sign_offs'
+
+/** Notes a sign-off row a received change wrote, as it now stands, for `applyChanges` to report. */
+function noteSignOff(ctx: Context, change: Change): void {
+  const id = (JSON.parse(change.rowKey) as unknown[])[0]
+  if (typeof id !== 'string') return
+  const row = ctx.db
+    .prepare(
+      `SELECT item_kind, item_id, approver_person_id, requested_by_person_id, state
+       FROM planning_sign_offs WHERE id = @id`
+    )
+    .get({ id }) as
+    | {
+        item_kind: ArrivedSignOff['itemKind']
+        item_id: string
+        approver_person_id: string
+        requested_by_person_id: string | null
+        state: ArrivedSignOff['state']
+      }
+    | undefined
+  if (!row) return
+  ctx.inFlightSignOff = {
+    projectId: ctx.projectId,
+    signOffId: id,
+    itemKind: row.item_kind,
+    itemId: row.item_id,
+    approverPersonId: row.approver_person_id,
+    requestedByPersonId: row.requested_by_person_id,
+    state: row.state,
+    byPersonId: change.actor?.personId ?? null
+  }
+}
 
 /** Notes that a received change touched a task, for `applyChanges` to report (prompt 15). */
 function noteChange(ctx: Context, taskId: string, change: Change): void {

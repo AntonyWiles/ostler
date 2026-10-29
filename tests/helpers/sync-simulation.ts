@@ -47,6 +47,9 @@ export interface SimPc {
   db: Database.Database
   /** Errors the service logged; a healthy run logs none. */
   errors: string[]
+  /** Sign-offs asked of this PC's Me by other PCs, and answers to ones Me asked for (prompt 17). */
+  signOffRequested: { signOffId: string; state: string }[]
+  signOffAnswered: { signOffId: string; state: string }[]
   /** Where this PC's copy of the synced files is (its "My Drive", or the network share). */
   root: string
   me: MePerson
@@ -104,6 +107,8 @@ export class SimWorld {
       fs.mkdtempSync(path.join(this.dir, `${name}-db-`))
     )
     const errors: string[] = []
+    const signOffRequested: SimPc['signOffRequested'] = []
+    const signOffAnswered: SimPc['signOffAnswered'] = []
     const me: MePerson = {
       personId: `person-${name.toLowerCase()}`,
       name,
@@ -135,6 +140,8 @@ export class SimWorld {
       },
       onProjectChanged: () => undefined,
       onStateChanged: () => undefined,
+      onSignOffRequested: (event) => signOffRequested.push(event),
+      onSignOffAnswered: (event) => signOffAnswered.push(event),
       memberName: () => name,
       me: () => me,
       logError: (message, error) => errors.push(`${message}: ${String(error)}`),
@@ -161,6 +168,8 @@ export class SimWorld {
       service,
       db,
       errors,
+      signOffRequested,
+      signOffAnswered,
       root,
       me,
       store,

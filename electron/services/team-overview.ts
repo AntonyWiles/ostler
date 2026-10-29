@@ -78,6 +78,7 @@ export function queryTeamOverview(
         overdue: 0,
         dueThisWeek: 0,
         blocked: 0,
+        waitingForSignOff: 0,
         stalled: 0,
         hoursThisWeek: 0,
         capacityThisWeek: null,
@@ -121,6 +122,24 @@ export function queryTeamOverview(
       projectsOf.set(task.assignee_id, set)
     }
     for (const [personId, set] of projectsOf) rowFor(personId).projectIds = [...set].sort()
+
+    // Their open tasks that wait for someone's sign-off (prompt 17): one query, one count per task.
+    const waiting = db
+      .prepare(
+        `SELECT w.assignee_id, COUNT(*) AS waiting
+         FROM planning_work_items w
+         WHERE w.project_id IN (${scope.map(() => '?').join(', ')})
+           AND w.assignee_id IS NOT NULL
+           AND w.archived_at IS NULL AND w.deleted_at IS NULL AND w.status <> 'done'
+           AND w.in_triage = 0
+           AND EXISTS (SELECT 1 FROM planning_sign_offs s
+                       WHERE s.item_kind = 'task' AND s.item_id = w.id AND s.state = 'waiting')
+         GROUP BY w.assignee_id`
+      )
+      .all(...scope) as { assignee_id: string; waiting: number }[]
+    for (const entry of waiting) {
+      if (byId.has(entry.assignee_id)) rowFor(entry.assignee_id).waitingForSignOff = entry.waiting
+    }
   }
 
   // Time logged this week, in every project: finished entries only.

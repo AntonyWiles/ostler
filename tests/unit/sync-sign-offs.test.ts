@@ -106,4 +106,22 @@ describe('sign-offs travel, and only the approver answers', () => {
     await syncEveryone([a, b, c, d])
     expect(() => answer(b, 'so-6', 'approved')).toThrow(/read-only/)
   })
+
+  it("the approver's pull reports the request, and the requester's pull reports the answer", async () => {
+    ask(a, 'so-7', 'task', 'task-1', b.me.personId)
+    await syncEveryone([a, b, c, d])
+    expect(b.signOffRequested.map((event) => event.signOffId)).toEqual(['so-7'])
+    expect(a.signOffRequested).toEqual([])
+    expect(a.signOffAnswered).toEqual([])
+
+    answer(b, 'so-7', 'changes', 'Not yet')
+    await syncEveryone([a, b, c, d])
+    expect(a.signOffAnswered.map((event) => [event.signOffId, event.state])).toEqual([
+      ['so-7', 'changes']
+    ])
+    expect(b.signOffAnswered).toEqual([])
+    // Nobody else is told: the Editor neither asked nor was asked.
+    expect(c.signOffRequested).toEqual([])
+    expect(c.signOffAnswered).toEqual([])
+  })
 })

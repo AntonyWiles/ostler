@@ -33,5 +33,8 @@ export function registerSignOffHandlers({
   handleIpc(IPC_CHANNELS.CANCEL_SIGN_OFF, async (_event, id: string) => {
     signOffService.cancel(id)
   })
+  handleIpc(IPC_CHANNELS.LIST_SIGN_OFFS_FOR_PROJECT, async (_event, projectId: string) =>
+    signOffService.forProject(projectId)
+  )
   handleIpc(IPC_CHANNELS.LIST_SIGN_OFFS_WAITING_FOR_ME, async () => signOffService.waitingForMe())
 }

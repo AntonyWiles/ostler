@@ -338,7 +338,8 @@
     "inAppUndo": "Mostrar avisos de Deshacer",
     "inAppUndoHint": "Desactivado: un cambio que puedes deshacer, como «Movido a la papelera», ya no aparece. Sigue guardado bajo la campana, con su Deshacer.",
     "whenMentioned": "Cuando alguien me menciona en un comentario",
-    "whenFollowedTaskChanged": "Cuando alguien cambia una tarea que sigo"
+    "whenFollowedTaskChanged": "Cuando alguien cambia una tarea que sigo",
+    "whenSignOff": "Cuando alguien me pide una aprobación o responde a mi petición"
   },
   "calendars": {
     "title": "Calendarios",

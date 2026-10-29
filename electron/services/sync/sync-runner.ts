@@ -52,6 +52,16 @@ export interface MentionedMe {
   byPersonId: string | null
 }
 
+/** A sign-off asked of this PC's Me, or answered for Me, that another PC wrote (prompt 17). */
+export interface SignOffArrived {
+  projectId: string
+  signOffId: string
+  itemKind: 'task' | 'decision' | 'milestone'
+  itemId: string
+  state: 'waiting' | 'approved' | 'changes'
+  byPersonId: string | null
+}
+
 /** A task another person changed or commented on in a pull (prompt 15): once per task. */
 export interface ChangedTaskByOther {
   projectId: string
@@ -68,6 +78,10 @@ export interface PullResult {
   assignedToMe: AssignedToMe[]
   /** Comments another PC wrote in this pull that mention this PC's Me. */
   mentionedMe: MentionedMe[]
+  /** Sign-offs asked of this PC's Me in this pull (still waiting). */
+  signOffRequestsForMe: SignOffArrived[]
+  /** Sign-offs Me asked for that were answered in this pull. */
+  signOffAnswersForMe: SignOffArrived[]
   /** Tasks other people changed or commented on in this pull, once each. */
   changedTasks: ChangedTaskByOther[]
   /** Files that could not be read yet; that device is retried from this file next time. */
@@ -174,6 +188,8 @@ export async function pullChanges(
     pending: 0,
     assignedToMe: [],
     mentionedMe: [],
+    signOffRequestsForMe: [],
+    signOffAnswersForMe: [],
     changedTasks: [],
     problems: []
   }
@@ -310,6 +326,23 @@ export async function pullChanges(
             commentId: comment.commentId,
             byPersonId: comment.byPersonId
           })
+        }
+      }
+      for (const so of counts.signOffs) {
+        // Not Me's own doing, from another of this person's devices.
+        if (!me || so.byPersonId === me.id) continue
+        const event: SignOffArrived = {
+          projectId: so.projectId,
+          signOffId: so.signOffId,
+          itemKind: so.itemKind,
+          itemId: so.itemId,
+          state: so.state,
+          byPersonId: so.byPersonId ?? so.requestedByPersonId
+        }
+        if (so.state === 'waiting' && so.approverPersonId === me.id) {
+          result.signOffRequestsForMe.push(event)
+        } else if (so.state !== 'waiting' && so.requestedByPersonId === me.id) {
+          result.signOffAnswersForMe.push({ ...event, byPersonId: so.approverPersonId })
         }
       }
       for (const change of counts.changed) {

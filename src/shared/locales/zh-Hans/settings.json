@@ -328,7 +328,8 @@
     "inAppUndo": "显示“撤销”通知",
     "inAppUndoHint": "关闭后：可以撤销的更改（例如“已移到回收站”）不再弹出，但仍会连同“撤销”保留在铃铛下。",
     "whenMentioned": "有人在评论中提及我时",
-    "whenFollowedTaskChanged": "有人更改我关注的任务时"
+    "whenFollowedTaskChanged": "有人更改我关注的任务时",
+    "whenSignOff": "有人请我签核或回复我的请求时"
   },
   "calendars": {
     "title": "日历",

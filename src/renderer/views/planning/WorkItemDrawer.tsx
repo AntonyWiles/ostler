@@ -21,6 +21,7 @@ import type { PlanningPriority, PlanningWorkItem } from '@shared/ostler-api'
 import { TASK_PRIORITIES, taskPriorityLabel } from '@shared/task-labels'
 import { taskIdLabel } from '@shared/task-key'
 import { FollowButton } from './FollowButton'
+import { SignOffSection } from './SignOffSection'
 import { type PlanningWorkspace } from '../../hooks/usePlanningWorkspace'
 import type { DrawerField, DrawerFailure } from '../../hooks/planning/drawer-saves'
 import {
@@ -886,6 +887,10 @@ function DrawerBody({
       </TaskDrawerSection>
 
       <TaskLinksSection ws={ws} item={item} openTask={openTask} />
+
+      <TaskDrawerSection title={t('tasks:signOff.heading')}>
+        <SignOffSection projectId={item.projectId} item={{ kind: 'task', id: item.id }} />
+      </TaskDrawerSection>
 
       <LinkedFrom
         kind="task"

@@ -333,7 +333,8 @@
     "inAppUndo": "Rückgängig-Hinweise anzeigen",
     "inAppUndoHint": "Aus: Eine Änderung, die Sie zurücknehmen können, etwa „In den Papierkorb verschoben“, erscheint nicht mehr. Sie bleibt mit ihrem Rückgängig unter der Glocke.",
     "whenMentioned": "Wenn mich jemand in einem Kommentar erwähnt",
-    "whenFollowedTaskChanged": "Wenn jemand eine Aufgabe ändert, der ich folge"
+    "whenFollowedTaskChanged": "Wenn jemand eine Aufgabe ändert, der ich folge",
+    "whenSignOff": "Wenn mich jemand um eine Freigabe bittet oder meine Anfrage beantwortet"
   },
   "calendars": {
     "title": "Kalender",

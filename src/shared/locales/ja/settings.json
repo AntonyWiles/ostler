@@ -328,7 +328,8 @@
     "inAppUndo": "「元に戻す」の通知を表示",
     "inAppUndoHint": "オフ：「ごみ箱に移動しました」など元に戻せる変更が表示されなくなります。ベルの下には「元に戻す」付きで残ります。",
     "whenMentioned": "コメントでメンションされたとき",
-    "whenFollowedTaskChanged": "フォロー中のタスクが他の人に変更されたとき"
+    "whenFollowedTaskChanged": "フォロー中のタスクが他の人に変更されたとき",
+    "whenSignOff": "承認を依頼されたとき、または自分の依頼に回答があったとき"
   },
   "calendars": {
     "title": "カレンダー",

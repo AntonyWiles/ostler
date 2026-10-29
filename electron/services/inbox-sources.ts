@@ -166,6 +166,70 @@ export function mentionSource(
 }
 
 /**
+ * Sign-offs asked of Me (prompt 17): every request still waiting on Me in an enabled project, for a
+ * task, a decision or a milestone. Each is keyed by the request, so it goes when it is answered or
+ * cancelled. Their desktop notice comes from the sync path, not from here.
+ */
+export function signOffSource(
+  db: Database.Database,
+  getProjects: () => WatchedProject[]
+): InboxSource {
+  return () => {
+    const projects = getProjects().filter((project) => project.enabled)
+    if (projects.length === 0) return []
+    const me = db.prepare('SELECT id FROM people WHERE is_me = 1').get() as
+      { id: string } | undefined
+    if (!me) return []
+    const names = new Map(projects.map((project) => [project.id, project.name]))
+    const rows = db
+      .prepare(
+        `SELECT so.id, so.project_id, so.item_kind, so.item_id, so.requested_at,
+                requester.name AS requester_name,
+                COALESCE(task.title, decision.title, milestone.name) AS title
+         FROM planning_sign_offs so
+         LEFT JOIN people requester ON requester.id = so.requested_by_person_id
+         LEFT JOIN planning_work_items task
+           ON so.item_kind = 'task' AND task.id = so.item_id AND task.deleted_at IS NULL
+         LEFT JOIN planning_decisions decision
+           ON so.item_kind = 'decision' AND decision.id = so.item_id
+         LEFT JOIN planning_milestones milestone
+           ON so.item_kind = 'milestone' AND milestone.id = so.item_id
+         WHERE so.state = 'waiting' AND so.approver_person_id = ?
+           AND so.project_id IN (${placeholders(projects)})
+         ORDER BY so.requested_at DESC, so.id
+         LIMIT 200`
+      )
+      .all(me.id, ...projects.map((project) => project.id)) as {
+      id: string
+      project_id: string
+      item_kind: 'task' | 'decision' | 'milestone'
+      item_id: string
+      requested_at: number
+      requester_name: string | null
+      title: string | null
+    }[]
+    return rows
+      .filter((row) => row.title !== null)
+      .map((row): InboxItem => {
+        const projectName = names.get(row.project_id) ?? ''
+        return {
+          key: `signoff:${row.id}`,
+          kind: 'signOff',
+          title: row.title ?? '',
+          body: row.requester_name
+            ? t('desktop:inboxSources.signOffAskedBy', { name: row.requester_name, projectName })
+            : t('desktop:inboxSources.signOffAsked', { projectName }),
+          projectId: row.project_id,
+          taskId: row.item_kind === 'task' ? row.item_id : null,
+          ...(row.item_kind === 'milestone' ? { milestoneId: row.item_id } : {}),
+          ...(row.item_kind === 'decision' ? { decisionId: row.item_id } : {}),
+          createdAt: row.requested_at
+        }
+      })
+  }
+}
+
+/**
  * To triage (N4.3a): one item per enabled project with tasks waiting, "4 to
  * triage · Website", which opens its To triage view. Keyed by the newest
  * capture, so a new one makes the item unread again; it brings no desktop

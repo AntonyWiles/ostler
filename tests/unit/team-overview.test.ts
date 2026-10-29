@@ -120,6 +120,24 @@ describe('Team view: each person’s work across projects in one call', () => {
     })
   })
 
+  it('counts a person’s open tasks that wait for sign-off, once each, and not answered ones', () => {
+    const waiting = add('p1', 'Needs a look', bobId)
+    const answered = add('p1', 'Looked at', bobId)
+    const finished = add('p1', 'Done and waiting', bobId, { status: 'done' })
+    const insert = planning.database.prepare(
+      `INSERT INTO planning_sign_offs
+         (id, project_id, item_kind, item_id, approver_person_id, requested_by_person_id,
+          state, note, requested_at, answered_at, updated_at)
+       VALUES (?, 'p1', 'task', ?, ?, ?, ?, '', 1, NULL, 1)`
+    )
+    insert.run('so-1', waiting.id, meId, bobId, 'waiting')
+    insert.run('so-2', waiting.id, catId, bobId, 'waiting')
+    insert.run('so-3', answered.id, meId, bobId, 'approved')
+    insert.run('so-4', finished.id, meId, bobId, 'waiting')
+    expect(row(bobId)?.waitingForSignOff).toBe(1)
+    expect(row(meId)?.waitingForSignOff ?? 0).toBe(0)
+  })
+
   it('adds up time logged this week across projects, not last week’s', () => {
     const one = add('p1', 'One', meId)
     const two = add('p2', 'Two', meId)

@@ -21,7 +21,9 @@ const UNLIMITED: readonly NotificationType[] = [
   'weekly_review',
   'focus',
   'assigned_by_someone',
-  'mentioned'
+  'mentioned',
+  'sign_off_requested',
+  'sign_off_answered'
 ]
 
 /** How many unclicked notifications are held so their clicks still arrive. */
@@ -159,6 +161,9 @@ export class NotificationService {
         return settings.onAssignedToMe
       case 'mentioned':
         return settings.onMentioned
+      case 'sign_off_requested':
+      case 'sign_off_answered':
+        return settings.onSignOff
       case 'task_changed':
         return settings.onFollowedTaskChanged
       case 'info':

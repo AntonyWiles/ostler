@@ -79,7 +79,8 @@ import {
   pushChanges,
   type AssignedToMe,
   type ChangedTaskByOther,
-  type MentionedMe
+  type MentionedMe,
+  type SignOffArrived
 } from './sync-runner'
 import { pullSettings, pushSettings, type SettingsStore } from './settings-sync'
 import { PERSONAL_PROJECT_ID } from './synced-tables'
@@ -137,6 +138,10 @@ export interface SyncServiceOptions {
   onAssigned?(event: AssignedToMe): void
   /** Another PC wrote a comment that mentions this PC's Me: the person is told once per comment. */
   onMentioned?(event: MentionedMe): void
+  /** A sign-off was asked of this PC's Me by another PC (prompt 17). */
+  onSignOffRequested?(event: SignOffArrived): void
+  /** A sign-off Me asked for was answered on another PC (prompt 17). */
+  onSignOffAnswered?(event: SignOffArrived): void
   /** Another person changed or commented on a task in a pull, and no assigned or mention notice covers it (prompt 15). */
   onTaskChanged?(event: ChangedTaskByOther): void
   /** A device asked to join this PC's personal share: the notice says its name and code. */
@@ -1034,6 +1039,8 @@ export class SyncService {
     const pulled = await pullChanges(this.db, running.transport, running.projectId, keys)
     for (const event of pulled.assignedToMe) this.options.onAssigned?.(event)
     for (const event of pulled.mentionedMe) this.options.onMentioned?.(event)
+    for (const event of pulled.signOffRequestsForMe) this.options.onSignOffRequested?.(event)
+    for (const event of pulled.signOffAnswersForMe) this.options.onSignOffAnswered?.(event)
     const announced = new Set([...pulled.assignedToMe, ...pulled.mentionedMe].map((e) => e.taskId))
     for (const event of pulled.changedTasks) {
       if (!announced.has(event.taskId)) this.options.onTaskChanged?.(event)

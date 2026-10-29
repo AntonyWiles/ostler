@@ -54,7 +54,8 @@
     "progress": "In Arbeit",
     "newToday": "Heute neu",
     "couldntChange": "„{{taskTitle}}“ konnte nicht geändert werden",
-    "overdue": "Überfällig"
+    "overdue": "Überfällig",
+    "waitingForSignOff": "Wartet auf Ihre Freigabe"
   },
   "weeklyReview": {
     "start": "Wochenrückblick",
@@ -254,7 +255,8 @@
     "weeklyReview": "Wochenrückblick",
     "statusUpdate": "Statusaktualisierung",
     "triage": "Zu sortieren",
-    "mention": "Erwähnung"
+    "mention": "Erwähnung",
+    "signOff": "Freigabe"
   },
   "calendarEvents": {
     "event": "Termin",
@@ -1963,6 +1965,7 @@
     "couldntLoad": "Das Team konnte nicht geladen werden: {{error}}",
     "emptyTitle": "Niemand zu zeigen",
     "emptyBody": "Legen Sie unter Einstellungen › Personen ein Team an oder fügen Sie Personen hinzu, um ihre Arbeit hier zu sehen.",
-    "peopleSettings": "Personen-Einstellungen öffnen"
+    "peopleSettings": "Personen-Einstellungen öffnen",
+    "signOff": "Freigabe"
   }
 }

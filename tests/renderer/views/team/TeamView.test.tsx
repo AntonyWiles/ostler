@@ -43,6 +43,7 @@ const row = (personId: string, extra: Partial<TeamOverviewRow> = {}): TeamOvervi
   overdue: 0,
   dueThisWeek: 0,
   blocked: 0,
+  waitingForSignOff: 0,
   stalled: 0,
   hoursThisWeek: 0,
   capacityThisWeek: null,

@@ -53,7 +53,8 @@
     "progress": "進行中",
     "newToday": "今日の新規",
     "couldntChange": "「{{taskTitle}}」を変更できませんでした",
-    "overdue": "期限切れ"
+    "overdue": "期限切れ",
+    "waitingForSignOff": "あなたの承認待ち"
   },
   "weeklyReview": {
     "start": "週次レビュー",
@@ -242,7 +243,8 @@
     "weeklyReview": "週次レビュー",
     "statusUpdate": "ステータス更新",
     "triage": "仕分け",
-    "mention": "メンション"
+    "mention": "メンション",
+    "signOff": "承認"
   },
   "calendarEvents": {
     "event": "予定",
@@ -1820,6 +1822,7 @@
     "couldntLoad": "チームを読み込めませんでした: {{error}}",
     "emptyTitle": "表示する人がいません",
     "emptyBody": "設定 › メンバー でチームを作成するかメンバーを追加すると、ここに作業が表示されます。",
-    "peopleSettings": "メンバー設定を開く"
+    "peopleSettings": "メンバー設定を開く",
+    "signOff": "承認"
   }
 }

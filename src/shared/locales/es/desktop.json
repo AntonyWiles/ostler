@@ -130,7 +130,12 @@
     "mentionedByPerson": "{{name}} te ha mencionado",
     "mentionedYou": "Te mencionaron en un comentario",
     "taskChangedByPerson": "{{name}} cambió «{{title}}»",
-    "taskChanged": "Alguien cambió «{{title}}»"
+    "taskChanged": "Alguien cambió «{{title}}»",
+    "someone": "Alguien",
+    "signOffRequestedByPerson": "{{name}} pidió tu aprobación",
+    "signOffRequested": "Te pidieron aprobar algo",
+    "signOffApproved": "{{name}} lo aprobó",
+    "signOffSentBack": "{{name}} lo devolvió"
   },
   "inboxSources": {
     "roundStarted": "Se inició {{name}}",
@@ -170,7 +175,9 @@
     "scheduledAlreadyQueued": "No está en cola: ya está en cola o en marcha",
     "scheduledRefused": "No está en cola: {{reason}}",
     "mentionedBy": "{{name}} te ha mencionado · {{projectName}}",
-    "mentioned": "Te mencionaron · {{projectName}}"
+    "mentioned": "Te mencionaron · {{projectName}}",
+    "signOffAskedBy": "{{name}} pidió tu aprobación · {{projectName}}",
+    "signOffAsked": "Se pidió tu aprobación · {{projectName}}"
   },
   "reminderService": {
     "openInboxSeeThem": "Abre la Bandeja de entrada para verlos.",

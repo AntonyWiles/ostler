@@ -15,6 +15,8 @@ import { useFeatures } from '../../navigation/features'
 import { formatTimeInColumn, isAgedInColumn } from './card-aging'
 import { cardDateRangeTitle, cardDue } from './card-due'
 import { usePeople } from '../../context/PeopleContext'
+import { signOffBadgeOf, useProjectSignOffs } from '../../hooks/useSignOffs'
+import { SignOffBadge } from './SignOffBadge'
 import { useProjectEstimateUnit } from '../../context/OstlerContext'
 import { PersonAvatar } from './AssigneeField'
 import { taskMenuItems } from './task-menu'
@@ -165,6 +167,7 @@ export function PlanningCard({
   const due = item.targetDate ? cardDue(item.targetDate, status === 'done') : null
   const rangeTitle = cardDateRangeTitle(item.startDate, item.targetDate, status === 'done')
   const people = usePeople()
+  const signOff = signOffBadgeOf(useProjectSignOffs(item.projectId), item.id) !== null
   // The custom fields the person chose for cards, in their order, that this task has (R2.2).
   const cardFields = ws.boardCardFields.flatMap((fieldId) => {
     const field = ws.fields.find((candidate) => candidate.id === fieldId)
@@ -592,13 +595,20 @@ export function PlanningCard({
           </span>
         </div>
 
-        {(item.labels.length > 0 || pill || showSubproject) && (
+        {(item.labels.length > 0 || pill || showSubproject || signOff) && (
           <div className="task-card__chips">
             {showSubproject && (
               <SubprojectChip
                 className="task-card__subproject"
                 subprojects={ws.subprojects}
                 subprojectId={item.subprojectId}
+              />
+            )}
+            {signOff && (
+              <SignOffBadge
+                className="task-card__sign-off"
+                projectId={item.projectId}
+                itemId={item.id}
               />
             )}
             {pill && (
