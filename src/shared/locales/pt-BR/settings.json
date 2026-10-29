@@ -648,6 +648,7 @@
       "calendar.write": "Blocos de tempo no seu calendário",
       "contacts.read": "Contatos",
       "files.pick": "Links de arquivos",
+      "sync.drive": "Sincronizar projetos pelo Google Drive",
       "tasks.sync": "Minhas tarefas"
     },
     "signInHint": {

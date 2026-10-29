@@ -91,7 +91,7 @@ type AccountSecret = OAuthSecret | PasswordSecret
 export interface AccountCall {
   method?: string
   headers?: Record<string, string>
-  body?: string
+  body?: string | Uint8Array
   timeoutMs?: number
   maxBytes?: number
 }
@@ -295,6 +295,11 @@ export class ConnectedAccountsService {
     } catch {
       throw new AccountCallError('server', response.status)
     }
+  }
+
+  /** A call whose answer is bytes, exactly as they came (a Drive file, say). */
+  async callBytes(id: string, url: string, call: AccountCall = {}): Promise<Buffer> {
+    return (await this.call(id, url, call)).bytes
   }
 
   /** A CalDAV account's server address (the full one, main only). */

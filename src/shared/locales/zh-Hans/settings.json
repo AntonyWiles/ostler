@@ -614,6 +614,7 @@
       "calendar.write": "日历中的时间块",
       "contacts.read": "联系人",
       "files.pick": "文件链接",
+      "sync.drive": "通过 Google 云端硬盘同步项目",
       "tasks.sync": "我的任务"
     },
     "signInHint": {

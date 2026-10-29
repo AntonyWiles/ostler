@@ -614,6 +614,7 @@
       "calendar.write": "カレンダーへの時間ブロック",
       "contacts.read": "連絡先",
       "files.pick": "ファイルのリンク",
+      "sync.drive": "Google ドライブでプロジェクトを同期",
       "tasks.sync": "自分のタスク"
     },
     "signInHint": {

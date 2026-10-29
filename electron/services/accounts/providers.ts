@@ -53,6 +53,9 @@ const GOOGLE: OAuthProvider = {
     'contacts.read': ['https://www.googleapis.com/auth/contacts.readonly'],
     // Only files the person picks or opens with Ostler: never the whole Drive (restricted scopes need CASA).
     'files.pick': ['https://www.googleapis.com/auth/drive.file'],
+    // Sync through a folder Ostler makes in Drive: the full scope, because drive.file can't see
+    // files across sign-in clients or accounts (plan mobile, 01a). Testing mode, so no CASA (D16).
+    'sync.drive': ['https://www.googleapis.com/auth/drive'],
     'tasks.sync': ['https://www.googleapis.com/auth/tasks']
   },
   authorizeParams: { access_type: 'offline', prompt: 'consent' },

@@ -12,7 +12,12 @@ import {
 import { ConnectedAccountsService } from '../../electron/services/accounts/connected-accounts-service'
 import { parseXml, findAll, textOf } from '../../electron/services/accounts/dav-xml'
 import { pkcePair, signInWithBrowser } from '../../electron/services/accounts/oauth-loopback'
-import { PROVIDERS, type OAuthProvider } from '../../electron/services/accounts/providers'
+import {
+  capabilitiesOf,
+  defaultCapabilities,
+  PROVIDERS,
+  type OAuthProvider
+} from '../../electron/services/accounts/providers'
 import { createMigratedDatabase } from '../helpers/database'
 
 type Handler = (url: string, init: RequestInit) => Response | Promise<Response>
@@ -70,6 +75,31 @@ describe('account fetch', () => {
       reason: 'expired',
       status: 401
     })
+  })
+
+  it('sends a binary body byte for byte and gives back the exact bytes', async () => {
+    const sent = new Uint8Array([0, 1, 2, 0xfe, 0xff, 0x1f, 0x8b])
+    const back = new Uint8Array([0x1f, 0x8b, 0x08, 0x00, 0xff, 0xc3, 0x28])
+    const { fetch, calls } = fakeFetch([['https://a.example/upload', () => new Response(back)]])
+    const response = await accountRequest('https://a.example/upload', {
+      method: 'POST',
+      body: sent,
+      hosts: ['a.example'],
+      fetch,
+      userAgent: 'Ostler'
+    })
+    expect(new Uint8Array(await new Response(calls[0].init.body).arrayBuffer())).toEqual(sent)
+    expect(Buffer.isBuffer(response.bytes)).toBe(true)
+    expect([...response.bytes]).toEqual([...back])
+    await expect(
+      accountRequest('https://a.example/upload', {
+        body: sent,
+        hosts: ['a.example'],
+        fetch,
+        userAgent: 'Ostler',
+        maxBytes: 4
+      })
+    ).rejects.toMatchObject({ reason: 'tooBig' })
   })
 })
 
@@ -249,6 +279,44 @@ describe('connected accounts', () => {
     await expect(service.call(account.id, 'https://evil.example/')).rejects.toBeInstanceOf(
       AccountCallError
     )
+  })
+
+  it('gives back the bytes of a call, refusing other hosts and missing files', async () => {
+    const file = new Uint8Array([0x1f, 0x8b, 0x08, 0x00, 0x00, 0xff, 0x80, 0x7f])
+    const { fetch } = fakeFetch([
+      ...microsoftRoutes(() =>
+        json({ access_token: 'at-1', refresh_token: 'rt-1', expires_in: 3600 })
+      ),
+      ['https://graph.microsoft.com/v1.0/me/drive/items/change', () => new Response(file)]
+    ])
+    const service = make(fetch)
+    service.setApp({ provider: 'microsoft', clientId: 'my-client' })
+    const account = await service.connect({ provider: 'microsoft' })
+
+    const bytes = await service.callBytes(
+      account.id,
+      'https://graph.microsoft.com/v1.0/me/drive/items/change'
+    )
+    expect([...bytes]).toEqual([...file])
+    await expect(service.callBytes(account.id, 'https://evil.example/file')).rejects.toMatchObject({
+      reason: 'refused'
+    })
+    const missing = service.callBytes(
+      account.id,
+      'https://graph.microsoft.com/v1.0/me/drive/items/gone'
+    )
+    await expect(missing).rejects.toBeInstanceOf(AccountCallError)
+    await expect(missing).rejects.toMatchObject({ status: 404 })
+  })
+
+  it('offers sync through Drive for Google only, on the full Drive scope, never by default', () => {
+    expect((PROVIDERS.google as OAuthProvider).scopes['sync.drive']).toEqual([
+      'https://www.googleapis.com/auth/drive'
+    ])
+    expect((PROVIDERS.microsoft as OAuthProvider).scopes['sync.drive']).toBeUndefined()
+    expect((PROVIDERS.dropbox as OAuthProvider).scopes['sync.drive']).toBeUndefined()
+    expect(capabilitiesOf('google')).toContain('sync.drive')
+    expect(defaultCapabilities('google')).not.toContain('sync.drive')
   })
 
   it('connects a CalDAV account after the server accepts the password', async () => {

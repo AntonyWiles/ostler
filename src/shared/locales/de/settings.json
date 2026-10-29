@@ -631,6 +631,7 @@
       "calendar.write": "Zeitblöcke in Ihrem Kalender",
       "contacts.read": "Kontakte",
       "files.pick": "Dateilinks",
+      "sync.drive": "Projekte über Google Drive synchronisieren",
       "tasks.sync": "Meine Aufgaben"
     },
     "signInHint": {

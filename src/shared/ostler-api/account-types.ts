@@ -12,7 +12,7 @@ export type AccountProvider = 'google' | 'microsoft' | 'caldav' | 'dropbox'
  * a new provider lights up every surface that needs what it gives.
  */
 export type AccountCapability =
-  'calendar.read' | 'calendar.write' | 'contacts.read' | 'files.pick' | 'tasks.sync'
+  'calendar.read' | 'calendar.write' | 'contacts.read' | 'files.pick' | 'sync.drive' | 'tasks.sync'
 
 export type AccountStatus = 'connected' | 'needs-reconnect' | 'failed'
 

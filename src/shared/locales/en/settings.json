@@ -661,6 +661,7 @@
       "calendar.write": "Time blocks in your calendar",
       "contacts.read": "Contacts",
       "files.pick": "File links",
+      "sync.drive": "Sync projects through Google Drive",
       "tasks.sync": "My tasks"
     },
     "signInHint": {

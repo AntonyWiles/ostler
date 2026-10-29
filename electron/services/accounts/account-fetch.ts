@@ -30,7 +30,7 @@ export class AccountCallError extends Error {
 export interface AccountRequest {
   method?: string
   headers?: Record<string, string>
-  body?: string
+  body?: string | Uint8Array
   /**
    * Hosts the call may reach. An entry starting with a dot allows that
    * domain's subdomains (`.icloud.com`); anything else must match exactly.
@@ -45,7 +45,10 @@ export interface AccountRequest {
 export interface AccountResponse {
   status: number
   headers: { get(name: string): string | null }
+  /** The body as UTF-8. */
   text: string
+  /** The body exactly as it came. */
+  bytes: Buffer
 }
 
 /** True when `url` is https, has no user name or password, and its host is allowed. */
@@ -95,7 +98,7 @@ export async function accountRequest(
         .fetch(current, {
           method,
           headers: { 'User-Agent': request.userAgent, ...request.headers },
-          body,
+          body: body as RequestInit['body'],
           redirect: 'manual',
           credentials: 'omit',
           cache: 'no-store',
@@ -135,8 +138,13 @@ export async function accountRequest(
         await response.body?.cancel().catch(() => undefined)
         throw new AccountCallError('tooBig', response.status)
       }
-      const text = await readCapped(response, maxBytes).catch(failed)
-      return { status: response.status, headers: response.headers, text }
+      const bytes = await readCapped(response, maxBytes).catch(failed)
+      return {
+        status: response.status,
+        headers: response.headers,
+        text: bytes.toString('utf8'),
+        bytes
+      }
     }
   } catch (error) {
     return failed(error)
@@ -162,12 +170,11 @@ export async function accountJson<T = Record<string, unknown>>(
   }
 }
 
-async function readCapped(response: Response, maxBytes: number): Promise<string> {
-  if (!response.body) return ''
+async function readCapped(response: Response, maxBytes: number): Promise<Buffer> {
+  if (!response.body) return Buffer.alloc(0)
   const reader = response.body.getReader()
-  const decoder = new TextDecoder('utf-8')
+  const chunks: Uint8Array[] = []
   let bytes = 0
-  let text = ''
   for (;;) {
     const { done, value } = await reader.read()
     if (done) break
@@ -176,7 +183,7 @@ async function readCapped(response: Response, maxBytes: number): Promise<string>
       await reader.cancel().catch(() => undefined)
       throw new AccountCallError('tooBig')
     }
-    text += decoder.decode(value, { stream: true })
+    chunks.push(value)
   }
-  return text + decoder.decode()
+  return Buffer.concat(chunks, bytes)
 }

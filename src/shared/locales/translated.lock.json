@@ -5556,6 +5556,7 @@
   "settings:accounts.capability.calendar.write": "432a13ea44",
   "settings:accounts.capability.contacts.read": "b450645deb",
   "settings:accounts.capability.files.pick": "f8a7457e5c",
+  "settings:accounts.capability.sync.drive": "fc45402ba5",
   "settings:accounts.capability.tasks.sync": "1f7f5b8863",
   "settings:accounts.chooseProvider": "f9b241cc8f",
   "settings:accounts.clientId": "8726db0139",
