@@ -1687,7 +1687,7 @@ describe('opencode-runner-service.ts', { timeout: 30_000 }, () => {
       42033,
       { maxContinuationNudges: 1 }
     )
-    const guidance = new RunGuidanceService(harnessService, runner, () => 'Jordan')
+    const guidance = new RunGuidanceService(harnessService, runner, () => 'Sam')
     await modelReplied(bridgeUrl, headers, session.id, project.id)
 
     const sent = await guidance.send(project, session.id, 'Skip the **old** tests.', 'app')
@@ -1700,7 +1700,7 @@ describe('opencode-runner-service.ts', { timeout: 30_000 }, () => {
       .map(([, init]) => JSON.parse(String(init?.body)) as { parts: Array<{ text: string }> })
     expect(posted).toHaveLength(1)
     expect(posted[0].parts[0].text).toBe(
-      '[Guidance from Jordan, the person you are working for, sent through Ostler]\nSkip the **old** tests.'
+      '[Guidance from Sam, the person you are working for, sent through Ostler]\nSkip the **old** tests.'
     )
     expect(sent.deliveredAt).not.toBeNull()
     expect(harnessService.getState(project).guidance?.[0].deliveredAt).toBe(sent.deliveredAt)

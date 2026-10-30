@@ -1,9 +1,9 @@
 /*
  * `npm run dev:scratch -- <name> [--fresh]`: runs exactly what `npm run dev`
- * runs, against the scratch data folder C:\temp\ostler-roadmap\<name>, so an
- * agent never touches the owner's real data. A new scratch folder gets a
+ * runs, against the scratch data folder C:\temp\ostler-roadmap\<name>, so
+ * development never touches your real data. A new scratch folder gets a
  * minimal config.json that moves the harness and automation ports off the
- * owner's defaults. `--fresh` deletes the folder first, and only ever inside
+ * defaults. `--fresh` deletes the folder first, and only ever inside
  * the scratch root.
  */
 const fs = require('node:fs')

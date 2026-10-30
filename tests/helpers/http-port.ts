@@ -5,7 +5,7 @@ import net from 'node:net'
  * with that port once the server accepts connections.
  *
  * A fixed port is shared with every other run of the same test file: two
- * checkouts running the integration suite at once (agents in worktrees do)
+ * checkouts running the integration suite at once (separate worktrees can)
  * both asked for it. The second server could not listen, which the app logs
  * and carries on from, as it should, and that run's requests went to the
  * first run's server, answered from another database. A port the system has

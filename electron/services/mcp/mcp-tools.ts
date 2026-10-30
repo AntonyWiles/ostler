@@ -5,7 +5,7 @@ import type { AutomationRoute } from '../automation/route-table'
  * The MCP tools (D39), made from the automation API's route table and never
  * listed a second time. Each tool is one route; calling it runs that route's
  * handler in-process, with the API's own validation, refusals and rights (the
- * automation agent's, AGENTS.md). A route added to the table is a tool from
+ * automation agent's). A route added to the table is a tool from
  * then on, unless D39 excludes it:
  *
  * - every route about agent work: queuing, starting, stopping, merging,

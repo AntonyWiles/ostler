@@ -255,7 +255,7 @@ describe('personal tables travel in the personal share', () => {
          VALUES ('google', 'client-1', ?, 1)`
       )
       .run(sealSecret('app-SECRET-456'))
-    // Waiting to be sent, the tokens stay sealed in the database (AGENTS.md rule 5).
+    // Waiting to be sent, the tokens stay sealed in the database.
     const waiting = dbA.prepare('SELECT columns FROM sync_outbox').all() as { columns: string }[]
     expect(waiting.length).toBeGreaterThan(0)
     for (const row of waiting) {

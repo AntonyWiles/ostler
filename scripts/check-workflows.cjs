@@ -1,9 +1,8 @@
 /*
- * Fails when .github/workflows holds anything but the owner-approved
- * workflows. The owner does not want automation running on GitHub beyond the
- * release (AGENTS.md, "No new GitHub workflows"): tests run locally, on
- * Windows or with scripts/linux-test.sh, never as a CI job. Adding a workflow
- * means the owner changing ALLOWED here, by hand.
+ * Fails when .github/workflows holds anything but the allowed workflows.
+ * Nothing runs on GitHub beyond the release (CONTRIBUTING.md, "No GitHub
+ * workflows"): tests run locally, on Windows or with scripts/linux-test.sh,
+ * never as a CI job. Adding a workflow means changing ALLOWED here.
  */
 const fs = require('node:fs')
 const path = require('node:path')
@@ -17,8 +16,8 @@ const extra = found.filter((name) => !ALLOWED.includes(name))
 
 if (extra.length > 0) {
   process.stderr.write(
-    `GitHub workflows the owner has not approved: ${extra.join(', ')}\n` +
-      'Nothing may run on GitHub except release.yml. Remove these files (AGENTS.md, "No new GitHub workflows").\n'
+    `GitHub workflows that are not allowed: ${extra.join(', ')}\n` +
+      'Nothing may run on GitHub except release.yml. Remove these files (CONTRIBUTING.md, "No GitHub workflows").\n'
   )
   process.exitCode = 1
 }

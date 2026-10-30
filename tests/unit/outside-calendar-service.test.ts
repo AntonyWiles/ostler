@@ -162,7 +162,7 @@ describe('events are kept apart (N3.3a)', () => {
     ])
   })
 
-  // Ostler AI may read events (owner's decision); these places are not AI.
+  // Ostler AI may read events; these places are not AI.
   it('search, exports (CSV, calendar file, web page) and the project file never reach events', () => {
     const kept = [
       'electron/services/search-service.ts',

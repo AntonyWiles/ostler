@@ -11,7 +11,7 @@ import { copiedText } from '../../e2e/copied-text'
 
 /**
  * Starting, restarting and stopping Ostler for a monkey run: always on the
- * run's own data folder, with both local servers moved off the owner's ports,
+ * run's own data folder, with both local servers moved off the default ports,
  * and with the operating system's dialogs and the browser replaced by stubs
  * that record what Ostler asked for. A monkey must never open Explorer, a web
  * page or a real file picker, and must never block on one.
@@ -66,7 +66,7 @@ const DEFAULT_PORTS: Ports = { harness: 8934, automation: 8935 }
  * Makes sure the data folder exists and both servers will listen on free
  * ports. A journey on a new folder is a true new install (no config.json at
  * all, exactly as a person's first launch) whenever Ostler's default ports are
- * free; when they are taken, by the owner's own Ostler for instance, it gets
+ * free; when they are taken, by an everyday Ostler for instance, it gets
  * the minimal config `npm run dev:scratch` writes instead, which Ostler treats
  * as an existing install with no projects. An existing folder keeps
  * everything, ports included, unless a port is now taken by something else.
@@ -119,7 +119,7 @@ export async function launchApp(
   const started = Date.now()
   const environment = { ...process.env }
   delete environment.ELECTRON_RUN_AS_NODE
-  // The owner's own key must never reach a monkey's app unless asked for.
+  // Your own API key must never reach a monkey's app unless asked for.
   delete environment.OSTLER_AI_API_KEY
   const app = await electron.launch({
     executablePath: moduleRequire('electron') as string,

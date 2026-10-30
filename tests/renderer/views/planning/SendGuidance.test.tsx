@@ -24,7 +24,7 @@ const earlier: HarnessGuidance = {
   id: 'g1',
   sessionId: 'sess-1',
   text: 'Keep the **old** tests.',
-  from: 'Jordan',
+  from: 'Sam',
   via: 'app',
   sentAt: new Date().toISOString(),
   deliveredAt: null

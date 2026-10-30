@@ -26,7 +26,7 @@ describe('Electron startup', () => {
         OSTLER_SMOKE_TEST: '1',
         OSTLER_USER_DATA: dataDir,
         ELECTRON_DISABLE_GPU: '1',
-        // Never on the owner's screen; the test setup clears it from this process.
+        // Never on screen; the test setup clears it from this process.
         OSTLER_OFF_SCREEN: '1'
       },
       stdio: ['ignore', 'pipe', 'pipe']

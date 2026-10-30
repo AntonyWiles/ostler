@@ -17,7 +17,7 @@ import {
  * Markdown link, `[words](url)`, so `extractItemLinks` finds it.
  *
  * The outline is text for models and agents, not interface text: its words
- * are English and stay here, outside the translated strings (AGENTS.md). It
+ * are English and stay here, outside the translated strings (docs/translating.md). It
  * also holds `readingOrder`, the order the outline and the editor's Tab key
  * walk a board in. Pure: no DOM, Electron, Node or interface words.
  */

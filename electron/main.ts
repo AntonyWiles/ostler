@@ -88,7 +88,7 @@ if (process.platform === 'win32') {
 
 // The data folder is resolved and pinned before anything else, because the
 // single-instance lock below is keyed to it: a scratch instance with its own
-// OSTLER_USER_DATA runs beside the owner's, and a second launch against the same
+// OSTLER_USER_DATA runs beside the everyday one, and a second launch against the same
 // folder bounces off the first. Locking before setPath would key every
 // instance to the default folder.
 // Nexus Dashboard's data folder becomes Ostler's on the first start after the

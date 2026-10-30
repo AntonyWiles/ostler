@@ -50,7 +50,7 @@ describe('guidance and agent events over HTTP', () => {
     guidance = new RunGuidanceService(
       harnessService,
       { isRunning: () => false, deliverGuidance: async () => {} },
-      () => 'Jordan'
+      () => 'Sam'
     )
     harnessServer = new HarnessHttpServer(
       () => [project],
@@ -134,7 +134,7 @@ describe('guidance and agent events over HTTP', () => {
           text: 'The **old** parser tests can stay as they are.'
         })
       )
-      expect(sent).toMatchObject({ from: 'Jordan', via: 'automation', deliveredAt: null })
+      expect(sent).toMatchObject({ from: 'Sam', via: 'automation', deliveredAt: null })
 
       const first = await value<{ guidance: Array<{ id: string; from: string; text: string }> }>(
         await harness('GET', `/session/${session.id}`, session.token)
@@ -142,7 +142,7 @@ describe('guidance and agent events over HTTP', () => {
       expect(first.guidance).toEqual([
         expect.objectContaining({
           id: sent.id,
-          from: 'Jordan',
+          from: 'Sam',
           text: 'The **old** parser tests can stay as they are.'
         })
       ])

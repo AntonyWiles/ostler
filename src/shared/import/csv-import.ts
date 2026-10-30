@@ -496,7 +496,7 @@ export function analyzeCsv(
           : null
   }
   // A guessed Type column that a project custom field is named for stays that
-  // field's (R2.2 came first); the owner can still map it to Type by hand.
+  // field's (R2.2 came first); the person importing can still map it to Type by hand.
   const typeColumn = columns.type
   if (
     options.columns?.type === undefined &&

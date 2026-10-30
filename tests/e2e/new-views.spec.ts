@@ -55,7 +55,7 @@ function project(id: string, name: string, extra: Partial<WatchedProject> = {}):
   }
 }
 
-/** Starts Ostler off screen on a scratch data folder, past the welcome, showing Essentials. */
+/** Starts Ostler off screen on a scratch data folder, past the welcome. */
 async function launch(projects: WatchedProject[]): Promise<void> {
   dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-e2e-views-'))
   const port = await reservePort()

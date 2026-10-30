@@ -4,7 +4,7 @@
  * `transaction`, `pragma`). Plus `migrate`, which runs the desktop's own migrations.
  *
  * The phone never defines tables of its own in ostler.db: the schema is whatever
- * `MIGRATIONS` says (AGENTS.md, Runtime Data).
+ * `MIGRATIONS` says.
  */
 import { open, type DB } from '@op-engineering/op-sqlite'
 import {

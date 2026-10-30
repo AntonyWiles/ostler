@@ -106,7 +106,7 @@ function main() {
   if (env.MONKEY_RUN_DIR && !fs.existsSync(env.MONKEY_RUN_DIR)) {
     throw new Error(`No run folder at ${env.MONKEY_RUN_DIR}`)
   }
-  // The owner's own key must never reach a monkey's app by accident.
+  // Your own API key must never reach a monkey's app by accident.
   delete env.OSTLER_AI_API_KEY
 
   const root = path.resolve(__dirname, '..')

@@ -4,7 +4,7 @@
  * The chat model never creates anything. It can only write a fenced
  * `ostler-proposal` block into its reply; the renderer turns each valid block
  * into a card, and a record exists only after the human presses Add. That keeps
- * the chat reporting-only (see AGENTS.md) while still letting it offer to
+ * the chat reporting-only while still letting it offer to
  * capture goals, milestones and tasks.
  *
  * Everything the model writes is untrusted input, so this module is the

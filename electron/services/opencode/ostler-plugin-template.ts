@@ -441,7 +441,7 @@ ${PLAN_CONTENT_GUIDANCE}
  * loads it into the session's system prompt.
  *
  * This is where the *durable* contract lives -- workspace boundary, commit
- * discipline, what "done" means, what to do when blocked. Per AGENTS.md that
+ * discipline, what "done" means, what to do when blocked. That
  * belongs in the harness rather than accreting into each task's prompt, and a
  * file the model re-reads every turn holds up far better with a weak model than
  * a few lines it saw once at the start of a long session.

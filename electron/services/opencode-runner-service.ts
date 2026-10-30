@@ -417,8 +417,7 @@ function providerErrorMessage(error: unknown): string | null {
  * what "done" means, what to do when blocked, the workspace boundary rules --
  * lives in OSTLER_AGENT_INSTRUCTIONS.md, which opencode loads on every turn.
  * Restating it here too would only be a second copy to drift out of sync, and
- * AGENTS.md is explicit that durable behavior belongs in the harness rather
- * than in the prompt.
+ * durable behavior belongs in the harness rather than in the prompt.
  */
 /**
  * The opening prompt of an embedded run: the task, its details, then the line

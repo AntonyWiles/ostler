@@ -3,7 +3,7 @@ name: Release
 # Pushing a tag `v1.2.3` builds Ostler for Windows and uploads it to a DRAFT
 # GitHub release: the installer, the portable exe, latest.yml and the
 # blockmaps, with that version's CHANGELOG.md section as the release notes.
-# Nobody gets the update until the owner checks the draft and publishes it
+# Nobody gets the update until a maintainer checks the draft and publishes it
 # (docs/releasing.md).
 #
 # Run it by hand (Actions › Release › Run workflow) for a dry run: the same

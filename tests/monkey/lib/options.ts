@@ -26,7 +26,7 @@ export interface MonkeyOptions {
   runId: string
   /** The run folder: logs, screenshots, the report, and (unless reused) the data folder. */
   runDir: string
-  /** OSTLER_USER_DATA for the app under test. Never the owner's real data folder. */
+  /** OSTLER_USER_DATA for the app under test. Never your real data folder. */
   dataDir: string
   /** Where the dummy project's folder is created. */
   projectsDir: string
@@ -100,7 +100,7 @@ function stamp(date = new Date()): string {
 }
 
 /**
- * Refuses the owner's real data folder outright. A monkey presses Delete,
+ * Refuses your real data folder outright. A monkey presses Delete,
  * Restore and Remove project on purpose; it must only ever do that to a
  * folder made for it.
  */

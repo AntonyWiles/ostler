@@ -44,7 +44,7 @@ function main() {
   fs.mkdirSync(dataDirectory, { recursive: true })
   fs.mkdirSync(projectsParent, { recursive: true })
   // Past the welcome and this version's What's new, agents off, ports off
-  // the owner's defaults.
+  // the defaults.
   const { version } = require('../package.json')
   const config = { ...SCRATCH_CONFIG, ui: { firstRunCompleted: true, lastSeenVersion: version } }
   fs.writeFileSync(path.join(dataDirectory, 'config.json'), `${JSON.stringify(config, null, 2)}\n`)

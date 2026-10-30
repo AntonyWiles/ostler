@@ -267,8 +267,8 @@ async function tests(files) {
 }
 
 // Files that mean a new feature or a new kind of data. When a change touches
-// one and no demo file, the agent is asked to decide whether the demos should
-// show it. A reminder only: it never fails the check, because many such
+// one and no demo file, the check reminds you to decide whether the demos
+// should show it. A reminder only: it never fails the check, because many such
 // changes (a bug fix, a rename) have nothing to show.
 const FEATURE_FILES = [
   /^electron\/services\/database\/migrations\//,
@@ -284,8 +284,8 @@ function demoReminder(files) {
   return [
     `demos: ${touched.join(', ')} changed but neither demo did.`,
     'If this adds a feature or kind of data a new person would want to see, add it to',
-    'src/shared/templates/sample.json and/or demo-advanced.json (see AGENTS.md, "Demo projects");',
-    'if not, say in your report why the demos do not need it.'
+    'src/shared/templates/sample.json and/or demo-advanced.json (CONTRIBUTING.md, "Demo projects");',
+    'if not, the demos do not need it.'
   ]
 }
 
