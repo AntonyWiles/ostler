@@ -171,7 +171,7 @@ test('turns agents on through the guided setup, which checks what they need', as
   // AI is not set up in a fresh data folder, and the fix is offered.
   const checks = dialog.getByRole('list', { name: 'Requirements' })
   await expect(checks.getByText('Git is installed')).toBeVisible()
-  await expect(checks.getByRole('button', { name: 'Set up AIâ€¦' })).toBeVisible()
+  await expect(checks.getByRole('button', { name: 'Set up AI…' })).toBeVisible()
   await dialog.getByRole('button', { name: 'Next' }).click()
   await expect(dialog.getByRole('radio', { name: /Same as/ })).toBeChecked()
   await dialog.getByRole('button', { name: 'Next' }).click()
@@ -229,7 +229,7 @@ test('creates and moves persistent work in a project workspace', async () => {
     await expect(dialog).not.toBeVisible()
 
     // AI actions stay hidden until AI is set up.
-    await expect(window.getByRole('button', { name: 'Break down with AIâ€¦' })).toHaveCount(0)
+    await expect(window.getByRole('button', { name: 'Break down with AI…' })).toHaveCount(0)
 
     await window.getByRole('button', { name: 'Milestone', exact: true }).click()
     dialog = window.getByRole('dialog', { name: 'New milestone' })
@@ -528,7 +528,7 @@ test('creates and moves persistent work in a project workspace', async () => {
     await expect(queueItem).not.toHaveAttribute('aria-disabled', 'true')
     await expect(queueItem).toHaveAttribute('title', /waits in the queue/)
     await window.keyboard.press('Escape')
-    // The card's done control is the menu's Move to â€º Done.
+    // The card's done control is the menu's Move to › Done.
     await moreFor('Define planning contract').click()
     await window.getByRole('menuitem', { name: 'Done' }).click()
     await expect(
@@ -1019,10 +1019,10 @@ test('reviews, edits, rejects, cancels, and approves AI next-task proposals in A
 
   const suggestTasks = window
     .getByRole('region', { name: 'Board' })
-    .getByRole('button', { name: 'Suggest tasksâ€¦' })
+    .getByRole('button', { name: 'Suggest tasks…' })
 
   await test.step('drafts suggestions from the database, and Cancel adds nothing', async () => {
-    // "Suggest tasksâ€¦" sits in the Board toolbar while AI is set up (here, a
+    // "Suggest tasks…" sits in the Board toolbar while AI is set up (here, a
     // keyless provider on this computer), and drafts straight into the review dialog.
     await window.getByRole('link', { name: 'AI next project' }).click()
     await window.getByRole('tab', { name: 'Board' }).click()
@@ -1220,14 +1220,14 @@ test('adds a selected project to the shared dashboard state', async () => {
   await window.getByRole('link', { name: 'Settings' }).click()
   await window.getByRole('link', { name: 'Projects', exact: true }).click()
 
-  await window.getByRole('button', { name: 'New projectâ€¦' }).first().click()
+  await window.getByRole('button', { name: 'New project…' }).first().click()
 
   const wizard = window.getByRole('dialog', { name: 'New project' })
   await expect(wizard).toBeVisible()
   await expect(wizard.getByRole('radio', { name: 'Blank' })).toBeChecked()
   await wizard.getByRole('button', { name: 'Next' }).click()
   await wizard.getByRole('radio', { name: 'A folder on this PC' }).check()
-  await wizard.getByRole('button', { name: 'Browseâ€¦' }).click()
+  await wizard.getByRole('button', { name: 'Browse…' }).click()
   await expect(wizard.getByLabel('Folder', { exact: true })).toHaveValue(projectDir)
   await wizard.getByRole('button', { name: 'Next' }).click()
   await wizard.getByLabel('Project name').fill('Selected project')
@@ -1321,7 +1321,7 @@ test('creates a project with no folder and adds a task to it', async () => {
   await expect(window.getByText('No folder')).toBeVisible()
   await window.getByRole('button', { name: 'Settings for Wedding' }).click()
   await window.getByRole('tab', { name: 'Folder and GitHub' }).click()
-  await expect(window.getByRole('button', { name: 'Link a folderâ€¦' })).toBeVisible()
+  await expect(window.getByRole('button', { name: 'Link a folder…' })).toBeVisible()
 })
 
 test('creates a project from the Event planning template and finds its first milestone', async () => {
@@ -2093,7 +2093,7 @@ test('builds a filter, saves it as a view, and reopens it after a restart', asyn
   await expect(count).toHaveText('2 of 3 tasks')
 
   await window.getByRole('button', { name: /^Views: Default view/ }).click()
-  await window.getByRole('menuitem', { name: 'Save viewâ€¦' }).click()
+  await window.getByRole('menuitem', { name: 'Save view…' }).click()
   const naming = window.getByRole('dialog', { name: 'Save view' })
   await naming.getByLabel('Name').fill('Urgent')
   await naming.getByRole('button', { name: 'Save' }).click()
@@ -2207,7 +2207,7 @@ test('imports a small CSV into a new project, then undoes the import from the In
   await wizard.getByRole('radio', { name: 'Import into a new project' }).check()
   await wizard.getByRole('button', { name: 'Next' }).click()
   const importer = window.getByRole('dialog', { name: 'Import' })
-  await importer.getByRole('button', { name: 'Choose a fileâ€¦' }).click()
+  await importer.getByRole('button', { name: 'Choose a file…' }).click()
   await expect(importer.getByText('plan.csv')).toBeVisible()
   await importer.getByRole('button', { name: 'Next' }).click()
   await expect(importer.getByLabel('Title (required)')).toHaveValue('0')
@@ -2256,7 +2256,7 @@ test('exports the sample project as one file and imports it back under a free na
     const recent = window.locator('.recent-activity')
     await expect(
       recent.getByText(
-        /^Robin added 10 tasks from the â€œWelcome to Ostler \(Demo Project\)â€ template$/
+        /^Robin added 10 tasks from the “Welcome to Ostler \(Demo Project\)” template$/
       )
     ).toBeVisible()
     await recent.getByRole('button', { name: 'Show the 10 tasks' }).click()
@@ -2286,10 +2286,10 @@ test('exports the sample project as one file and imports it back under a free na
       const more = window.getByRole('menu')
       await more
         .getByRole('group', { name: 'Import and export' })
-        .getByRole('menuitem', { name: 'Export projectâ€¦' })
+        .getByRole('menuitem', { name: 'Export project…' })
         .click()
       const exporter = window.getByRole('dialog', { name: /^Export / })
-      await exporter.getByRole('button', { name: 'Choose whereâ€¦' }).click()
+      await exporter.getByRole('button', { name: 'Choose where…' }).click()
       await expect(exporter).toHaveCount(0)
       expect(fs.lstatSync(exportPath).isFile()).toBe(true)
     })
@@ -2301,12 +2301,12 @@ test('exports the sample project as one file and imports it back under a free na
       await wizard.getByRole('radio', { name: 'Import into a new project' }).check()
       await wizard.getByRole('button', { name: 'Next' }).click()
       const importer = window.getByRole('dialog', { name: 'Import' })
-      await importer.getByRole('button', { name: 'Choose a fileâ€¦' }).click()
+      await importer.getByRole('button', { name: 'Choose a file…' }).click()
       await importer.getByRole('button', { name: 'Next' }).click()
       const name = importer.getByLabel('Project name')
       await expect(name).toHaveValue('Welcome to Ostler (Demo Project) (2)')
       await expect(
-        importer.getByText(/already called â€œWelcome to Ostler \(Demo Project\)â€/)
+        importer.getByText(/already called “Welcome to Ostler \(Demo Project\)”/)
       ).toBeVisible()
       await importer.getByRole('button', { name: 'Import project' }).click()
       await expect(
@@ -2326,7 +2326,7 @@ test('exports the sample project as one file and imports it back under a free na
         )
         return Object.fromEntries(tasks)
       })
-      // The import brings every task, beside the cafÃ© demo also on a new install.
+      // The import brings every task, beside the café demo also on a new install.
       expect(counts['Welcome to Ostler (Demo Project) (2)']).toBe(18)
       expect(counts['Welcome to Ostler (Demo Project)']).toBe(18)
     })
@@ -2356,12 +2356,12 @@ test('exports the Calendar as a calendar file and shares the project as a web pa
   try {
     await saveTo(calendarPath)
     await window.getByRole('button', { name: 'More project actions' }).click()
-    await window.getByRole('menuitem', { name: 'Export to calendar fileâ€¦' }).click()
+    await window.getByRole('menuitem', { name: 'Export to calendar file…' }).click()
     const calendar = window.getByRole('dialog', { name: /to a calendar file$/ })
     await expect(
       calendar.getByRole('checkbox', { name: 'Include finished tasks' })
     ).not.toBeChecked()
-    await calendar.getByRole('button', { name: 'Choose whereâ€¦' }).click()
+    await calendar.getByRole('button', { name: 'Choose where…' }).click()
     await expect(calendar).toHaveCount(0)
     const ics = fs.readFileSync(calendarPath, 'utf8')
     expect(ics.startsWith('BEGIN:VCALENDAR\r\n')).toBe(true)
@@ -2370,13 +2370,13 @@ test('exports the Calendar as a calendar file and shares the project as a web pa
 
     await saveTo(pagePath)
     await window.getByRole('button', { name: 'More project actions' }).click()
-    await window.getByRole('menuitem', { name: 'Share as a web pageâ€¦' }).click()
+    await window.getByRole('menuitem', { name: 'Share as a web page…' }).click()
     const share = window.getByRole('dialog', { name: /as a web page$/ })
     await expect(share.getByRole('checkbox', { name: 'Include finished tasks' })).toBeChecked()
     await expect(
       share.getByRole('checkbox', { name: 'Include task descriptions' })
     ).not.toBeChecked()
-    await share.getByRole('button', { name: 'Choose whereâ€¦' }).click()
+    await share.getByRole('button', { name: 'Choose where…' }).click()
     await expect(share).toHaveCount(0)
     const html = fs.readFileSync(pagePath, 'utf8')
     expect(html).toContain('<h1>Welcome to Ostler (Demo Project)</h1>')

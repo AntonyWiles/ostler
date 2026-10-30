@@ -232,13 +232,14 @@ export function describeFindings(findings: Finding[]): string {
 
 /**
  * The view and settings section ids in the navigation registry, read from its
- * source. The registry imports React and the views, which this Node-side suite
+ * source (the settings sections are in settings-registry.ts). The registry imports React and the views, which this Node-side suite
  * cannot load, but its ids are plain literals: a view added there is audited
  * here without touching this suite.
  */
 export function registeredIds(): { global: string[]; project: string[]; settings: string[] } {
-  const source = fs.readFileSync(path.join(root, 'src/renderer/navigation/registry.ts'), 'utf8')
-  const block = (start: string) => {
+  const read = (file: string) =>
+    fs.readFileSync(path.join(root, 'src/renderer/navigation', file), 'utf8')
+  const block = (start: string, source = read('registry.ts')) => {
     const from = source.indexOf(start)
     if (from === -1) throw new Error(`The registry has no ${start}`)
     return source.slice(from, source.indexOf('] as const', from))
@@ -248,6 +249,9 @@ export function registeredIds(): { global: string[]; project: string[]; settings
   return {
     global: ids(block('export const GLOBAL_VIEWS'), /^\s{4}id: '([a-z-]+)'/gm),
     project: ids(block('export const PROJECT_VIEWS'), /^\s{4}id: '([a-z-]+)'/gm),
-    settings: ids(block('export const SETTINGS_SECTIONS'), /section\('([a-z-]+)'/g)
+    settings: ids(
+      block('export const SETTINGS_SECTIONS', read('settings-registry.ts')),
+      /section\('([a-z-]+)'/g
+    )
   }
 }
