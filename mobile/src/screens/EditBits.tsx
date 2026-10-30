@@ -85,6 +85,7 @@ export function TextSender({
         onSubmitEditing={multiline ? undefined : send}
         style={[
           styles.input,
+          multiline ? styles.inputMultiline : styles.inputRow,
           { color: theme.text, borderColor: theme.borderStrong, backgroundColor: theme.surface }
         ]}
       />
@@ -106,16 +107,17 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderRadius: RADIUS
   },
-  sender: { gap: SPACE.small, alignItems: 'flex-end' },
+  sender: { alignSelf: 'stretch', gap: SPACE.small, alignItems: 'flex-end' },
   senderRow: { flexDirection: 'row', gap: SPACE.small, alignItems: 'center' },
   input: {
     alignSelf: 'stretch',
-    flexGrow: 1,
-    flexShrink: 1,
     minHeight: 44,
     borderWidth: 1,
     borderRadius: RADIUS,
     paddingHorizontal: SPACE.medium,
     fontSize: 15
-  }
+  },
+  // Beside its button the box takes the row's spare width; above it, it sizes to its text.
+  inputRow: { flexGrow: 1, flexShrink: 1 },
+  inputMultiline: { minHeight: 88, maxHeight: 200, textAlignVertical: 'top' }
 })
