@@ -8,7 +8,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 const { marked } = require('marked')
 
-const projectRoot = path.resolve(__dirname, '..')
+const { projectRoot } = require('./lib/root.cjs')
 const POLICY = path.join(projectRoot, 'docs', 'mobile', 'privacy-policy.md')
 const SITE = path.join(projectRoot, 'out', 'privacy-page')
 const REPO_URL = 'https://github.com/AntonyWiles/ostler'

@@ -24,8 +24,10 @@ const crypto = require('node:crypto')
 const fs = require('node:fs')
 const path = require('node:path')
 const ts = require('typescript')
+const { parseArgs } = require('./lib/args.cjs')
+const { projectRoot } = require('./lib/root.cjs')
+const { walk: walkFiles } = require('./lib/walk.cjs')
 
-const projectRoot = path.resolve(__dirname, '..')
 const LOCALES = path.join(projectRoot, 'src', 'shared', 'locales')
 const SOURCE_LANGUAGE = 'en'
 const LOCK_FILE = path.join(LOCALES, 'translated.lock.json')
@@ -223,17 +225,12 @@ function sourceKeys(sf) {
   return { exact, prefixes }
 }
 
-function walk(dir, out = []) {
-  if (!fs.existsSync(dir)) return out
-  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-    const full = path.join(dir, entry.name)
-    if (entry.isDirectory()) {
-      if (entry.name !== 'node_modules' && entry.name !== 'locales') walk(full, out)
-    } else if (/\.(ts|tsx|cts|cjs)$/.test(entry.name) && !entry.name.endsWith('.d.ts')) {
-      out.push(full)
-    }
-  }
-  return out
+/** The source files under a folder, leaving out node_modules, the locales and .d.ts. */
+function walk(dir) {
+  return walkFiles(dir, {
+    skipDirs: ['node_modules', 'locales'],
+    include: (name) => /\.(ts|tsx|cts|cjs)$/.test(name) && !name.endsWith('.d.ts')
+  })
 }
 
 /** A namespace tree flattened to `key → text`. */
@@ -520,7 +517,8 @@ function check({
 }
 
 function main(argv) {
-  if (argv.includes('--stamp')) {
+  const args = parseArgs(argv)
+  if (args.has('--stamp')) {
     const lock = stampedLock(loadLocales())
     fs.writeFileSync(
       LOCK_FILE,
@@ -533,7 +531,7 @@ function main(argv) {
     return 0
   }
   const { errors, warnings } = check()
-  const verbose = argv.includes('--warnings')
+  const verbose = args.has('--warnings')
   if (warnings.length > 0) {
     if (verbose) for (const warning of warnings) process.stderr.write(`warning: ${warning}\n`)
     else

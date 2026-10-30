@@ -7,10 +7,11 @@
  */
 const fs = require('node:fs')
 const path = require('node:path')
+const { projectRoot } = require('./lib/root.cjs')
 
 const ALLOWED = ['release.yml']
 
-const directory = path.join(__dirname, '..', '.github', 'workflows')
+const directory = path.join(projectRoot, '.github', 'workflows')
 const found = fs.existsSync(directory) ? fs.readdirSync(directory) : []
 const extra = found.filter((name) => !ALLOWED.includes(name))
 

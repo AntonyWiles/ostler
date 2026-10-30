@@ -17,24 +17,16 @@
  *                         starts the app)
  * With no flags it is the whole gate, as before.
  */
-const path = require('node:path')
-const { spawnSync } = require('node:child_process')
-
-const projectRoot = path.resolve(__dirname, '..')
-const npmCommand = process.platform === 'win32' ? 'npm.cmd' : 'npm'
-const npmExecPath = process.env.npm_execpath
+const { parseArgs } = require('./lib/args.cjs')
+const { projectRoot } = require('./lib/root.cjs')
+const { runNpm } = require('./lib/run.cjs')
 
 const steps = ['typecheck', 'lint', 'format:check', 'test', 'test:components', 'test:integration']
 
-function option(name) {
-  const args = process.argv.slice(2)
-  const at = args.indexOf(name)
-  return at >= 0 ? args[at + 1] : undefined
-}
-
-const only = option('--only')
-const shard = option('--shard')
-const rebuildForElectron = !process.argv.includes('--no-electron-rebuild')
+const args = parseArgs(process.argv.slice(2), { values: ['--only', '--shard'] })
+const only = args.value('--only')
+const shard = args.value('--shard')
+const rebuildForElectron = !args.has('--no-electron-rebuild')
 const testSteps = new Set(['test', 'test:components', 'test:integration'])
 const selected = only ? only.split(',').map((name) => name.trim()) : steps
 const unknown = selected.filter((name) => !steps.includes(name))
@@ -55,12 +47,7 @@ function runScript(script) {
   process.stdout.write(
     `\n> verify: npm run ${script}${extra.length ? ` ${extra.join(' ')}` : ''}\n`
   )
-  // npm exposes its CLI path to scripts. Running that file with Node avoids
-  // spawning npm.cmd through a shell on Windows.
-  const [command, args, shell] = npmExecPath
-    ? [process.execPath, [npmExecPath, 'run', script, ...extra], false]
-    : [npmCommand, ['run', script, ...extra], process.platform === 'win32']
-  const result = spawnSync(command, args, { cwd: projectRoot, stdio: 'inherit', shell })
+  const result = runNpm(['run', script, ...extra], { cwd: projectRoot, stdio: 'inherit' })
   if (result.error) process.stderr.write(`${result.error.stack || result.error}\n`)
   return result.status ?? 1
 }

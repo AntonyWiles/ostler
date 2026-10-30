@@ -73,7 +73,7 @@ function main(projectRoot) {
 
 if (require.main === module) {
   process.exitCode = main(
-    process.argv[2] ? path.resolve(process.argv[2]) : path.resolve(__dirname, '..')
+    process.argv[2] ? path.resolve(process.argv[2]) : require('./lib/root.cjs').projectRoot
   )
 }
 

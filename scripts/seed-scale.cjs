@@ -14,6 +14,8 @@ const {
   scratchProjectDir,
   assertDeletable
 } = require('./scratch-paths.cjs')
+const { parseArgs } = require('./lib/args.cjs')
+const { projectRoot } = require('./lib/root.cjs')
 
 function run(command, args, env) {
   const result = spawnSync(command, args, { stdio: 'inherit', shell: true, env })
@@ -21,10 +23,10 @@ function run(command, args, env) {
 }
 
 function main() {
-  const args = process.argv.slice(2)
-  const fresh = args.includes('--fresh')
-  const skipBuild = args.includes('--no-build')
-  const names = args.filter((arg) => !arg.startsWith('--'))
+  const args = parseArgs()
+  const fresh = args.has('--fresh')
+  const skipBuild = args.has('--no-build')
+  const names = args.positionals
   if (names.length !== 1) {
     process.stderr.write('Usage: npm run seed:scale -- <scratch-name> [--fresh] [--no-build]\n')
     return 1
@@ -51,7 +53,7 @@ function main() {
   const electron = require('electron')
   const env = { ...process.env, OSTLER_USER_DATA: dataDirectory, OSTLER_SEED_SCALE: projectsParent }
   delete env.ELECTRON_RUN_AS_NODE
-  const result = spawnSync(electron, [path.resolve(__dirname, '..')], { stdio: 'inherit', env })
+  const result = spawnSync(electron, [projectRoot], { stdio: 'inherit', env })
   if (result.status !== 0) {
     process.stderr.write('seed:scale: seeding failed\n')
     return result.status ?? 1

@@ -16,6 +16,7 @@
  */
 const fs = require('node:fs')
 const path = require('node:path')
+const { walk } = require('./lib/walk.cjs')
 
 /**
  * Real exceptions, by path relative to src/renderer (forward slashes). Keep it
@@ -277,15 +278,6 @@ function checkTsx(source) {
   return problems.sort((a, b) => parseInt(a, 10) - parseInt(b, 10))
 }
 
-function walk(dir, out = []) {
-  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-    const full = path.join(dir, entry.name)
-    if (entry.isDirectory()) walk(full, out)
-    else out.push(full)
-  }
-  return out
-}
-
 /** Every problem under a renderer folder, as `relative/path:line: message`. */
 function checkTree(rendererRoot) {
   const problems = []
@@ -309,7 +301,7 @@ function main(projectRoot) {
 
 if (require.main === module) {
   process.exitCode = main(
-    process.argv[2] ? path.resolve(process.argv[2]) : path.resolve(__dirname, '..')
+    process.argv[2] ? path.resolve(process.argv[2]) : require('./lib/root.cjs').projectRoot
   )
 }
 

@@ -10,9 +10,11 @@
  */
 const fs = require('node:fs')
 const path = require('node:path')
-const { execFileSync, execSync } = require('node:child_process')
+const { execFileSync } = require('node:child_process')
+const { parseArgs } = require('./lib/args.cjs')
+const { projectRoot } = require('./lib/root.cjs')
+const { npmCommand } = require('./lib/run.cjs')
 
-const projectRoot = path.resolve(__dirname, '..')
 const OUTPUT = path.join(projectRoot, 'out', 'THIRD_PARTY_NOTICES.md')
 
 /** Licences a production dependency may carry. Anything else is refused. */
@@ -148,17 +150,18 @@ function renderNotices(entries) {
 }
 
 function readTree() {
-  const args = ['ls', '--omit=dev', '--all', '--json', '--long']
-  const options = { cwd: projectRoot, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 }
-  // Under `npm run`, run npm's own CLI file with Node rather than npm.cmd through a shell.
-  const out = process.env.npm_execpath
-    ? execFileSync(process.execPath, [process.env.npm_execpath, ...args], options)
-    : execSync(`npm ${args.join(' ')}`, options)
+  const npm = npmCommand(['ls', '--omit=dev', '--all', '--json', '--long'])
+  const out = execFileSync(npm.command, npm.args, {
+    cwd: projectRoot,
+    encoding: 'utf8',
+    maxBuffer: 256 * 1024 * 1024,
+    shell: npm.shell
+  })
   return JSON.parse(out)
 }
 
 function main() {
-  const check = process.argv.includes('--check')
+  const check = parseArgs().has('--check')
   const { entries, problems } = resolveEntries(collectPackages(readTree()))
   if (problems.length > 0) {
     process.stderr.write(

@@ -7,8 +7,9 @@
 const fs = require('node:fs')
 const path = require('node:path')
 const ts = require('typescript')
+const { parseArgs } = require('./lib/args.cjs')
+const { projectRoot } = require('./lib/root.cjs')
 
-const projectRoot = path.resolve(__dirname, '..')
 const TABLE = path.join(projectRoot, 'src', 'shared', 'shortcuts.ts')
 // The page is English: the labels come from the English strings (P11.1).
 const STRINGS = path.join(projectRoot, 'src', 'shared', 'locales', 'en', 'navigation.json')
@@ -126,7 +127,7 @@ function renderPage(table) {
 }
 
 function main(argv) {
-  const check = argv.includes('--check')
+  const check = parseArgs(argv).has('--check')
   const expected = renderPage(loadTable())
   if (check) {
     const actual = fs.existsSync(PAGE) ? fs.readFileSync(PAGE, 'utf8').replace(/\r\n/g, '\n') : ''

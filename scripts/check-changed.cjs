@@ -26,8 +26,10 @@ const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
 const { spawn, spawnSync } = require('node:child_process')
+const { parseArgs } = require('./lib/args.cjs')
+const { projectRoot: root } = require('./lib/root.cjs')
+const { npmCommand } = require('./lib/run.cjs')
 
-const root = path.resolve(__dirname, '..')
 const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'))
 const bin = {
   prettier: path.join(root, 'node_modules/prettier/bin/prettier.cjs'),
@@ -41,15 +43,11 @@ const MAX_LINES = 40 // of one step's failures; the rest is counted, not printed
 // Needs a packaged build (`npm run test:startup`), not a quick check.
 const NOT_QUICK = ['tests/integration/startup-smoke.test.ts']
 
-const args = process.argv.slice(2)
-const option = (name) => {
-  const at = args.indexOf(name)
-  return at >= 0 ? args[at + 1] : undefined
-}
-const base = option('--base') ?? 'HEAD'
-const withTests = !args.includes('--no-tests')
+const args = parseArgs(process.argv.slice(2), { values: ['--base'] })
+const base = args.value('--base') ?? 'HEAD'
+const withTests = !args.has('--no-tests')
 // Files named on the command line are checked instead of the changed ones.
-const named = args.filter((a, i) => !a.startsWith('--') && args[i - 1] !== '--base')
+const named = args.positionals
 
 // Colour codes some tools print even with NO_COLOR.
 // eslint-disable-next-line no-control-regex
@@ -57,12 +55,12 @@ const ansi = /\x1b\[[0-9;]*m/g
 const clean = (text) => text.replace(ansi, '').replace(/\r/g, '')
 
 // Captured, never inherited: only what failed is printed.
-function run(command, argv, { node = true } = {}) {
+function capture(command, argv, shell) {
   return new Promise((resolve) => {
-    const child = spawn(node ? process.execPath : command, node ? [command, ...argv] : argv, {
+    const child = spawn(command, argv, {
       cwd: root,
       env: { ...process.env, NO_COLOR: '1', FORCE_COLOR: '0' },
-      shell: !node && process.platform === 'win32'
+      shell
     })
     let out = ''
     child.stdout.on('data', (d) => (out += d))
@@ -72,11 +70,12 @@ function run(command, argv, { node = true } = {}) {
   })
 }
 
+/** A Node script file, run with this Node. */
+const run = (file, argv) => capture(process.execPath, [file, ...argv], false)
+
 function runNpm(script) {
-  // npm's own CLI script: given to npm scripts, or beside node when run directly.
-  const bundled = path.join(path.dirname(process.execPath), 'node_modules/npm/bin/npm-cli.js')
-  const npm = process.env.npm_execpath || (fs.existsSync(bundled) ? bundled : null)
-  return npm ? run(npm, ['run', script]) : run('npm', ['run', script], { node: false })
+  const npm = npmCommand(['run', script])
+  return capture(npm.command, npm.args, npm.shell)
 }
 
 function git(...argv) {

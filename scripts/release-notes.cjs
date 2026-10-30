@@ -14,7 +14,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 const ts = require('typescript')
 
-const projectRoot = path.resolve(__dirname, '..')
+const { projectRoot } = require('./lib/root.cjs')
 
 /** Loads src/shared/changelog.ts, the parser the app uses: it has no imports, so transpiling it is enough. */
 function loadParser() {

@@ -7,6 +7,7 @@
  */
 const fs = require('node:fs')
 const path = require('node:path')
+const { projectRoot } = require('./lib/root.cjs')
 
 const CORE = [
   'apply',
@@ -36,7 +37,7 @@ const CORE = [
   'joined-project'
 ]
 
-const directory = path.join(__dirname, '..', 'electron', 'services', 'sync')
+const directory = path.join(projectRoot, 'electron', 'services', 'sync')
 const ALLOWED = new Set(['./platform', './transport-paths', '../change-history/table-shape'])
 const coreSpecifiers = new Set(CORE.map((name) => `./${name}`))
 

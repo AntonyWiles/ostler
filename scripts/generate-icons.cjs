@@ -8,7 +8,7 @@
 const fs = require('node:fs')
 const path = require('node:path')
 
-const projectRoot = path.resolve(__dirname, '..')
+const { projectRoot } = require('./lib/root.cjs')
 const ICONS = path.join(projectRoot, 'build', 'icons')
 const MARK = path.join(ICONS, 'mark.svg')
 
