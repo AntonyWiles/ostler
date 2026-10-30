@@ -4,6 +4,7 @@ import { t } from '@shared/i18n/index'
 import { projectColor, projectName } from '../data/project-display'
 import { projects, type QueryDb } from '../data/queries'
 import { SPACE, useTheme } from '../theme'
+import { Icon } from './Icon'
 
 interface Props {
   db: QueryDb
@@ -59,7 +60,7 @@ export function Projects({ db, version, onOpenProject }: Props) {
                 {t('mobile:projects.counts', { open: item.openCount, done: item.doneCount })}
               </Text>
             </View>
-            <Text style={[styles.chevron, { color: theme.textMuted }]}>›</Text>
+            <Icon name="chevron-right" color={theme.textMuted} />
           </Pressable>
         )
       }}
@@ -81,6 +82,5 @@ const styles = StyleSheet.create({
   swatch: { width: 12, height: 12, borderRadius: 3 },
   text: { flex: 1, gap: 2 },
   name: { fontSize: 16, fontWeight: '600' },
-  meta: { fontSize: 13 },
-  chevron: { fontSize: 22 }
+  meta: { fontSize: 13 }
 })
