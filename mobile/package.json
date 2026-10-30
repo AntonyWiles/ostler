@@ -25,6 +25,9 @@
     "@types/react": "~19.3.0",
     "jest": "^30.5.2",
     "jest-expo": "^58.0.13",
+    "react-dom": "^19.3.0",
+    "react-native-web": "^0.21.4",
+    "sql.js": "^1.15.2",
     "typescript": "~6.0.3"
   },
   "scripts": {
@@ -32,7 +35,8 @@
     "android": "expo run:android",
     "lint": "expo lint",
     "test": "jest",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "store-shots": "node store-shots/capture.mjs"
   },
   "private": true
 }
