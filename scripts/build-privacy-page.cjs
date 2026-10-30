@@ -14,7 +14,7 @@ const SITE = path.join(projectRoot, 'out', 'privacy-page')
 const REPO_URL = 'https://github.com/AntonyWiles/ostler'
 
 const STYLE = `
-  :root { color-scheme: light dark; --text: #1f2328; --muted: #59636e; --line: #d1d9e0; --accent: #2563eb; --bg: #ffffff; }
+  :root { color-scheme: light dark; --text: #1f2328; --muted: #59636e; --line: #d1d9e0; --accent: #4f46e5; --bg: #ffffff; }
   @media (prefers-color-scheme: dark) { :root { --text: #e6edf3; --muted: #9198a1; --line: #3d444d; --accent: #60a5fa; --bg: #0d1117; } }
   body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
   main { max-width: 760px; margin: 0 auto; padding: 32px 20px 64px; }
