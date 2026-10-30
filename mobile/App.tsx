@@ -18,7 +18,7 @@ import { Projects } from './src/screens/Projects'
 import { Settings } from './src/screens/Settings'
 import { TaskDetail } from './src/screens/TaskDetail'
 import { TopBar } from './src/screens/TopBar'
-import { useTheme } from './src/theme'
+import { useIsDark, useTheme } from './src/theme'
 import { BRAND } from '../src/shared/brand'
 import { findInvite } from '../src/shared/deep-link'
 import { t } from '@shared/i18n/index'
@@ -54,6 +54,7 @@ export default function App() {
   const [check, setCheck] = useState<Check | null>(null)
   const [failure, setFailure] = useState<string | null>(null)
   const theme = useTheme()
+  const dark = useIsDark()
   const [screen, setScreen] = useState<
     'home' | 'settings' | 'join' | 'pairing' | 'project' | 'task'
   >('home')
@@ -178,7 +179,7 @@ export default function App() {
   const page = (content: ReactNode) => (
     <View style={padded}>
       {content}
-      <StatusBar style="auto" />
+      <StatusBar style={dark ? 'light' : 'dark'} />
     </View>
   )
   if (screen === 'settings') {
@@ -227,7 +228,11 @@ export default function App() {
         theme={theme}
         title={BRAND.name}
         actions={[
-          { glyph: '⚙', label: t('mobile:settings.open'), onPress: () => setScreen('settings') }
+          {
+            icon: 'settings',
+            label: t('mobile:settings.open'),
+            onPress: () => setScreen('settings')
+          }
         ]}
       />
       <View

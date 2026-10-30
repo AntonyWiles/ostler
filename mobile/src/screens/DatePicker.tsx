@@ -4,6 +4,7 @@ import { t } from '@shared/i18n/index'
 import { isoWeekday, shiftIsoDate } from '@shared/dates'
 import { dateTimeFormat } from '@shared/format'
 import { RADIUS, SPACE, type Theme } from '../theme'
+import { Icon, type IconName } from './Icon'
 
 interface Props {
   theme: Theme
@@ -46,14 +47,14 @@ export function DatePicker({ theme, value, today, onPick }: Props) {
     <View style={styles.box}>
       <View style={styles.head}>
         <Step
-          glyph="‹"
+          icon="chevron-left"
           label={t('mobile:edit.previousMonth')}
           theme={theme}
           onPress={() => setMonth(monthStart(month, -1))}
         />
         <Text style={[styles.title, { color: theme.text }]}>{title}</Text>
         <Step
-          glyph="›"
+          icon="chevron-right"
           label={t('mobile:edit.nextMonth')}
           theme={theme}
           onPress={() => setMonth(next)}
@@ -102,12 +103,12 @@ export function DatePicker({ theme, value, today, onPick }: Props) {
 }
 
 function Step({
-  glyph,
+  icon,
   label,
   theme,
   onPress
 }: {
-  glyph: string
+  icon: IconName
   label: string
   theme: Theme
   onPress: () => void
@@ -119,7 +120,7 @@ function Step({
       onPress={onPress}
       style={styles.step}
     >
-      <Text style={[styles.stepGlyph, { color: theme.textSecondary }]}>{glyph}</Text>
+      <Icon name={icon} color={theme.textSecondary} size={22} />
     </Pressable>
   )
 }
@@ -129,7 +130,6 @@ const styles = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center' },
   title: { flex: 1, textAlign: 'center', fontSize: 15, fontWeight: '600' },
   step: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  stepGlyph: { fontSize: 24 },
   week: { flexDirection: 'row' },
   weekday: { flex: 1, textAlign: 'center', fontSize: 12, paddingVertical: SPACE.small / 2 },
   day: {

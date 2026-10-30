@@ -1,10 +1,12 @@
 /**
  * The phone's colours, taken from the desktop's design tokens (`src/renderer/styles/tokens.css`,
- * the light and dark blocks) so the phone looks like Ostler. The screens follow the system's light
- * or dark setting through `useTheme`.
+ * the light and dark blocks) so the phone looks like Ostler. The screens take their colours from
+ * `useTheme`: light, dark, or the system's setting, as chosen in Settings.
  */
+import { useSyncExternalStore } from 'react'
 import { useColorScheme } from 'react-native'
-import type { PlanningWorkItemStatus } from '@shared/ostler-api'
+import * as SecureStore from 'expo-secure-store'
+import type { PlanningWorkItemStatus, ThemeSetting } from '@shared/ostler-api'
 
 export interface Theme {
   bg: string
@@ -66,9 +68,43 @@ export const DARK: Theme = {
   dangerSubtle: '#321a1c'
 }
 
-/** The theme for the system's light or dark setting. */
+// The choice is kept on the phone (it is not synced: each device has its own light).
+const THEME_KEY = 'ostler.theme'
+const listeners = new Set<() => void>()
+let setting: ThemeSetting = readSetting()
+
+function readSetting(): ThemeSetting {
+  const stored = SecureStore.getItem(THEME_KEY)
+  return stored === 'light' || stored === 'dark' ? stored : 'system'
+}
+
+/** Light, dark or the system's setting, as chosen in Settings. */
+export function useThemeSetting(): ThemeSetting {
+  return useSyncExternalStore(
+    (listener) => {
+      listeners.add(listener)
+      return () => listeners.delete(listener)
+    },
+    () => setting
+  )
+}
+
+export function setThemeSetting(next: ThemeSetting): void {
+  setting = next
+  SecureStore.setItem(THEME_KEY, next)
+  for (const listener of listeners) listener()
+}
+
+/** Whether the screens are dark: the chosen theme, or the system's for 'system'. */
+export function useIsDark(): boolean {
+  const chosen = useThemeSetting()
+  const system = useColorScheme()
+  return chosen === 'system' ? system === 'dark' : chosen === 'dark'
+}
+
+/** The colours for the chosen theme. */
 export function useTheme(): Theme {
-  return useColorScheme() === 'dark' ? DARK : LIGHT
+  return useIsDark() ? DARK : LIGHT
 }
 
 /** The colour that marks a status, from the theme's own colours. */

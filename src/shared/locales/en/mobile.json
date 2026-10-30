@@ -19,7 +19,11 @@
     "projectsHeading": "Projects on this phone",
     "pairingHint": "Bring your own projects over from your PC",
     "joinHint": "Use an invite someone sent you",
-    "about": "About"
+    "about": "About",
+    "theme": "Theme",
+    "themeSystem": "System",
+    "themeLight": "Light",
+    "themeDark": "Dark"
   },
   "join": {
     "open": "Join a project",

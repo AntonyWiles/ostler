@@ -19,7 +19,11 @@
     "projectsHeading": "此手机上的项目",
     "pairingHint": "从电脑上带来你自己的项目",
     "joinHint": "使用别人发给你的邀请",
-    "about": "关于"
+    "about": "关于",
+    "theme": "主题",
+    "themeSystem": "跟随系统",
+    "themeLight": "浅色",
+    "themeDark": "深色"
   },
   "join": {
     "open": "加入项目",

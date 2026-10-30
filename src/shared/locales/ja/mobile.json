@@ -19,7 +19,11 @@
     "projectsHeading": "このスマートフォンのプロジェクト",
     "pairingHint": "PC から自分のプロジェクトを取り込みます",
     "joinHint": "送られてきた招待を使います",
-    "about": "このアプリについて"
+    "about": "このアプリについて",
+    "theme": "テーマ",
+    "themeSystem": "システム",
+    "themeLight": "ライト",
+    "themeDark": "ダーク"
   },
   "join": {
     "open": "プロジェクトに参加",

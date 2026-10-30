@@ -80,7 +80,7 @@ export function Project({ db, projectId, version, onBack, onOpenTask, onEdited }
         onBack={onBack}
         actions={[
           {
-            glyph: '+',
+            icon: 'plus',
             label: addTitle,
             onPress: () => {
               setError(null)

@@ -19,7 +19,11 @@
     "projectsHeading": "Projekte auf diesem Telefon",
     "pairingHint": "Eigene Projekte vom PC übernehmen",
     "joinHint": "Eine Einladung verwenden, die dir jemand geschickt hat",
-    "about": "Info"
+    "about": "Info",
+    "theme": "Design",
+    "themeSystem": "System",
+    "themeLight": "Hell",
+    "themeDark": "Dunkel"
   },
   "join": {
     "open": "Einem Projekt beitreten",

@@ -19,7 +19,11 @@
     "projectsHeading": "Projetos neste telefone",
     "pairingHint": "Traga seus próprios projetos do PC",
     "joinHint": "Use um convite que enviaram para você",
-    "about": "Sobre"
+    "about": "Sobre",
+    "theme": "Tema",
+    "themeSystem": "Sistema",
+    "themeLight": "Claro",
+    "themeDark": "Escuro"
   },
   "join": {
     "open": "Entrar em um projeto",

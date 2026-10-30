@@ -2,10 +2,11 @@ import { useState } from 'react'
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native'
 import { t } from '@shared/i18n/index'
 import { RADIUS, SPACE, type Theme } from '../theme'
+import { Icon, type IconName } from './Icon'
 
-/** A button at the right of the bar: a glyph, with its name for screen readers. */
+/** A button at the right of the bar: an icon, with its name for screen readers. */
 export interface BarAction {
-  glyph: string
+  icon: IconName
   label: string
   onPress: () => void
 }
@@ -33,7 +34,12 @@ export function TopBar({ theme, title, onBack, actions = [], menu = [] }: Props)
   return (
     <View style={[styles.bar, { backgroundColor: theme.surface, borderColor: theme.border }]}>
       {onBack !== undefined && (
-        <IconButton glyph="←" label={t('mobile:task.back')} theme={theme} onPress={onBack} />
+        <IconButton
+          icon="arrow-left"
+          label={t('mobile:task.back')}
+          theme={theme}
+          onPress={onBack}
+        />
       )}
       <Text
         accessibilityRole="header"
@@ -47,7 +53,7 @@ export function TopBar({ theme, title, onBack, actions = [], menu = [] }: Props)
       ))}
       {menu.length > 0 && (
         <IconButton
-          glyph="⋮"
+          icon="ellipsis-vertical"
           label={t('mobile:nav.menu')}
           theme={theme}
           onPress={() => setOpen(true)}
@@ -88,7 +94,7 @@ export function TopBar({ theme, title, onBack, actions = [], menu = [] }: Props)
   )
 }
 
-function IconButton({ glyph, label, theme, onPress }: BarAction & { theme: Theme }) {
+function IconButton({ icon, label, theme, onPress }: BarAction & { theme: Theme }) {
   return (
     <Pressable
       accessibilityRole="button"
@@ -97,7 +103,7 @@ function IconButton({ glyph, label, theme, onPress }: BarAction & { theme: Theme
       hitSlop={4}
       style={({ pressed }) => [styles.icon, pressed && { backgroundColor: theme.surfaceSunken }]}
     >
-      <Text style={[styles.glyph, { color: theme.textSecondary }]}>{glyph}</Text>
+      <Icon name={icon} color={theme.textSecondary} size={22} />
     </Pressable>
   )
 }
@@ -119,7 +125,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center'
   },
-  glyph: { fontSize: 22, lineHeight: 26 },
   scrim: { flex: 1 },
   menu: {
     position: 'absolute',

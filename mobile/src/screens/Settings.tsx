@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useState } from 'react'
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { t } from '@shared/i18n/index'
-import { RADIUS, SPACE, useTheme, type Theme } from '../theme'
+import type { ThemeSetting } from '@shared/ostler-api'
+import { RADIUS, SPACE, setThemeSetting, useTheme, useThemeSetting, type Theme } from '../theme'
+import { Chip, editStyles } from './EditBits'
 import { formStyles } from './formStyles'
+import { Icon } from './Icon'
 import { TopBar } from './TopBar'
 import { currentAccount, signIn, signOut, type SignInResult } from '../google/account'
 import { SignInRequiredError } from '../google/drive-request'
@@ -27,10 +30,12 @@ interface Props {
 
 /**
  * The app's settings, opened from the cog on the home screen: the Google account (once signed in,
- * Drive access is proved by listing Ostler's folders), getting projects onto the phone, and about.
+ * Drive access is proved by listing Ostler's folders), getting projects onto the phone, the theme
+ * and about.
  */
 export function Settings({ check, onBack, onJoin, onPairing }: Props) {
   const theme = useTheme()
+  const themeSetting = useThemeSetting()
   const s = formStyles(theme)
   const [email, setEmail] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -176,6 +181,21 @@ export function Settings({ check, onBack, onJoin, onPairing }: Props) {
         </View>
 
         <Text accessibilityRole="header" style={s.heading}>
+          {t('mobile:settings.theme')}
+        </Text>
+        <View accessibilityRole="radiogroup" style={editStyles.row}>
+          {THEMES.map(([value, label]) => (
+            <Chip
+              key={value}
+              label={t(label)}
+              theme={theme}
+              selected={themeSetting === value}
+              onPress={() => setThemeSetting(value)}
+            />
+          ))}
+        </View>
+
+        <Text accessibilityRole="header" style={s.heading}>
           {t('mobile:settings.about')}
         </Text>
         {check !== null && (
@@ -189,6 +209,12 @@ export function Settings({ check, onBack, onJoin, onPairing }: Props) {
     </>
   )
 }
+
+const THEMES: [ThemeSetting, string][] = [
+  ['system', 'mobile:settings.themeSystem'],
+  ['light', 'mobile:settings.themeLight'],
+  ['dark', 'mobile:settings.themeDark']
+]
 
 /** A row that opens another screen. */
 function NavRow({
@@ -217,7 +243,7 @@ function NavRow({
         <Text style={[rows.label, { color: theme.text }]}>{label}</Text>
         <Text style={[rows.hint, { color: theme.textMuted }]}>{hint}</Text>
       </View>
-      <Text style={[rows.chevron, { color: theme.textMuted }]}>›</Text>
+      <Icon name="chevron-right" color={theme.textMuted} />
     </Pressable>
   )
 }
@@ -240,6 +266,5 @@ const rows = StyleSheet.create({
   },
   text: { flex: 1, gap: 2 },
   label: { fontSize: 15 },
-  hint: { fontSize: 13 },
-  chevron: { fontSize: 22 }
+  hint: { fontSize: 13 }
 })

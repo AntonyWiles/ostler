@@ -16,7 +16,8 @@
     "react": "19.3.0",
     "react-native": "0.88.1",
     "react-native-nitro-modules": "^0.37.1",
-    "react-native-quick-crypto": "^1.1.9"
+    "react-native-quick-crypto": "^1.1.9",
+    "react-native-svg": "15.16.0"
   },
   "devDependencies": {
     "@types/jest": "^30.0.0",
