@@ -1,4 +1,5 @@
 import { chromium, test } from '@playwright/test'
+import * as os from 'os'
 import * as path from 'path'
 import { pathToFileURL } from 'url'
 import { ADVANCED_DEMO_TEMPLATE_ID, type OstlerAPI } from '../../src/shared/ostler-api'
@@ -19,6 +20,23 @@ import { closeAudit, launchForAudit, openPath } from '../../tests/e2e/a11y-app'
  */
 
 const OUT = path.resolve(__dirname, '../../docs/images')
+/** The whole dark Board, for the social preview, which shows more of it than the README does. */
+const FULL_BOARD = path.join(os.tmpdir(), 'ostler-board-dark-full.png')
+
+/**
+ * The part of each 1440×900 view the README shows, zoomed in: no sidebar, no empty space. Read
+ * at the README's width, a whole window is too small to make out.
+ */
+const CROPS: Record<string, { x: number; y: number; width: number; height: number }> = {
+  board: { x: 250, y: 44, width: 930, height: 556 },
+  list: { x: 256, y: 215, width: 804, height: 485 },
+  timeline: { x: 256, y: 220, width: 854, height: 480 },
+  calendar: { x: 385, y: 220, width: 1031, height: 640 },
+  overview: { x: 250, y: 255, width: 810, height: 495 },
+  task: { x: 560, y: 40, width: 880, height: 620 },
+  home: { x: 256, y: 230, width: 1160, height: 482 },
+  'my-work': { x: 256, y: 40, width: 804, height: 560 }
+}
 
 for (const theme of ['light', 'dark'] as const) {
   test(`README screenshots, ${theme}`, async () => {
@@ -81,7 +99,8 @@ for (const theme of ['light', 'dark'] as const) {
       for (const [name, route] of shots) {
         await openPath(page, route)
         await page.waitForTimeout(800)
-        await page.screenshot({ path: path.join(OUT, `${name}-${theme}.png`) })
+        await page.screenshot({ path: path.join(OUT, `${name}-${theme}.png`), clip: CROPS[name] })
+        if (name === 'board' && theme === 'dark') await page.screenshot({ path: FULL_BOARD })
       }
     } finally {
       await closeAudit(target)
@@ -89,7 +108,7 @@ for (const theme of ['light', 'dark'] as const) {
   })
 }
 
-// After the dark screenshots, which it shows. Edge is on every Windows PC, so this needs no
+// After the dark screenshots: it shows the whole dark Board. Edge is on every Windows PC, so this needs no
 // Playwright browser download.
 test('Social preview', async () => {
   const browser = await chromium.launch({ channel: 'msedge' })
@@ -97,6 +116,12 @@ test('Social preview', async () => {
     const page = await browser.newPage({ viewport: { width: 1280, height: 640 } })
     await page.goto(pathToFileURL(path.join(__dirname, 'social-preview.html')).href)
     await page.waitForLoadState('load')
+    await page.evaluate(async (src) => {
+      const img = document.querySelector<HTMLImageElement>('img.s')
+      if (!img) throw new Error('No screenshot in the social preview')
+      img.src = src
+      await img.decode()
+    }, pathToFileURL(FULL_BOARD).href)
     await page.screenshot({ path: path.join(OUT, 'social-preview.png') })
   } finally {
     await browser.close()
