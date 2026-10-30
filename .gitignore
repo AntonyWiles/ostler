@@ -1,61 +1,47 @@
+# Dependencies
 node_modules/
+
+# Build output
 out/
 dist/
-tools/agent-harness/build/
-dist/agent-harness/
+release/
 .vite/
+*.tsbuildinfo
+
+# Local databases and secrets
 *.db*
 .env
-.env.local
 .env.*
 !.env.example
-__pycache__/
-*.py[cod]
 
-# Harness runtime state when a harness is installed into this repository.
-.agent-harness/
-temp-agents/
-AGENTS.md.agent-harness-backup-*
-
-# Test and tool caches.
+# Test and tool caches
 coverage/
 .playwright/
 test-results/
 .eslintcache
-*.tsbuildinfo
+__pycache__/
+*.py[cod]
 
-# OS metadata. desktop.ini is Explorer's per-folder view state; it was
-# committed once by accident.
-.DS_Store
-Thumbs.db
-desktop.ini
-
-# Electron Builder's default package output.
-release/
-
-# Imported source awaiting manual removal; the integrated harness lives in tools/.
-/inbox/
-
-# Developer-only debug logs (e.g. full AI call prompt/response traces). Never
-# shipped, never read by app code -- just local diagnostics.
+# Local logs and screenshots from the dev tools and UI tests
 logs/
-.claude/settings.json
-.claude/settings.local.json
-.claude/*.lock
-
-# Screenshots produced by tools/window-screenshot are local artifacts.
 tools/window-screenshot/*.png
-
-# Screenshots produced by tests/e2e/uiaudit.spec.ts during UI density work.
-ui-audit-shots/
-
-.claude/allow-tests
-
-# Scratch readability screenshots
+/ui-audit-shots/
 /readability-shots/
 
-# The Android app (mobile/): its dependencies, generated native projects and Expo cache.
+# Agent harness state, when the harness is installed into this repository
+.agent-harness/
+
+# Personal Claude Code settings
+.claude/settings.json
+.claude/settings.local.json
+
+# Android app (mobile/): dependencies, generated native projects and Expo cache
 mobile/node_modules/
 mobile/android/
 mobile/ios/
 mobile/.expo/
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini
