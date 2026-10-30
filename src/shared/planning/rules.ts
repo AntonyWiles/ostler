@@ -1,3 +1,4 @@
+import { isOneOf } from '../parse-primitives'
 import {
   MAX_RULE_ACTIONS,
   MAX_RULE_CHECKLIST_ITEMS,
@@ -315,8 +316,8 @@ function shape(value: unknown, key: string): Shape {
 }
 
 function oneOf<T extends string>(value: unknown, allowed: readonly T[], key: string): T {
-  if (typeof value !== 'string' || !allowed.includes(value as T)) refuse(key)
-  return value as T
+  if (!isOneOf(value, allowed)) refuse(key)
+  return value
 }
 
 function text(value: unknown, maximum: number, key: string, allowEmpty = false): string {

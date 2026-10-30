@@ -1,3 +1,5 @@
+import { isOneOf } from '../parse-primitives'
+
 /**
  * Appearance: theme, density and accent (P2.1). The settings live in
  * `OstlerConfig.ui`; main hands the renderer its starting appearance on the
@@ -50,7 +52,7 @@ export function normalizeAccentColor(value: unknown): string | null {
 }
 
 function oneOf<T extends string>(value: unknown, allowed: readonly T[], fallback: T): T {
-  return allowed.includes(value as T) ? (value as T) : fallback
+  return isOneOf(value, allowed) ? value : fallback
 }
 
 /** Coerces untrusted input (argv, stored config) into a valid appearance. */
