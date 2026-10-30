@@ -15,13 +15,6 @@ const PAGE_FILES = import.meta.glob('../../../docs/user-guide/*.md', {
   eager: true
 }) as Record<string, string>
 
-/** Screenshots the pages show, by their path relative to the guide (`images/home.png`). */
-const IMAGE_FILES = import.meta.glob('../../../docs/user-guide/images/*.png', {
-  query: '?url',
-  import: 'default',
-  eager: true
-}) as Record<string, string>
-
 export interface GuidePage {
   /** Its path in the app: `/help/:slug`. */
   slug: string
@@ -69,13 +62,6 @@ export function resolveGuideLink(
   if (page) return { kind: 'page', slug: page[1], hash: page[2] ?? '' }
   if (href.startsWith('#')) return { kind: 'page', slug: '', hash: href }
   return null
-}
-
-/** The bundled URL of an image a page names (`images/home.png`), or null. */
-export function guideImageUrl(src: string): string | null {
-  const name = src.replace(/^\.\//, '')
-  const entry = Object.entries(IMAGE_FILES).find(([path]) => path.endsWith(`/${name}`))
-  return entry ? entry[1] : null
 }
 
 /**

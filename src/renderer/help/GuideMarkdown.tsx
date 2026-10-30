@@ -3,7 +3,7 @@ import Markdown from 'react-markdown'
 import rehypeSanitize from 'rehype-sanitize'
 import { Link } from 'react-router-dom'
 import { helpPath } from '../navigation/paths'
-import { guideImageUrl, resolveGuideLink } from './guide'
+import { resolveGuideLink } from './guide'
 
 interface HastNode {
   type: string
@@ -61,7 +61,7 @@ export function rehypeHighlight(query: string) {
  * A user guide page or the changelog as markdown. Raw HTML is never rendered
  * (react-markdown skips it) and the result is sanitised, so a `<script>` or a
  * `javascript:` link in a file can do nothing. Links to other pages open in
- * the guide, web links open in the browser, and images come from the bundle.
+ * the guide, web links open in the browser, and images are not shown.
  */
 export function GuideMarkdown({
   children,
@@ -75,10 +75,7 @@ export function GuideMarkdown({
       rehypePlugins={[rehypeSanitize, rehypeHighlight(highlight)]}
       components={{
         a: ({ href, children: label }) => <GuideLink href={href}>{label}</GuideLink>,
-        img: ({ src, alt }) => {
-          const url = typeof src === 'string' ? guideImageUrl(src) : null
-          return url ? <img src={url} alt={alt ?? ''} loading="lazy" /> : null
-        }
+        img: () => null
       }}
     >
       {children}

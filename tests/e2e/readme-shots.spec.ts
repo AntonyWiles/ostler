@@ -3,53 +3,22 @@ import * as path from 'path'
 import { pathToFileURL } from 'url'
 import { ADVANCED_DEMO_TEMPLATE_ID, type OstlerAPI } from '../../src/shared/ostler-api'
 import { BRAND } from '../../src/shared/brand'
-import { closeAudit, createSampleProject, launchForAudit, openPath } from './a11y-app'
+import { closeAudit, launchForAudit, openPath } from './a11y-app'
 
 /**
- * The README's and the user guide's screenshots (P10.2), 1440×900, on a
- * throwaway data folder. A screenshot tool, not a test: `npm run
- * docs:screenshots` runs it, and the default run ignores it.
+ * The README's screenshots, 1440×900, on a throwaway data folder. A
+ * screenshot tool, not a test: `npm run docs:screenshots` runs it, and the
+ * default run ignores it.
  *
  * - docs/images/<view>-light.png and -dark.png: the advanced demo, which has a
  *   full plan. The README shows the one that matches the reader's GitHub theme.
  * - docs/images/social-preview.png: the repository's social preview, from
  *   social-preview.html.
- * - docs/user-guide/images/: the sample project, light theme, which is what a
- *   new person opens first.
  *
  * Every picture shows demo data only; check each one before committing.
  */
 
 const OUT = path.resolve(__dirname, '../../docs/images')
-const GUIDE_OUT = path.resolve(__dirname, '../../docs/user-guide/images')
-
-test('User guide screenshots', async () => {
-  test.setTimeout(120_000)
-  const target = await launchForAudit({ theme: 'light', viewport: { width: 1440, height: 900 } })
-  try {
-    const { page } = target
-    const { projectId } = await createSampleProject(page)
-    // Me is named after the Windows account; the pictures show an invented name.
-    await page.evaluate(async () => {
-      const api = (globalThis as unknown as { ostlerAPI: OstlerAPI }).ostlerAPI
-      const people = await api.getPeople()
-      const me = people.ok ? people.value.find((person) => person.isMe) : undefined
-      if (me) await api.updatePerson(me.id, { name: 'Alex' })
-    })
-    const shots: Array<[string, string]> = [
-      ['board', `/projects/${projectId}/board`],
-      ['home-checklist', '/home'],
-      ['guide', '/help/getting-started']
-    ]
-    for (const [name, route] of shots) {
-      await openPath(page, route)
-      await page.waitForTimeout(600)
-      await page.screenshot({ path: path.join(GUIDE_OUT, `${name}.png`) })
-    }
-  } finally {
-    await closeAudit(target)
-  }
-})
 
 for (const theme of ['light', 'dark'] as const) {
   test(`README screenshots, ${theme}`, async () => {
