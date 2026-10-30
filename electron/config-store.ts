@@ -35,7 +35,7 @@ import { backupTimestamp } from './services/database/backup-timestamp'
 import { projectFolder } from '@shared/project-folder'
 import { parseAgentSetup } from '@shared/workspace-setup'
 import { normalizeGithubRepositorySetting } from '@shared/github/github-reference'
-import { AI_PROFILE_SETTINGS, type AiProfileSetting } from '@shared/ai-profile'
+import { AI_PROFILE_SETTINGS } from '@shared/ai-profile'
 import { PROJECT_COLORS } from '@shared/project-colors'
 import { normalizeAreaName, normalizeAreas, type ProjectArea } from '@shared/project-areas'
 import { normalizeProjectIcon } from '@shared/project-icons'
@@ -132,6 +132,76 @@ function freshConfig(): OstlerConfig {
   const raw: Record<string, unknown> = {}
   applyConfigMigrations(raw, 0, true)
   return deepMerge<OstlerConfig>(DEFAULT_CONFIG, raw)
+}
+
+/** What a project field's check can see besides the new value. */
+interface ProjectFieldContext {
+  project: WatchedProject
+  /** Every other project, for checks that must be unique across projects. */
+  otherProjects: WatchedProject[]
+  checkAreaId: (areaId: unknown) => string | null
+}
+
+/** Checks a new value for one project field and returns what to store; throws if it's invalid. */
+type ProjectFieldCheck = (value: unknown, context: ProjectFieldContext) => unknown
+
+/** A check that the value is one of `allowed`, stored as given. */
+function oneOf(allowed: readonly unknown[], message: string): ProjectFieldCheck {
+  return (value) => {
+    if (!allowed.includes(value)) throw new Error(message)
+    return value
+  }
+}
+
+/** A check that the value is true or false, stored as given. */
+function trueOrFalse(message: string): ProjectFieldCheck {
+  return (value) => {
+    if (typeof value !== 'boolean') throw new Error(message)
+    return value
+  }
+}
+
+/**
+ * The one check for each project field that has one, whichever surface saves it. `updateProject`
+ * runs them in this order, so with several bad fields the first one here is the error reported.
+ * Fields not listed are stored as given. Adding a checked field is one entry here.
+ */
+const PROJECT_FIELD_CHECKS: { [K in keyof WatchedProject]?: ProjectFieldCheck } = {
+  estimateUnit: oneOf(ESTIMATE_UNITS, 'Estimates count in points or hours'),
+  aiProfile: oneOf(AI_PROFILE_SETTINGS, 'The AI profile is Auto, Software or General'),
+  agentConventions: (value) => {
+    if (typeof value !== 'string') throw new Error('Project conventions are text')
+    if (value.length > MAX_PROJECT_CONVENTIONS_LENGTH) {
+      throw new Error(
+        `Project conventions can be at most ${MAX_PROJECT_CONVENTIONS_LENGTH} characters`
+      )
+    }
+    return value
+  },
+  // N9.8a: a valid prefix no other project uses.
+  taskPrefix: (value, { otherProjects }) => {
+    const taskPrefix = parseTaskPrefix(value)
+    if (taskPrefix === null) throw new Error(t('errors:taskKey.prefixInvalid'))
+    const owner = otherProjects.find((other) => other.taskPrefix === taskPrefix)
+    if (owner) throw new Error(t('errors:taskKey.prefixTaken', { name: owner.name }))
+    return taskPrefix
+  },
+  agentLessons: (value) => parseProjectLessons(value), // N9.6a
+  agentSetup: (value) => parseAgentSetup(value),
+  tryCommand: (value) => parseTryCommand(value), // N9.4: one line, 500 characters
+  triageCaptures: trueOrFalse('Triage new captures is true or false'),
+  tryItWarningSeen: trueOrFalse("Whether Try it's warning was seen is true or false"),
+  agentLimits: (value) => normalizeAgentLimits(value),
+  githubRepository: (value) => normalizeGithubRepositorySetting(value),
+  icon: (value) => normalizeProjectIcon(value),
+  areaId: (value, { checkAreaId }) => checkAreaId(value),
+  stage: (value) => parseProjectStage(value),
+  updateReminder: (value, { project }) =>
+    parseUpdateReminder(
+      value,
+      normalizeUpdateReminder(project.updateReminder),
+      toIsoDate(new Date())
+    )
 }
 
 /**
@@ -679,12 +749,6 @@ export class ConfigStore {
   }
 
   /**
-   * Updates a specific project.
-   * @param id The ID of the project to update.
-   * @param updates The fields to update on the project.
-   * @returns The updated WatchedProject.
-   */
-  /**
    * Whether this PC is a Viewer of a shared project (set by the sync service). A Viewer's PC
    * refuses changes to the settings the project's members share (SHARED_PROJECT_FIELDS).
    */
@@ -692,7 +756,8 @@ export class ConfigStore {
 
   /**
    * Changes a project's settings. `received` is for settings that arrived from another member
-   * of a shared project, which apply even on a Viewer's PC.
+   * of a shared project, which apply even on a Viewer's PC. Each field is checked by its entry
+   * in PROJECT_FIELD_CHECKS. Returns the updated project.
    */
   public updateProject(
     id: string,
@@ -712,85 +777,17 @@ export class ConfigStore {
       if (changes) throw new Refusal(t('errors:sharing.viewerSettings'))
     }
 
-    if (
-      updates.estimateUnit !== undefined &&
-      !ESTIMATE_UNITS.includes(updates.estimateUnit as EstimateUnit)
-    ) {
-      throw new Error('Estimates count in points or hours')
+    // Check every field before changing any, so a bad field leaves the project as it was.
+    const checked: Record<string, unknown> = { ...updates }
+    const context: ProjectFieldContext = {
+      project,
+      otherProjects: this.config.projects.filter((other) => other.id !== id),
+      checkAreaId: (areaId) => this.checkAreaId(areaId)
     }
-    if (
-      updates.aiProfile !== undefined &&
-      !AI_PROFILE_SETTINGS.includes(updates.aiProfile as AiProfileSetting)
-    ) {
-      throw new Error('The AI profile is Auto, Software or General')
+    for (const [field, check] of Object.entries(PROJECT_FIELD_CHECKS)) {
+      if (checked[field] !== undefined) checked[field] = check(checked[field], context)
     }
-    if (updates.agentConventions !== undefined) {
-      if (typeof updates.agentConventions !== 'string') {
-        throw new Error('Project conventions are text')
-      }
-      if (updates.agentConventions.length > MAX_PROJECT_CONVENTIONS_LENGTH) {
-        throw new Error(
-          `Project conventions can be at most ${MAX_PROJECT_CONVENTIONS_LENGTH} characters`
-        )
-      }
-    }
-    if (updates.taskPrefix !== undefined) {
-      // The one check for a task prefix (N9.8a), whichever surface changes it.
-      const taskPrefix = parseTaskPrefix(updates.taskPrefix)
-      if (taskPrefix === null) throw new Error(t('errors:taskKey.prefixInvalid'))
-      const owner = this.config.projects.find(
-        (other) => other.id !== id && other.taskPrefix === taskPrefix
-      )
-      if (owner) throw new Error(t('errors:taskKey.prefixTaken', { name: owner.name }))
-      updates = { ...updates, taskPrefix }
-    }
-    if (updates.agentLessons !== undefined) {
-      // The one check for lessons (N9.6a), whichever surface saves them.
-      updates = { ...updates, agentLessons: parseProjectLessons(updates.agentLessons) }
-    }
-    if (updates.agentSetup !== undefined) {
-      // The one validation for workspace setup, whichever surface saves it.
-      updates = { ...updates, agentSetup: parseAgentSetup(updates.agentSetup) }
-    }
-    if (updates.tryCommand !== undefined) {
-      // The one check for Try it's command (N9.4): one line, 500 characters.
-      updates = { ...updates, tryCommand: parseTryCommand(updates.tryCommand) }
-    }
-    if (updates.triageCaptures !== undefined && typeof updates.triageCaptures !== 'boolean') {
-      throw new Error('Triage new captures is true or false')
-    }
-    if (updates.tryItWarningSeen !== undefined && typeof updates.tryItWarningSeen !== 'boolean') {
-      throw new Error("Whether Try it's warning was seen is true or false")
-    }
-    if (updates.agentLimits !== undefined) {
-      updates = { ...updates, agentLimits: normalizeAgentLimits(updates.agentLimits) }
-    }
-    if (updates.githubRepository !== undefined) {
-      updates = {
-        ...updates,
-        githubRepository: normalizeGithubRepositorySetting(updates.githubRepository)
-      }
-    }
-    if (updates.icon !== undefined) {
-      updates = { ...updates, icon: normalizeProjectIcon(updates.icon) }
-    }
-    if (updates.areaId !== undefined) {
-      updates = { ...updates, areaId: this.checkAreaId(updates.areaId) }
-    }
-    if (updates.stage !== undefined) {
-      updates = { ...updates, stage: parseProjectStage(updates.stage) }
-    }
-    if (updates.updateReminder !== undefined) {
-      updates = {
-        ...updates,
-        updateReminder: parseUpdateReminder(
-          updates.updateReminder,
-          normalizeUpdateReminder(project.updateReminder),
-          toIsoDate(new Date())
-        )
-      }
-    }
-    Object.assign(project, updates)
+    Object.assign(project, checked)
     this.save()
     this.projectsChanged(project.id)
     return project
