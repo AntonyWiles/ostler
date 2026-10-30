@@ -13,6 +13,8 @@ import { closeAudit, launchForAudit, openPath } from '../../tests/e2e/a11y-app'
  *
  * - docs/images/<view>-light.png and -dark.png: the advanced demo, which has a
  *   full plan. The README shows the one that matches the reader's GitHub theme.
+ * - docs/images/<view>-full-light.png and -full-dark.png: the whole window the
+ *   crop comes from, which the README shows first.
  * - docs/images/social-preview.png: the repository's social preview, from
  *   social-preview.html.
  *
@@ -99,6 +101,7 @@ for (const theme of ['light', 'dark'] as const) {
       for (const [name, route] of shots) {
         await openPath(page, route)
         await page.waitForTimeout(800)
+        await page.screenshot({ path: path.join(OUT, `${name}-full-${theme}.png`) })
         await page.screenshot({ path: path.join(OUT, `${name}-${theme}.png`), clip: CROPS[name] })
         if (name === 'board' && theme === 'dark') await page.screenshot({ path: FULL_BOARD })
       }
