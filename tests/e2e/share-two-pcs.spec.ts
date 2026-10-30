@@ -1,12 +1,11 @@
 import { expect, test, type Page } from '@playwright/test'
-import { _electron as electron, type ElectronApplication } from 'playwright'
+import type { ElectronApplication } from 'playwright'
 import * as fs from 'fs'
 import * as os from 'os'
 import * as path from 'path'
 import * as net from 'node:net'
-import { createRequire } from 'module'
 import { DEFAULT_CONFIG, type OstlerAPI } from '../../src/shared/ostler-api'
-import { electronArgs } from './electron-args'
+import { launchOstler } from './helpers/launch'
 
 /**
  * Sharing a project between two PCs, in two real Ostlers (MOP-3): one shares
@@ -18,7 +17,6 @@ import { electronArgs } from './electron-args'
  * join never searches the person's own synced folders.
  */
 
-const moduleRequire = createRequire(__filename)
 const root = path.resolve(__dirname, '../..')
 const APP_VERSION = (
   JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')) as { version: string }
@@ -56,26 +54,12 @@ async function startPc(
       automationApi: { ...DEFAULT_CONFIG.automationApi, enabled: false, port: await freePort() }
     })
   )
-  const environment = { ...process.env }
-  delete environment.ELECTRON_RUN_AS_NODE
-  delete environment.OSTLER_ON_SCREEN
-  delete environment.OneDriveConsumer
-  delete environment.OneDriveCommercial
-  const app = await electron.launch({
-    executablePath: moduleRequire('electron') as string,
-    args: electronArgs(root),
-    env: {
-      ...environment,
-      NODE_ENV: 'production',
-      OSTLER_USER_DATA: dataDir,
-      OSTLER_OFF_SCREEN: '1',
-      ELECTRON_DISABLE_GPU: '1',
-      OneDrive: oneDrive
-    }
+  // This PC's OneDrive is the folder given, whatever the machine running the test has.
+  const { app, window: page } = await launchOstler({
+    dataDir,
+    env: { OneDrive: oneDrive, OneDriveConsumer: undefined, OneDriveCommercial: undefined }
   })
   apps.push(app)
-  const page = await app.firstWindow()
-  await page.waitForLoadState('domcontentloaded')
   await expect(page.getByRole('heading', { name: /^Good / })).toBeVisible({ timeout: 20_000 })
   return { app, page }
 }

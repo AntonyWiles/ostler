@@ -1,12 +1,11 @@
 import { expect, test } from '@playwright/test'
-import { _electron as electron, type ElectronApplication, type Page } from 'playwright'
+import type { ElectronApplication, Page } from 'playwright'
 import * as fs from 'fs'
 import * as os from 'os'
 import * as path from 'path'
 import * as net from 'node:net'
-import { createRequire } from 'module'
 import { DEFAULT_CONFIG, type OstlerAPI, type WatchedProject } from '../../src/shared/ostler-api'
-import { electronArgs } from './electron-args'
+import { launchOstler } from './helpers/launch'
 
 /**
  * Pop out a view (N5.8a): the Board opens in a window of its own, a card
@@ -15,7 +14,6 @@ import { electronArgs } from './electron-args'
  * Playwright's launch keeps every window off screen (`offScreen`).
  */
 
-const moduleRequire = createRequire(__filename)
 const root = path.resolve(__dirname, '../..')
 const APP_VERSION = (
   JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')) as { version: string }
@@ -54,23 +52,6 @@ function reservePort(): Promise<number> {
   })
 }
 
-async function launch(): Promise<ElectronApplication> {
-  const environment = { ...process.env }
-  delete environment.ELECTRON_RUN_AS_NODE
-  delete environment.OSTLER_ON_SCREEN
-  return electron.launch({
-    executablePath: moduleRequire('electron') as string,
-    args: electronArgs(root),
-    env: {
-      ...environment,
-      NODE_ENV: 'production',
-      OSTLER_USER_DATA: dataDir,
-      OSTLER_OFF_SCREEN: '1',
-      ELECTRON_DISABLE_GPU: '1'
-    }
-  })
-}
-
 /** The pop-out window on `route`, once it has opened. */
 async function popOutOn(started: ElectronApplication, route: string): Promise<Page> {
   let found: Page | undefined
@@ -104,9 +85,9 @@ test('pops the Board out, a card moved there shows in the List, and it reopens a
     })
   )
 
-  app = await launch()
-  const main = await app.firstWindow()
-  await main.waitForLoadState('domcontentloaded')
+  const launched = await launchOstler({ dataDir })
+  app = launched.app
+  const main = launched.window
   await expect(main.getByRole('heading', { name: /^Good / })).toBeVisible({ timeout: 20_000 })
   await main.evaluate(async (projectId) => {
     const api = (globalThis as unknown as { ostlerAPI: OstlerAPI }).ostlerAPI
@@ -176,7 +157,7 @@ test('pops the Board out, a card moved there shows in the List, and it reopens a
 
   // Quit with the pop-out open, and start again.
   await app.close()
-  app = await launch()
+  app = (await launchOstler({ dataDir })).app
   const reopened = await popOutOn(app, BOARD_ROUTE)
   await expect(reopened.getByLabel('Planning board')).toBeVisible({ timeout: 20_000 })
   await expect(

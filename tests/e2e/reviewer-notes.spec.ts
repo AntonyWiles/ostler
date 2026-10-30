@@ -1,13 +1,12 @@
 import { expect, test } from '@playwright/test'
-import { _electron as electron, type ElectronApplication, type Page } from 'playwright'
+import type { ElectronApplication, Page } from 'playwright'
 import * as fs from 'fs'
 import * as os from 'os'
 import * as path from 'path'
 import * as net from 'node:net'
-import { createRequire } from 'module'
 import { execFileSync } from 'node:child_process'
 import { DEFAULT_CONFIG, type OstlerAPI, type WatchedProject } from '../../src/shared/ostler-api'
-import { electronArgs } from './electron-args'
+import { launchOstler } from './helpers/launch'
 import { copiedText } from './copied-text'
 import { audit, describeFindings } from './a11y-app'
 
@@ -19,7 +18,6 @@ import { audit, describeFindings } from './a11y-app'
  * takes the same harness path.
  */
 
-const moduleRequire = createRequire(__filename)
 const root = path.resolve(__dirname, '../..')
 const APP_VERSION = (
   JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')) as { version: string }
@@ -133,21 +131,7 @@ test('a finished run is reviewed first, and the person sends a finding back as t
       automationApi: { ...DEFAULT_CONFIG.automationApi, enabled: false, port: automationPort }
     })
   )
-  const environment = { ...process.env }
-  delete environment.ELECTRON_RUN_AS_NODE
-  app = await electron.launch({
-    executablePath: moduleRequire('electron') as string,
-    args: electronArgs(root),
-    env: {
-      ...environment,
-      NODE_ENV: 'production',
-      OSTLER_USER_DATA: dataDir,
-      ELECTRON_DISABLE_GPU: '1'
-    }
-  })
-  window = await app.firstWindow()
-  await window.setViewportSize({ width: 1600, height: 1200 })
-  await window.waitForLoadState('domcontentloaded')
+  ;({ app, window } = await launchOstler({ dataDir, viewport: { width: 1600, height: 1200 } }))
   await expect(window.getByRole('heading', { name: 'Needs you' })).toBeVisible({ timeout: 20_000 })
 
   const harness = (token: string, method: string, urlPath: string, body?: unknown) =>

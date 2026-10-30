@@ -1,13 +1,12 @@
 import { expect, test } from '@playwright/test'
-import { _electron as electron, type ElectronApplication, type Page } from 'playwright'
+import type { ElectronApplication, Page } from 'playwright'
 import * as fs from 'fs'
 import * as os from 'os'
 import * as path from 'path'
 import * as net from 'node:net'
-import { createRequire } from 'module'
 import { execFileSync } from 'node:child_process'
 import { DEFAULT_CONFIG, type OstlerAPI, type WatchedProject } from '../../src/shared/ostler-api'
-import { electronArgs } from './electron-args'
+import { launchOstler } from './helpers/launch'
 
 /**
  * Scheduled agent tasks (N9.7): a weekly task that goes to agents, marked
@@ -17,7 +16,6 @@ import { electronArgs } from './electron-args'
  * agent (auto-dispatch is off), and notifications are off.
  */
 
-const moduleRequire = createRequire(__filename)
 const root = path.resolve(__dirname, '../..')
 const APP_VERSION = (
   JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')) as { version: string }
@@ -101,21 +99,7 @@ test('a weekly task that goes to agents queues its next occurrence when its star
       }
     })
   )
-  const environment = { ...process.env }
-  delete environment.ELECTRON_RUN_AS_NODE
-  app = await electron.launch({
-    executablePath: moduleRequire('electron') as string,
-    args: electronArgs(root),
-    env: {
-      ...environment,
-      NODE_ENV: 'production',
-      OSTLER_USER_DATA: dataDir,
-      OSTLER_OFF_SCREEN: '1',
-      ELECTRON_DISABLE_GPU: '1'
-    }
-  })
-  window = await app.firstWindow()
-  await window.waitForLoadState('domcontentloaded')
+  ;({ app, window } = await launchOstler({ dataDir }))
   await expect(window.getByRole('heading', { name: 'Needs you' })).toBeVisible({ timeout: 20_000 })
 
   // A weekly task starting and due today, that goes to agents, done by hand.

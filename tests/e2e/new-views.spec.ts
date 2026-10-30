@@ -1,12 +1,11 @@
 import { expect, test } from '@playwright/test'
-import { _electron as electron, type ElectronApplication, type Page } from 'playwright'
+import type { ElectronApplication, Page } from 'playwright'
 import * as fs from 'fs'
 import * as os from 'os'
 import * as path from 'path'
 import * as net from 'node:net'
-import { createRequire } from 'module'
 import { DEFAULT_CONFIG, type OstlerAPI, type WatchedProject } from '../../src/shared/ostler-api'
-import { electronArgs } from './electron-args'
+import { launchOstler } from './helpers/launch'
 import { openProjectView } from './project-views'
 
 /**
@@ -15,7 +14,6 @@ import { openProjectView } from './project-views'
  * runs off screen on a scratch data folder.
  */
 
-const moduleRequire = createRequire(__filename)
 const root = path.resolve(__dirname, '../..')
 const APP_VERSION = (
   JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')) as { version: string }
@@ -80,23 +78,7 @@ async function launch(projects: WatchedProject[]): Promise<void> {
       2
     )
   )
-  const environment = { ...process.env }
-  delete environment.ELECTRON_RUN_AS_NODE
-  delete environment.OSTLER_ON_SCREEN
-  app = await electron.launch({
-    executablePath: moduleRequire('electron') as string,
-    args: electronArgs(root),
-    env: {
-      ...environment,
-      NODE_ENV: 'production',
-      OSTLER_USER_DATA: dataDir,
-      OSTLER_OFF_SCREEN: '1',
-      ELECTRON_DISABLE_GPU: '1'
-    }
-  })
-  window = await app.firstWindow()
-  await window.setViewportSize({ width: 1600, height: 1200 })
-  await window.waitForLoadState('domcontentloaded')
+  ;({ app, window } = await launchOstler({ dataDir, viewport: { width: 1600, height: 1200 } }))
   await expect(window.getByRole('heading', { level: 1 })).toContainText(
     /Good (morning|afternoon|evening)/,
     { timeout: 20_000 }

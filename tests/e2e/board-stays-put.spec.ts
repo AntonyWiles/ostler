@@ -1,12 +1,11 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { _electron as electron, type ElectronApplication } from 'playwright'
+import type { ElectronApplication } from 'playwright'
 import * as fs from 'fs'
 import * as os from 'os'
 import * as path from 'path'
 import * as net from 'node:net'
-import { createRequire } from 'module'
 import { DEFAULT_CONFIG, type OstlerAPI, type WatchedProject } from '../../src/shared/ostler-api'
-import { electronArgs } from './electron-args'
+import { launchOstler } from './helpers/launch'
 
 /**
  * The Board stays put: starting or clearing a selection, and pointing at a
@@ -17,7 +16,6 @@ import { electronArgs } from './electron-args'
  * launch keeps every window off screen (`offScreen`).
  */
 
-const moduleRequire = createRequire(__filename)
 const root = path.resolve(__dirname, '../..')
 const APP_VERSION = (
   JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')) as { version: string }
@@ -88,22 +86,9 @@ test('the Board does not move when a selection starts or ends, or a card is poin
     })
   )
 
-  const environment = { ...process.env }
-  delete environment.ELECTRON_RUN_AS_NODE
-  delete environment.OSTLER_ON_SCREEN
-  app = await electron.launch({
-    executablePath: moduleRequire('electron') as string,
-    args: electronArgs(root),
-    env: {
-      ...environment,
-      NODE_ENV: 'production',
-      OSTLER_USER_DATA: dataDir,
-      OSTLER_OFF_SCREEN: '1',
-      ELECTRON_DISABLE_GPU: '1'
-    }
-  })
-  const window = await app.firstWindow()
-  await window.waitForLoadState('domcontentloaded')
+  const launched = await launchOstler({ dataDir })
+  app = launched.app
+  const window = launched.window
   await expect(window.getByRole('heading', { name: /^Good / })).toBeVisible({ timeout: 20_000 })
   // Narrow, so the bulk bar has more actions than one row holds.
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setSize(1000, 800))

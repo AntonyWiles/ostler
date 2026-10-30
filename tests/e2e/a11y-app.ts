@@ -1,10 +1,9 @@
-import { _electron as electron, type ElectronApplication, type Page } from 'playwright'
+import type { ElectronApplication, Page } from 'playwright'
 import AxeBuilder from '@axe-core/playwright'
 import * as fs from 'fs'
 import * as os from 'os'
 import * as path from 'path'
 import * as net from 'node:net'
-import { createRequire } from 'module'
 import {
   DEFAULT_CONFIG,
   SAMPLE_TEMPLATE_ID,
@@ -14,7 +13,7 @@ import {
   type ThemeSetting,
   type WatchedProject
 } from '../../src/shared/ostler-api'
-import { electronArgs } from './electron-args'
+import { launchOstler } from './helpers/launch'
 import { readNeedlessScroll } from '../helpers/needless-scroll'
 
 /**
@@ -23,7 +22,6 @@ import { readNeedlessScroll } from '../helpers/needless-scroll'
  * to come, and the sample project as the thing to look at.
  */
 
-const moduleRequire = createRequire(__filename)
 const root = path.resolve(__dirname, '../..')
 const APP_VERSION = (
   JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')) as { version: string }
@@ -105,22 +103,11 @@ export async function startApp(
   viewport: { width: number; height: number } = { width: 1280, height: 800 },
   locale?: string
 ): Promise<A11yApp> {
-  const env = { ...process.env }
-  delete env.ELECTRON_RUN_AS_NODE
-  const app = await electron.launch({
-    executablePath: moduleRequire('electron') as string,
-    args: electronArgs(root),
-    env: {
-      ...env,
-      NODE_ENV: 'production',
-      OSTLER_USER_DATA: dataDir,
-      ELECTRON_DISABLE_GPU: '1',
-      ...(locale ? { OSTLER_SYSTEM_LOCALE: locale } : {})
-    }
+  const { app, window: page } = await launchOstler({
+    dataDir,
+    viewport,
+    env: locale ? { OSTLER_SYSTEM_LOCALE: locale } : undefined
   })
-  const page = await app.firstWindow()
-  await page.setViewportSize(viewport)
-  await page.waitForLoadState('domcontentloaded')
   return { app, page, dataDir }
 }
 

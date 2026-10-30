@@ -1,12 +1,11 @@
 import { expect, test } from '@playwright/test'
-import { _electron as electron, type ElectronApplication, type Page } from 'playwright'
+import type { ElectronApplication, Page } from 'playwright'
 import * as fs from 'fs'
 import * as os from 'os'
 import * as path from 'path'
 import * as net from 'node:net'
-import { createRequire } from 'module'
 import { DEFAULT_CONFIG, type OstlerAPI, type WatchedProject } from '../../src/shared/ostler-api'
-import { electronArgs } from './electron-args'
+import { launchOstler } from './helpers/launch'
 
 /**
  * Sticky task on the desktop (N5.8b): Pin to desktop from the drawer opens
@@ -16,7 +15,6 @@ import { electronArgs } from './electron-args'
  * (`offScreen`), the sticky one too.
  */
 
-const moduleRequire = createRequire(__filename)
 const root = path.resolve(__dirname, '../..')
 const APP_VERSION = (
   JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')) as { version: string }
@@ -51,23 +49,6 @@ function reservePort(): Promise<number> {
       }
       probe.close((error) => (error ? reject(error) : resolve(address.port)))
     })
-  })
-}
-
-async function launch(): Promise<ElectronApplication> {
-  const environment = { ...process.env }
-  delete environment.ELECTRON_RUN_AS_NODE
-  delete environment.OSTLER_ON_SCREEN
-  return electron.launch({
-    executablePath: moduleRequire('electron') as string,
-    args: electronArgs(root),
-    env: {
-      ...environment,
-      NODE_ENV: 'production',
-      OSTLER_USER_DATA: dataDir,
-      OSTLER_OFF_SCREEN: '1',
-      ELECTRON_DISABLE_GPU: '1'
-    }
   })
 }
 
@@ -106,9 +87,9 @@ test('pins a task to the desktop, and a tick there shows in the drawer', async (
     })
   )
 
-  app = await launch()
-  const main = await app.firstWindow()
-  await main.waitForLoadState('domcontentloaded')
+  const launched = await launchOstler({ dataDir })
+  app = launched.app
+  const main = launched.window
   await expect(main.getByRole('heading', { name: /^Good / })).toBeVisible({ timeout: 20_000 })
   const taskId = await main.evaluate(async (projectId) => {
     const api = (globalThis as unknown as { ostlerAPI: OstlerAPI }).ostlerAPI

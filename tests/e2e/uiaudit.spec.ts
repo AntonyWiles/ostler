@@ -1,15 +1,13 @@
 import { test } from '@playwright/test'
-import { _electron as electron, type ElectronApplication, type Page } from 'playwright'
+import type { ElectronApplication, Page } from 'playwright'
 import * as fs from 'fs'
 import * as os from 'os'
 import * as path from 'path'
 import { execFileSync } from 'child_process'
 import * as net from 'node:net'
-import { createRequire } from 'module'
 import { DEFAULT_CONFIG, type OstlerAPI, type WatchedProject } from '../../src/shared/ostler-api'
-import { electronArgs } from './electron-args'
+import { launchOstler } from './helpers/launch'
 
-const moduleRequire = createRequire(__filename)
 const root = path.resolve(__dirname, '../..')
 const APP_VERSION = (
   JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')) as { version: string }
@@ -92,16 +90,7 @@ test('capture ui', async () => {
       2
     )
   )
-  const env = { ...process.env }
-  delete env.ELECTRON_RUN_AS_NODE
-  app = await electron.launch({
-    executablePath: moduleRequire('electron') as string,
-    args: electronArgs(root),
-    env: { ...env, NODE_ENV: 'production', OSTLER_USER_DATA: dataDir, ELECTRON_DISABLE_GPU: '1' }
-  })
-  win = await app.firstWindow()
-  await win.setViewportSize({ width: 1600, height: 1000 })
-  await win.waitForLoadState('domcontentloaded')
+  ;({ app, window: win } = await launchOstler({ dataDir, viewport: { width: 1600, height: 1000 } }))
   await win.waitForTimeout(3000)
 
   // Seed planning data
