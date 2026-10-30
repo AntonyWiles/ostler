@@ -975,6 +975,7 @@
   "ai:aiSetupDialog.looksForAt": "ea5f3e19e3",
   "ai:aiSetupDialog.model": "5e2c614c23",
   "ai:aiSetupDialog.next": "1ff57a29d7",
+  "ai:aiSetupDialog.noModelIncluded": "67aff55053",
   "ai:aiSetupDialog.openaiCompatibleAddressServer": "021ec93164",
   "ai:aiSetupDialog.pasteKey": "e3c28a4d42",
   "ai:aiSetupDialog.pcFreeNothingLeaves": "20009f3153",

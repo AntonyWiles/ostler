@@ -74,6 +74,7 @@
     "works": "Es funktioniert",
     "didntWork": "Es hat nicht funktioniert",
     "chooseProvider": "Anbieter auswählen",
+    "noModelIncluded": "{{brand}} enthält und stellt kein KI-Modell bereit. Es sendet deine Anfragen an das Modell, das du verbindest. Der Dienst eines Anbieters verarbeitet sie nach seinen eigenen Nutzungsbedingungen und seiner Datenschutzerklärung, nicht nach denen von {{brand}}, und {{brand}} hat keinen Einfluss darauf, was nach dem Senden mit ihnen geschieht. Lies diese Datenschutzerklärung daher, bevor du ihn verbindest. Ein Modell auf diesem PC sendet nichts nach außen.",
     "chooseModel": "Modell auswählen",
     "pcFreeNothingLeaves": "Auf diesem PC: kostenlos, und nichts verlässt den Computer",
     "somethingElse": "Etwas anderes",

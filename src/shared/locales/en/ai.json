@@ -74,6 +74,7 @@
     "works": "It works",
     "didntWork": "It didn't work",
     "chooseProvider": "Choose a provider",
+    "noModelIncluded": "{{brand}} doesn't include or provide an AI model. It sends your requests to the model you connect. A provider's service handles them under its own terms and privacy policy, not {{brand}}'s, and {{brand}} can't control what happens to them once sent, so read that policy before you connect it. A model on this PC sends nothing anywhere.",
     "chooseModel": "Choose a model",
     "pcFreeNothingLeaves": "On this PC: free, and nothing leaves the computer",
     "somethingElse": "Something else",

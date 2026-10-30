@@ -287,6 +287,7 @@ export function AiSetupDialog({
       <div className="ostler-ai-setup">
         {step === 1 && (
           <>
+            <p className="ostler-ai-setup__text">{t('ai:aiSetupDialog.noModelIncluded')}</p>
             {(['local', 'cloud', 'other'] as const).map((kind) => (
               <RadioGroup key={kind} legend={KIND_LEGENDS[kind]}>
                 {AI_PRESETS.filter((entry) => entry.kind === kind).map((entry) => (

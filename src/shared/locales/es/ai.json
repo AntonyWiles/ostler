@@ -76,6 +76,7 @@
     "works": "Funciona",
     "didntWork": "No funcionó",
     "chooseProvider": "Elige un proveedor",
+    "noModelIncluded": "{{brand}} no incluye ni proporciona ningún modelo de IA. Envía tus solicitudes al modelo que conectes. El servicio de un proveedor las trata según sus propios términos y su política de privacidad, no los de {{brand}}, y {{brand}} no puede controlar lo que les ocurre una vez enviadas, así que lee esa política antes de conectarlo. Un modelo en este PC no envía nada a ninguna parte.",
     "chooseModel": "Elige un modelo",
     "pcFreeNothingLeaves": "En este equipo: gratis, y nada sale del equipo",
     "somethingElse": "Otra cosa",

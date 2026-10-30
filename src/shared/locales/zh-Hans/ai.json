@@ -72,6 +72,7 @@
     "works": "可以正常使用",
     "didntWork": "未能成功",
     "chooseProvider": "选择提供方",
+    "noModelIncluded": "{{brand}} 不包含也不提供 AI 模型。它会将你的请求发送到你连接的模型。提供方的服务会按照其自己的条款和隐私政策（而非 {{brand}} 的）处理这些请求，请求发送后 {{brand}} 无法控制其去向，因此请在连接前阅读该隐私政策。此电脑上的模型不会向任何地方发送任何内容。",
     "chooseModel": "选择模型",
     "pcFreeNothingLeaves": "在本机运行：免费，内容不会离开这台电脑",
     "somethingElse": "其他",
