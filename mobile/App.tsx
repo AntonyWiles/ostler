@@ -17,7 +17,7 @@ import { Project } from './src/screens/Project'
 import { Projects } from './src/screens/Projects'
 import { Settings } from './src/screens/Settings'
 import { TaskDetail } from './src/screens/TaskDetail'
-import { TopBar, type MenuItem } from './src/screens/TopBar'
+import { TopBar } from './src/screens/TopBar'
 import { useTheme } from './src/theme'
 import { BRAND } from '../src/shared/brand'
 import { findInvite } from '../src/shared/deep-link'
@@ -137,8 +137,10 @@ export default function App() {
   }, [openLink])
   const inviteUsed = useCallback(() => setPendingInvite(null), [])
 
+  // Join and Set up from my other device open from Settings, and go back to it.
   const goBack = useCallback(() => {
     if (screen === 'task') setScreen(taskFrom)
+    else if (screen === 'join' || screen === 'pairing') setScreen('settings')
     else setScreen('home')
   }, [screen, taskFrom])
   // The phone's Back button steps out of a screen instead of closing the app.
@@ -173,20 +175,23 @@ export default function App() {
     { backgroundColor: theme.bg, paddingTop: NativeStatusBar.currentHeight ?? 0 }
   ]
   const home = () => setScreen('home')
-  // The ⋮ menu: the screens that are not part of everyday use.
-  const menu: MenuItem[] = [
-    { label: t('mobile:settings.open'), onPress: () => setScreen('settings') },
-    { label: t('mobile:join.open'), onPress: () => setScreen('join') },
-    { label: t('mobile:pairing.open'), onPress: () => setScreen('pairing') }
-  ]
   const page = (content: ReactNode) => (
     <View style={padded}>
       {content}
       <StatusBar style="auto" />
     </View>
   )
-  if (screen === 'settings') return page(<Settings check={check} onBack={home} />)
-  if (screen === 'pairing') return page(<Pairing pairing={pairing} onBack={home} />)
+  if (screen === 'settings') {
+    return page(
+      <Settings
+        check={check}
+        onBack={home}
+        onJoin={() => setScreen('join')}
+        onPairing={() => setScreen('pairing')}
+      />
+    )
+  }
+  if (screen === 'pairing') return page(<Pairing pairing={pairing} onBack={goBack} />)
   if (screen === 'join') {
     return page(
       <Join
@@ -194,7 +199,7 @@ export default function App() {
         version={version}
         invite={pendingInvite}
         onInviteUsed={inviteUsed}
-        onBack={home}
+        onBack={goBack}
       />
     )
   }
@@ -204,7 +209,6 @@ export default function App() {
         db={db}
         projectId={projectId}
         version={version}
-        menu={menu}
         onBack={home}
         onOpenTask={(id) => openTask(id, 'project')}
         onEdited={edited}
@@ -213,20 +217,19 @@ export default function App() {
   }
   if (screen === 'task' && db !== null && taskId !== null) {
     return page(
-      <TaskDetail
-        db={db}
-        taskId={taskId}
-        version={version}
-        menu={menu}
-        onBack={goBack}
-        onEdited={edited}
-      />
+      <TaskDetail db={db} taskId={taskId} version={version} onBack={goBack} onEdited={edited} />
     )
   }
 
   return page(
     <>
-      <TopBar theme={theme} title={BRAND.name} menu={menu} />
+      <TopBar
+        theme={theme}
+        title={BRAND.name}
+        actions={[
+          { glyph: '⚙', label: t('mobile:settings.open'), onPress: () => setScreen('settings') }
+        ]}
+      />
       <View
         style={[styles.tabs, { backgroundColor: theme.surface, borderColor: theme.border }]}
         accessibilityRole="tablist"

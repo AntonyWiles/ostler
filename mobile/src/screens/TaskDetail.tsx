@@ -1,5 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react'
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { t } from '@shared/i18n/index'
 import { formatIsoDateShort, shiftIsoDate } from '@shared/dates'
 import { formatDateTime, formatRelativeTime } from '@shared/format'
@@ -7,11 +7,19 @@ import { TASK_STATUSES, taskPriorityLabel, taskStatusLabel } from '@shared/task-
 import { projectName } from '../data/project-display'
 import {
   addTaskComment,
+  addTaskToMyDay,
+  archiveTask,
+  closeTaskAsWontDo,
+  inMyDay,
+  moveTaskToBin,
+  removeTaskFromMyDay,
   renameTask,
   setChecklistTick,
   setTaskAssignee,
   setTaskDueDate,
+  setTaskSomeday,
   setTaskStatus,
+  unarchiveTask,
   type EditDb
 } from '../data/edits'
 import { assignablePeople, task as readTask, today, type QueryDb } from '../data/queries'
@@ -25,17 +33,18 @@ interface Props {
   db: QueryDb & EditDb
   taskId: string
   version: number
-  /** The ⋮ menu's entries. */
-  menu: MenuItem[]
   onBack: () => void
   /** Called after every edit that was saved, so the change is pushed and the screens re-read. */
   onEdited: () => void
 }
 
-type Panel = 'title' | 'status' | 'assignee' | 'due' | null
+type Panel = 'title' | 'status' | 'assignee' | 'due' | 'wontDo' | null
 
-/** One task's details; tapping the title, status, assignee or due date opens its edit in place. */
-export function TaskDetail({ db, taskId, version, menu, onBack, onEdited }: Props) {
+/**
+ * One task's details; tapping the title, status, assignee or due date opens its edit in place.
+ * The ⋮ menu holds what is done to the task as a whole, as the PC's task menu does.
+ */
+export function TaskDetail({ db, taskId, version, onBack, onEdited }: Props) {
   const theme = useTheme()
   const [panel, setPanel] = useState<Panel>(null)
   const [error, setError] = useState<string | null>(null)
@@ -64,17 +73,73 @@ export function TaskDetail({ db, taskId, version, menu, onBack, onEdited }: Prop
   const setDue = (date: string | null) => {
     if (task !== null && attempt(() => setTaskDueDate(db, task.id, date))) setPanel(null)
   }
+  const day = today()
+  const picked = useMemo(
+    () => version >= 0 && task !== null && inMyDay(db, task.id, day),
+    [db, task, day, version]
+  )
 
   if (task === null) {
     return (
       <>
-        <TopBar theme={theme} title="" onBack={onBack} menu={menu} />
+        <TopBar theme={theme} title="" onBack={onBack} />
         <Text style={[styles.body, styles.page, styles.missing, { color: theme.textMuted }]}>
           {t('mobile:task.notFound')}
         </Text>
       </>
     )
   }
+
+  const confirmBin = () =>
+    Alert.alert(t('mobile:taskMenu.binTitle'), t('mobile:taskMenu.binBody'), [
+      { text: t('mobile:taskMenu.cancel'), style: 'cancel' },
+      {
+        text: t('mobile:taskMenu.bin'),
+        style: 'destructive',
+        onPress: () => {
+          if (attempt(() => moveTaskToBin(db, task.id))) onBack()
+        }
+      }
+    ])
+  const open = !task.archived
+  const menu: MenuItem[] = [
+    ...(open && !task.inTriage
+      ? [
+          picked
+            ? {
+                label: t('mobile:taskMenu.removeMyDay'),
+                onPress: () => attempt(() => removeTaskFromMyDay(db, task.id, day))
+              }
+            : {
+                label: t('mobile:taskMenu.addMyDay'),
+                onPress: () => attempt(() => addTaskToMyDay(db, task.id, day))
+              }
+        ]
+      : []),
+    ...(open
+      ? [
+          {
+            label: task.someday ? t('mobile:taskMenu.bringBack') : t('mobile:taskMenu.someday'),
+            onPress: () => attempt(() => setTaskSomeday(db, task.id, !task.someday))
+          }
+        ]
+      : []),
+    ...(open && task.status !== 'done'
+      ? [{ label: t('mobile:taskMenu.wontDo'), onPress: () => toggle('wontDo') }]
+      : []),
+    open
+      ? {
+          label: t('mobile:taskMenu.archive'),
+          onPress: () => attempt(() => archiveTask(db, task.id))
+        }
+      : {
+          label: task.wontDo ? t('mobile:taskMenu.reopen') : t('mobile:taskMenu.unarchive'),
+          onPress: () => attempt(() => unarchiveTask(db, task.id))
+        },
+    ...(!task.agentLinked
+      ? [{ label: t('mobile:taskMenu.bin'), danger: true, onPress: confirmBin }]
+      : [])
+  ]
 
   const due = task.targetDate === null ? null : formatIsoDateShort(task.targetDate)
   const facts: [string, string | null][] = [
@@ -152,8 +217,44 @@ export function TaskDetail({ db, taskId, version, menu, onBack, onEdited }: Prop
                 { color: theme.warning, backgroundColor: theme.warningSubtle }
               ]}
             >
-              {t('mobile:task.archived')}
+              {task.wontDo ? t('mobile:task.wontDo') : t('mobile:task.archived')}
             </Text>
+          )}
+          {task.someday && !task.archived && (
+            <Text
+              style={[
+                styles.notice,
+                { color: theme.textSecondary, backgroundColor: theme.surfaceSunken }
+              ]}
+            >
+              {t('mobile:task.someday')}
+            </Text>
+          )}
+          {panel === 'wontDo' && (
+            <View
+              style={[styles.wontDo, { backgroundColor: theme.surface, borderColor: theme.border }]}
+            >
+              <Text accessibilityRole="header" style={[styles.body, { color: theme.text }]}>
+                {t('mobile:taskMenu.wontDoTitle')}
+              </Text>
+              <TextSender
+                theme={theme}
+                placeholder={t('mobile:taskMenu.wontDoReason')}
+                button={t('mobile:taskMenu.wontDoClose')}
+                multiline
+                autoFocus
+                onSend={(text) => {
+                  if (!attempt(() => closeTaskAsWontDo(db, task.id, text)))
+                    throw new Error('refused')
+                  setPanel(null)
+                }}
+              />
+              <Chip
+                label={t('mobile:taskMenu.cancel')}
+                theme={theme}
+                onPress={() => setPanel(null)}
+              />
+            </View>
           )}
           {error !== null && (
             <Text
@@ -407,6 +508,13 @@ const styles = StyleSheet.create({
   missing: { paddingTop: SPACE.large },
   title: { fontSize: 20, fontWeight: '700' },
   notice: { padding: SPACE.small, borderRadius: RADIUS, fontSize: 14 },
+  wontDo: {
+    gap: SPACE.small,
+    padding: SPACE.medium,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: RADIUS,
+    alignItems: 'flex-start'
+  },
   group: { borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth },
   fact: {
     flexDirection: 'row',

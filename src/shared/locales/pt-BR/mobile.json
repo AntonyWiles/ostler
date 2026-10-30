@@ -15,7 +15,11 @@
     "folderNotFound": "A pasta de {{brand}} não foi encontrada no seu Google Drive. Configure primeiro a sincronização no seu PC.",
     "folderEmpty": "A pasta ainda não tem nenhuma pasta.",
     "folderFailed": "Não foi possível ler o seu Google Drive. Tente novamente.",
-    "schema": "Versão do banco de dados {{file}} de {{latest}}"
+    "schema": "Versão do banco de dados {{file}} de {{latest}}",
+    "projectsHeading": "Projetos neste telefone",
+    "pairingHint": "Traga seus próprios projetos do PC",
+    "joinHint": "Use um convite que enviaram para você",
+    "about": "Sobre"
   },
   "join": {
     "open": "Entrar em um projeto",
@@ -112,7 +116,9 @@
     "comments": "Comentários",
     "noComments": "Sem comentários.",
     "archived": "Esta tarefa está arquivada.",
-    "notFound": "Esta tarefa não está mais no celular."
+    "notFound": "Esta tarefa não está mais no celular.",
+    "wontDo": "Fechada como “Não será feita”. Está no arquivo do projeto.",
+    "someday": "Em “Algum dia”: oculta do quadro até você trazê-la de volta."
   },
   "nav": {
     "projects": "Projetos",
@@ -150,9 +156,33 @@
       "bad-status": "Isso não é um status.",
       "bad-person": "Não é possível atribuir trabalho a essa pessoa neste projeto.",
       "bad-checklist-item": "Esse item da lista não está mais na tarefa.",
-      "recurring": "Uma tarefa recorrente só pode ser marcada como concluída no PC."
+      "recurring": "Uma tarefa recorrente só pode ser marcada como concluída no PC.",
+      "recurring-wont-do": "Uma tarefa recorrente só pode ser fechada como “Não será feita” no PC.",
+      "archived": "Primeiro restaure a tarefa do arquivo.",
+      "agent-linked": "Trabalho de agente vinculado não pode ir para a lixeira. Cancele primeiro a transferência no PC.",
+      "not-open": "Só uma tarefa aberta pode ser fechada como “Não será feita”.",
+      "reason-too-long": "O motivo é longo demais (no máximo 500 caracteres).",
+      "in-triage": "Primeiro aceite a tarefa em “Para triagem” no PC.",
+      "my-day-full": "Meu dia comporta no máximo 200 tarefas."
     },
     "previousMonth": "Mês anterior",
     "nextMonth": "Próximo mês"
+  },
+  "taskMenu": {
+    "addMyDay": "Adicionar a Meu dia",
+    "removeMyDay": "Remover de Meu dia",
+    "someday": "Mover para “Algum dia”",
+    "bringBack": "Trazer de volta de “Algum dia”",
+    "wontDo": "Não será feita…",
+    "wontDoTitle": "Fechar esta tarefa como “Não será feita”",
+    "wontDoReason": "Por quê? (opcional)",
+    "wontDoClose": "Fechar tarefa",
+    "archive": "Arquivar",
+    "unarchive": "Restaurar do arquivo",
+    "reopen": "Reabrir",
+    "bin": "Mover para a lixeira",
+    "binTitle": "Mover para a lixeira?",
+    "binBody": "Você pode restaurá-la no PC por 30 dias.",
+    "cancel": "Cancelar"
   }
 }

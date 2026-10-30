@@ -15,7 +15,11 @@
     "folderNotFound": "No se encontró la carpeta de {{brand}} en tu Google Drive. Configura primero la sincronización en tu PC.",
     "folderEmpty": "La carpeta aún no contiene carpetas.",
     "folderFailed": "No se pudo leer tu Google Drive. Inténtalo de nuevo.",
-    "schema": "Versión de la base de datos {{file}} de {{latest}}"
+    "schema": "Versión de la base de datos {{file}} de {{latest}}",
+    "projectsHeading": "Proyectos en este teléfono",
+    "pairingHint": "Trae tus propios proyectos desde tu PC",
+    "joinHint": "Usa una invitación que te enviaron",
+    "about": "Acerca de"
   },
   "join": {
     "open": "Unirse a un proyecto",
@@ -112,7 +116,9 @@
     "comments": "Comentarios",
     "noComments": "Sin comentarios.",
     "archived": "Esta tarea está archivada.",
-    "notFound": "Esta tarea ya no está en el teléfono."
+    "notFound": "Esta tarea ya no está en el teléfono.",
+    "wontDo": "Cerrada como «No se hará». Está en el archivo del proyecto.",
+    "someday": "En «Algún día»: oculta en el tablero hasta que la recuperes."
   },
   "nav": {
     "projects": "Proyectos",
@@ -150,9 +156,33 @@
       "bad-status": "Eso no es un estado.",
       "bad-person": "No se puede asignar trabajo a esa persona en este proyecto.",
       "bad-checklist-item": "Ese elemento de la lista ya no está en la tarea.",
-      "recurring": "Una tarea repetitiva solo se puede marcar como hecha en el PC."
+      "recurring": "Una tarea repetitiva solo se puede marcar como hecha en el PC.",
+      "recurring-wont-do": "Una tarea repetitiva solo se puede cerrar como «No se hará» en el PC.",
+      "archived": "Primero restaura la tarea del archivo.",
+      "agent-linked": "El trabajo de agente vinculado no puede ir a la papelera. Cancela primero su traspaso en el PC.",
+      "not-open": "Solo una tarea abierta se puede cerrar como «No se hará».",
+      "reason-too-long": "El motivo es demasiado largo (500 caracteres como máximo).",
+      "in-triage": "Primero acepta la tarea desde «Por clasificar» en el PC.",
+      "my-day-full": "Mi día admite como máximo 200 tareas."
     },
     "previousMonth": "Mes anterior",
     "nextMonth": "Mes siguiente"
+  },
+  "taskMenu": {
+    "addMyDay": "Añadir a Mi día",
+    "removeMyDay": "Quitar de Mi día",
+    "someday": "Mover a «Algún día»",
+    "bringBack": "Recuperar de «Algún día»",
+    "wontDo": "No se hará…",
+    "wontDoTitle": "Cerrar esta tarea como «No se hará»",
+    "wontDoReason": "¿Por qué? (opcional)",
+    "wontDoClose": "Cerrar tarea",
+    "archive": "Archivar",
+    "unarchive": "Restaurar del archivo",
+    "reopen": "Reabrir",
+    "bin": "Mover a la papelera",
+    "binTitle": "¿Mover a la papelera?",
+    "binBody": "Puedes restaurarla en tu PC durante 30 días.",
+    "cancel": "Cancelar"
   }
 }

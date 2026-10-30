@@ -14,6 +14,8 @@ export interface BarAction {
 export interface MenuItem {
   label: string
   onPress: () => void
+  /** A destructive entry, shown in the danger colour. */
+  danger?: boolean
 }
 
 interface Props {
@@ -74,7 +76,9 @@ export function TopBar({ theme, title, onBack, actions = [], menu = [] }: Props)
                   pressed && { backgroundColor: theme.surfaceSunken }
                 ]}
               >
-                <Text style={[styles.itemText, { color: theme.text }]}>{item.label}</Text>
+                <Text style={[styles.itemText, { color: item.danger ? theme.danger : theme.text }]}>
+                  {item.label}
+                </Text>
               </Pressable>
             ))}
           </View>

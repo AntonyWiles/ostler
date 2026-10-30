@@ -189,6 +189,14 @@ export interface TaskDetail extends TaskSummary {
   milestoneName: string | null
   assigneeName: string | null
   archived: boolean
+  /** Closed as won't do (it is archived too). */
+  wontDo: boolean
+  /** Set aside in Someday. */
+  someday: boolean
+  /** A capture still waiting in To triage. */
+  inTriage: boolean
+  /** Linked to agent work, which cannot go to the recycle bin. */
+  agentLinked: boolean
   checklist: ChecklistLine[]
   comments: TaskComment[]
   createdAt: number
@@ -202,6 +210,10 @@ interface TaskRow extends TaskSummaryRow {
   estimate: number | null
   milestone_id: string | null
   archived_at: number | null
+  resolution?: PlanningWorkItem['resolution']
+  someday?: number
+  in_triage?: number
+  linked_harness_task_id: string | null
   acceptance_criteria: string
   created_at: number
   updated_at: number
@@ -258,6 +270,10 @@ export function task(db: QueryDb, id: string): TaskDetail | null {
     milestoneName: named('SELECT name FROM planning_milestones WHERE id = ?', row.milestone_id),
     assigneeName: named('SELECT name FROM people WHERE id = ?', row.assignee_id),
     archived: row.archived_at !== null,
+    wontDo: row.resolution === 'wont-do',
+    someday: Boolean(row.someday),
+    inTriage: Boolean(row.in_triage),
+    agentLinked: row.linked_harness_task_id !== null,
     checklist: criteria.map((text) => ({ text, checked: checked.has(text) })),
     comments: comments.map((comment) => ({
       id: comment.id,

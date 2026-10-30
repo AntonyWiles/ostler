@@ -15,7 +15,11 @@
     "folderNotFound": "La cartella di {{brand}} non è stata trovata nel tuo Google Drive. Configura prima la sincronizzazione sul tuo PC.",
     "folderEmpty": "La cartella non contiene ancora cartelle.",
     "folderFailed": "Impossibile leggere il tuo Google Drive. Riprova.",
-    "schema": "Versione del database {{file}} di {{latest}}"
+    "schema": "Versione del database {{file}} di {{latest}}",
+    "projectsHeading": "Progetti su questo telefono",
+    "pairingHint": "Porta qui i tuoi progetti dal PC",
+    "joinHint": "Usa un invito che ti hanno inviato",
+    "about": "Informazioni"
   },
   "join": {
     "open": "Unisciti a un progetto",
@@ -112,7 +116,9 @@
     "comments": "Commenti",
     "noComments": "Nessun commento.",
     "archived": "Questa attività è archiviata.",
-    "notFound": "Questa attività non è più sul telefono."
+    "notFound": "Questa attività non è più sul telefono.",
+    "wontDo": "Chiusa come «Non verrà fatta». È nell’archivio del progetto.",
+    "someday": "In «Un giorno»: nascosta dalla bacheca finché non la riporti indietro."
   },
   "nav": {
     "projects": "Progetti",
@@ -150,9 +156,33 @@
       "bad-status": "Non è uno stato.",
       "bad-person": "A questa persona non si può assegnare lavoro in questo progetto.",
       "bad-checklist-item": "Questa voce dell'elenco non è più nell'attività.",
-      "recurring": "Un'attività ripetuta si può segnare come completata solo sul PC."
+      "recurring": "Un'attività ripetuta si può segnare come completata solo sul PC.",
+      "recurring-wont-do": "Un’attività ricorrente si può chiudere come «Non verrà fatta» solo sul PC.",
+      "archived": "Prima ripristina l’attività dall’archivio.",
+      "agent-linked": "Il lavoro di un agente collegato non può andare nel cestino. Annulla prima il suo passaggio sul PC.",
+      "not-open": "Solo un’attività aperta può essere chiusa come «Non verrà fatta».",
+      "reason-too-long": "Il motivo è troppo lungo (al massimo 500 caratteri).",
+      "in-triage": "Prima accetta l’attività da «Da smistare» sul PC.",
+      "my-day-full": "La mia giornata contiene al massimo 200 attività."
     },
     "previousMonth": "Mese precedente",
     "nextMonth": "Mese successivo"
+  },
+  "taskMenu": {
+    "addMyDay": "Aggiungi a La mia giornata",
+    "removeMyDay": "Rimuovi da La mia giornata",
+    "someday": "Sposta in «Un giorno»",
+    "bringBack": "Riporta da «Un giorno»",
+    "wontDo": "Non verrà fatta…",
+    "wontDoTitle": "Chiudi questa attività come «Non verrà fatta»",
+    "wontDoReason": "Perché? (facoltativo)",
+    "wontDoClose": "Chiudi attività",
+    "archive": "Archivia",
+    "unarchive": "Ripristina dall’archivio",
+    "reopen": "Riapri",
+    "bin": "Sposta nel cestino",
+    "binTitle": "Spostare nel cestino?",
+    "binBody": "Puoi ripristinarla sul PC per 30 giorni.",
+    "cancel": "Annulla"
   }
 }

@@ -15,7 +15,11 @@
     "folderNotFound": "在你的 Google 云端硬盘中未找到 {{brand}} 的文件夹。请先在电脑上设置同步。",
     "folderEmpty": "该文件夹中还没有文件夹。",
     "folderFailed": "无法读取你的 Google 云端硬盘，请重试。",
-    "schema": "数据库版本 {{file}} / {{latest}}"
+    "schema": "数据库版本 {{file}} / {{latest}}",
+    "projectsHeading": "此手机上的项目",
+    "pairingHint": "从电脑上带来你自己的项目",
+    "joinHint": "使用别人发给你的邀请",
+    "about": "关于"
   },
   "join": {
     "open": "加入项目",
@@ -112,7 +116,9 @@
     "comments": "评论",
     "noComments": "没有评论。",
     "archived": "此任务已归档。",
-    "notFound": "此任务已不在手机上。"
+    "notFound": "此任务已不在手机上。",
+    "wontDo": "已以“不做”关闭，位于项目的归档中。",
+    "someday": "在“将来某天”中：在你移回之前不会显示在看板上。"
   },
   "nav": {
     "projects": "项目",
@@ -150,9 +156,33 @@
       "bad-status": "这不是有效的状态。",
       "bad-person": "无法在此项目中向该人员分配工作。",
       "bad-checklist-item": "该清单项已不在任务中。",
-      "recurring": "重复任务只能在电脑上标记为完成。"
+      "recurring": "重复任务只能在电脑上标记为完成。",
+      "recurring-wont-do": "重复任务只能在电脑上以“不做”关闭。",
+      "archived": "请先从归档中恢复该任务。",
+      "agent-linked": "已关联的智能体工作不能移到回收站。请先在电脑上取消其交接。",
+      "not-open": "只有未完成的任务才能以“不做”关闭。",
+      "reason-too-long": "原因太长（最多 500 个字符）。",
+      "in-triage": "请先在电脑上的“待分拣”中接受该任务。",
+      "my-day-full": "我的一天最多容纳 200 个任务。"
     },
     "previousMonth": "上个月",
     "nextMonth": "下个月"
+  },
+  "taskMenu": {
+    "addMyDay": "添加到我的一天",
+    "removeMyDay": "从我的一天中移除",
+    "someday": "移到“将来某天”",
+    "bringBack": "从“将来某天”移回",
+    "wontDo": "不做…",
+    "wontDoTitle": "以“不做”关闭此任务",
+    "wontDoReason": "原因（可选）",
+    "wontDoClose": "关闭任务",
+    "archive": "归档",
+    "unarchive": "从归档中恢复",
+    "reopen": "重新打开",
+    "bin": "移到回收站",
+    "binTitle": "移到回收站？",
+    "binBody": "30 天内可以在电脑上恢复。",
+    "cancel": "取消"
   }
 }

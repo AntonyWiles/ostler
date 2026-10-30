@@ -33,6 +33,9 @@ export interface HomeTask {
   estimateUnit?: EstimateUnit
 }
 
+/** The most tasks one day's My day list may hold. */
+export const MAX_MY_DAY_TASKS = 200
+
 /** A task in My day (N1.4), with its estimate for the day's total. */
 export interface MyDayTask extends HomeTask {
   estimate: number | null

@@ -7,6 +7,7 @@ import type {
   PlanningActor,
   WatchedProject
 } from '@shared/ostler-api'
+import { MAX_MY_DAY_TASKS } from '@shared/ostler-api/home-types'
 import { isIsoDate } from '@shared/dates'
 import { Refusal } from '@shared/refusal'
 import { hiddenReason } from '@shared/planning/show-from'
@@ -21,9 +22,6 @@ import type { PlanningService } from './planning-service'
  * the same way from every surface. Its order keys are its own: moving a task
  * in My day never changes its place on the Board (D31).
  */
-
-/** The most tasks one day's list may hold. */
-export const MAX_MY_DAY_TASKS = 200
 
 /** A task leaves My day when it leaves Home: archived (Won't do too), in the bin, or hidden. */
 const LIVE_TASK = `w.archived_at IS NULL AND w.deleted_at IS NULL AND ${availableNowSql('w')}`

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
-import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native'
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { t } from '@shared/i18n/index'
-import { useTheme } from '../theme'
+import { RADIUS, SPACE, useTheme, type Theme } from '../theme'
 import { formStyles } from './formStyles'
 import { TopBar } from './TopBar'
 import { currentAccount, signIn, signOut, type SignInResult } from '../google/account'
@@ -15,14 +15,21 @@ type Listing =
   | { state: 'failed' }
   | { state: 'ready'; folders: string[] }
 
-/** Sign in or out of Google; once signed in, proves Drive access by listing Ostler's folders. */
 interface Props {
   /** The database's schema version and the newest this app knows, once the database is open. */
   check: { fileVersion: number; latestVersion: number } | null
   onBack: () => void
+  /** Opens Join a shared project. */
+  onJoin: () => void
+  /** Opens Set up from my other device. */
+  onPairing: () => void
 }
 
-export function Settings({ check, onBack }: Props) {
+/**
+ * The app's settings, opened from the cog on the home screen: the Google account (once signed in,
+ * Drive access is proved by listing Ostler's folders), getting projects onto the phone, and about.
+ */
+export function Settings({ check, onBack, onJoin, onPairing }: Props) {
   const theme = useTheme()
   const s = formStyles(theme)
   const [email, setEmail] = useState<string | null>(null)
@@ -90,7 +97,9 @@ export function Settings({ check, onBack }: Props) {
     <>
       <TopBar theme={theme} title={t('mobile:settings.title')} onBack={onBack} />
       <ScrollView contentContainerStyle={s.container}>
-        <Text style={s.heading}>{t('mobile:settings.googleAccount')}</Text>
+        <Text accessibilityRole="header" style={s.heading}>
+          {t('mobile:settings.googleAccount')}
+        </Text>
 
         {email === null ? (
           <Pressable
@@ -148,6 +157,27 @@ export function Settings({ check, onBack }: Props) {
             )}
           </View>
         )}
+        <Text accessibilityRole="header" style={s.heading}>
+          {t('mobile:settings.projectsHeading')}
+        </Text>
+        <View style={[rows.group, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+          <NavRow
+            theme={theme}
+            label={t('mobile:pairing.open')}
+            hint={t('mobile:settings.pairingHint')}
+            onPress={onPairing}
+          />
+          <NavRow
+            theme={theme}
+            label={t('mobile:join.open')}
+            hint={t('mobile:settings.joinHint')}
+            onPress={onJoin}
+          />
+        </View>
+
+        <Text accessibilityRole="header" style={s.heading}>
+          {t('mobile:settings.about')}
+        </Text>
         {check !== null && (
           <Text
             style={[s.muted, check.fileVersion !== check.latestVersion && { color: theme.danger }]}
@@ -159,3 +189,57 @@ export function Settings({ check, onBack }: Props) {
     </>
   )
 }
+
+/** A row that opens another screen. */
+function NavRow({
+  theme,
+  label,
+  hint,
+  onPress
+}: {
+  theme: Theme
+  label: string
+  hint: string
+  onPress: () => void
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityHint={hint}
+      onPress={onPress}
+      style={({ pressed }) => [
+        rows.row,
+        { borderColor: theme.border },
+        pressed && { backgroundColor: theme.surfaceSunken }
+      ]}
+    >
+      <View style={rows.text}>
+        <Text style={[rows.label, { color: theme.text }]}>{label}</Text>
+        <Text style={[rows.hint, { color: theme.textMuted }]}>{hint}</Text>
+      </View>
+      <Text style={[rows.chevron, { color: theme.textMuted }]}>›</Text>
+    </Pressable>
+  )
+}
+
+const rows = StyleSheet.create({
+  group: {
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: RADIUS,
+    overflow: 'hidden'
+  },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACE.medium,
+    minHeight: 56,
+    paddingHorizontal: SPACE.large,
+    paddingVertical: SPACE.small,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    marginTop: -StyleSheet.hairlineWidth
+  },
+  text: { flex: 1, gap: 2 },
+  label: { fontSize: 15 },
+  hint: { fontSize: 13 },
+  chevron: { fontSize: 22 }
+})

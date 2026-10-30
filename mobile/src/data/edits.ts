@@ -18,6 +18,8 @@ import { compareIsoDates, isIsoDate } from '@shared/dates'
 import { MAX_ORDER_KEY_LENGTH, orderKeyBetween, spacedOrderKeys } from '@shared/planning/order-key'
 import { continuesSitting } from '@shared/planning/sitting'
 import { MAX_COMMENT_LENGTH } from '@shared/ostler-api/activity-types'
+import { MAX_MY_DAY_TASKS } from '@shared/ostler-api/home-types'
+import { MAX_RESOLUTION_REASON_LENGTH } from '@shared/ostler-api/planning-types'
 import { TASK_STATUSES } from '@shared/task-labels'
 import type { PlanningWorkItemStatus } from '@shared/ostler-api'
 import { takeTaskNumber } from '../../../electron/services/sync/task-numbers'
@@ -53,6 +55,13 @@ export type EditRefusal =
   | 'bad-person'
   | 'bad-checklist-item'
   | 'recurring'
+  | 'recurring-wont-do' // closing a repeating task makes its next one, which only the PC does
+  | 'archived' // an archived task cannot join My day or move to Someday
+  | 'agent-linked' // linked agent work cannot go to the recycle bin
+  | 'not-open' // only an open task can be closed as won't do
+  | 'reason-too-long'
+  | 'in-triage'
+  | 'my-day-full'
 
 /** An edit that was refused; nothing was written. `reason` is what the screen shows. */
 export class EditRefused extends Error {
@@ -82,6 +91,11 @@ interface TaskRow {
   archived_at: number | null
   deleted_at: number | null
   acceptance_criteria: string
+  resolution: string | null
+  someday: number
+  show_from: string | null
+  in_triage: number
+  linked_harness_task_id: string | null
 }
 
 const MAX_TITLE = 200
@@ -355,6 +369,200 @@ export function addTaskComment(
     })()
     return id
   })
+}
+
+/**
+ * Puts a task in its project's archive (`PlanningService.archiveWorkItem`). `updated_at` is left
+ * alone so a restored task keeps its place, as on the PC.
+ */
+export function archiveTask(db: EditDb, taskId: string, options: EditOptions = {}): void {
+  guarded(() => {
+    const current = requireTask(db, taskId)
+    if (current.archived_at !== null) return
+    const at = options.now ?? Date.now()
+    db.transaction(() => {
+      db.prepare('UPDATE planning_work_items SET archived_at = ? WHERE id = ?').run(at, taskId)
+      recordChange(db, current, 'archived', undefined, undefined, options.personId ?? null, at)
+      closeTaskReminders(db, taskId, at)
+    })()
+  })
+}
+
+/**
+ * Brings an archived task back to the Board (`PlanningService.unarchiveWorkItem`). A won't-do task
+ * is reopened: its resolution and reason are cleared.
+ */
+export function unarchiveTask(db: EditDb, taskId: string, options: EditOptions = {}): void {
+  guarded(() => {
+    const current = requireTask(db, taskId)
+    if (current.archived_at === null && current.resolution === null) return
+    const at = options.now ?? Date.now()
+    const personId = options.personId ?? null
+    db.transaction(() => {
+      db.prepare(
+        "UPDATE planning_work_items SET archived_at = NULL, resolution = NULL, resolution_reason = '' WHERE id = ?"
+      ).run(taskId)
+      if (current.resolution !== null)
+        recordChange(db, current, 'reopened', current.resolution, undefined, personId, at)
+      else recordChange(db, current, 'unarchived', undefined, undefined, personId, at)
+    })()
+  })
+}
+
+/**
+ * Moves a task to the recycle bin (`PlanningService.moveWorkItemToBin`); the PC keeps it there for
+ * 30 days. Linked agent work is refused, as on the PC.
+ */
+export function moveTaskToBin(db: EditDb, taskId: string, options: EditOptions = {}): void {
+  guarded(() => {
+    const current = requireTask(db, taskId)
+    if (current.linked_harness_task_id !== null) throw new EditRefused('agent-linked')
+    const at = options.now ?? Date.now()
+    db.transaction(() => {
+      db.prepare('UPDATE planning_work_items SET deleted_at = ? WHERE id = ?').run(at, taskId)
+      recordChange(db, current, 'deleted', undefined, undefined, options.personId ?? null, at)
+      closeTaskReminders(db, taskId, at)
+    })()
+  })
+}
+
+/**
+ * Closes an open task as won't do (`PlanningService.closeWorkItemsAsWontDo`, one task, without its
+ * subtasks): it keeps its status, gets the resolution and reason, and is archived. A repeating
+ * task is refused: closing it makes its next occurrence, which only the PC does.
+ */
+export function closeTaskAsWontDo(
+  db: EditDb,
+  taskId: string,
+  reason: string,
+  options: EditOptions = {}
+): void {
+  guarded(() => {
+    const current = requireTask(db, taskId)
+    if (current.status === 'done' || current.archived_at !== null || current.resolution !== null)
+      throw new EditRefused('not-open')
+    const text = typeof reason === 'string' ? reason.trim() : ''
+    if (text.length > MAX_RESOLUTION_REASON_LENGTH) throw new EditRefused('reason-too-long')
+    if (db.prepare('SELECT 1 FROM planning_recurrences WHERE work_item_id = ?').get(taskId))
+      throw new EditRefused('recurring-wont-do')
+    const at = options.now ?? Date.now()
+    const personId = options.personId ?? null
+    db.transaction(() => {
+      db.prepare(
+        "UPDATE planning_work_items SET resolution = 'wont-do', resolution_reason = ?, archived_at = ?, in_triage = 0 WHERE id = ?"
+      ).run(text, at, taskId)
+      if (current.in_triage) recordChange(db, current, 'triage', true, false, personId, at)
+      recordChange(db, current, 'wontDo', undefined, text, personId, at)
+      closeTaskReminders(db, taskId, at)
+    })()
+  })
+}
+
+/**
+ * Moves a task to Someday, or brings it back (`updateWorkItem`, `someday`). Going to Someday also
+ * takes it out of To triage, as on the PC.
+ */
+export function setTaskSomeday(
+  db: EditDb,
+  taskId: string,
+  someday: boolean,
+  options: EditOptions = {}
+): void {
+  guarded(() => {
+    const current = requireTask(db, taskId)
+    if (current.archived_at !== null) throw new EditRefused('archived')
+    if (Boolean(current.someday) === someday) return
+    const at = options.now ?? Date.now()
+    db.transaction(() => {
+      writeSomeday(db, current, someday, options.personId ?? null, at)
+    })()
+  })
+}
+
+function writeSomeday(
+  db: EditDb,
+  current: TaskRow,
+  someday: boolean,
+  personId: string | null,
+  at: number
+): void {
+  db.prepare(
+    `UPDATE planning_work_items SET someday = ?, in_triage = ${someday ? 0 : 'in_triage'}, updated_at = ?
+     WHERE id = ?`
+  ).run(someday ? 1 : 0, at, current.id)
+  recordChange(db, current, 'someday', !someday, someday, personId, at)
+}
+
+/** Whether a task is on a day's My day list. */
+export function inMyDay(db: EditDb, taskId: string, day: string): boolean {
+  return Boolean(
+    db.prepare('SELECT 1 FROM my_day_entries WHERE day = ? AND work_item_id = ?').get(day, taskId)
+  )
+}
+
+/**
+ * Adds a task to the end of a day's My day (`MyDayService.add`). A task hidden in Someday or shown
+ * from a later day is brought back first, as on the PC.
+ */
+export function addTaskToMyDay(
+  db: EditDb,
+  taskId: string,
+  day: string,
+  options: EditOptions = {}
+): void {
+  guarded(() => {
+    const current = requireTask(db, taskId)
+    if (current.archived_at !== null) throw new EditRefused('archived')
+    if (current.in_triage) throw new EditRefused('in-triage')
+    if (inMyDay(db, taskId, day)) return
+    const count = db.prepare('SELECT COUNT(*) AS n FROM my_day_entries WHERE day = ?').get(day) as {
+      n: number
+    }
+    if (count.n >= MAX_MY_DAY_TASKS) throw new EditRefused('my-day-full')
+    const at = options.now ?? Date.now()
+    const personId = options.personId ?? null
+    db.transaction(() => {
+      if (current.someday) writeSomeday(db, current, false, personId, at)
+      if (current.show_from !== null && current.show_from > day) {
+        db.prepare(
+          'UPDATE planning_work_items SET show_from = NULL, updated_at = ? WHERE id = ?'
+        ).run(at, taskId)
+        recordChange(db, current, 'showFrom', current.show_from, null, personId, at)
+      }
+      db.prepare(
+        `INSERT INTO my_day_entries (day, work_item_id, project_id, order_key, added_at)
+         VALUES (?, ?, ?, ?, ?)`
+      ).run(day, taskId, current.project_id, nextMyDayKey(db, day), at)
+    })()
+  })
+}
+
+/** Takes a task off a day's My day (`MyDayService.remove`). */
+export function removeTaskFromMyDay(db: EditDb, taskId: string, day: string): void {
+  guarded(() => {
+    db.prepare('DELETE FROM my_day_entries WHERE day = ? AND work_item_id = ?').run(day, taskId)
+  })
+}
+
+/** The key after every entry of the day (`MyDayService.placeKey` with no neighbour). */
+function nextMyDayKey(db: EditDb, day: string): string {
+  const last = () =>
+    (
+      db.prepare('SELECT MAX(order_key) AS key FROM my_day_entries WHERE day = ?').get(day) as {
+        key: string | null
+      }
+    ).key || null
+  const key = orderKeyBetween(last(), null)
+  if (key.length <= MAX_ORDER_KEY_LENGTH) return key
+  const rows = db
+    .prepare('SELECT work_item_id FROM my_day_entries WHERE day = ? ORDER BY order_key, added_at')
+    .all(day) as { work_item_id: string }[]
+  const keys = spacedOrderKeys(rows.length)
+  const write = db.prepare(
+    'UPDATE my_day_entries SET order_key = ? WHERE day = ? AND work_item_id = ?'
+  )
+  rows.forEach((row, index) => write.run(keys[index], day, row.work_item_id))
+  return orderKeyBetween(last(), null)
 }
 
 /** This phone's Me, which pairing adopts from the PC, so comments say who wrote them. */

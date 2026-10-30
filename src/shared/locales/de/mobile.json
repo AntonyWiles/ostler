@@ -15,7 +15,11 @@
     "folderNotFound": "Der Ordner von {{brand}} wurde in deinem Google Drive nicht gefunden. Richte zuerst die Synchronisierung an deinem PC ein.",
     "folderEmpty": "Im Ordner liegen noch keine Ordner.",
     "folderFailed": "Dein Google Drive konnte nicht gelesen werden. Versuche es erneut.",
-    "schema": "Datenbankversion {{file}} von {{latest}}"
+    "schema": "Datenbankversion {{file}} von {{latest}}",
+    "projectsHeading": "Projekte auf diesem Telefon",
+    "pairingHint": "Eigene Projekte vom PC übernehmen",
+    "joinHint": "Eine Einladung verwenden, die dir jemand geschickt hat",
+    "about": "Info"
   },
   "join": {
     "open": "Einem Projekt beitreten",
@@ -112,7 +116,9 @@
     "comments": "Kommentare",
     "noComments": "Keine Kommentare.",
     "archived": "Diese Aufgabe ist archiviert.",
-    "notFound": "Diese Aufgabe ist nicht mehr auf dem Telefon."
+    "notFound": "Diese Aufgabe ist nicht mehr auf dem Telefon.",
+    "wontDo": "Als „Wird nicht erledigt“ geschlossen. Die Aufgabe liegt im Archiv des Projekts.",
+    "someday": "In „Irgendwann“: auf dem Board ausgeblendet, bis du sie zurückholst."
   },
   "nav": {
     "projects": "Projekte",
@@ -150,9 +156,33 @@
       "bad-status": "Das ist kein Status.",
       "bad-person": "Dieser Person kann in diesem Projekt keine Arbeit zugewiesen werden.",
       "bad-checklist-item": "Dieser Checklistenpunkt gehört nicht mehr zur Aufgabe.",
-      "recurring": "Eine wiederkehrende Aufgabe kann nur am PC als erledigt markiert werden."
+      "recurring": "Eine wiederkehrende Aufgabe kann nur am PC als erledigt markiert werden.",
+      "recurring-wont-do": "Eine wiederkehrende Aufgabe kann nur auf dem PC als „Wird nicht erledigt“ geschlossen werden.",
+      "archived": "Stelle die Aufgabe zuerst aus dem Archiv wieder her.",
+      "agent-linked": "Verknüpfte Agentenarbeit kann nicht in den Papierkorb. Brich zuerst ihre Übergabe auf dem PC ab.",
+      "not-open": "Nur eine offene Aufgabe kann als „Wird nicht erledigt“ geschlossen werden.",
+      "reason-too-long": "Der Grund ist zu lang (höchstens 500 Zeichen).",
+      "in-triage": "Nimm die Aufgabe zuerst auf dem PC aus „Zu sichten“ an.",
+      "my-day-full": "Mein Tag fasst höchstens 200 Aufgaben."
     },
     "previousMonth": "Vorheriger Monat",
     "nextMonth": "Nächster Monat"
+  },
+  "taskMenu": {
+    "addMyDay": "Zu Mein Tag hinzufügen",
+    "removeMyDay": "Aus Mein Tag entfernen",
+    "someday": "Nach „Irgendwann“ verschieben",
+    "bringBack": "Aus „Irgendwann“ zurückholen",
+    "wontDo": "Wird nicht erledigt…",
+    "wontDoTitle": "Diese Aufgabe als „Wird nicht erledigt“ schließen",
+    "wontDoReason": "Warum? (optional)",
+    "wontDoClose": "Aufgabe schließen",
+    "archive": "Archivieren",
+    "unarchive": "Aus dem Archiv wiederherstellen",
+    "reopen": "Wieder öffnen",
+    "bin": "In den Papierkorb",
+    "binTitle": "In den Papierkorb verschieben?",
+    "binBody": "Du kannst sie 30 Tage lang auf deinem PC wiederherstellen.",
+    "cancel": "Abbrechen"
   }
 }

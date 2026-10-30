@@ -203,6 +203,86 @@ describe('the phone edits a task the way the desktop does (mobile plan, prompt 1
     )
   })
 
+  it('archives a task', () => {
+    both(
+      (planning) => void planning.archiveWorkItem(ids.main, human),
+      (db) => edits.archiveTask(db, ids.main)
+    )
+  })
+
+  it('moves a task to the recycle bin', () => {
+    both(
+      (planning) => void planning.moveWorkItemToBin(ids.main, human),
+      (db) => edits.moveTaskToBin(db, ids.main)
+    )
+  })
+
+  it("closes a task as won't do", () => {
+    both(
+      (planning) =>
+        void planning.closeWorkItemsAsWontDo([ids.main], 'Client changed their mind', human),
+      (db) => edits.closeTaskAsWontDo(db, ids.main, 'Client changed their mind')
+    )
+  })
+
+  // Restoring differs only in reminders: the PC plans the due reminder again, the phone plans none.
+  it("restores an archived task and reopens a won't-do one, as the PC does", () => {
+    const raw = new Database(phonePath)
+    const db = raw as unknown as EditDb
+    const row = () =>
+      raw
+        .prepare(
+          'SELECT archived_at, resolution, resolution_reason FROM planning_work_items WHERE id = ?'
+        )
+        .get(ids.main)
+    const fields = () =>
+      (
+        raw
+          .prepare('SELECT field FROM planning_field_changes WHERE work_item_id = ? ORDER BY id')
+          .all(ids.main) as { field: string }[]
+      ).map((change) => change.field)
+    edits.archiveTask(db, ids.main)
+    edits.unarchiveTask(db, ids.main)
+    edits.closeTaskAsWontDo(db, ids.main, 'Not needed')
+    edits.unarchiveTask(db, ids.main)
+    expect(row()).toEqual({ archived_at: null, resolution: null, resolution_reason: '' })
+    expect(fields().slice(-4)).toEqual(['archived', 'unarchived', 'wontDo', 'reopened'])
+    raw.close()
+  })
+
+  it('moves a task to Someday and brings it back', () => {
+    both(
+      (planning) => {
+        planning.updateWorkItem(ids.main, { someday: true }, human)
+        planning.updateWorkItem(ids.main, { someday: false }, human)
+      },
+      (db) => {
+        edits.setTaskSomeday(db, ids.main, true)
+        edits.setTaskSomeday(db, ids.main, false)
+      }
+    )
+  })
+
+  it('adds a task to My day, bringing it back from Someday, and removes it', () => {
+    const raw = new Database(phonePath)
+    const db = raw as unknown as EditDb
+    edits.setTaskSomeday(db, ids.main, true)
+    edits.addTaskToMyDay(db, ids.main, '2026-10-16')
+    edits.addTaskToMyDay(db, ids.main, '2026-10-16')
+    expect(edits.inMyDay(db, ids.main, '2026-10-16')).toBe(true)
+    expect(raw.prepare('SELECT COUNT(*) AS n FROM my_day_entries').get() as { n: number }).toEqual({
+      n: 1
+    })
+    expect(
+      raw.prepare('SELECT someday FROM planning_work_items WHERE id = ?').get(ids.main)
+    ).toEqual({ someday: 0 })
+    edits.removeTaskFromMyDay(db, ids.main, '2026-10-16')
+    expect(edits.inMyDay(db, ids.main, '2026-10-16')).toBe(false)
+    edits.archiveTask(db, ids.main)
+    expect(() => edits.addTaskToMyDay(db, ids.main, '2026-10-16')).toThrow(edits.EditRefused)
+    raw.close()
+  })
+
   it('refuses what the desktop refuses, and writes nothing', () => {
     const raw = new Database(phonePath)
     const db = raw as unknown as EditDb

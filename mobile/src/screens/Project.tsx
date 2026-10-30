@@ -8,15 +8,13 @@ import { addTask, type EditDb } from '../data/edits'
 import { projectOverview, tasksByStatus, type QueryDb } from '../data/queries'
 import { SPACE, statusColor, useTheme, type Theme } from '../theme'
 import { editErrorText, editStyles, TextSender } from './EditBits'
-import { TopBar, type MenuItem } from './TopBar'
+import { TopBar } from './TopBar'
 import { TaskRow } from './TaskRow'
 
 interface Props {
   db: QueryDb & EditDb
   projectId: string
   version: number
-  /** The ⋮ menu's entries. */
-  menu: MenuItem[]
   onBack: () => void
   onOpenTask: (taskId: string) => void
   /** Called after a task is added, so the change is pushed and the screens re-read. */
@@ -52,7 +50,7 @@ function Figure({
 }
 
 /** One project: the Overview's figures, then its tasks grouped by status; + adds a task. */
-export function Project({ db, projectId, version, menu, onBack, onOpenTask, onEdited }: Props) {
+export function Project({ db, projectId, version, onBack, onOpenTask, onEdited }: Props) {
   const theme = useTheme()
   const [adding, setAdding] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -90,7 +88,6 @@ export function Project({ db, projectId, version, menu, onBack, onOpenTask, onEd
             }
           }
         ]}
-        menu={menu}
       />
       <SectionList
         sections={sections}
