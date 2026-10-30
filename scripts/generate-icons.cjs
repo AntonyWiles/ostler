@@ -35,8 +35,8 @@ function badgeSvg(label) {
 const MOBILE_ASSETS = path.join(projectRoot, 'mobile', 'assets')
 
 /** Where the white glyph inside the mark's rounded square is centred, and its width. */
-const GLYPH_CENTRE = { x: 128, y: 129 }
-const GLYPH_SIZE = 176
+const GLYPH_CENTRE = { x: 128, y: 128 }
+const GLYPH_SIZE = 150
 
 /**
  * The Play Store and Android icons, all from the mark: Play wants a full-bleed
@@ -44,7 +44,9 @@ const GLYPH_SIZE = 176
  * glyph on its own, small enough for the launcher's mask to leave it whole.
  */
 function storeAndAndroidIcons(mark) {
+  // The tile's fill, a gradient: `glyph` keeps the mark's <defs>, so anything drawn with it can use it.
   const colour = /<rect[^>]*fill="([^"]+)"/.exec(mark)[1]
+  const defs = /<defs>[\s\S]*?<\/defs>/.exec(mark)?.[0] ?? ''
   const glyph = mark.replace(/<!--[\s\S]*?-->/g, '').replace(/<\/?svg[^>]*>|<rect[^>]*\/>/g, '')
   // `share` is the part of the icon's width the glyph fills.
   const framed = (share, background, body = glyph) => {
@@ -57,7 +59,7 @@ function storeAndAndroidIcons(mark) {
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${x} ${y} ${side} ${side}">${fill}${body}</svg>`
   }
   const solid = (fill) =>
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"><rect width="1" height="1" fill="${fill}"/></svg>`
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1">${defs}<rect width="1" height="1" fill="${fill}"/></svg>`
   return [
     ['play-store-512.png', framed(0.62, colour), 512],
     // Play's feature graphic, 1024 by 500: the glyph and the name on the mark's blue.
