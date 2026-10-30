@@ -42,8 +42,7 @@
     "preview": "electron-vite preview",
     "icons": "node scripts/generate-icons.cjs",
     "notices": "node scripts/generate-third-party-notices.cjs",
-    "privacy:page": "node scripts/build-privacy-page.cjs",
-    "docs:screenshots": "npm run build && npm run rebuild:native && playwright test -c playwright.readme.config.ts"
+    "privacy:page": "node scripts/build-privacy-page.cjs"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.1",

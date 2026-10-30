@@ -3,12 +3,12 @@ import * as path from 'path'
 import { pathToFileURL } from 'url'
 import { ADVANCED_DEMO_TEMPLATE_ID, type OstlerAPI } from '../../src/shared/ostler-api'
 import { BRAND } from '../../src/shared/brand'
-import { closeAudit, launchForAudit, openPath } from './a11y-app'
+import { closeAudit, launchForAudit, openPath } from '../../tests/e2e/a11y-app'
 
 /**
  * The README's screenshots, 1440×900, on a throwaway data folder. A
- * screenshot tool, not a test: `npm run docs:screenshots` runs it, and the
- * default run ignores it.
+ * screenshot tool, not a test, kept out of the public repository; see
+ * playwright.config.ts beside it for how to run it.
  *
  * - docs/images/<view>-light.png and -dark.png: the advanced demo, which has a
  *   full plan. The README shows the one that matches the reader's GitHub theme.
