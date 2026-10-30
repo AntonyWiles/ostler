@@ -205,13 +205,13 @@ async function featureGraphic() {
     * { box-sizing: border-box; margin: 0; }
     body { width: 1024px; height: 500px; overflow: hidden; position: relative;
       font-family: Roboto, 'Segoe UI', system-ui, sans-serif; color: #ffffff;
-      background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%); }
+      background: linear-gradient(135deg, #3b1d8f 0%, #0e5a7a 100%); }
     .text { position: absolute; left: 64px; top: 0; bottom: 0; width: 470px;
       display: flex; flex-direction: column; justify-content: center; }
     .brand { display: flex; align-items: center; gap: 16px; font-size: 34px; font-weight: 700; }
-    .brand img { width: 64px; height: 64px; border-radius: 14px; }
+    .brand img { width: 64px; height: 64px; border-radius: 14px; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.3); }
     h1 { margin-top: 28px; font-size: 46px; line-height: 1.12; font-weight: 700; letter-spacing: -0.5px; }
-    p { margin-top: 18px; font-size: 21px; line-height: 1.4; color: #dbe6fd; }
+    p { margin-top: 18px; font-size: 21px; line-height: 1.4; color: #dfe3fb; }
     .phone { position: absolute; width: 250px; padding: 8px; border-radius: 30px; background: #0b0f17;
       box-shadow: 0 24px 60px rgba(8, 20, 60, 0.45); }
     .phone img { display: block; width: 100%; border-radius: 23px; }
