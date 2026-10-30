@@ -190,4 +190,17 @@ describe('the phone reads projects, status, My Day and tasks as the desktop does
     expect(queries.task(db(), ids.deleted)).toBeNull()
     expect(queries.task(db(), 'no-such-task')).toBeNull()
   })
+
+  it('names who wrote each comment as the desktop history does', () => {
+    planning.addComment(ids.blocked, 'From Anna.', { kind: 'human', personId: anna })
+    planning.addComment(ids.blocked, 'From a script.', { kind: 'automation' })
+    planning.addComment(ids.blocked, 'From nobody known.', human)
+    const comments = queries.task(db(), ids.blocked)!.comments
+    expect(comments.map(({ author, byPerson }) => ({ author, byPerson }))).toEqual([
+      { author: 'Anna', byPerson: true },
+      { author: 'Automation API', byPerson: false },
+      { author: 'Someone', byPerson: true }
+    ])
+    expect(comments.every((comment) => comment.createdAt > 0)).toBe(true)
+  })
 })

@@ -28,6 +28,7 @@ import {
   type AgentActivityAction
 } from '@shared/activity-summary'
 import { dependencyLinksOf } from '@shared/planning/dependency-links'
+import { actorDisplayName } from '@shared/actor-name'
 import { BRAND } from '@shared/brand'
 import { continuesSitting, isTextSittingField } from '@shared/planning/sitting'
 import type { PeopleRepository } from './database/people-repository'
@@ -897,33 +898,13 @@ export class PlanningActivity {
     return {
       kind,
       personId,
-      name: ruleName
-        ? t('errors:planningActivity.rule', { name: ruleName })
-        : this.actorName(kind, personId),
+      name: actorDisplayName(kind, this.personName(personId), ruleName),
       ...(ruleName ? { ruleName } : {})
     }
   }
 
-  private actorName(
-    kind: ActorKind | 'unknown',
-    personId: string | null,
-    agentName?: string
-  ): string {
-    switch (kind) {
-      case 'human':
-        return (personId && this.people.get(personId)?.name) || 'Someone'
-      case 'agent':
-        return agentName ?? t('errors:planningActivity.agent')
-      case 'ostler-ai':
-        return BRAND.aiName
-      case 'automation':
-        return t('errors:planningActivity.automationApi')
-      case 'system':
-      case 'rule':
-        return BRAND.name
-      default:
-        return 'Someone'
-    }
+  private personName(personId: string | null): string | null {
+    return personId ? (this.people.get(personId)?.name ?? null) : null
   }
 
   private toEntry(
@@ -935,9 +916,12 @@ export class PlanningActivity {
     const actor: ActivityActor = {
       kind: candidate.actorKind,
       personId: candidate.personId,
-      name: candidate.ruleName
-        ? t('errors:planningActivity.rule', { name: candidate.ruleName })
-        : this.actorName(candidate.actorKind, candidate.personId, candidate.agentName),
+      name: actorDisplayName(
+        candidate.actorKind,
+        this.personName(candidate.personId),
+        candidate.ruleName,
+        candidate.agentName
+      ),
       ...(candidate.ruleName ? { ruleName: candidate.ruleName } : {})
     }
     const said = summarizeActivity(candidate.record, {

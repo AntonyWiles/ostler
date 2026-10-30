@@ -15,6 +15,8 @@ import type {
   PlanningWorkItemStatus,
   ReportKeyNumbers
 } from '@shared/ostler-api'
+import { actorDisplayName } from '@shared/actor-name'
+import type { ActorKind } from '@shared/ostler-api/activity-types'
 import { normalisedDependencyLink } from '@shared/planning/dependency-links'
 import { TASK_STATUSES } from '@shared/task-labels'
 import { buildProjectReport, localIsoDate } from '../../../electron/services/report-builder'
@@ -173,7 +175,10 @@ export interface TaskComment {
   id: string
   body: string
   createdAt: number
-  authorName: string | null
+  /** Who wrote it, named as the desktop's history names them. */
+  author: string
+  /** True for a person's comment; false for an agent, automation or rule. */
+  byPerson: boolean
 }
 
 export interface TaskDetail extends TaskSummary {
@@ -232,11 +237,18 @@ export function task(db: QueryDb, id: string): TaskDetail | null {
   )
   const comments = db
     .prepare(
-      `SELECT c.id, c.body, c.created_at, p.name AS author_name
+      `SELECT c.id, c.body, c.created_at, c.author_kind, c.rule_name, p.name AS author_name
        FROM planning_comments c LEFT JOIN people p ON p.id = c.author_person_id
        WHERE c.work_item_id = ? AND c.deleted_at IS NULL ORDER BY c.created_at`
     )
-    .all(id) as { id: string; body: string; created_at: number; author_name: string | null }[]
+    .all(id) as {
+    id: string
+    body: string
+    created_at: number
+    author_kind: ActorKind
+    rule_name: string | null
+    author_name: string | null
+  }[]
   return {
     ...toSummary(row),
     description: row.description,
@@ -251,7 +263,8 @@ export function task(db: QueryDb, id: string): TaskDetail | null {
       id: comment.id,
       body: comment.body,
       createdAt: comment.created_at,
-      authorName: comment.author_name
+      author: actorDisplayName(comment.author_kind, comment.author_name, comment.rule_name),
+      byPerson: comment.author_kind === 'human' && !comment.rule_name
     })),
     createdAt: row.created_at,
     updatedAt: row.updated_at

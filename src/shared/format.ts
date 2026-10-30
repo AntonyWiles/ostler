@@ -88,6 +88,15 @@ const DAY = 24 * HOUR
 export function formatRelativeTime(at: number, now: number = Date.now()): string {
   const elapsed = Math.max(0, now - at)
   if (elapsed < MINUTE) return t('common:time.justNow')
+  // Hermes, the phone's engine, has no RelativeTimeFormat: today's clock time, then calendar days.
+  if (typeof Intl.RelativeTimeFormat !== 'function') {
+    const midnight = (ms: number) => new Date(ms).setHours(0, 0, 0, 0)
+    const days = Math.round((midnight(now) - midnight(at)) / DAY)
+    if (days === 0) return formatTime(at)
+    if (days === 1) return t('common:date.yesterday')
+    if (days < 7) return t('common:date.daysAgo', { count: days })
+    return formatShortDate(at, now)
+  }
   const words = cached(
     'relative',
     { numeric: 'auto' },

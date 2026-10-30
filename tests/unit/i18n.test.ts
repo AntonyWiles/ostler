@@ -102,6 +102,22 @@ describe('formatting', () => {
     expect(formatFileSize(3.5 * 1024 * 1024)).toBe('3,5 MB')
     expect(formatList(['a', 'b', 'c'])).toBe('a, b und c')
   })
+
+  it('says when without RelativeTimeFormat, as on the phone', () => {
+    applyLocale({ language: 'en', formatLocale: 'en-NZ' })
+    const now = new Date(2026, 9, 30, 14, 0).getTime()
+    const at = (day: number, hour: number) => new Date(2026, 9, day, hour, 25).getTime()
+    const original = Object.getOwnPropertyDescriptor(Intl, 'RelativeTimeFormat')!
+    Object.defineProperty(Intl, 'RelativeTimeFormat', { value: undefined, configurable: true })
+    try {
+      expect(formatRelativeTime(at(30, 9), now)).toBe(formatTime(at(30, 9)))
+      expect(formatRelativeTime(at(29, 19), now)).toBe('Yesterday')
+      expect(formatRelativeTime(at(26, 19), now)).toBe('4 days ago')
+      expect(formatRelativeTime(at(10, 19), now)).toBe('10 Oct')
+    } finally {
+      Object.defineProperty(Intl, 'RelativeTimeFormat', original)
+    }
+  })
 })
 
 describe('matchBundled', () => {

@@ -345,7 +345,7 @@ export function addTaskComment(
         id,
         projectId: current.project_id,
         workItemId: taskId,
-        authorPersonId: options.personId ?? null,
+        authorPersonId: options.personId ?? mePersonId(db),
         authorKind: 'human',
         body: body.trim(),
         createdAt: at,
@@ -355,6 +355,13 @@ export function addTaskComment(
     })()
     return id
   })
+}
+
+/** This phone's Me, which pairing adopts from the PC, so comments say who wrote them. */
+function mePersonId(db: EditDb): string | null {
+  const row = db.prepare('SELECT id FROM people WHERE is_me = 1').get() as
+    { id: string } | undefined
+  return row?.id ?? null
 }
 
 function lastOrderKey(db: EditDb, projectId: string): string | null {

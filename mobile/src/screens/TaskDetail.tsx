@@ -2,6 +2,7 @@ import { useMemo, useState, type ReactNode } from 'react'
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { t } from '@shared/i18n/index'
 import { formatIsoDateShort, shiftIsoDate } from '@shared/dates'
+import { formatDateTime, formatRelativeTime } from '@shared/format'
 import { TASK_STATUSES, taskPriorityLabel, taskStatusLabel } from '@shared/task-labels'
 import { projectName } from '../data/project-display'
 import {
@@ -17,6 +18,7 @@ import { assignablePeople, task as readTask, today, type QueryDb } from '../data
 import { Chip, editErrorText, editStyles, TextSender } from './EditBits'
 import { RADIUS, SPACE, statusColor, useTheme } from '../theme'
 import { DatePicker } from './DatePicker'
+import { Markdown } from './Markdown'
 import { TopBar, type MenuItem } from './TopBar'
 
 interface Props {
@@ -284,9 +286,13 @@ export function TaskDetail({ db, taskId, version, menu, onBack, onEdited }: Prop
           <Text accessibilityRole="header" style={[styles.heading, { color: theme.textSecondary }]}>
             {t('mobile:task.description')}
           </Text>
-          <Text style={[styles.body, { color: task.description ? theme.text : theme.textMuted }]}>
-            {task.description || t('mobile:task.noDescription')}
-          </Text>
+          {task.description.trim() ? (
+            <Markdown theme={theme}>{task.description}</Markdown>
+          ) : (
+            <Text style={[styles.body, { color: theme.textMuted }]}>
+              {t('mobile:task.noDescription')}
+            </Text>
+          )}
 
           {task.checklist.length > 0 && (
             <>
@@ -343,13 +349,41 @@ export function TaskDetail({ db, taskId, version, menu, onBack, onEdited }: Prop
             </Text>
           )}
           {task.comments.map((comment) => (
-            <View key={comment.id} style={[styles.comment, divider]}>
-              {comment.authorName !== null && (
-                <Text style={[styles.author, { color: theme.textSecondary }]}>
-                  {comment.authorName}
+            <View
+              key={comment.id}
+              style={[
+                styles.comment,
+                { backgroundColor: theme.surface, borderColor: theme.border }
+              ]}
+            >
+              <View
+                accessible
+                accessibilityLabel={`${comment.author}, ${formatDateTime(comment.createdAt)}`}
+                style={styles.commentHead}
+              >
+                <View
+                  style={[
+                    styles.avatar,
+                    { backgroundColor: comment.byPerson ? theme.accentSubtle : theme.surfaceSunken }
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.avatarText,
+                      { color: comment.byPerson ? theme.accent : theme.textMuted }
+                    ]}
+                  >
+                    {comment.author.trim().charAt(0).toUpperCase() || '?'}
+                  </Text>
+                </View>
+                <Text numberOfLines={1} style={[styles.author, { color: theme.text }]}>
+                  {comment.author}
                 </Text>
-              )}
-              <Text style={[styles.body, { color: theme.text }]}>{comment.body}</Text>
+                <Text style={[styles.when, { color: theme.textMuted }]}>
+                  {formatRelativeTime(comment.createdAt)}
+                </Text>
+              </View>
+              <Markdown theme={theme}>{comment.body}</Markdown>
             </View>
           ))}
           <TextSender
@@ -417,6 +451,21 @@ const styles = StyleSheet.create({
   tick: { fontSize: 13, fontWeight: '700', lineHeight: 15 },
   checkText: { flex: 1 },
   struck: { textDecorationLine: 'line-through' },
-  comment: { gap: 2, paddingVertical: SPACE.small, borderBottomWidth: StyleSheet.hairlineWidth },
-  author: { fontSize: 13, fontWeight: '600' }
+  comment: {
+    gap: SPACE.small,
+    padding: SPACE.medium,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: RADIUS
+  },
+  commentHead: { flexDirection: 'row', alignItems: 'center', gap: SPACE.small },
+  avatar: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  avatarText: { fontSize: 12, fontWeight: '700' },
+  author: { fontSize: 13, fontWeight: '600', flexShrink: 1 },
+  when: { fontSize: 12 }
 })
