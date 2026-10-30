@@ -5,7 +5,8 @@
 //   node mobile/store-shots/capture.mjs [output folder]
 //
 // The output folder defaults to "Ostler Play screenshots" in the user's Pictures folder, outside
-// the repository. Raw (unframed) captures go to its raw/ subfolder.
+// the repository. Raw (unframed) captures go to its raw/ subfolder. It also makes the store's
+// 1024 x 500 feature graphic from two of the raw captures.
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -149,6 +150,10 @@ try {
     await frame(shot, raw, background)
     console.log(`${shot.name}.png`)
   }
+  if (!only || 'feature-graphic'.includes(only)) {
+    await featureGraphic()
+    console.log('feature-graphic.png')
+  }
 } finally {
   await browser.close()
   await server.close()
@@ -187,5 +192,41 @@ async function frame(shot, raw, statusBarColor) {
   </body></html>`)
   await page.waitForLoadState('load')
   await page.screenshot({ path: path.join(out, `${shot.name}.png`) })
+  await page.close()
+}
+
+/** The store's feature graphic, 1024 x 500: name and promise on the left, two screens on the right. */
+async function featureGraphic() {
+  const image = (file) => `data:image/png;base64,${fs.readFileSync(file).toString('base64')}`
+  const icon = image(path.join(here, '..', 'assets', 'icon.png'))
+  const screen = (name) => image(path.join(rawDir, `${name}.png`))
+  const page = await browser.newPage({ viewport: { width: 1024, height: 500 } })
+  await page.setContent(`<!doctype html><html><head><style>
+    * { box-sizing: border-box; margin: 0; }
+    body { width: 1024px; height: 500px; overflow: hidden; position: relative;
+      font-family: Roboto, 'Segoe UI', system-ui, sans-serif; color: #ffffff;
+      background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%); }
+    .text { position: absolute; left: 64px; top: 0; bottom: 0; width: 470px;
+      display: flex; flex-direction: column; justify-content: center; }
+    .brand { display: flex; align-items: center; gap: 16px; font-size: 34px; font-weight: 700; }
+    .brand img { width: 64px; height: 64px; border-radius: 14px; }
+    h1 { margin-top: 28px; font-size: 46px; line-height: 1.12; font-weight: 700; letter-spacing: -0.5px; }
+    p { margin-top: 18px; font-size: 21px; line-height: 1.4; color: #dbe6fd; }
+    .phone { position: absolute; width: 250px; padding: 8px; border-radius: 30px; background: #0b0f17;
+      box-shadow: 0 24px 60px rgba(8, 20, 60, 0.45); }
+    .phone img { display: block; width: 100%; border-radius: 23px; }
+    .back { left: 560px; top: 74px; transform: rotate(-6deg); }
+    .front { left: 716px; top: 44px; transform: rotate(4deg); }
+  </style></head><body>
+    <div class="text">
+      <div class="brand"><img src="${icon}">Ostler</div>
+      <h1>Your projects,<br>on your phone</h1>
+      <p>Check where things stand and update tasks on the go. Syncs with Ostler on your PC through your own Google Drive.</p>
+    </div>
+    <div class="phone back"><img src="${screen('03-my-day')}"></div>
+    <div class="phone front"><img src="${screen('02-project-status')}"></div>
+  </body></html>`)
+  await page.waitForLoadState('load')
+  await page.screenshot({ path: path.join(out, 'feature-graphic.png') })
   await page.close()
 }
