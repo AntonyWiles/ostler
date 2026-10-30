@@ -15,5 +15,5 @@
     "expo-env.d.ts",
     "../electron/services/database/migrations/list.ts"
   ],
-  "exclude": ["node_modules", "android", "ios", "store-shots"]
+  "exclude": ["node_modules", "android", "ios"]
 }

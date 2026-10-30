@@ -25,7 +25,6 @@
     "src/shared/locales/**/*.json",
     "electron.vite.config.ts",
     "vitest.config.ts",
-    "playwright.config.ts",
-    "playwright.screenshots.config.ts"
+    "playwright.config.ts"
   ]
 }

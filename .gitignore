@@ -25,8 +25,6 @@ __pycache__/
 # Local logs and screenshots from the dev tools and UI tests
 logs/
 tools/window-screenshot/*.png
-/ui-audit-shots/
-/readability-shots/
 
 # Agent harness state, when the harness is installed into this repository
 .agent-harness/

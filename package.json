@@ -37,7 +37,6 @@
     "test:e2e:clean": "npm run build && npm run rebuild:native && playwright test",
     "monkey": "node scripts/monkey.cjs",
     "perf": "node scripts/perf.cjs",
-    "ui:screenshots": "npm run build && npm run rebuild:native && playwright test -c playwright.screenshots.config.ts",
     "verify": "node scripts/verify.cjs",
     "check:changed": "node scripts/check-changed.cjs",
     "preview": "electron-vite preview",
