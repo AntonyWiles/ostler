@@ -3,175 +3,42 @@ import type { ElectronApplication, Page } from 'playwright'
 import * as fs from 'fs'
 import * as os from 'os'
 import * as path from 'path'
-import * as net from 'node:net'
-import * as http from 'node:http'
-import { execFileSync } from 'node:child_process'
+import type * as http from 'node:http'
+import type { OstlerAPI, WatchedProject } from '../../src/shared/ostler-api'
 import {
-  DEFAULT_CONFIG,
-  type OstlerAPI,
-  type OstlerConfig,
-  type WatchedProject
-} from '../../src/shared/ostler-api'
-import { launchOstler } from './helpers/launch'
+  makeDashboardDataDir,
+  notifications,
+  startDashboard,
+  type DashboardDataOptions
+} from './helpers/dashboard-app'
+import { makeGitProject, startExternalSession, waitForCopies } from './helpers/agent-harness'
+import { startFakeAiProvider } from './helpers/fake-ai-provider'
 import { copiedText } from './copied-text'
 import { addTaskPart, openProjectView } from './project-views'
 
-const root = path.resolve(__dirname, '../..')
-const APP_VERSION = (
-  JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')) as { version: string }
-).version
-
+// Every test launches its own Ostler on its own data folder and closes it
+// after; nothing carries from one test to the next. The variables below are
+// the running test's app, reset by each launch.
 let app: ElectronApplication
 let window: Page
 let dataDir: string
+let launchEnvironment: Record<string, string> | undefined
 let projectDir: string | null = null
 let aiProviderServer: http.Server | null = null
 
 async function launchApp(
   project?: WatchedProject,
-  options?: {
-    ai?: Partial<OstlerConfig['ai']>
-    environment?: Record<string, string>
-    /** "Use AI agents" (D10); off, as on a new install, unless a test drives agents. */
-    agents?: boolean
-    /** A brand-new install: no config.json at all, so the welcome shows (P8.1). */
-    fresh?: boolean
-  }
+  options?: DashboardDataOptions & { environment?: Record<string, string> }
 ) {
-  dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-e2e-'))
-  if (options?.fresh) {
-    launchEnvironment = options.environment
-    await startElectron()
-    return
-  }
-  const reservePort = () =>
-    new Promise<number>((resolve, reject) => {
-      const probe = net.createServer()
-      probe.once('error', reject)
-      probe.listen(0, '127.0.0.1', () => {
-        const address = probe.address()
-        if (!address || typeof address === 'string') {
-          probe.close()
-          reject(new Error('Failed to reserve an E2E port'))
-          return
-        }
-        probe.close((error) => (error ? reject(error) : resolve(address.port)))
-      })
-    })
-  const port = await reservePort()
-  // The automation API needs moving too. It defaults to 8935, so leaving it
-  // alone makes this suite bind the same port as a developer's own
-  // `npm run dev` instance; the app then dies on an EADDRINUSE dialog in the
-  // main process, which surfaces here only as an unexplained test timeout.
-  const automationPort = await reservePort()
-  fs.writeFileSync(
-    path.join(dataDir, 'config.json'),
-    JSON.stringify(
-      {
-        ...DEFAULT_CONFIG,
-        projects: project ? [project] : [],
-        // Past the welcome, with this version's What's new already seen (P8.1).
-        ui: { ...DEFAULT_CONFIG.ui, firstRunCompleted: true, lastSeenVersion: APP_VERSION },
-        ai: { ...DEFAULT_CONFIG.ai, ...options?.ai },
-        harness: { ...DEFAULT_CONFIG.harness, enabled: options?.agents ?? false, port },
-        automationApi: {
-          ...DEFAULT_CONFIG.automationApi,
-          enabled: options?.agents ?? false,
-          port: automationPort
-        }
-      },
-      null,
-      2
-    )
-  )
+  dataDir = await makeDashboardDataDir(project, options)
   launchEnvironment = options?.environment
-  await startElectron()
-}
-
-let launchEnvironment: Record<string, string> | undefined
-
-async function startElectron() {
-  ;({ app, window } = await launchOstler({
-    dataDir,
-    env: launchEnvironment,
-    viewport: { width: 1600, height: 1200 }
-  }))
-}
-
-/**
- * The toast stack. A toast's words are also in the app's live region (P9.2),
- * so a toast is looked for here, not on the whole page.
- */
-const notifications = () => window.getByRole('region', { name: 'Notifications' })
-
-/** Waits until no queued task's copy is getting ready: only then can it be reordered or started. */
-async function waitForCopies(projectId: string): Promise<void> {
-  await expect
-    .poll(
-      () =>
-        window.evaluate(async (projectId) => {
-          const api = (globalThis as unknown as { ostlerAPI: OstlerAPI }).ostlerAPI
-          const state = await api.getHarnessState(projectId)
-          return state.ok && state.value.taskQueue.every((task) => task.copy?.state !== 'preparing')
-        }, projectId),
-      { timeout: 30_000 }
-    )
-    .toBe(true)
-}
-
-/** A Git repository with one commit: each queued task's copy is a worktree of it. */
-function makeGitProject(prefix: string): string {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), prefix))
-  const git = (...args: string[]) => execFileSync('git', args, { cwd: dir, stdio: 'pipe' })
-  fs.writeFileSync(path.join(dir, 'README.md'), '# Scratch\n')
-  git('init', '-b', 'main')
-  git('config', 'user.email', 'e2e@example.invalid')
-  git('config', 'user.name', 'E2E')
-  git('add', 'README.md')
-  git('commit', '-m', 'Initial commit')
-  return dir
-}
-
-/**
- * Starts a queued task with an external agent, as the person does: once its
- * copy is ready, start it and copy its prompt. Every session has its own
- * token, which reaches the agent only through that prompt, so it is read from
- * Ostler's own clipboard here (off screen it never writes the Windows one).
- */
-async function startExternalSession(
-  projectId: string,
-  taskId: string
-): Promise<{ id: string; token: string }> {
-  const id = await window.evaluate(
-    async ({ projectId, taskId }) => {
-      const api = (globalThis as unknown as { ostlerAPI: OstlerAPI }).ostlerAPI
-      for (let tries = 0; ; tries++) {
-        const state = await api.getHarnessState(projectId)
-        if (!state.ok) throw new Error(state.error)
-        const copy = state.value.taskQueue.find((task) => task.id === taskId)?.copy
-        if (copy?.state === 'ready') break
-        if (copy?.state === 'failed') throw new Error(copy.failure ?? 'The copy failed')
-        if (tries > 300) throw new Error('The copy never became ready')
-        await new Promise((resolve) => setTimeout(resolve, 100))
-      }
-      const session = await api.startHarnessTaskSession(projectId, taskId)
-      if (!session.ok) throw new Error(session.error)
-      const copied = await api.copyHarnessSessionPrompt(projectId, session.value.id)
-      if (!copied.ok) throw new Error(copied.error)
-      return session.value.id
-    },
-    { projectId, taskId }
-  )
-  const prompt = await copiedText(app)
-  const token = /Bearer (\S+)/.exec(prompt)?.[1]
-  if (!token) throw new Error('The copied prompt carries no token')
-  return { id, token }
+  ;({ app, window } = await startDashboard(dataDir, launchEnvironment))
 }
 
 /** Closes Ostler and starts it again on the same data folder: a restart. */
 async function relaunchApp() {
   await app.close()
-  await startElectron()
+  ;({ app, window } = await startDashboard(dataDir, launchEnvironment))
 }
 
 test.afterEach(async () => {
@@ -304,7 +171,7 @@ test('turns agents on through the guided setup, which checks what they need', as
   // AI is not set up in a fresh data folder, and the fix is offered.
   const checks = dialog.getByRole('list', { name: 'Requirements' })
   await expect(checks.getByText('Git is installed')).toBeVisible()
-  await expect(checks.getByRole('button', { name: 'Set up AI…' })).toBeVisible()
+  await expect(checks.getByRole('button', { name: 'Set up AIâ€¦' })).toBeVisible()
   await dialog.getByRole('button', { name: 'Next' }).click()
   await expect(dialog.getByRole('radio', { name: /Same as/ })).toBeChecked()
   await dialog.getByRole('button', { name: 'Next' }).click()
@@ -337,480 +204,496 @@ test('creates and moves persistent work in a project workspace', async () => {
   }
   await launchApp(project, { agents: true })
 
-  // The app opens on Home; a project opens its workspace on Overview, which
-  // holds what the old Planning page's Today view did.
-  await window.getByRole('link', { name: 'Planning project' }).click()
-  await expect(window.getByRole('tab', { name: 'Overview' })).toHaveAttribute(
-    'aria-selected',
-    'true'
-  )
-  await expect(window.getByRole('heading', { name: 'Needs you' })).toBeVisible()
-  await expect(window.getByRole('group', { name: 'Project numbers' })).toBeVisible()
-  // The AI summary is an AI feature; it stays hidden until AI is set up.
-  await expect(window.getByRole('heading', { name: 'AI summary' })).toHaveCount(0)
-
-  // Goals and milestones are made in the Milestones view.
-  await openProjectView(window, 'Milestones')
-  await window.getByRole('button', { name: 'Goal', exact: true }).click()
-  let dialog = window.getByRole('dialog', { name: 'New goal' })
-  await dialog.getByLabel('Goal title').fill('Ship the planning workspace')
-  await dialog.getByLabel('Outcome').fill('Project work is visible and organized')
-  await dialog.getByRole('button', { name: 'Create goal' }).click()
-  await expect(dialog).not.toBeVisible()
-
-  // AI actions stay hidden until AI is set up.
-  await expect(window.getByRole('button', { name: 'Break down with AI…' })).toHaveCount(0)
-
-  await window.getByRole('button', { name: 'Milestone', exact: true }).click()
-  dialog = window.getByRole('dialog', { name: 'New milestone' })
-  await dialog.getByLabel('Milestone name').fill('First usable board')
-  await dialog
-    .getByLabel('Goal', { exact: true })
-    .selectOption({ label: 'Ship the planning workspace' })
-  await dialog.getByRole('button', { name: 'Create milestone' }).click()
-
-  await window.getByRole('button', { name: 'New task' }).click()
-  dialog = window.getByRole('dialog', { name: 'New task' })
-  await dialog.getByLabel('Title').fill('Render planning cards')
-  await dialog.getByLabel('Description').fill('Show persisted work on the planning board')
-  await dialog.getByLabel('Priority').selectOption('high')
-  await dialog.getByLabel('Milestone').selectOption({ label: 'First usable board' })
-  const newLabel = dialog.getByRole('combobox', { name: 'Add a label' })
-  await newLabel.fill('renderer')
-  await newLabel.press('Enter')
-  await newLabel.fill('planning')
-  await newLabel.press('Enter')
-  await dialog.getByLabel('Checklist').fill('Card survives restart')
-  await dialog.getByRole('button', { name: 'Create' }).click()
-
-  await window.getByRole('tab', { name: 'Board' }).click()
-  const backlog = window.locator('.ostler-planning-column--backlog')
-  await expect(backlog.getByText('Render planning cards')).toBeVisible()
-  await backlog
-    .locator('.ostler-planning-card', { hasText: 'Render planning cards' })
-    .dragTo(window.locator('.ostler-planning-column--ready'))
-  await expect(
-    window.locator('.ostler-planning-column--ready').getByText('Render planning cards')
-  ).toBeVisible()
-
-  await expect
-    .poll(async () => {
-      return window.evaluate(async () => {
-        const api = (globalThis as unknown as { ostlerAPI: OstlerAPI }).ostlerAPI
-        const result = await api.getPlanningWorkItems('e2e-planning-project')
-        return result.ok ? result.value[0]?.status : null
-      })
-    })
-    .toBe('ready')
-
-  await window.getByRole('button', { name: 'New task in Backlog' }).click()
-  dialog = window.getByRole('dialog', { name: 'New task' })
-  await expect(dialog.getByLabel('Status')).toHaveValue('backlog')
-  await dialog.getByLabel('Title').fill('Define planning contract')
-  await dialog.getByRole('button', { name: 'Create' }).click()
-
-  // A filter chip (P5.7): Priority is High, the first value offered.
-  await window.getByRole('button', { name: 'Add filter' }).click()
-  await window
-    .getByRole('dialog', { name: 'Add filter' })
-    .getByRole('button', { name: 'Priority' })
-    .click()
-  await window
-    .getByRole('dialog', { name: 'Edit filter: Priority' })
-    .getByRole('button', { name: 'Done' })
-    .click()
-  await expect(window.getByRole('heading', { name: 'Render planning cards' })).toBeVisible()
-  await expect(window.getByRole('heading', { name: 'Define planning contract' })).toHaveCount(0)
-  await window.getByRole('button', { name: 'Clear', exact: true }).click()
-  await expect(window.getByRole('heading', { name: 'Define planning contract' })).toBeVisible()
-
-  // Verify Swimlanes grouping and cross-lane drag/drop with explicit confirmation.
-  // Grouping lives under View options (P4.1).
-  const viewOptions = window.getByRole('dialog', { name: 'View options' })
-  await window.getByRole('button', { name: 'View options' }).click()
-  await viewOptions.getByLabel('Group by').selectOption('milestone')
-  await window.keyboard.press('Escape')
-  await expect(window.getByLabel('Planning swimlanes')).toBeVisible()
-  await expect(window.getByRole('region', { name: 'Swimlane: First usable board' })).toBeVisible()
-  await expect(window.getByRole('region', { name: 'Swimlane: No milestone' })).toBeVisible()
-
-  // Drag 'Render planning cards' from 'First usable board' into 'No milestone' Ready column
-  await window.evaluate(() => {
-    type BrowserDOM = {
-      document: {
-        querySelector: (
-          s: string
-        ) => { dispatchEvent: (e: unknown) => boolean; textContent?: string } | null
-        querySelectorAll: (
-          s: string
-        ) => ArrayLike<{ dispatchEvent: (e: unknown) => boolean; textContent?: string }>
-      }
-      DataTransfer: new () => unknown
-      DragEvent: new (type: string, init: Record<string, unknown>) => unknown
-    }
-    const g = globalThis as unknown as BrowserDOM
-    const source = g.document.querySelector(
-      '.ostler-planning-swimlane[aria-label="Swimlane: First usable board"] .ostler-planning-card'
+  await test.step('opens on Overview, with no AI summary until AI is set up', async () => {
+    // The app opens on Home; a project opens its workspace on Overview, which
+    // holds what the old Planning page's Today view did.
+    await window.getByRole('link', { name: 'Planning project' }).click()
+    await expect(window.getByRole('tab', { name: 'Overview' })).toHaveAttribute(
+      'aria-selected',
+      'true'
     )
-    const target = g.document.querySelector(
-      '.ostler-planning-swimlane[aria-label="Swimlane: No milestone"] .ostler-planning-column--ready'
-    )
-    if (!source || !target) throw new Error('Drag source or target not found')
-    const dt = new g.DataTransfer()
-    source.dispatchEvent(
-      new g.DragEvent('dragstart', { dataTransfer: dt, bubbles: true, cancelable: true })
-    )
-    target.dispatchEvent(
-      new g.DragEvent('dragover', { dataTransfer: dt, bubbles: true, cancelable: true })
-    )
-    target.dispatchEvent(
-      new g.DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true })
-    )
-    source.dispatchEvent(
-      new g.DragEvent('dragend', { dataTransfer: dt, bubbles: true, cancelable: true })
-    )
+    await expect(window.getByRole('heading', { name: 'Needs you' })).toBeVisible()
+    await expect(window.getByRole('group', { name: 'Project numbers' })).toBeVisible()
+    // The AI summary is an AI feature; it stays hidden until AI is set up.
+    await expect(window.getByRole('heading', { name: 'AI summary' })).toHaveCount(0)
   })
 
-  // Explicit confirmation modal should appear
-  const moveModal = window.getByRole('dialog', { name: 'Move task to milestone' })
-  await expect(moveModal).toBeVisible()
-  await expect(moveModal).toContainText(
-    'Move Render planning cards from First usable board to No milestone'
-  )
-  await moveModal.getByRole('button', { name: 'Move task' }).click()
-  await expect(moveModal).not.toBeVisible()
+  await test.step('creates a goal, a milestone and a labelled task', async () => {
+    // Goals and milestones are made in the Milestones view.
+    await openProjectView(window, 'Milestones')
+    await window.getByRole('button', { name: 'Goal', exact: true }).click()
+    let dialog = window.getByRole('dialog', { name: 'New goal' })
+    await dialog.getByLabel('Goal title').fill('Ship the planning workspace')
+    await dialog.getByLabel('Outcome').fill('Project work is visible and organized')
+    await dialog.getByRole('button', { name: 'Create goal' }).click()
+    await expect(dialog).not.toBeVisible()
 
-  // Verify milestone reassignment in database (unassigned)
-  await expect
-    .poll(async () => {
-      return window.evaluate(async () => {
-        const api = (globalThis as unknown as { ostlerAPI: OstlerAPI }).ostlerAPI
-        const result = await api.getPlanningWorkItems('e2e-planning-project')
-        const renderItem = result.ok
-          ? result.value.find((i) => i.title === 'Render planning cards')
-          : null
-        return renderItem?.milestoneId
+    // AI actions stay hidden until AI is set up.
+    await expect(window.getByRole('button', { name: 'Break down with AIâ€¦' })).toHaveCount(0)
+
+    await window.getByRole('button', { name: 'Milestone', exact: true }).click()
+    dialog = window.getByRole('dialog', { name: 'New milestone' })
+    await dialog.getByLabel('Milestone name').fill('First usable board')
+    await dialog
+      .getByLabel('Goal', { exact: true })
+      .selectOption({ label: 'Ship the planning workspace' })
+    await dialog.getByRole('button', { name: 'Create milestone' }).click()
+
+    await window.getByRole('button', { name: 'New task' }).click()
+    dialog = window.getByRole('dialog', { name: 'New task' })
+    await dialog.getByLabel('Title').fill('Render planning cards')
+    await dialog.getByLabel('Description').fill('Show persisted work on the planning board')
+    await dialog.getByLabel('Priority').selectOption('high')
+    await dialog.getByLabel('Milestone').selectOption({ label: 'First usable board' })
+    const newLabel = dialog.getByRole('combobox', { name: 'Add a label' })
+    await newLabel.fill('renderer')
+    await newLabel.press('Enter')
+    await newLabel.fill('planning')
+    await newLabel.press('Enter')
+    await dialog.getByLabel('Checklist').fill('Card survives restart')
+    await dialog.getByRole('button', { name: 'Create' }).click()
+  })
+
+  await test.step('moves the task to Ready on the Board and filters by priority', async () => {
+    await window.getByRole('tab', { name: 'Board' }).click()
+    const backlog = window.locator('.ostler-planning-column--backlog')
+    await expect(backlog.getByText('Render planning cards')).toBeVisible()
+    await backlog
+      .locator('.ostler-planning-card', { hasText: 'Render planning cards' })
+      .dragTo(window.locator('.ostler-planning-column--ready'))
+    await expect(
+      window.locator('.ostler-planning-column--ready').getByText('Render planning cards')
+    ).toBeVisible()
+
+    await expect
+      .poll(async () => {
+        return window.evaluate(async () => {
+          const api = (globalThis as unknown as { ostlerAPI: OstlerAPI }).ostlerAPI
+          const result = await api.getPlanningWorkItems('e2e-planning-project')
+          return result.ok ? result.value[0]?.status : null
+        })
       })
-    })
-    .toBeNull()
+      .toBe('ready')
 
-  // Drag 'Render planning cards' back to 'First usable board'
-  await window.evaluate(() => {
-    type BrowserDOM = {
-      document: {
-        querySelector: (
-          s: string
-        ) => { dispatchEvent: (e: unknown) => boolean; textContent?: string } | null
-        querySelectorAll: (
-          s: string
-        ) => ArrayLike<{ dispatchEvent: (e: unknown) => boolean; textContent?: string }>
+    await window.getByRole('button', { name: 'New task in Backlog' }).click()
+    const dialog = window.getByRole('dialog', { name: 'New task' })
+    await expect(dialog.getByLabel('Status')).toHaveValue('backlog')
+    await dialog.getByLabel('Title').fill('Define planning contract')
+    await dialog.getByRole('button', { name: 'Create' }).click()
+
+    // A filter chip (P5.7): Priority is High, the first value offered.
+    await window.getByRole('button', { name: 'Add filter' }).click()
+    await window
+      .getByRole('dialog', { name: 'Add filter' })
+      .getByRole('button', { name: 'Priority' })
+      .click()
+    await window
+      .getByRole('dialog', { name: 'Edit filter: Priority' })
+      .getByRole('button', { name: 'Done' })
+      .click()
+    await expect(window.getByRole('heading', { name: 'Render planning cards' })).toBeVisible()
+    await expect(window.getByRole('heading', { name: 'Define planning contract' })).toHaveCount(0)
+    await window.getByRole('button', { name: 'Clear', exact: true }).click()
+    await expect(window.getByRole('heading', { name: 'Define planning contract' })).toBeVisible()
+  })
+
+  await test.step('groups the Board into swimlanes and moves the task between milestones', async () => {
+    // Verify Swimlanes grouping and cross-lane drag/drop with explicit confirmation.
+    // Grouping lives under View options (P4.1).
+    const viewOptions = window.getByRole('dialog', { name: 'View options' })
+    await window.getByRole('button', { name: 'View options' }).click()
+    await viewOptions.getByLabel('Group by').selectOption('milestone')
+    await window.keyboard.press('Escape')
+    await expect(window.getByLabel('Planning swimlanes')).toBeVisible()
+    await expect(window.getByRole('region', { name: 'Swimlane: First usable board' })).toBeVisible()
+    await expect(window.getByRole('region', { name: 'Swimlane: No milestone' })).toBeVisible()
+
+    // Drag 'Render planning cards' from 'First usable board' into 'No milestone' Ready column
+    await window.evaluate(() => {
+      type BrowserDOM = {
+        document: {
+          querySelector: (
+            s: string
+          ) => { dispatchEvent: (e: unknown) => boolean; textContent?: string } | null
+          querySelectorAll: (
+            s: string
+          ) => ArrayLike<{ dispatchEvent: (e: unknown) => boolean; textContent?: string }>
+        }
+        DataTransfer: new () => unknown
+        DragEvent: new (type: string, init: Record<string, unknown>) => unknown
       }
-      DataTransfer: new () => unknown
-      DragEvent: new (type: string, init: Record<string, unknown>) => unknown
-    }
-    const g = globalThis as unknown as BrowserDOM
-    const cards = Array.from(
-      g.document.querySelectorAll(
-        '.ostler-planning-swimlane[aria-label="Swimlane: No milestone"] .ostler-planning-card'
+      const g = globalThis as unknown as BrowserDOM
+      const source = g.document.querySelector(
+        '.ostler-planning-swimlane[aria-label="Swimlane: First usable board"] .ostler-planning-card'
       )
-    )
-    const source = cards.find((c) => c.textContent?.includes('Render planning cards'))
-    const target = g.document.querySelector(
-      '.ostler-planning-swimlane[aria-label="Swimlane: First usable board"] .ostler-planning-column--ready'
-    )
-    if (!source || !target) throw new Error('Drag source or target not found')
-    const dt = new g.DataTransfer()
-    source.dispatchEvent(
-      new g.DragEvent('dragstart', { dataTransfer: dt, bubbles: true, cancelable: true })
-    )
-    target.dispatchEvent(
-      new g.DragEvent('dragover', { dataTransfer: dt, bubbles: true, cancelable: true })
-    )
-    target.dispatchEvent(
-      new g.DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true })
-    )
-    source.dispatchEvent(
-      new g.DragEvent('dragend', { dataTransfer: dt, bubbles: true, cancelable: true })
-    )
-  })
-
-  const restoreModal = window.getByRole('dialog', { name: 'Move task to milestone' })
-  await expect(restoreModal).toBeVisible()
-  await expect(restoreModal).toContainText(
-    'Move Render planning cards from No milestone to First usable board'
-  )
-  await restoreModal.getByRole('button', { name: 'Move task' }).click()
-  await expect(restoreModal).not.toBeVisible()
-
-  // Verify milestone reassigned back to First usable board
-  await expect
-    .poll(async () => {
-      return window.evaluate(async () => {
-        const api = (globalThis as unknown as { ostlerAPI: OstlerAPI }).ostlerAPI
-        const result = await api.getPlanningWorkItems('e2e-planning-project')
-        const renderItem = result.ok
-          ? result.value.find((i) => i.title === 'Render planning cards')
-          : null
-        return renderItem?.milestoneId
-      })
+      const target = g.document.querySelector(
+        '.ostler-planning-swimlane[aria-label="Swimlane: No milestone"] .ostler-planning-column--ready'
+      )
+      if (!source || !target) throw new Error('Drag source or target not found')
+      const dt = new g.DataTransfer()
+      source.dispatchEvent(
+        new g.DragEvent('dragstart', { dataTransfer: dt, bubbles: true, cancelable: true })
+      )
+      target.dispatchEvent(
+        new g.DragEvent('dragover', { dataTransfer: dt, bubbles: true, cancelable: true })
+      )
+      target.dispatchEvent(
+        new g.DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true })
+      )
+      source.dispatchEvent(
+        new g.DragEvent('dragend', { dataTransfer: dt, bubbles: true, cancelable: true })
+      )
     })
-    .not.toBeNull()
 
-  // Switch to Origin grouping
-  await window.getByRole('button', { name: 'View options' }).click()
-  await viewOptions.getByLabel('Group by').selectOption('origin')
-  await window.keyboard.press('Escape')
-  await expect(window.getByRole('region', { name: 'Swimlane: Human-authored' })).toBeVisible()
+    // Explicit confirmation modal should appear
+    const moveModal = window.getByRole('dialog', { name: 'Move task to milestone' })
+    await expect(moveModal).toBeVisible()
+    await expect(moveModal).toContainText(
+      'Move Render planning cards from First usable board to No milestone'
+    )
+    await moveModal.getByRole('button', { name: 'Move task' }).click()
+    await expect(moveModal).not.toBeVisible()
 
-  // Switch back to None grouping
-  await window.getByRole('button', { name: 'View options' }).click()
-  await viewOptions.getByLabel('Group by').selectOption('none')
-  await window.keyboard.press('Escape')
-  await expect(window.getByLabel('Planning board')).toBeVisible()
+    // Verify milestone reassignment in database (unassigned)
+    await expect
+      .poll(async () => {
+        return window.evaluate(async () => {
+          const api = (globalThis as unknown as { ostlerAPI: OstlerAPI }).ostlerAPI
+          const result = await api.getPlanningWorkItems('e2e-planning-project')
+          const renderItem = result.ok
+            ? result.value.find((i) => i.title === 'Render planning cards')
+            : null
+          return renderItem?.milestoneId
+        })
+      })
+      .toBeNull()
 
-  // One click on a card opens the drawer, which is named after the task, and
-  // "Improve with AI" became "Improve scope" (b786fd0).
-  await window.getByRole('heading', { name: 'Render planning cards', exact: true }).click()
-  let details = window.getByRole('dialog', { name: 'Render planning cards' })
-  await expect(details.getByRole('button', { name: 'Improve scope' })).toHaveCount(0)
-  await details.getByLabel('Due date').fill('2026-09-15')
-  // Labels are chips with a picker that creates new ones (P4.1).
-  const addLabel = details.getByRole('combobox', { name: 'Add a label' })
-  await addLabel.fill('tested')
-  await addLabel.press('Enter')
-  // The checklist is a list of rows (P4.1).
-  await details.getByRole('button', { name: 'Add item' }).click()
-  await details.getByLabel('Checklist item 2').fill('Status is visible')
-  // Waits on is one of the parts a task adds when it needs it.
-  await addTaskPart(window, details, 'Waits on')
-  const addDependency = details.getByRole('combobox', { name: 'Add a task it waits on' })
-  await addDependency.fill('Define planning')
-  await addDependency.press('Enter')
-  // Every field saved as it changed; closing saves what is still typed first (D30).
-  await details.getByRole('button', { name: 'Close' }).click()
-  await expect(details).not.toBeVisible()
-  // Cards say what is still open rather than "1 dependency" (4316522).
-  await expect(window.getByText('Waiting on 1')).toBeVisible()
-
-  await expect
-    .poll(async () => {
-      return window.evaluate(async () => {
-        const api = (globalThis as unknown as { ostlerAPI: OstlerAPI }).ostlerAPI
-        const result = await api.getPlanningWorkItems('e2e-planning-project')
-        if (!result.ok) return null
-        const item = result.value.find((candidate) => candidate.title === 'Render planning cards')
-        const dependency = result.value.find(
-          (candidate) => candidate.title === 'Define planning contract'
+    // Drag 'Render planning cards' back to 'First usable board'
+    await window.evaluate(() => {
+      type BrowserDOM = {
+        document: {
+          querySelector: (
+            s: string
+          ) => { dispatchEvent: (e: unknown) => boolean; textContent?: string } | null
+          querySelectorAll: (
+            s: string
+          ) => ArrayLike<{ dispatchEvent: (e: unknown) => boolean; textContent?: string }>
+        }
+        DataTransfer: new () => unknown
+        DragEvent: new (type: string, init: Record<string, unknown>) => unknown
+      }
+      const g = globalThis as unknown as BrowserDOM
+      const cards = Array.from(
+        g.document.querySelectorAll(
+          '.ostler-planning-swimlane[aria-label="Swimlane: No milestone"] .ostler-planning-card'
         )
-        return item && dependency
-          ? {
-              targetDate: item.targetDate,
-              labels: item.labels,
-              acceptanceCriteria: item.acceptanceCriteria,
-              dependsOnContract: item.dependencyIds.includes(dependency.id)
-            }
-          : null
+      )
+      const source = cards.find((c) => c.textContent?.includes('Render planning cards'))
+      const target = g.document.querySelector(
+        '.ostler-planning-swimlane[aria-label="Swimlane: First usable board"] .ostler-planning-column--ready'
+      )
+      if (!source || !target) throw new Error('Drag source or target not found')
+      const dt = new g.DataTransfer()
+      source.dispatchEvent(
+        new g.DragEvent('dragstart', { dataTransfer: dt, bubbles: true, cancelable: true })
+      )
+      target.dispatchEvent(
+        new g.DragEvent('dragover', { dataTransfer: dt, bubbles: true, cancelable: true })
+      )
+      target.dispatchEvent(
+        new g.DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true })
+      )
+      source.dispatchEvent(
+        new g.DragEvent('dragend', { dataTransfer: dt, bubbles: true, cancelable: true })
+      )
+    })
+
+    const restoreModal = window.getByRole('dialog', { name: 'Move task to milestone' })
+    await expect(restoreModal).toBeVisible()
+    await expect(restoreModal).toContainText(
+      'Move Render planning cards from No milestone to First usable board'
+    )
+    await restoreModal.getByRole('button', { name: 'Move task' }).click()
+    await expect(restoreModal).not.toBeVisible()
+
+    // Verify milestone reassigned back to First usable board
+    await expect
+      .poll(async () => {
+        return window.evaluate(async () => {
+          const api = (globalThis as unknown as { ostlerAPI: OstlerAPI }).ostlerAPI
+          const result = await api.getPlanningWorkItems('e2e-planning-project')
+          const renderItem = result.ok
+            ? result.value.find((i) => i.title === 'Render planning cards')
+            : null
+          return renderItem?.milestoneId
+        })
       })
-    })
-    .toEqual({
-      targetDate: '2026-09-15',
-      labels: ['renderer', 'planning', 'tested'],
-      acceptanceCriteria: ['Card survives restart', 'Status is visible'],
-      dependsOnContract: true
-    })
+      .not.toBeNull()
 
-  await window.getByRole('heading', { name: 'Define planning contract', exact: true }).click()
-  details = window.getByRole('dialog', { name: 'Define planning contract' })
-  await addTaskPart(window, details, 'Waits on')
-  const addCycle = details.getByRole('combobox', { name: 'Add a task it waits on' })
-  await addCycle.fill('Render planning')
-  await addCycle.press('Enter')
-  // The picker saves at once, so the cycle is refused in place (P4.1).
-  await expect(details.getByRole('alert').first()).toContainText(
-    "Tasks can't wait on each other in a loop"
-  )
-  // A save that failed asks before the drawer closes: discard that one change (D30).
-  await details.getByRole('button', { name: 'Close' }).click()
-  await window
-    .getByRole('alertdialog', { name: "A change didn't save" })
-    .getByRole('button', { name: 'Discard change' })
-    .click()
-  await expect(details).not.toBeVisible()
+    // Switch to Origin grouping
+    await window.getByRole('button', { name: 'View options' }).click()
+    await viewOptions.getByLabel('Group by').selectOption('origin')
+    await window.keyboard.press('Escape')
+    await expect(window.getByRole('region', { name: 'Swimlane: Human-authored' })).toBeVisible()
 
-  // Queueing moved from the card face to its menu (P4.1), which a right-click opens; its
-  // More button is for the keyboard. Since c9b1cfd work can be queued before its
-  // dependencies land (it waits in the queue), so the item stays enabled and its hint says
-  // what it will do instead.
-  const moreFor = (title: string) => ({
-    click: () =>
-      window.getByRole('heading', { name: title, exact: true }).click({ button: 'right' })
+    // Switch back to None grouping
+    await window.getByRole('button', { name: 'View options' }).click()
+    await viewOptions.getByLabel('Group by').selectOption('none')
+    await window.keyboard.press('Escape')
+    await expect(window.getByLabel('Planning board')).toBeVisible()
   })
-  await moreFor('Render planning cards').click()
-  let queueItem = window.getByRole('menuitem', { name: 'Queue for agent', exact: true })
-  await expect(queueItem).not.toHaveAttribute('aria-disabled', 'true')
-  await expect(queueItem).toHaveAttribute('title', /waits in the queue/)
-  await window.keyboard.press('Escape')
-  // The card's done control is the menu's Move to › Done.
-  await moreFor('Define planning contract').click()
-  await window.getByRole('menuitem', { name: 'Done' }).click()
-  await expect(
-    window.locator('.ostler-planning-column--done').getByText('Define planning contract')
-  ).toBeVisible()
-  // The card re-renders as its dependency lands, which closes a menu opened on it meanwhile,
-  // so open it again until the task is queued.
-  const queuedPill = window.getByLabel('Planning board').getByText('Queued', { exact: true })
-  await expect(async () => {
-    if (await queuedPill.isVisible()) return
+
+  await test.step('edits the task in its drawer and refuses a dependency loop', async () => {
+    // One click on a card opens the drawer, which is named after the task, and
+    // "Improve with AI" became "Improve scope" (b786fd0).
+    await window.getByRole('heading', { name: 'Render planning cards', exact: true }).click()
+    let details = window.getByRole('dialog', { name: 'Render planning cards' })
+    await expect(details.getByRole('button', { name: 'Improve scope' })).toHaveCount(0)
+    await details.getByLabel('Due date').fill('2026-09-15')
+    // Labels are chips with a picker that creates new ones (P4.1).
+    const addLabel = details.getByRole('combobox', { name: 'Add a label' })
+    await addLabel.fill('tested')
+    await addLabel.press('Enter')
+    // The checklist is a list of rows (P4.1).
+    await details.getByRole('button', { name: 'Add item' }).click()
+    await details.getByLabel('Checklist item 2').fill('Status is visible')
+    // Waits on is one of the parts a task adds when it needs it.
+    await addTaskPart(window, details, 'Waits on')
+    const addDependency = details.getByRole('combobox', { name: 'Add a task it waits on' })
+    await addDependency.fill('Define planning')
+    await addDependency.press('Enter')
+    // Every field saved as it changed; closing saves what is still typed first (D30).
+    await details.getByRole('button', { name: 'Close' }).click()
+    await expect(details).not.toBeVisible()
+    // Cards say what is still open rather than "1 dependency" (4316522).
+    await expect(window.getByText('Waiting on 1')).toBeVisible()
+
+    await expect
+      .poll(async () => {
+        return window.evaluate(async () => {
+          const api = (globalThis as unknown as { ostlerAPI: OstlerAPI }).ostlerAPI
+          const result = await api.getPlanningWorkItems('e2e-planning-project')
+          if (!result.ok) return null
+          const item = result.value.find((candidate) => candidate.title === 'Render planning cards')
+          const dependency = result.value.find(
+            (candidate) => candidate.title === 'Define planning contract'
+          )
+          return item && dependency
+            ? {
+                targetDate: item.targetDate,
+                labels: item.labels,
+                acceptanceCriteria: item.acceptanceCriteria,
+                dependsOnContract: item.dependencyIds.includes(dependency.id)
+              }
+            : null
+        })
+      })
+      .toEqual({
+        targetDate: '2026-09-15',
+        labels: ['renderer', 'planning', 'tested'],
+        acceptanceCriteria: ['Card survives restart', 'Status is visible'],
+        dependsOnContract: true
+      })
+
+    await window.getByRole('heading', { name: 'Define planning contract', exact: true }).click()
+    details = window.getByRole('dialog', { name: 'Define planning contract' })
+    await addTaskPart(window, details, 'Waits on')
+    const addCycle = details.getByRole('combobox', { name: 'Add a task it waits on' })
+    await addCycle.fill('Render planning')
+    await addCycle.press('Enter')
+    // The picker saves at once, so the cycle is refused in place (P4.1).
+    await expect(details.getByRole('alert').first()).toContainText(
+      "Tasks can't wait on each other in a loop"
+    )
+    // A save that failed asks before the drawer closes: discard that one change (D30).
+    await details.getByRole('button', { name: 'Close' }).click()
+    await window
+      .getByRole('alertdialog', { name: "A change didn't save" })
+      .getByRole('button', { name: 'Discard change' })
+      .click()
+    await expect(details).not.toBeVisible()
+  })
+
+  await test.step('queues the task once what it waits on is done', async () => {
+    // Queueing moved from the card face to its menu (P4.1), which a right-click opens; its
+    // More button is for the keyboard. Since c9b1cfd work can be queued before its
+    // dependencies land (it waits in the queue), so the item stays enabled and its hint says
+    // what it will do instead.
+    const moreFor = (title: string) => ({
+      click: () =>
+        window.getByRole('heading', { name: title, exact: true }).click({ button: 'right' })
+    })
     await moreFor('Render planning cards').click()
-    queueItem = window.getByRole('menuitem', { name: 'Queue for agent', exact: true })
-    await expect(queueItem).toHaveAttribute('title', 'Add this task to the agent queue', {
-      timeout: 2000
-    })
-    await queueItem.click({ timeout: 2000 })
-    await expect(queuedPill).toBeVisible({ timeout: 2000 })
-  }).toPass({ timeout: 30_000 })
+    let queueItem = window.getByRole('menuitem', { name: 'Queue for agent', exact: true })
+    await expect(queueItem).not.toHaveAttribute('aria-disabled', 'true')
+    await expect(queueItem).toHaveAttribute('title', /waits in the queue/)
+    await window.keyboard.press('Escape')
+    // The card's done control is the menu's Move to â€º Done.
+    await moreFor('Define planning contract').click()
+    await window.getByRole('menuitem', { name: 'Done' }).click()
+    await expect(
+      window.locator('.ostler-planning-column--done').getByText('Define planning contract')
+    ).toBeVisible()
+    // The card re-renders as its dependency lands, which closes a menu opened on it meanwhile,
+    // so open it again until the task is queued.
+    const queuedPill = window.getByLabel('Planning board').getByText('Queued', { exact: true })
+    await expect(async () => {
+      if (await queuedPill.isVisible()) return
+      await moreFor('Render planning cards').click()
+      queueItem = window.getByRole('menuitem', { name: 'Queue for agent', exact: true })
+      await expect(queueItem).toHaveAttribute('title', 'Add this task to the agent queue', {
+        timeout: 2000
+      })
+      await queueItem.click({ timeout: 2000 })
+      await expect(queuedPill).toBeVisible({ timeout: 2000 })
+    }).toPass({ timeout: 30_000 })
 
-  await expect
-    .poll(async () => {
-      return window.evaluate(async () => {
-        const api = (globalThis as unknown as { ostlerAPI: OstlerAPI }).ostlerAPI
-        const planningResult = await api.getPlanningWorkItems('e2e-planning-project')
-        const harnessResult = await api.getHarnessState('e2e-planning-project')
-        if (!planningResult.ok || !harnessResult.ok) return null
-        const item = planningResult.value.find(
-          (candidate) => candidate.title === 'Render planning cards'
-        )
-        if (!item?.linkedHarnessTaskId) return null
-        await api.queuePlanningWorkItem('e2e-planning-project', item.id)
-        const afterRetry = await api.getHarnessState('e2e-planning-project')
-        if (!afterRetry.ok) return null
-        return {
-          linkedTaskId: item.linkedHarnessTaskId,
-          matchingTasks: afterRetry.value.taskQueue.filter(
-            (task) => task.id === item.linkedHarnessTaskId
-          ).length
-        }
+    await expect
+      .poll(async () => {
+        return window.evaluate(async () => {
+          const api = (globalThis as unknown as { ostlerAPI: OstlerAPI }).ostlerAPI
+          const planningResult = await api.getPlanningWorkItems('e2e-planning-project')
+          const harnessResult = await api.getHarnessState('e2e-planning-project')
+          if (!planningResult.ok || !harnessResult.ok) return null
+          const item = planningResult.value.find(
+            (candidate) => candidate.title === 'Render planning cards'
+          )
+          if (!item?.linkedHarnessTaskId) return null
+          await api.queuePlanningWorkItem('e2e-planning-project', item.id)
+          const afterRetry = await api.getHarnessState('e2e-planning-project')
+          if (!afterRetry.ok) return null
+          return {
+            linkedTaskId: item.linkedHarnessTaskId,
+            matchingTasks: afterRetry.value.taskQueue.filter(
+              (task) => task.id === item.linkedHarnessTaskId
+            ).length
+          }
+        })
+      })
+      .toEqual({
+        linkedTaskId: expect.any(String),
+        matchingTasks: 1
+      })
+  })
+
+  await test.step('runs the task with an agent over the harness API and closes its review', async () => {
+    const execution = await window.evaluate(async () => {
+      const api = (globalThis as unknown as { ostlerAPI: OstlerAPI }).ostlerAPI
+      const planningResult = await api.getPlanningWorkItems('e2e-planning-project')
+      const configResult = await api.getConfig()
+      if (!planningResult.ok || !configResult.ok) return null
+      const item = planningResult.value.find(
+        (candidate) => candidate.title === 'Render planning cards'
+      )
+      if (!item?.linkedHarnessTaskId) return null
+      const sessionResult = await api.startHarnessTaskSession(
+        'e2e-planning-project',
+        item.linkedHarnessTaskId
+      )
+      if (!sessionResult.ok) return null
+      // The renderer never holds the session token: main builds the prompt,
+      // copies it, and returns it masked.
+      const promptResult = await api.copyHarnessSessionPrompt(
+        'e2e-planning-project',
+        sessionResult.value.id
+      )
+      return promptResult.ok
+        ? {
+            session: sessionResult.value,
+            port: configResult.value.harness.port,
+            preview: promptResult.value
+          }
+        : null
+    })
+    expect(execution).not.toBeNull()
+    // The card's agent pill says Running; its tooltip carries the detail (P4.1).
+    const renderPill = window
+      .locator('.task-card', { hasText: 'Render planning cards' })
+      .locator('.task-card__pill')
+    await expect(renderPill).toHaveText('Running')
+    await expect(renderPill).toHaveAttribute('title', /Open its menu to watch the run/)
+
+    // The agent works from the copied prompt, exactly as a human pastes it.
+    const copiedPrompt = await copiedText(app)
+    const sessionToken = /Bearer (\S+)/.exec(copiedPrompt)?.[1] ?? ''
+    expect(copiedPrompt).toContain(`You are session ${execution!.session.id}`)
+    expect(sessionToken).not.toBe('')
+    expect(execution!.preview).not.toContain(sessionToken)
+    const harnessBase = `http://127.0.0.1:${execution!.port}/harness/e2e-planning-project`
+    const authHeaders = { Authorization: `Bearer ${sessionToken}` }
+    const connectResponse = await fetch(`${harnessBase}/status`, { headers: authHeaders })
+    expect(connectResponse.ok).toBe(true)
+    await expect(renderPill).toHaveAttribute('title', /Running/)
+    await expect(
+      window.locator('.ostler-planning-column--active').getByText('Render planning cards')
+    ).toBeVisible()
+
+    const completeResponse = await fetch(`${harnessBase}/session/${execution!.session.id}/update`, {
+      method: 'POST',
+      headers: { ...authHeaders, 'Content-Type': 'application/json' },
+      // A finish needs evidence: commits, or a report saying no change was needed.
+      body: JSON.stringify({
+        note: 'Planning E2E complete',
+        done: true,
+        report: { summary: 'Nothing to change for this check.', filesChanged: [] }
       })
     })
-    .toEqual({
-      linkedTaskId: expect.any(String),
-      matchingTasks: 1
+    expect(completeResponse.ok).toBe(true)
+    // Finished work waits for the person's review; with nothing changed, they close it.
+    await expect(
+      window
+        .locator('.ostler-planning-column', { hasText: 'In review' })
+        .getByText('Render planning cards')
+    ).toBeVisible()
+    const closed = await window.evaluate(async (sessionId) => {
+      const api = (globalThis as unknown as { ostlerAPI: OstlerAPI }).ostlerAPI
+      const result = await api.applyHarnessTaskWork('e2e-planning-project', sessionId)
+      return result.ok || result.error
+    }, execution!.session.id)
+    expect(closed).toBe(true)
+    await expect(
+      window.locator('.ostler-planning-column--done').getByText('Render planning cards')
+    ).toBeVisible()
+    // A finished run that needs no review shows no pill: the Done column says it.
+    await expect(renderPill).toHaveCount(0)
+
+    const storedPlanningStatus = await window.evaluate(async () => {
+      const api = (globalThis as unknown as { ostlerAPI: OstlerAPI }).ostlerAPI
+      const result = await api.getPlanningWorkItems('e2e-planning-project')
+      return result.ok
+        ? result.value.find((candidate) => candidate.title === 'Render planning cards')?.status
+        : null
     })
-
-  const execution = await window.evaluate(async () => {
-    const api = (globalThis as unknown as { ostlerAPI: OstlerAPI }).ostlerAPI
-    const planningResult = await api.getPlanningWorkItems('e2e-planning-project')
-    const configResult = await api.getConfig()
-    if (!planningResult.ok || !configResult.ok) return null
-    const item = planningResult.value.find(
-      (candidate) => candidate.title === 'Render planning cards'
-    )
-    if (!item?.linkedHarnessTaskId) return null
-    const sessionResult = await api.startHarnessTaskSession(
-      'e2e-planning-project',
-      item.linkedHarnessTaskId
-    )
-    if (!sessionResult.ok) return null
-    // The renderer never holds the session token: main builds the prompt,
-    // copies it, and returns it masked.
-    const promptResult = await api.copyHarnessSessionPrompt(
-      'e2e-planning-project',
-      sessionResult.value.id
-    )
-    return promptResult.ok
-      ? {
-          session: sessionResult.value,
-          port: configResult.value.harness.port,
-          preview: promptResult.value
-        }
-      : null
+    // The stored status follows the harness task: closing its review finishes it.
+    expect(storedPlanningStatus).toBe('done')
   })
-  expect(execution).not.toBeNull()
-  // The card's agent pill says Running; its tooltip carries the detail (P4.1).
-  const renderPill = window
-    .locator('.task-card', { hasText: 'Render planning cards' })
-    .locator('.task-card__pill')
-  await expect(renderPill).toHaveText('Running')
-  await expect(renderPill).toHaveAttribute('title', /Open its menu to watch the run/)
 
-  // The agent works from the copied prompt, exactly as a human pastes it.
-  const copiedPrompt = await copiedText(app)
-  const sessionToken = /Bearer (\S+)/.exec(copiedPrompt)?.[1] ?? ''
-  expect(copiedPrompt).toContain(`You are session ${execution!.session.id}`)
-  expect(sessionToken).not.toBe('')
-  expect(execution!.preview).not.toContain(sessionToken)
-  const harnessBase = `http://127.0.0.1:${execution!.port}/harness/e2e-planning-project`
-  const authHeaders = { Authorization: `Bearer ${sessionToken}` }
-  const connectResponse = await fetch(`${harnessBase}/status`, { headers: authHeaders })
-  expect(connectResponse.ok).toBe(true)
-  await expect(renderPill).toHaveAttribute('title', /Running/)
-  await expect(
-    window.locator('.ostler-planning-column--active').getByText('Render planning cards')
-  ).toBeVisible()
+  await test.step('marks the goal achieved and the milestone complete', async () => {
+    // Goals and milestones live in the Milestones view.
+    await openProjectView(window, 'Milestones')
+    await window.getByLabel('Goal status Ship the planning workspace').selectOption('achieved')
+    await window.getByLabel('Milestone status First usable board').selectOption('complete')
+    await expect
+      .poll(async () =>
+        window.evaluate(async () => {
+          const api = (globalThis as unknown as { ostlerAPI: OstlerAPI }).ostlerAPI
+          const [goals, milestones] = await Promise.all([
+            api.getPlanningGoals('e2e-planning-project'),
+            api.getPlanningMilestones('e2e-planning-project')
+          ])
+          return goals.ok && milestones.ok
+            ? { goal: goals.value[0]?.status, milestone: milestones.value[0]?.status }
+            : null
+        })
+      )
+      .toEqual({ goal: 'achieved', milestone: 'complete' })
 
-  const completeResponse = await fetch(`${harnessBase}/session/${execution!.session.id}/update`, {
-    method: 'POST',
-    headers: { ...authHeaders, 'Content-Type': 'application/json' },
-    // A finish needs evidence: commits, or a report saying no change was needed.
-    body: JSON.stringify({
-      note: 'Planning E2E complete',
-      done: true,
-      report: { summary: 'Nothing to change for this check.', filesChanged: [] }
-    })
+    // Goals head their milestones; the card shows progress from its linked task.
+    const goalGroup = window.getByRole('region', { name: 'Goal: Ship the planning workspace' })
+    const milestoneCard = goalGroup.getByRole('article', { name: 'First usable board' })
+    await expect(milestoneCard.getByRole('heading', { name: 'First usable board' })).toBeVisible()
+    await expect(milestoneCard.getByText('1 of 1 task done')).toBeVisible()
   })
-  expect(completeResponse.ok).toBe(true)
-  // Finished work waits for the person's review; with nothing changed, they close it.
-  await expect(
-    window
-      .locator('.ostler-planning-column', { hasText: 'In review' })
-      .getByText('Render planning cards')
-  ).toBeVisible()
-  const closed = await window.evaluate(async (sessionId) => {
-    const api = (globalThis as unknown as { ostlerAPI: OstlerAPI }).ostlerAPI
-    const result = await api.applyHarnessTaskWork('e2e-planning-project', sessionId)
-    return result.ok || result.error
-  }, execution!.session.id)
-  expect(closed).toBe(true)
-  await expect(
-    window.locator('.ostler-planning-column--done').getByText('Render planning cards')
-  ).toBeVisible()
-  // A finished run that needs no review shows no pill: the Done column says it.
-  await expect(renderPill).toHaveCount(0)
-
-  const storedPlanningStatus = await window.evaluate(async () => {
-    const api = (globalThis as unknown as { ostlerAPI: OstlerAPI }).ostlerAPI
-    const result = await api.getPlanningWorkItems('e2e-planning-project')
-    return result.ok
-      ? result.value.find((candidate) => candidate.title === 'Render planning cards')?.status
-      : null
-  })
-  // The stored status follows the harness task: closing its review finishes it.
-  expect(storedPlanningStatus).toBe('done')
-
-  // Goals and milestones live in the Milestones view.
-  await openProjectView(window, 'Milestones')
-  await window.getByLabel('Goal status Ship the planning workspace').selectOption('achieved')
-  await window.getByLabel('Milestone status First usable board').selectOption('complete')
-  await expect
-    .poll(async () =>
-      window.evaluate(async () => {
-        const api = (globalThis as unknown as { ostlerAPI: OstlerAPI }).ostlerAPI
-        const [goals, milestones] = await Promise.all([
-          api.getPlanningGoals('e2e-planning-project'),
-          api.getPlanningMilestones('e2e-planning-project')
-        ])
-        return goals.ok && milestones.ok
-          ? { goal: goals.value[0]?.status, milestone: milestones.value[0]?.status }
-          : null
-      })
-    )
-    .toEqual({ goal: 'achieved', milestone: 'complete' })
-
-  // Goals head their milestones; the card shows progress from its linked task.
-  const goalGroup = window.getByRole('region', { name: 'Goal: Ship the planning workspace' })
-  const milestoneCard = goalGroup.getByRole('article', { name: 'First usable board' })
-  await expect(milestoneCard.getByRole('heading', { name: 'First usable board' })).toBeVisible()
-  await expect(milestoneCard.getByText('1 of 1 task done')).toBeVisible()
 })
 
 test('shows agent connection details and lets a human queue a task', async () => {
@@ -832,86 +715,9 @@ test('shows agent connection details and lets a human queue a task', async () =>
   }
   await launchApp(project, { agents: true })
 
-  // Work is created and queued from the project's Board; the execution queue is
-  // the project's Agents view, and the manual connection details are in
-  // Settings > Harness.
-  await window.getByRole('link', { name: 'E2E project' }).click()
-  await window.getByRole('button', { name: 'New task' }).click()
-  const taskCreate = window.getByRole('dialog', { name: 'New task' })
-  await expect(taskCreate).toBeVisible()
-  await taskCreate.getByLabel('Title').fill('E2E managed task')
-  await taskCreate.getByLabel('Status').selectOption('backlog')
-  await taskCreate.getByLabel('Priority').selectOption('high')
-  await taskCreate.getByRole('button', { name: 'Create' }).click()
-  await expect(taskCreate).not.toBeVisible()
-
-  await window.getByRole('tab', { name: 'Board' }).click()
   const taskList = window.getByLabel('Planning board')
   const managedCard = taskList.locator('.ostler-planning-card', { hasText: 'E2E managed task' })
-  await expect(
-    window
-      .locator('.ostler-planning-column--backlog')
-      .getByText('E2E managed task', { exact: true })
-  ).toBeVisible()
-
-  await window
-    .locator('.ostler-planning-column--backlog .ostler-planning-card', {
-      hasText: 'E2E managed task'
-    })
-    .dragTo(window.locator('.ostler-planning-column--ready'))
-  await expect(
-    window.locator('.ostler-planning-column--ready').getByText('E2E managed task', { exact: true })
-  ).toBeVisible()
-
-  // Queue for agent is in the card's menu (P4.1).
-  await managedCard.getByRole('heading', { name: 'E2E managed task' }).click({ button: 'right' })
-  await window.getByRole('menuitem', { name: 'Queue for agent', exact: true }).click()
-  await expect(managedCard.getByText('Queued', { exact: true })).toBeVisible()
-  await window.getByRole('tab', { name: /^Agents/ }).click()
-  await expect(window.getByRole('region', { name: 'Agent controls' })).toBeVisible()
-
   const executionQueue = window.getByRole('region', { name: 'Agent execution queue' })
-  await expect(executionQueue.getByRole('heading', { name: 'Queue', exact: true })).toBeVisible()
-  await expect(
-    executionQueue.getByRole('list', { name: 'Agent run list' }).getByText('E2E managed task', {
-      exact: true
-    })
-  ).toBeVisible()
-  await expect(executionQueue.getByText('Next to start')).toBeVisible()
-  const linkedProjectTaskButton = executionQueue.getByRole('button', {
-    name: 'Open task'
-  })
-  await expect(linkedProjectTaskButton).toBeVisible()
-  await expect(executionQueue.getByText('Kept in step with its task')).toBeVisible()
-  // The linked task opens the work item drawer over the Agents view.
-  await linkedProjectTaskButton.click()
-  const linkedTaskEditor = window.getByRole('dialog', { name: 'E2E managed task' })
-  await linkedTaskEditor.getByLabel('Priority').selectOption('low')
-  await linkedTaskEditor.getByRole('button', { name: 'Close' }).click()
-  await expect(linkedTaskEditor).not.toBeVisible()
-  await expect(executionQueue.getByLabel('Priority for E2E managed task')).toHaveValue('low')
-
-  await executionQueue.getByText('Queue a one-off agent run').click()
-  await executionQueue.getByLabel('Agent run title').fill('Investigate deployment alert')
-  await executionQueue
-    .getByLabel('Agent run details')
-    .fill('Find the failing check and report the evidence.')
-  await executionQueue.getByLabel('Agent run priority').selectOption('critical')
-  await executionQueue.getByRole('button', { name: 'Add to queue' }).click()
-  await expect(
-    executionQueue.getByText('Investigate deployment alert', { exact: true })
-  ).toBeVisible()
-  await expect(
-    executionQueue
-      .getByRole('list', { name: 'Agent run list' })
-      .getByText('Find the failing check and report the evidence.')
-  ).toBeVisible()
-
-  await executionQueue.getByLabel('Agent run title').fill('Write release notes')
-  await executionQueue.getByLabel('Agent run details').fill('Summarize the delivered changes.')
-  await executionQueue.getByLabel('Agent run priority').selectOption('low')
-  await executionQueue.getByRole('button', { name: 'Add to queue' }).click()
-
   const executionList = executionQueue.getByRole('list', { name: 'Agent run list' })
   const managedExecution = executionList.locator('.ostler-execution-task', {
     hasText: 'E2E managed task'
@@ -919,98 +725,192 @@ test('shows agent connection details and lets a human queue a task', async () =>
   const releaseNotesExecution = executionList.locator('.ostler-execution-task', {
     hasText: 'Write release notes'
   })
-  // A task can be reordered once its copy is no longer getting ready.
-  await waitForCopies(project.id)
-  await releaseNotesExecution.dragTo(managedExecution)
-  await expect
-    .poll(() => executionList.locator('h4').allTextContents())
-    .toEqual(['Write release notes', 'E2E managed task', 'Investigate deployment alert'])
 
-  await managedExecution.getByLabel('Priority for E2E managed task').selectOption('critical')
-  await expect(managedExecution.getByLabel('Priority for E2E managed task')).toHaveValue('critical')
+  await test.step('creates a task on the Board and moves it to Ready', async () => {
+    // Work is created and queued from the project's Board; the execution queue is
+    // the project's Agents view, and the manual connection details are in
+    // Settings > Harness.
+    await window.getByRole('link', { name: 'E2E project' }).click()
+    await window.getByRole('button', { name: 'New task' }).click()
+    const taskCreate = window.getByRole('dialog', { name: 'New task' })
+    await expect(taskCreate).toBeVisible()
+    await taskCreate.getByLabel('Title').fill('E2E managed task')
+    await taskCreate.getByLabel('Status').selectOption('backlog')
+    await taskCreate.getByLabel('Priority').selectOption('high')
+    await taskCreate.getByRole('button', { name: 'Create' }).click()
+    await expect(taskCreate).not.toBeVisible()
 
-  await waitForCopies(project.id)
-  await executionQueue.getByRole('button', { name: 'Sort queue by priority' }).click()
-  await expect
-    .poll(() => executionList.locator('h4').allTextContents())
-    .toEqual(['E2E managed task', 'Investigate deployment alert', 'Write release notes'])
+    await window.getByRole('tab', { name: 'Board' }).click()
+    await expect(
+      window
+        .locator('.ostler-planning-column--backlog')
+        .getByText('E2E managed task', { exact: true })
+    ).toBeVisible()
 
-  // Cancelling is in the row's More menu, beside the main action.
-  await managedExecution.getByRole('button', { name: 'More actions for E2E managed task' }).click()
-  await window.getByRole('menuitem', { name: 'Cancel task' }).click()
-  const cancelConfirm = window.getByRole('alertdialog', { name: 'Cancel "E2E managed task"?' })
-  await expect(
-    cancelConfirm.getByText(
-      /the task stays in Ready\. While agents are on, every task in Ready is queued, so it is queued again straight away/
+    await window
+      .locator('.ostler-planning-column--backlog .ostler-planning-card', {
+        hasText: 'E2E managed task'
+      })
+      .dragTo(window.locator('.ostler-planning-column--ready'))
+    await expect(
+      window
+        .locator('.ostler-planning-column--ready')
+        .getByText('E2E managed task', { exact: true })
+    ).toBeVisible()
+  })
+
+  await test.step('queues it and edits it from the Agents view', async () => {
+    // Queue for agent is in the card's menu (P4.1).
+    await managedCard.getByRole('heading', { name: 'E2E managed task' }).click({ button: 'right' })
+    await window.getByRole('menuitem', { name: 'Queue for agent', exact: true }).click()
+    await expect(managedCard.getByText('Queued', { exact: true })).toBeVisible()
+    await window.getByRole('tab', { name: /^Agents/ }).click()
+    await expect(window.getByRole('region', { name: 'Agent controls' })).toBeVisible()
+
+    await expect(executionQueue.getByRole('heading', { name: 'Queue', exact: true })).toBeVisible()
+    await expect(
+      executionQueue.getByRole('list', { name: 'Agent run list' }).getByText('E2E managed task', {
+        exact: true
+      })
+    ).toBeVisible()
+    await expect(executionQueue.getByText('Next to start')).toBeVisible()
+    const linkedProjectTaskButton = executionQueue.getByRole('button', {
+      name: 'Open task'
+    })
+    await expect(linkedProjectTaskButton).toBeVisible()
+    await expect(executionQueue.getByText('Kept in step with its task')).toBeVisible()
+    // The linked task opens the work item drawer over the Agents view.
+    await linkedProjectTaskButton.click()
+    const linkedTaskEditor = window.getByRole('dialog', { name: 'E2E managed task' })
+    await linkedTaskEditor.getByLabel('Priority').selectOption('low')
+    await linkedTaskEditor.getByRole('button', { name: 'Close' }).click()
+    await expect(linkedTaskEditor).not.toBeVisible()
+    await expect(executionQueue.getByLabel('Priority for E2E managed task')).toHaveValue('low')
+  })
+
+  await test.step('queues two one-off runs, then reorders and sorts the queue', async () => {
+    await executionQueue.getByText('Queue a one-off agent run').click()
+    await executionQueue.getByLabel('Agent run title').fill('Investigate deployment alert')
+    await executionQueue
+      .getByLabel('Agent run details')
+      .fill('Find the failing check and report the evidence.')
+    await executionQueue.getByLabel('Agent run priority').selectOption('critical')
+    await executionQueue.getByRole('button', { name: 'Add to queue' }).click()
+    await expect(
+      executionQueue.getByText('Investigate deployment alert', { exact: true })
+    ).toBeVisible()
+    await expect(
+      executionQueue
+        .getByRole('list', { name: 'Agent run list' })
+        .getByText('Find the failing check and report the evidence.')
+    ).toBeVisible()
+
+    await executionQueue.getByLabel('Agent run title').fill('Write release notes')
+    await executionQueue.getByLabel('Agent run details').fill('Summarize the delivered changes.')
+    await executionQueue.getByLabel('Agent run priority').selectOption('low')
+    await executionQueue.getByRole('button', { name: 'Add to queue' }).click()
+
+    // A task can be reordered once its copy is no longer getting ready.
+    await waitForCopies(window, project.id)
+    await releaseNotesExecution.dragTo(managedExecution)
+    await expect
+      .poll(() => executionList.locator('h4').allTextContents())
+      .toEqual(['Write release notes', 'E2E managed task', 'Investigate deployment alert'])
+
+    await managedExecution.getByLabel('Priority for E2E managed task').selectOption('critical')
+    await expect(managedExecution.getByLabel('Priority for E2E managed task')).toHaveValue(
+      'critical'
     )
-  ).toBeVisible()
-  await cancelConfirm.getByRole('button', { name: 'Cancel task' }).click()
-  await expect(managedExecution.getByText('Cancelled', { exact: true })).toBeVisible()
-  await expect(
-    managedExecution.getByRole('button', { name: 'Returned to project planning' })
-  ).toBeVisible()
-  // The Board shows the same task, critical now. It went back to Ready, and Ready tasks
-  // always go to the queue while agents are on (simplify pass), so it is queued afresh.
-  await window.getByRole('tab', { name: 'Board' }).click()
-  await expect(managedCard.getByRole('img', { name: 'Critical priority' })).toBeVisible()
-  await window.getByRole('tab', { name: /^Agents/ }).click()
-  await expect(executionList.locator('h4')).toHaveCount(4)
 
-  const durableQueueState = await window.evaluate(async () => {
-    const api = (globalThis as unknown as { ostlerAPI: OstlerAPI }).ostlerAPI
-    const [harness, planning] = await Promise.all([
-      api.getHarnessState('e2e-project'),
-      api.getPlanningWorkItems('e2e-project')
-    ])
-    if (!harness.ok || !planning.ok) return null
-    const invalidReorder = await api.reorderHarnessTasks('e2e-project', [
-      harness.value.taskQueue.find((task) => task.status === 'pending')!.id
-    ])
-    return {
-      queue: harness.value.taskQueue.map((task) => ({
-        title: task.title,
-        status: task.status,
-        priority: task.priority,
-        planningWorkItemId: task.planningWorkItemId
-      })),
-      workItem: planning.value.find((item) => item.title === 'E2E managed task'),
-      invalidReorderRejected: !invalidReorder.ok
-    }
-  })
-  expect(durableQueueState).toMatchObject({
-    queue: [
-      {
-        title: 'E2E managed task',
-        status: 'cancelled',
-        priority: 'critical'
-      },
-      {
-        title: 'Investigate deployment alert',
-        status: 'pending',
-        priority: 'critical'
-      },
-      { title: 'Write release notes', status: 'pending', priority: 'low' },
-      { title: 'E2E managed task', status: 'pending', priority: 'critical' }
-    ],
-    workItem: { status: 'ready', priority: 'critical' },
-    invalidReorderRejected: true
+    await waitForCopies(window, project.id)
+    await executionQueue.getByRole('button', { name: 'Sort queue by priority' }).click()
+    await expect
+      .poll(() => executionList.locator('h4').allTextContents())
+      .toEqual(['E2E managed task', 'Investigate deployment alert', 'Write release notes'])
   })
 
-  await executionQueue.getByLabel('Search agent runs').fill('deployment')
-  await expect(executionQueue.getByText('Showing 1 of 4')).toBeVisible()
-  await expect(executionQueue.getByText('E2E managed task', { exact: true })).not.toBeVisible()
-  await executionQueue.getByRole('button', { name: 'Clear filters' }).click()
-  await expect(executionQueue.getByText('Showing 4 of 4')).toBeVisible()
+  await test.step('cancels the task, and Ready queues it again', async () => {
+    // Cancelling is in the row's More menu, beside the main action.
+    await managedExecution
+      .getByRole('button', { name: 'More actions for E2E managed task' })
+      .click()
+    await window.getByRole('menuitem', { name: 'Cancel task' }).click()
+    const cancelConfirm = window.getByRole('alertdialog', { name: 'Cancel "E2E managed task"?' })
+    await expect(
+      cancelConfirm.getByText(
+        /the task stays in Ready\. While agents are on, every task in Ready is queued, so it is queued again straight away/
+      )
+    ).toBeVisible()
+    await cancelConfirm.getByRole('button', { name: 'Cancel task' }).click()
+    await expect(managedExecution.getByText('Cancelled', { exact: true })).toBeVisible()
+    await expect(
+      managedExecution.getByRole('button', { name: 'Returned to project planning' })
+    ).toBeVisible()
+    // The Board shows the same task, critical now. It went back to Ready, and Ready tasks
+    // always go to the queue while agents are on (simplify pass), so it is queued afresh.
+    await window.getByRole('tab', { name: 'Board' }).click()
+    await expect(managedCard.getByRole('img', { name: 'Critical priority' })).toBeVisible()
+    await window.getByRole('tab', { name: /^Agents/ }).click()
+    await expect(executionList.locator('h4')).toHaveCount(4)
 
-  await window.getByRole('link', { name: 'Settings' }).click()
-  await window
-    .getByRole('navigation', { name: 'Settings sections' })
-    .getByRole('link', { name: 'Agents', exact: true })
-    .click()
-  // There is no shared agent token any more (each session has its own), and no token is shown.
-  await expect(window.getByText('e2e-test-token')).toHaveCount(0)
-  // Each project's agent health is reported here instead.
-  await expect(window.getByRole('heading', { name: /^Health/ })).toBeVisible()
+    const durableQueueState = await window.evaluate(async () => {
+      const api = (globalThis as unknown as { ostlerAPI: OstlerAPI }).ostlerAPI
+      const [harness, planning] = await Promise.all([
+        api.getHarnessState('e2e-project'),
+        api.getPlanningWorkItems('e2e-project')
+      ])
+      if (!harness.ok || !planning.ok) return null
+      const invalidReorder = await api.reorderHarnessTasks('e2e-project', [
+        harness.value.taskQueue.find((task) => task.status === 'pending')!.id
+      ])
+      return {
+        queue: harness.value.taskQueue.map((task) => ({
+          title: task.title,
+          status: task.status,
+          priority: task.priority,
+          planningWorkItemId: task.planningWorkItemId
+        })),
+        workItem: planning.value.find((item) => item.title === 'E2E managed task'),
+        invalidReorderRejected: !invalidReorder.ok
+      }
+    })
+    expect(durableQueueState).toMatchObject({
+      queue: [
+        {
+          title: 'E2E managed task',
+          status: 'cancelled',
+          priority: 'critical'
+        },
+        {
+          title: 'Investigate deployment alert',
+          status: 'pending',
+          priority: 'critical'
+        },
+        { title: 'Write release notes', status: 'pending', priority: 'low' },
+        { title: 'E2E managed task', status: 'pending', priority: 'critical' }
+      ],
+      workItem: { status: 'ready', priority: 'critical' },
+      invalidReorderRejected: true
+    })
+  })
+
+  await test.step('searches the runs and finds agent health in Settings', async () => {
+    await executionQueue.getByLabel('Search agent runs').fill('deployment')
+    await expect(executionQueue.getByText('Showing 1 of 4')).toBeVisible()
+    await expect(executionQueue.getByText('E2E managed task', { exact: true })).not.toBeVisible()
+    await executionQueue.getByRole('button', { name: 'Clear filters' }).click()
+    await expect(executionQueue.getByText('Showing 4 of 4')).toBeVisible()
+
+    await window.getByRole('link', { name: 'Settings' }).click()
+    await window
+      .getByRole('navigation', { name: 'Settings sections' })
+      .getByRole('link', { name: 'Agents', exact: true })
+      .click()
+    // There is no shared agent token any more (each session has its own), and no token is shown.
+    await expect(window.getByText('e2e-test-token')).toHaveCount(0)
+    // Each project's agent health is reported here instead.
+    await expect(window.getByRole('heading', { name: /^Health/ })).toBeVisible()
+  })
 })
 
 test('keeps the project views within the available width while resizing', async () => {
@@ -1066,7 +966,6 @@ test('keeps the project views within the available width while resizing', async 
 
 test('reviews, edits, rejects, cancels, and approves AI next-task proposals in Agents', async () => {
   projectDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ostler-e2e-ai-next-project-'))
-  let providerRequestBody = ''
   const providerSuggestions = Array.from({ length: 5 }, (_, index) => ({
     title: `Suggested task ${index + 1}`,
     description: `Description for proposed task ${index + 1}.`,
@@ -1075,37 +974,16 @@ test('reviews, edits, rejects, cancels, and approves AI next-task proposals in A
     rationale: `Rationale ${index + 1}`,
     evidence: [`Database record ${index + 1}`]
   }))
-  aiProviderServer = http.createServer((request, response) => {
-    let body = ''
-    request.setEncoding('utf8')
-    request.on('data', (chunk) => {
-      body += chunk
+  const provider = await startFakeAiProvider(
+    JSON.stringify({
+      summary: 'Use the recorded planning gaps and recent activity.',
+      assumptions: ['The database is current.'],
+      warnings: ['No source files were inspected.'],
+      suggestions: providerSuggestions
     })
-    request.on('end', () => {
-      providerRequestBody = body
-      const content = JSON.stringify({
-        summary: 'Use the recorded planning gaps and recent activity.',
-        assumptions: ['The database is current.'],
-        warnings: ['No source files were inspected.'],
-        suggestions: providerSuggestions
-      })
-      response.writeHead(200, { 'Content-Type': 'text/event-stream' })
-      response.end(
-        `data: ${JSON.stringify({ choices: [{ delta: { content } }] })}\n\ndata: [DONE]\n\n`
-      )
-    })
-  })
-  const providerPort = await new Promise<number>((resolve, reject) => {
-    aiProviderServer!.once('error', reject)
-    aiProviderServer!.listen(0, '127.0.0.1', () => {
-      const address = aiProviderServer!.address()
-      if (!address || typeof address === 'string') {
-        reject(new Error('Failed to start the E2E AI provider'))
-        return
-      }
-      resolve(address.port)
-    })
-  })
+  )
+  aiProviderServer = provider.server
+  const providerPort = provider.port
   const project: WatchedProject = {
     id: 'e2e-ai-next-project',
     name: 'AI next project',
@@ -1139,57 +1017,62 @@ test('reviews, edits, rejects, cancels, and approves AI next-task proposals in A
   }, project.id)
   expect(seeded.ok).toBe(true)
 
-  // "Suggest tasks…" sits in the Board toolbar while AI is set up (here, a
-  // keyless provider on this computer), and drafts straight into the review dialog.
-  await window.getByRole('link', { name: 'AI next project' }).click()
-  await window.getByRole('tab', { name: 'Board' }).click()
   const suggestTasks = window
     .getByRole('region', { name: 'Board' })
-    .getByRole('button', { name: 'Suggest tasks…' })
+    .getByRole('button', { name: 'Suggest tasksâ€¦' })
 
-  await suggestTasks.click()
-  let review = window.getByRole('dialog', { name: 'Review the suggested tasks' })
-  await expect(review).toBeVisible()
-  await expect(review.getByText(/0 milestones, 1 task, /)).toBeVisible()
-  expect(providerRequestBody).toContain('Existing database task')
-  expect(providerRequestBody).toContain('Ostler database evidence')
-  await review.getByRole('checkbox', { name: 'Include Suggestion 2' }).uncheck()
-  await expect(review.getByText('4 of 5 will be added')).toBeVisible()
-  await review.getByRole('button', { name: 'Cancel', exact: true }).click()
-  await expect(review).not.toBeVisible()
+  await test.step('drafts suggestions from the database, and Cancel adds nothing', async () => {
+    // "Suggest tasksâ€¦" sits in the Board toolbar while AI is set up (here, a
+    // keyless provider on this computer), and drafts straight into the review dialog.
+    await window.getByRole('link', { name: 'AI next project' }).click()
+    await window.getByRole('tab', { name: 'Board' }).click()
 
-  await suggestTasks.click()
-  review = window.getByRole('dialog', { name: 'Review the suggested tasks' })
-  await review.getByLabel('Suggestion 1 title').fill('Human-edited first task')
-  await review.getByLabel('Priority').first().selectOption('critical')
-  await review.getByLabel('Initial status').first().selectOption('ready')
-  await review.getByRole('checkbox', { name: 'Include Suggestion 2' }).uncheck()
-  await review.getByRole('button', { name: 'Add 4 tasks' }).click()
-  await expect(review).not.toBeVisible()
-
-  const persisted = await window.evaluate(async (projectId) => {
-    const api = (globalThis as unknown as { ostlerAPI: OstlerAPI }).ostlerAPI
-    const [planning, harness] = await Promise.all([
-      api.getPlanningWorkItems(projectId),
-      api.getHarnessState(projectId)
-    ])
-    if (!planning.ok || !harness.ok) return null
-    return {
-      planning: planning.value,
-      queue: harness.value.taskQueue
-    }
-  }, project.id)
-  const edited = persisted?.planning.find((item) => item.title === 'Human-edited first task')
-  expect(edited).toMatchObject({
-    title: 'Human-edited first task',
-    priority: 'critical',
-    status: 'ready',
-    origin: 'ai-approved'
+    await suggestTasks.click()
+    const review = window.getByRole('dialog', { name: 'Review the suggested tasks' })
+    await expect(review).toBeVisible()
+    await expect(review.getByText(/0 milestones, 1 task, /)).toBeVisible()
+    expect(provider.lastRequestBody()).toContain('Existing database task')
+    expect(provider.lastRequestBody()).toContain('Ostler database evidence')
+    await review.getByRole('checkbox', { name: 'Include Suggestion 2' }).uncheck()
+    await expect(review.getByText('4 of 5 will be added')).toBeVisible()
+    await review.getByRole('button', { name: 'Cancel', exact: true }).click()
+    await expect(review).not.toBeVisible()
   })
-  expect(edited?.labels).toEqual([])
-  expect(persisted?.planning.filter((item) => item.origin === 'ai-approved')).toHaveLength(4)
-  expect(persisted?.planning.map((item) => item.title)).not.toContain('Suggested task 2')
-  expect(persisted?.queue).toEqual([])
+
+  await test.step('adds the edited suggestions, leaving out the rejected one', async () => {
+    await suggestTasks.click()
+    const review = window.getByRole('dialog', { name: 'Review the suggested tasks' })
+    await review.getByLabel('Suggestion 1 title').fill('Human-edited first task')
+    await review.getByLabel('Priority').first().selectOption('critical')
+    await review.getByLabel('Initial status').first().selectOption('ready')
+    await review.getByRole('checkbox', { name: 'Include Suggestion 2' }).uncheck()
+    await review.getByRole('button', { name: 'Add 4 tasks' }).click()
+    await expect(review).not.toBeVisible()
+
+    const persisted = await window.evaluate(async (projectId) => {
+      const api = (globalThis as unknown as { ostlerAPI: OstlerAPI }).ostlerAPI
+      const [planning, harness] = await Promise.all([
+        api.getPlanningWorkItems(projectId),
+        api.getHarnessState(projectId)
+      ])
+      if (!planning.ok || !harness.ok) return null
+      return {
+        planning: planning.value,
+        queue: harness.value.taskQueue
+      }
+    }, project.id)
+    const edited = persisted?.planning.find((item) => item.title === 'Human-edited first task')
+    expect(edited).toMatchObject({
+      title: 'Human-edited first task',
+      priority: 'critical',
+      status: 'ready',
+      origin: 'ai-approved'
+    })
+    expect(edited?.labels).toEqual([])
+    expect(persisted?.planning.filter((item) => item.origin === 'ai-approved')).toHaveLength(4)
+    expect(persisted?.planning.map((item) => item.title)).not.toContain('Suggested task 2')
+    expect(persisted?.queue).toEqual([])
+  })
 })
 
 test('drives a harness session over the agent HTTP API and shows it live in the UI', async () => {
@@ -1233,7 +1116,7 @@ test('drives a harness session over the agent HTTP API and shows it live in the 
     return task.ok ? task.value.id : null
   })
   expect(taskId).toBeTruthy()
-  const session = await startExternalSession(project.id, taskId!)
+  const session = await startExternalSession(app, window, project.id, taskId!)
 
   // The Agents view surfaces a live session through its "Watch agent" button,
   // whose title lists the watchable sessions.
@@ -1294,7 +1177,7 @@ test('opens a working agent transcript straight from the planning board', async 
   expect(queued).toBeTruthy()
 
   // Starting the queued task claims it for its session.
-  await startExternalSession(project.id, queued!)
+  await startExternalSession(app, window, project.id, queued!)
 
   // The Agents view counts the run; before this it could say "1 running" and
   // still offer no way to see what that run was doing.
@@ -1337,14 +1220,14 @@ test('adds a selected project to the shared dashboard state', async () => {
   await window.getByRole('link', { name: 'Settings' }).click()
   await window.getByRole('link', { name: 'Projects', exact: true }).click()
 
-  await window.getByRole('button', { name: 'New project…' }).first().click()
+  await window.getByRole('button', { name: 'New projectâ€¦' }).first().click()
 
   const wizard = window.getByRole('dialog', { name: 'New project' })
   await expect(wizard).toBeVisible()
   await expect(wizard.getByRole('radio', { name: 'Blank' })).toBeChecked()
   await wizard.getByRole('button', { name: 'Next' }).click()
   await wizard.getByRole('radio', { name: 'A folder on this PC' }).check()
-  await wizard.getByRole('button', { name: 'Browse…' }).click()
+  await wizard.getByRole('button', { name: 'Browseâ€¦' }).click()
   await expect(wizard.getByLabel('Folder', { exact: true })).toHaveValue(projectDir)
   await wizard.getByRole('button', { name: 'Next' }).click()
   await wizard.getByLabel('Project name').fill('Selected project')
@@ -1438,7 +1321,7 @@ test('creates a project with no folder and adds a task to it', async () => {
   await expect(window.getByText('No folder')).toBeVisible()
   await window.getByRole('button', { name: 'Settings for Wedding' }).click()
   await window.getByRole('tab', { name: 'Folder and GitHub' }).click()
-  await expect(window.getByRole('button', { name: 'Link a folder…' })).toBeVisible()
+  await expect(window.getByRole('button', { name: 'Link a folderâ€¦' })).toBeVisible()
 })
 
 test('creates a project from the Event planning template and finds its first milestone', async () => {
@@ -1741,7 +1624,7 @@ test('drags a task to the next day on the Calendar and the drawer shows its new 
 
   await chip.dragTo(grid.locator(`[data-date="${next}"]`))
   await expect(grid.locator(`[data-date="${next}"]`)).toContainText('Book the venue')
-  await expect(notifications().getByText(/"Book the venue" is now due/)).toBeVisible()
+  await expect(notifications(window).getByText(/"Book the venue" is now due/)).toBeVisible()
 
   await grid
     .locator(`[data-date="${next}"]`)
@@ -1786,7 +1669,7 @@ test("extends a bar's due date on the Timeline by keyboard and the drawer agrees
   const bar = timeline.getByRole('button', { name: /^Build the stage,/ })
   await bar.focus()
   await window.keyboard.press('Alt+Shift+ArrowRight')
-  await expect(notifications().getByText(/"Build the stage" is now due/)).toBeVisible()
+  await expect(notifications(window).getByText(/"Build the stage" is now due/)).toBeVisible()
   await expect(bar).toBeFocused()
 
   await window.keyboard.press('Enter')
@@ -1833,7 +1716,7 @@ test('opens the Timeline across projects from the command palette and moves a mi
   const diamond = timeline.getByRole('button', { name: /^House move: Milestone: Keys,/ })
   await diamond.focus()
   await window.keyboard.press('Alt+ArrowRight')
-  await expect(notifications().getByText(/"Keys" is now due/)).toBeVisible()
+  await expect(notifications(window).getByText(/"Keys" is now due/)).toBeVisible()
   await expect
     .poll(async () =>
       window.evaluate(async (id) => {
@@ -1887,7 +1770,7 @@ test('offers to move what waits on a task when its due date moves later on the T
   const bar = timeline.getByRole('button', { name: /^Build the stage,/ })
   await bar.focus()
   await window.keyboard.press('Alt+Shift+ArrowRight')
-  const offer = notifications().locator('.ui-toast', {
+  const offer = notifications(window).locator('.ui-toast', {
     hasText: '1 task that waits on this now starts too early'
   })
   await expect(offer).toBeVisible()
@@ -1895,7 +1778,7 @@ test('offers to move what waits on a task when its due date moves later on the T
   const dialog = window.getByRole('dialog', { name: 'Move what waits on it' })
   await expect(dialog.getByRole('table', { name: 'New dates' })).toContainText('Light the stage')
   await dialog.getByRole('button', { name: 'Move 1 task' }).click()
-  await expect(notifications().getByText('Moved 1 task that waits on it')).toBeVisible()
+  await expect(notifications(window).getByText('Moved 1 task that waits on it')).toBeVisible()
   const moved = await window.evaluate(async (id) => {
     const api = (globalThis as unknown as { ostlerAPI: OstlerAPI }).ostlerAPI
     const items = await api.getPlanningWorkItems('waits-project')
@@ -2165,7 +2048,7 @@ test('closing the window saves typing still waiting for its pause (R1.5)', async
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].close())
   await exited
 
-  await startElectron()
+  ;({ app, window } = await startDashboard(dataDir, launchEnvironment))
   const saved = await window.evaluate(async () => {
     const api = (globalThis as unknown as { ostlerAPI: OstlerAPI }).ostlerAPI
     const items = await api.getPlanningWorkItems('views-project')
@@ -2210,7 +2093,7 @@ test('builds a filter, saves it as a view, and reopens it after a restart', asyn
   await expect(count).toHaveText('2 of 3 tasks')
 
   await window.getByRole('button', { name: /^Views: Default view/ }).click()
-  await window.getByRole('menuitem', { name: 'Save view…' }).click()
+  await window.getByRole('menuitem', { name: 'Save viewâ€¦' }).click()
   const naming = window.getByRole('dialog', { name: 'Save view' })
   await naming.getByLabel('Name').fill('Urgent')
   await naming.getByRole('button', { name: 'Save' }).click()
@@ -2324,7 +2207,7 @@ test('imports a small CSV into a new project, then undoes the import from the In
   await wizard.getByRole('radio', { name: 'Import into a new project' }).check()
   await wizard.getByRole('button', { name: 'Next' }).click()
   const importer = window.getByRole('dialog', { name: 'Import' })
-  await importer.getByRole('button', { name: 'Choose a file…' }).click()
+  await importer.getByRole('button', { name: 'Choose a fileâ€¦' }).click()
   await expect(importer.getByText('plan.csv')).toBeVisible()
   await importer.getByRole('button', { name: 'Next' }).click()
   await expect(importer.getByLabel('Title (required)')).toHaveValue('0')
@@ -2341,7 +2224,9 @@ test('imports a small CSV into a new project, then undoes the import from the In
   await window.getByRole('link', { name: /^Inbox/ }).click()
   await expect(window.getByText('Imported 3 tasks into Summer party')).toBeVisible()
   await window.getByRole('button', { name: 'Undo import' }).click()
-  await expect(notifications().getByText('Moved 3 imported tasks to the recycle bin')).toBeVisible()
+  await expect(
+    notifications(window).getByText('Moved 3 imported tasks to the recycle bin')
+  ).toBeVisible()
 
   const remaining = await window.evaluate(async () => {
     const api = (globalThis as unknown as { ostlerAPI: OstlerAPI }).ostlerAPI
@@ -2358,25 +2243,29 @@ test('imports a small CSV into a new project, then undoes the import from the In
 
 test('exports the sample project as one file and imports it back under a free name, with grouped activity', async () => {
   await launchApp(undefined, { fresh: true })
-  await window.getByRole('textbox', { name: 'What should we call you?' }).fill('Robin')
-  await window.getByRole('button', { name: 'Continue' }).click()
-  await window.getByRole('button', { name: 'Create project' }).click()
-  await window.getByRole('button', { name: 'Open the project' }).click()
-  await expect(window.getByRole('tab', { name: 'Overview', selected: true })).toBeVisible()
+  await test.step('opens the sample project and expands its grouped activity', async () => {
+    await window.getByRole('textbox', { name: 'What should we call you?' }).fill('Robin')
+    await window.getByRole('button', { name: 'Continue' }).click()
+    await window.getByRole('button', { name: 'Create project' }).click()
+    await window.getByRole('button', { name: 'Open the project' }).click()
+    await expect(window.getByRole('tab', { name: 'Overview', selected: true })).toBeVisible()
 
-  // Recent activity tells the sample's tasks as rows that expand to them. The
-  // newest row holds the last 10 added; Weekly catch-up call's take turns and
-  // repeat, set as it is added, separate them from the first 8.
-  const recent = window.locator('.recent-activity')
-  await expect(
-    recent.getByText(
-      /^Robin added 10 tasks from the “Welcome to Ostler \(Demo Project\)” template$/
-    )
-  ).toBeVisible()
-  await recent.getByRole('button', { name: 'Show the 10 tasks' }).click()
-  await expect(
-    recent.locator('.activity-group__tasks').getByRole('button', { name: 'Pay the cabin deposit' })
-  ).toBeVisible()
+    // Recent activity tells the sample's tasks as rows that expand to them. The
+    // newest row holds the last 10 added; Weekly catch-up call's take turns and
+    // repeat, set as it is added, separate them from the first 8.
+    const recent = window.locator('.recent-activity')
+    await expect(
+      recent.getByText(
+        /^Robin added 10 tasks from the â€œWelcome to Ostler \(Demo Project\)â€ template$/
+      )
+    ).toBeVisible()
+    await recent.getByRole('button', { name: 'Show the 10 tasks' }).click()
+    await expect(
+      recent
+        .locator('.activity-group__tasks')
+        .getByRole('button', { name: 'Pay the cabin deposit' })
+    ).toBeVisible()
+  })
 
   // Export project writes one file where the person chose.
   const exportPath = path.join(dataDir, '..', `${path.basename(dataDir)}-sample.ostler-project`)
@@ -2391,52 +2280,56 @@ test('exports the sample project as one file and imports it back under a free na
     })) as unknown as typeof dialog.showOpenDialog
   }, exportPath)
   try {
-    await window.getByRole('button', { name: 'More project actions' }).click()
-    // The long More menu reads in labelled parts, such as Import and export.
-    const more = window.getByRole('menu')
-    await more
-      .getByRole('group', { name: 'Import and export' })
-      .getByRole('menuitem', { name: 'Export project…' })
-      .click()
-    const exporter = window.getByRole('dialog', { name: /^Export / })
-    await exporter.getByRole('button', { name: 'Choose where…' }).click()
-    await expect(exporter).toHaveCount(0)
-    expect(fs.lstatSync(exportPath).isFile()).toBe(true)
-
-    // Importing it proposes a free name, and says why.
-    await window.getByRole('button', { name: 'New project', exact: true }).click()
-    const wizard = window.getByRole('dialog', { name: 'New project' })
-    await wizard.getByRole('radio', { name: 'Import into a new project' }).check()
-    await wizard.getByRole('button', { name: 'Next' }).click()
-    const importer = window.getByRole('dialog', { name: 'Import' })
-    await importer.getByRole('button', { name: 'Choose a file…' }).click()
-    await importer.getByRole('button', { name: 'Next' }).click()
-    const name = importer.getByLabel('Project name')
-    await expect(name).toHaveValue('Welcome to Ostler (Demo Project) (2)')
-    await expect(
-      importer.getByText(/already called “Welcome to Ostler \(Demo Project\)”/)
-    ).toBeVisible()
-    await importer.getByRole('button', { name: 'Import project' }).click()
-    await expect(
-      window.getByRole('heading', { name: 'Welcome to Ostler (Demo Project) (2)' })
-    ).toBeVisible()
-
-    const counts = await window.evaluate(async () => {
-      const api = (globalThis as unknown as { ostlerAPI: OstlerAPI }).ostlerAPI
-      const projects = await api.getProjects()
-      if (!projects.ok) throw new Error(projects.error)
-      const tasks = await Promise.all(
-        projects.value.map(async (project) => {
-          const items = await api.getPlanningWorkItems(project.id)
-          if (!items.ok) throw new Error(items.error)
-          return [project.name, items.value.length] as const
-        })
-      )
-      return Object.fromEntries(tasks)
+    await test.step('exports the project to one file', async () => {
+      await window.getByRole('button', { name: 'More project actions' }).click()
+      // The long More menu reads in labelled parts, such as Import and export.
+      const more = window.getByRole('menu')
+      await more
+        .getByRole('group', { name: 'Import and export' })
+        .getByRole('menuitem', { name: 'Export projectâ€¦' })
+        .click()
+      const exporter = window.getByRole('dialog', { name: /^Export / })
+      await exporter.getByRole('button', { name: 'Choose whereâ€¦' }).click()
+      await expect(exporter).toHaveCount(0)
+      expect(fs.lstatSync(exportPath).isFile()).toBe(true)
     })
-    // The import brings every task, beside the café demo also on a new install.
-    expect(counts['Welcome to Ostler (Demo Project) (2)']).toBe(18)
-    expect(counts['Welcome to Ostler (Demo Project)']).toBe(18)
+
+    await test.step('imports it back under a free name', async () => {
+      // Importing it proposes a free name, and says why.
+      await window.getByRole('button', { name: 'New project', exact: true }).click()
+      const wizard = window.getByRole('dialog', { name: 'New project' })
+      await wizard.getByRole('radio', { name: 'Import into a new project' }).check()
+      await wizard.getByRole('button', { name: 'Next' }).click()
+      const importer = window.getByRole('dialog', { name: 'Import' })
+      await importer.getByRole('button', { name: 'Choose a fileâ€¦' }).click()
+      await importer.getByRole('button', { name: 'Next' }).click()
+      const name = importer.getByLabel('Project name')
+      await expect(name).toHaveValue('Welcome to Ostler (Demo Project) (2)')
+      await expect(
+        importer.getByText(/already called â€œWelcome to Ostler \(Demo Project\)â€/)
+      ).toBeVisible()
+      await importer.getByRole('button', { name: 'Import project' }).click()
+      await expect(
+        window.getByRole('heading', { name: 'Welcome to Ostler (Demo Project) (2)' })
+      ).toBeVisible()
+
+      const counts = await window.evaluate(async () => {
+        const api = (globalThis as unknown as { ostlerAPI: OstlerAPI }).ostlerAPI
+        const projects = await api.getProjects()
+        if (!projects.ok) throw new Error(projects.error)
+        const tasks = await Promise.all(
+          projects.value.map(async (project) => {
+            const items = await api.getPlanningWorkItems(project.id)
+            if (!items.ok) throw new Error(items.error)
+            return [project.name, items.value.length] as const
+          })
+        )
+        return Object.fromEntries(tasks)
+      })
+      // The import brings every task, beside the cafÃ© demo also on a new install.
+      expect(counts['Welcome to Ostler (Demo Project) (2)']).toBe(18)
+      expect(counts['Welcome to Ostler (Demo Project)']).toBe(18)
+    })
   } finally {
     fs.rmSync(exportPath, { force: true })
   }
@@ -2463,12 +2356,12 @@ test('exports the Calendar as a calendar file and shares the project as a web pa
   try {
     await saveTo(calendarPath)
     await window.getByRole('button', { name: 'More project actions' }).click()
-    await window.getByRole('menuitem', { name: 'Export to calendar file…' }).click()
+    await window.getByRole('menuitem', { name: 'Export to calendar fileâ€¦' }).click()
     const calendar = window.getByRole('dialog', { name: /to a calendar file$/ })
     await expect(
       calendar.getByRole('checkbox', { name: 'Include finished tasks' })
     ).not.toBeChecked()
-    await calendar.getByRole('button', { name: 'Choose where…' }).click()
+    await calendar.getByRole('button', { name: 'Choose whereâ€¦' }).click()
     await expect(calendar).toHaveCount(0)
     const ics = fs.readFileSync(calendarPath, 'utf8')
     expect(ics.startsWith('BEGIN:VCALENDAR\r\n')).toBe(true)
@@ -2477,13 +2370,13 @@ test('exports the Calendar as a calendar file and shares the project as a web pa
 
     await saveTo(pagePath)
     await window.getByRole('button', { name: 'More project actions' }).click()
-    await window.getByRole('menuitem', { name: 'Share as a web page…' }).click()
+    await window.getByRole('menuitem', { name: 'Share as a web pageâ€¦' }).click()
     const share = window.getByRole('dialog', { name: /as a web page$/ })
     await expect(share.getByRole('checkbox', { name: 'Include finished tasks' })).toBeChecked()
     await expect(
       share.getByRole('checkbox', { name: 'Include task descriptions' })
     ).not.toBeChecked()
-    await share.getByRole('button', { name: 'Choose where…' }).click()
+    await share.getByRole('button', { name: 'Choose whereâ€¦' }).click()
     await expect(share).toHaveCount(0)
     const html = fs.readFileSync(pagePath, 'utf8')
     expect(html).toContain('<h1>Welcome to Ostler (Demo Project)</h1>')
@@ -2627,7 +2520,7 @@ test('snips the screen to a task from the command palette and finds the picture 
   expect(stored.attached).toEqual([stored.library[0].id])
 
   // The toast opens the task; its drawer lists the picture.
-  await notifications().getByRole('button', { name: 'Open' }).click()
+  await notifications(window).getByRole('button', { name: 'Open' }).click()
   await expect(window.getByRole('textbox', { name: 'Title' })).toHaveValue(
     'The chart is upside down'
   )
