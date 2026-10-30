@@ -196,7 +196,7 @@ describe('the sync service', () => {
   }
 
   it('lists two devices of one person once, named from their Me card', async () => {
-    const me: MePerson = { personId: 'me-ann', name: 'Ann Reyes', initials: 'AW', color: '#336699' }
+    const me: MePerson = { personId: 'me-ann', name: 'Ann Wiles', initials: 'AW', color: '#336699' }
     const a = await openPc('pc-a-', 'Ann', me)
     const b = await openPc('pc-b-', 'Ann', me)
     const c = await openPc('pc-c-', 'Ben')
@@ -209,7 +209,7 @@ describe('the sync service', () => {
 
     const people = c.service.stateOf(PROJECT)!.members
     expect(people.map((person) => [person.name, person.devices.length, person.isMe])).toEqual([
-      ['Ann Reyes', 2, false],
+      ['Ann Wiles', 2, false],
       ['Ben', 1, true]
     ])
     expect(people[0].devices.map((device) => device.isThisPc)).toEqual([false, false])

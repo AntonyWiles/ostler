@@ -262,12 +262,13 @@ describe('the getting-started card (P8.1)', () => {
 })
 
 describe("What's new after an update (P8.1)", () => {
+  // A version CHANGELOG.md has a section for: one without falls back to Unreleased, which is empty after a release.
   async function renderProvider(lastSeenVersion: string, firstRunCompleted = true) {
     const { HelpProvider } = await import('@renderer/help/HelpProvider')
     const { RENDERER_DEFAULT_CONFIG } = await import('../../fixtures/ostler-api')
     const updates: unknown[] = []
     installOstlerApi({
-      getAppVersion: async () => ({ ok: true, value: '9.9.9' }),
+      getAppVersion: async () => ({ ok: true, value: '0.1.0' }),
       getConfig: async () => ({
         ok: true,
         value: {
@@ -293,13 +294,13 @@ describe("What's new after an update (P8.1)", () => {
   }
 
   it('opens once when the version changed, and records it', async () => {
-    const updates = await renderProvider('0.1.0')
+    const updates = await renderProvider('0.0.9')
     expect(await screen.findByRole('dialog', { name: "What's new in Ostler" })).toBeTruthy()
-    expect(updates).toEqual([{ ui: { lastSeenVersion: '9.9.9' } }])
+    expect(updates).toEqual([{ ui: { lastSeenVersion: '0.1.0' } }])
   })
 
   it('stays closed for the version already seen', async () => {
-    const seen = await renderProvider('9.9.9')
+    const seen = await renderProvider('0.1.0')
     await screen.findByText('App')
     await new Promise((resolve) => setTimeout(resolve, 20))
     expect(screen.queryByRole('dialog')).toBeNull()

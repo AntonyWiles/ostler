@@ -24,6 +24,23 @@ const SHED = 'e5f6a7b8-0000-4000-8000-000000000003'
 const LOFT = 'c9d0e1f2-0000-4000-8000-000000000004'
 const TRIP = 'd3e4f5a6-0000-4000-8000-000000000005'
 
+/**
+ * Moves a folder, trying again while Windows refuses with EPERM: the indexer or
+ * antivirus can hold a folder that was just written for a moment under load.
+ */
+async function moveFolder(from: string, to: string): Promise<void> {
+  const deadline = Date.now() + 10_000
+  for (;;) {
+    try {
+      fs.renameSync(from, to)
+      return
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'EPERM' || Date.now() > deadline) throw error
+      await new Promise((resolve) => setTimeout(resolve, 100))
+    }
+  }
+}
+
 const noLibrary: LibraryFileStore = {
   syncedOriginal: () => null,
   receiveSyncedOriginal: async () => undefined
@@ -221,13 +238,13 @@ describe('every project on every device (people and devices, prompt 11)', () => 
     await a.service.shareUnsharedProjects()
     const loftFolder = a.service.stateOf(LOFT)?.folder as string
     const parked = path.join(tempDir(), 'parked-loft')
-    fs.renameSync(loftFolder, parked)
+    await moveFolder(loftFolder, parked)
 
     await b.service.syncNow(PERSONAL_PROJECT_ID)
     expect(b.projects.has(LOFT)).toBe(false)
     expect(b.service.stateOf(LOFT)).toBeNull()
 
-    fs.renameSync(parked, loftFolder)
+    await moveFolder(parked, loftFolder)
     await b.service.syncNow(PERSONAL_PROJECT_ID)
     expect(b.projects.has(LOFT)).toBe(true)
     expect(b.service.stateOf(LOFT)).not.toBeNull()

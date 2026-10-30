@@ -193,4 +193,3 @@ export const MIGRATIONS: readonly Migration[] = [
 
 /** The schema version this build writes. */
 export const LATEST_SCHEMA_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version
-

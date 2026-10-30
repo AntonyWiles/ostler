@@ -19,12 +19,7 @@ import type Database from 'better-sqlite3'
 import { localStamp } from './capture'
 import { sealEnvelope } from './envelope'
 import { SyncTransportError, type SyncTransport } from './folder-transport'
-import {
-  SHARES_FOLDER,
-  SHARE_ENTRY_FILE,
-  personalShareRow,
-  type ShareEntry
-} from './pairing'
+import { SHARES_FOLDER, SHARE_ENTRY_FILE, personalShareRow, type ShareEntry } from './pairing'
 import { inviteFor, shareFileFrom } from './sharing'
 import { PERSONAL_PROJECT_ID } from './synced-tables'
 import { identityKeys, keyGenerationOf, projectKeyFor } from './sync-keys'
@@ -180,4 +175,3 @@ function sameEntry(a: ShareEntry, b: ShareEntry): boolean {
     a.location === b.location
   )
 }
-

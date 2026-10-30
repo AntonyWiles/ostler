@@ -219,8 +219,9 @@ export class ChangeHistoryService {
     lastAt: number
   ): EntryRow | null {
     if (subjects.length !== 1 || subjects[0].action !== 'changed') return null
+    // Steps in the same millisecond share `at`; rowid, not the random id, keeps them in order.
     const previous = this.db
-      .prepare('SELECT * FROM change_history_entries ORDER BY at DESC, id DESC LIMIT 1')
+      .prepare('SELECT * FROM change_history_entries ORDER BY at DESC, rowid DESC LIMIT 1')
       .get() as EntryRow | undefined
     if (!previous || previous.undoes_id !== null || previous.channel !== context.channel)
       return null
@@ -354,13 +355,15 @@ export class ChangeHistoryService {
       const bar = query.before.indexOf('|')
       const at = Number(query.before.slice(0, bar))
       if (bar < 1 || !Number.isFinite(at)) throw new Refusal(t('errors:changeHistory.badCursor'))
-      where.push('(at < ? OR (at = ? AND id < ?))')
+      where.push(
+        '(at < ? OR (at = ? AND rowid < (SELECT rowid FROM change_history_entries WHERE id = ?)))'
+      )
       params.push(at, at, query.before.slice(bar + 1))
     }
     const rows = this.db
       .prepare(
         `SELECT * FROM change_history_entries ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
-         ORDER BY at DESC, id DESC LIMIT ?`
+         ORDER BY at DESC, rowid DESC LIMIT ?`
       )
       .all(...params, limit + 1) as EntryRow[]
     const page = rows.slice(0, limit)
@@ -628,7 +631,7 @@ export class ChangeHistoryService {
   private undoTarget(): ChangeHistoryEntry | null {
     const candidates = this.db
       .prepare(
-        'SELECT * FROM change_history_entries WHERE undoes_id IS NULL ORDER BY at DESC, id DESC LIMIT 200'
+        'SELECT * FROM change_history_entries WHERE undoes_id IS NULL ORDER BY at DESC, rowid DESC LIMIT 200'
       )
       .all() as EntryRow[]
     const found = candidates.find((row) => !this.undoneBy(row.id))
@@ -639,7 +642,7 @@ export class ChangeHistoryService {
   private redoTarget(): ChangeHistoryEntry | null {
     const candidates = this.db
       .prepare(
-        'SELECT * FROM change_history_entries WHERE undoes_id IS NOT NULL ORDER BY at DESC, id DESC LIMIT 200'
+        'SELECT * FROM change_history_entries WHERE undoes_id IS NOT NULL ORDER BY at DESC, rowid DESC LIMIT 200'
       )
       .all() as EntryRow[]
     const found = candidates.find((row) => !this.undoneBy(row.id) && this.kindOf(row) === 'undo')
@@ -739,7 +742,7 @@ export class ChangeHistoryService {
     if (depth > 50) return null
     const undos = this.db
       .prepare(
-        'SELECT id FROM change_history_entries WHERE undoes_id = ? ORDER BY at DESC, id DESC'
+        'SELECT id FROM change_history_entries WHERE undoes_id = ? ORDER BY at DESC, rowid DESC'
       )
       .all(entryId) as { id: string }[]
     for (const undo of undos) if (!this.undoneBy(undo.id, depth + 1)) return undo.id

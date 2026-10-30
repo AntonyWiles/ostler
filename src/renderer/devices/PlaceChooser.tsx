@@ -61,9 +61,7 @@ export function PlaceChooser({
         variant="primary"
         loading={busy}
         disabled={busy}
-        onClick={() =>
-          places.length === 0 && !drive ? onChoose(undefined) : setAsking(true)
-        }
+        onClick={() => (places.length === 0 && !drive ? onChoose(undefined) : setAsking(true))}
       >
         {startLabel}
       </Button>

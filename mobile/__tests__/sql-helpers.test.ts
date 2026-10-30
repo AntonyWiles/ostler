@@ -47,9 +47,7 @@ describe('replaceNamedParameters', () => {
       "SELECT '@no', \"$no\", x -- :no\n, @yes /* :no */ FROM t WHERE y = 'it''s :no'"
     )
     expect(names).toEqual(['yes'])
-    expect(sql).toBe(
-      "SELECT '@no', \"$no\", x -- :no\n, ? /* :no */ FROM t WHERE y = 'it''s :no'"
-    )
+    expect(sql).toBe("SELECT '@no', \"$no\", x -- :no\n, ? /* :no */ FROM t WHERE y = 'it''s :no'")
   })
 })
 

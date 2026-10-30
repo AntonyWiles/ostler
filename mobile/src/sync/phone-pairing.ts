@@ -118,7 +118,12 @@ export class PhonePairing {
         return
       }
       this.space = space
-      await requestPairing(this.options.db, space, this.options.deviceName, this.options.openTransport)
+      await requestPairing(
+        this.options.db,
+        space,
+        this.options.deviceName,
+        this.options.openTransport
+      )
       if (run !== this.run) return
       this.update({ phase: 'waiting', code: null, failure: null })
       this.watch(space)
@@ -212,11 +217,9 @@ export class PhonePairing {
 
   private fail(error: unknown): void {
     this.stopTimers()
-    const keys = error instanceof PersonalSpaceError && ['bad-keys', 'wrong-folder'].includes(error.reason)
-    this.options.log(
-      'Pairing stopped:',
-      error instanceof PersonalSpaceError ? error.reason : error
-    )
+    const keys =
+      error instanceof PersonalSpaceError && ['bad-keys', 'wrong-folder'].includes(error.reason)
+    this.options.log('Pairing stopped:', error instanceof PersonalSpaceError ? error.reason : error)
     this.update({ phase: 'failed', code: null, failure: keys ? 'bad-keys' : 'failed' })
   }
 

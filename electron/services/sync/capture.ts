@@ -118,9 +118,9 @@ function publishApplying(): void {
 }
 
 function readTableClock(db: Database.Database, device: string): ClockStamp | null {
-  const row = db.prepare('SELECT wall, counter FROM ostler_sync_clock WHERE device = ?').get(device) as
-    | { wall: number; counter: number }
-    | undefined
+  const row = db
+    .prepare('SELECT wall, counter FROM ostler_sync_clock WHERE device = ?')
+    .get(device) as { wall: number; counter: number } | undefined
   return row ? formatStamp({ wall: row.wall, counter: row.counter, device }) : null
 }
 
