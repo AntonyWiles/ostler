@@ -624,6 +624,7 @@
       "rejected": "Renvoyée",
       "abandoned": "Abandonnée",
       "unreported": "Sans rapport",
+      "too_early": "Trop tôt",
       "stopped": "Arrêtée",
       "failed": "Échouée"
     },

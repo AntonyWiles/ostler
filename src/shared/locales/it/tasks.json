@@ -500,6 +500,8 @@
     "sourceChanged": "Fonte modificata",
     "rejected": "Rimandata indietro",
     "needsReview": "Da rivedere",
+    "noChanges": "Nessuna modifica",
+    "noChangesTitle": "L’esecuzione dell’agente non ha modificato file né fatto commit: non c’è nulla da applicare.",
     "finishedWaitingAcceptDiscard": "Completata. In attesa della tua revisione.",
     "reviewChanges": "Rivedi modifiche",
     "acceptDiscardChangesFinished": "Applica, rimanda indietro o scarta il lavoro di questa esecuzione completata dell’agente",
@@ -2867,5 +2869,12 @@
     "newTitle": "Nuova dall'ultima volta che l'hai aperta",
     "changedTitle": "Modificata dall'ultima volta che l'hai aperta",
     "markAll": "Segna tutte come viste"
+  },
+  "workContext": {
+    "branch": "Ramo:",
+    "doc": "Documento di riferimento:",
+    "workingOn": "{{agent}} ci sta lavorando (dalle {{time}})",
+    "in": "nella cartella",
+    "uses": "usa {{uses}}"
   }
 }

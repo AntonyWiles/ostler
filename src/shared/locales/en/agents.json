@@ -602,6 +602,7 @@
       "rejected": "Rejected",
       "abandoned": "Abandoned",
       "unreported": "Unreported",
+      "too_early": "Too early",
       "stopped": "Stopped",
       "failed": "Failed"
     },

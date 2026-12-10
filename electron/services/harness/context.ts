@@ -81,6 +81,17 @@ export interface HarnessContext {
    */
   isTaskBlocked(projectId: string, planningWorkItemId: string | null): boolean
 
+  /**
+   * The open tasks a queued task still waits on, each as its ID and title
+   * (SHOP-4 "Paint the shed"), so a refusal can say what to finish first.
+   * Optional: without a planning resolver it is empty.
+   */
+  waitingOnLabels?(
+    projectId: string,
+    planningWorkItemId: string | null,
+    sessionId?: string
+  ): string[]
+
   projectDir(projectId: string): string
   reportDir(projectId: string): string
   getState(project: WatchedProject): HarnessProjectState
@@ -104,6 +115,31 @@ export interface WorkspaceSetupHandle {
  * Aborts a session's setup if one is running. Every session end path calls
  * this first, so a stopped or ended session never keeps an install running.
  */
+/**
+ * Why a queued task cannot go to an agent yet, in words the agent or person
+ * can act on, or null when it can. Every path that hands a task out (an
+ * external claim, a run started from the app or the API) refuses with this,
+ * so a task never starts while the work it waits on is still open.
+ */
+export function dispatchRefusal(
+  ctx: HarnessContext,
+  projectId: string,
+  planningWorkItemId: string | null,
+  sessionId?: string
+): string | null {
+  const unmet = ctx.unmetDependencyCount(projectId, planningWorkItemId, sessionId)
+  if (unmet > 0) {
+    const labels = ctx.waitingOnLabels?.(projectId, planningWorkItemId, sessionId) ?? []
+    const list =
+      labels.length > 0 ? labels.join(', ') : `${unmet} open task${unmet === 1 ? '' : 's'}`
+    return `This task still waits on ${list}. It can start once ${unmet === 1 ? 'that is' : 'those are'} done; until then there is nothing to run.`
+  }
+  if (ctx.isTaskBlocked(projectId, planningWorkItemId)) {
+    return 'This task has an open blocker. It can start once the blocker is resolved.'
+  }
+  return null
+}
+
 export function abortWorkspaceSetup(ctx: HarnessContext, sessionId: string): void {
   ctx.workspaceSetups.get(sessionId)?.controller.abort()
 }
@@ -158,6 +194,28 @@ export class HarnessContextImpl implements HarnessContext {
   private unmetFn:
     ((projectId: string, planningWorkItemId: string, sessionId?: string) => number) | null = null
   private blockedFn: ((projectId: string, planningWorkItemId: string) => boolean) | null = null
+  private waitingFn:
+    ((projectId: string, planningWorkItemId: string, sessionId?: string) => string[]) | null = null
+
+  setWaitingOnResolver(
+    resolver:
+      ((projectId: string, planningWorkItemId: string, sessionId?: string) => string[]) | null
+  ): void {
+    this.waitingFn = resolver
+  }
+
+  waitingOnLabels(
+    projectId: string,
+    planningWorkItemId: string | null,
+    sessionId?: string
+  ): string[] {
+    if (!planningWorkItemId || !this.waitingFn) return []
+    try {
+      return this.waitingFn(projectId, planningWorkItemId, sessionId)
+    } catch {
+      return []
+    }
+  }
 
   setDispatchableResolver(
     resolver: ((projectId: string, planningWorkItemId: string, sessionId?: string) => number) | null

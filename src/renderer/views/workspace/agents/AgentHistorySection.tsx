@@ -36,6 +36,7 @@ const OUTCOME_TONE: Record<AgentRunRecordOutcome, BadgeTone> = {
   rejected: 'warning',
   abandoned: 'warning',
   unreported: 'warning',
+  too_early: 'neutral',
   stopped: 'neutral',
   failed: 'danger'
 }

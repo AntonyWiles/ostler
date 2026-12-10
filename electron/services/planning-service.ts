@@ -120,6 +120,12 @@ import { PlanningFields } from './planning-fields'
 import { PlanningAiFills } from './planning-ai-fills'
 import { TimeTracking } from './time-tracking'
 import { PlanningGithubLinks } from './planning-github-links'
+import {
+  PlanningWorkContext,
+  branchName,
+  projectDocPath,
+  withWorkContext
+} from './planning-work-context'
 import { PlanningChecklistDetails, detailsInOrder } from './planning-checklist-details'
 import { PlanningTaskLinks, type TaskLinkRow } from './planning-task-links'
 import { LibraryRepository } from './database/library-repository'
@@ -241,6 +247,8 @@ export class PlanningService {
   readonly time: TimeTracking
   /** GitHub links on tasks (R4.4): stored here, fetched by `GithubLinkService`. */
   readonly githubLinks: PlanningGithubLinks
+  /** Where each task's work happens: branch, owning doc, and who is working on it (this device only). */
+  readonly workContext: PlanningWorkContext
   /** Checklist items' dates and people (N2.2), beside the ticks. */
   private readonly checklistDetails: PlanningChecklistDetails
   /** Links between tasks besides waits-on (N2.4): never read by scheduling. */
@@ -335,6 +343,7 @@ export class PlanningService {
     this.descriptionVersions = new PlanningDescriptionVersions(this.db, (kind, personId, rule) =>
       this.activity.nameActor(kind, personId, rule)
     )
+    this.workContext = new PlanningWorkContext(this.db)
     this.githubLinks = new PlanningGithubLinks(this.db, (projectId) =>
       this.requireProject(projectId)
     )
@@ -1273,6 +1282,7 @@ export class PlanningService {
     const fieldValues = this.fields.valuesForProject(projectId)
     const fieldFills = this.fields.fillsForProject(projectId)
     const githubLinks = this.githubLinks.byWorkItem(projectId)
+    const workContext = this.workContext.forProject(projectId)
     const recurring = new Set(
       (
         this.db
@@ -1293,7 +1303,8 @@ export class PlanningService {
       ),
       fieldValues: fieldValues.get(row.id) ?? {},
       fieldFills: fieldFills.get(row.id) ?? {},
-      ...withGithubLinks(githubLinks.get(row.id) ?? [])
+      ...withGithubLinks(githubLinks.get(row.id) ?? []),
+      ...withWorkContext(workContext.get(row.id) ?? { branch: '', docPath: '', workingOn: null })
     }))
   }
 
@@ -1337,6 +1348,11 @@ export class PlanningService {
   /** How many of this item's dependencies are still in the way. */
   unmetDependencyCount(projectId: string, workItemId: string, sessionId?: string): number {
     return this.workflows.unmetDependencyCount(projectId, workItemId, sessionId)
+  }
+
+  /** The dependencies still in the way, as work items (their key, title and status). */
+  unmetDependencies(projectId: string, workItemId: string, sessionId?: string): PlanningWorkItem[] {
+    return this.workflows.unmetDependencies(projectId, workItemId, sessionId)
   }
 
   clearHarnessHandoff(
@@ -1427,6 +1443,11 @@ export class PlanningService {
       autoQueue: Boolean(input.autoQueue),
       planFirst: planFirstChoice(input.planFirst) ?? 'default',
       blockedReason: optionalText(input.blockedReason, 'Blocked reason', 200),
+      ...withWorkContext({
+        branch: branchName(input.branch),
+        docPath: projectDocPath(input.docPath),
+        workingOn: null
+      }),
       parentWorkItemId,
       taskCode: optionalText(input.taskCode, 'Task code', 40),
       phaseCode: optionalText(input.phaseCode, 'Phase code', 40),
@@ -1533,6 +1554,13 @@ export class PlanningService {
         )
       this.replaceDependencies(item.id, dependencyLinksOf(item))
       this.fields.write(projectId, item.id, fieldValues)
+      if (item.branch || item.docPath)
+        this.workContext.setPlace(
+          item.id,
+          projectId,
+          { branch: item.branch, docPath: item.docPath },
+          item.createdAt
+        )
       this.activity.recordStatus(item.id, null, item.status, who, item.createdAt)
       this.activity.recordChange(item, 'created', undefined, undefined, who, item.createdAt)
       this.reminders.syncTask(item, item.createdAt)
@@ -1839,6 +1867,16 @@ export class PlanningService {
           : optionalText(updates.blockedReason, 'Blocked reason', 200),
       updatedAt: Date.now()
     }
+    const place = {
+      branch: updates.branch === undefined ? undefined : branchName(updates.branch),
+      docPath: updates.docPath === undefined ? undefined : projectDocPath(updates.docPath)
+    }
+    for (const field of ['branch', 'docPath'] as const) {
+      const value = place[field]
+      if (value === undefined) continue
+      if (value) item[field] = value
+      else delete item[field]
+    }
     // A reason says why a task is blocked, so it goes when the task leaves Blocked.
     if (item.status !== 'blocked') item.blockedReason = ''
     // Parking a task in Someday is one of triage's decisions (N4.3a).
@@ -1923,6 +1961,12 @@ export class PlanningService {
         this.setTriageMark(current, Boolean(item.inTriage), who, item.updatedAt)
       this.replaceDependencies(item.id, dependencyLinksOf(item))
       this.fields.write(item.projectId, item.id, fieldValues)
+      this.workContext.setPlace(item.id, item.projectId, place, item.updatedAt)
+      // Finished work has nobody working on it.
+      if (item.status === 'done' && current.status !== 'done') {
+        this.workContext.release(item.id, item.updatedAt)
+        delete item.workingOn
+      }
       if (updates.acceptanceCriteria !== undefined) {
         this.renameChecks(item, current, renamed)
         this.checklistDetails.rename(item.id, detailMoves)
@@ -3859,7 +3903,8 @@ export class PlanningService {
       ),
       fieldValues: this.fields.valuesForWorkItem(row.project_id, id),
       fieldFills: this.fields.fillsForWorkItem(id),
-      ...withGithubLinks(this.githubLinks.listForWorkItem(id))
+      ...withGithubLinks(this.githubLinks.listForWorkItem(id)),
+      ...withWorkContext(this.workContext.forWorkItem(id))
     }
   }
 

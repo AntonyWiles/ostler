@@ -133,7 +133,7 @@ write to the human, use the app's words. When you call the API, use the API's.
 | Rule                                                          | `/rules`                                                            | Project settings › Board › Rules                                         |
 | Task template                                                 | `/task-templates`                                                   | Settings › Projects › Task templates                                     |
 | Task type                                                     | `/task-types`, a work item's `typeId`                               | Project settings › Tasks › Task types. Not a label                       |
-| Workstream                                                    | `/subprojects`, a work item's or milestone's `subprojectId`         | A named part of one project; the code and routes say sub-project         |
+| Workstream                                                    | `/subprojects`, `subprojectId` (or `workstreamId`)                  | A named part of one project; the code and routes say sub-project         |
 | Budget, cost, planned, paid                                   | `/budget`, `/costs`, a cost's `state`                               | Amounts in minor units of the project's currency                         |
 
 ## Endpoints by topic

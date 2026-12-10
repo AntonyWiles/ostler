@@ -103,6 +103,8 @@ export interface RunningEmbeddedSession {
     usage?: HarnessReportedUsage
     /** Pictures and a walkthrough (N9.1), read by the same rule as the harness API's. */
     extras?: ReturnType<typeof parseReportExtras>
+    /** The agent's reason the task cannot be done yet ("too early, nothing to do"), when it gave one. */
+    tooEarly?: string
   }
   /**
    * The model provider's error on the latest turn (e.g. "The backend is

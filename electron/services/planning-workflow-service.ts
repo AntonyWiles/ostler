@@ -170,6 +170,23 @@ export class PlanningWorkflowService {
     }
   }
 
+  unmetDependencies(projectId: string, workItemId: string, sessionId?: string): PlanningWorkItem[] {
+    try {
+      const item = this.planning.getWorkItem(workItemId)
+      if (item.projectId !== projectId) return []
+      const ids = this.unsatisfiedDependencyIds(projectId, item, sessionId)
+      return ids.flatMap((id) => {
+        try {
+          return [this.planning.getWorkItem(id)]
+        } catch {
+          return []
+        }
+      })
+    } catch {
+      return []
+    }
+  }
+
   clearHarnessHandoff(
     projectId: string,
     workItemId: string,

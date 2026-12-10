@@ -93,6 +93,7 @@ import { signOffs } from './0091-sign-offs'
 import { blockedReasonOwnerOnly } from './0092-blocked-reason-owner-only'
 import { dropOwnerOnly } from './0093-drop-owner-only'
 import { taskUnseen } from './0094-task-unseen'
+import { workItemContext } from './0095-work-item-context'
 
 /*
  * The list of migrations on its own, importing nothing from Node, so the phone app can load it
@@ -194,7 +195,8 @@ export const MIGRATIONS: readonly Migration[] = [
   signOffs,
   blockedReasonOwnerOnly,
   dropOwnerOnly,
-  taskUnseen
+  taskUnseen,
+  workItemContext
 ]
 
 /** The schema version this build writes. */

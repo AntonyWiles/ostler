@@ -576,6 +576,7 @@
       "rejected": "差し戻し済み",
       "abandoned": "放棄",
       "unreported": "報告なし",
+      "too_early": "早すぎ",
       "stopped": "停止",
       "failed": "失敗"
     },

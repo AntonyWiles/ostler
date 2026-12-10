@@ -475,6 +475,8 @@
     "sourceChanged": "Quelle geändert",
     "rejected": "Zurückgeschickt",
     "needsReview": "Zu prüfen",
+    "noChanges": "Keine Änderungen",
+    "noChangesTitle": "Der Lauf des Agenten hat keine Dateien geändert und nichts committet: Es gibt nichts zu übernehmen.",
     "finishedWaitingAcceptDiscard": "Fertig. Wartet darauf, dass Sie sie prüfen.",
     "reviewChanges": "Änderungen prüfen",
     "acceptDiscardChangesFinished": "Arbeit aus diesem abgeschlossenen Agentenlauf übernehmen, zurückschicken oder verwerfen",
@@ -2722,5 +2724,12 @@
     "newTitle": "Neu, seit du sie zuletzt geöffnet hast",
     "changedTitle": "Geändert, seit du sie zuletzt geöffnet hast",
     "markAll": "Alle als gesehen markieren"
+  },
+  "workContext": {
+    "branch": "Branch:",
+    "doc": "Zuständiges Dokument:",
+    "workingOn": "{{agent}} arbeitet daran (seit {{time}})",
+    "in": "im Ordner",
+    "uses": "nutzt {{uses}}"
   }
 }

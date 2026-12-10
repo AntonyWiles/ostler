@@ -8,7 +8,8 @@ import type {
 } from '@shared/ostler-api'
 import type { AgentRunChoice } from '@shared/agent-model'
 import { t } from '@shared/i18n'
-import type { HarnessContext } from './context'
+import { dispatchRefusal, type HarnessContext } from './context'
+import { Refusal } from '@shared/refusal'
 import {
   requireTaskPriority,
   type HarnessTaskAction,
@@ -204,11 +205,9 @@ export function updateTask(
       }
       // An external agent claiming over HTTP is held to the same rule as the
       // embedded runner: queued is not the same as runnable.
-      if (
-        updated.claimedBy !== sessionId &&
-        !ctx.isTaskDispatchable(project.id, updated.planningWorkItemId, sessionId)
-      ) {
-        throw new Error('This task is still waiting on its dependencies')
+      if (updated.claimedBy !== sessionId) {
+        const refusal = dispatchRefusal(ctx, project.id, updated.planningWorkItemId, sessionId)
+        if (refusal) throw new Refusal(refusal)
       }
       updated.status = 'claimed'
       updated.claimedBy = sessionId

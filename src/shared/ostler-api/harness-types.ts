@@ -888,6 +888,8 @@ export type AgentRunRecordOutcome =
   | 'rejected'
   | 'abandoned'
   | 'unreported'
+  /** The agent found the task could not be done yet and put it back, held, with its reason. */
+  | 'too_early'
   | 'stopped'
   | 'failed'
 

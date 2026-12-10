@@ -500,6 +500,8 @@
     "sourceChanged": "Source modifiée",
     "rejected": "Renvoyée",
     "needsReview": "À examiner",
+    "noChanges": "Aucun changement",
+    "noChangesTitle": "L’exécution de l’agent n’a modifié aucun fichier ni fait de commit : il n’y a rien à appliquer.",
     "finishedWaitingAcceptDiscard": "Terminée. En attente de votre examen.",
     "reviewChanges": "Examiner les modifications",
     "acceptDiscardChangesFinished": "Appliquer, renvoyer ou écarter le travail de cette exécution d’agent terminée",
@@ -2867,5 +2869,12 @@
     "newTitle": "Nouvelle depuis votre dernière ouverture",
     "changedTitle": "Modifiée depuis votre dernière ouverture",
     "markAll": "Tout marquer comme vu"
+  },
+  "workContext": {
+    "branch": "Branche :",
+    "doc": "Document de référence :",
+    "workingOn": "{{agent}} y travaille (depuis {{time}})",
+    "in": "dans",
+    "uses": "utilise {{uses}}"
   }
 }

@@ -600,6 +600,7 @@
       "rejected": "Zurückgeschickt",
       "abandoned": "Aufgegeben",
       "unreported": "Nicht gemeldet",
+      "too_early": "Zu früh",
       "stopped": "Gestoppt",
       "failed": "Fehlgeschlagen"
     },

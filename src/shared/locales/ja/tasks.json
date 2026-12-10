@@ -450,6 +450,8 @@
     "sourceChanged": "ソースが変更されました",
     "rejected": "差し戻し",
     "needsReview": "レビューが必要",
+    "noChanges": "変更なし",
+    "noChangesTitle": "エージェントの実行ではファイルの変更もコミットもありませんでした。適用するものはありません。",
     "finishedWaitingAcceptDiscard": "完了しました。レビューを待っています。",
     "reviewChanges": "変更をレビュー",
     "acceptDiscardChangesFinished": "この完了したエージェントの実行から、作業を適用、差し戻し、または破棄",
@@ -2578,5 +2580,12 @@
     "newTitle": "前回開いた後に追加されました",
     "changedTitle": "前回開いた後に変更されました",
     "markAll": "すべて確認済みにする"
+  },
+  "workContext": {
+    "branch": "ブランチ:",
+    "doc": "担当ドキュメント:",
+    "workingOn": "{{agent}} が作業中（{{time}} から）",
+    "in": "場所:",
+    "uses": "使用中: {{uses}}"
   }
 }

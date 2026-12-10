@@ -4,12 +4,47 @@ Part of the [Ostler Automation API](README.md). Base path for all routes below: 
 
 ## Work items
 
-| Method | Path                      | Body                                                                                                                                                                                                                                                                                                                                         | Response                                                                                                                               |
-| ------ | ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| GET    | `/work-items`             | —                                                                                                                                                                                                                                                                                                                                            | Array of work items. `?filter=` keeps the ones that match (see "Filtering work items").                                                |
-| POST   | `/work-items`             | `{ title, description?, status?, priority?, milestoneId?, subprojectId?, iterationId?, typeId?, labels?, acceptanceCriteria?, dependencyIds?, dependencyLinks?, targetDate?, startDate?, showFrom?, someday?, impact?, effort?, assigneeId?, estimate?, autoQueue?, planFirst?, parentWorkItemId?, subtaskPhaseNumber?, subtaskPhaseName? }` | Created work item.                                                                                                                     |
-| POST   | `/work-items/batch`       | `{ items: [{ ref?, parentRef?, dependencyRefs?, milestoneRef?, ...fields of POST /work-items }] }`, up to 500 items. `?dryRun=1` checks only.                                                                                                                                                                                                | The created work items, in the order sent. With `?dryRun=1`: `{ valid, errors: [{ index, field, message }] }`, and nothing is written. |
-| PATCH  | `/work-items/:workItemId` | same fields as POST                                                                                                                                                                                                                                                                                                                          | Updated work item.                                                                                                                     |
+| Method | Path                      | Body                                                                                                                                                                                                                                                                                                                                                            | Response                                                                                                                               |
+| ------ | ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| GET    | `/work-items`             | —                                                                                                                                                                                                                                                                                                                                                               | Array of work items. `?filter=` keeps the ones that match (see "Filtering work items").                                                |
+| POST   | `/work-items`             | `{ title, description?, status?, priority?, milestoneId?, subprojectId?, iterationId?, typeId?, labels?, acceptanceCriteria?, dependencyIds?, dependencyLinks?, targetDate?, startDate?, showFrom?, someday?, impact?, effort?, assigneeId?, estimate?, autoQueue?, planFirst?, branch?, docPath?, parentWorkItemId?, subtaskPhaseNumber?, subtaskPhaseName? }` | Created work item.                                                                                                                     |
+| POST   | `/work-items/batch`       | `{ items: [{ ref?, parentRef?, dependencyRefs?, milestoneRef?, ...fields of POST /work-items }] }`, up to 500 items. `?dryRun=1` checks only.                                                                                                                                                                                                                   | The created work items, in the order sent. With `?dryRun=1`: `{ valid, errors: [{ index, field, message }] }`, and nothing is written. |
+| PATCH  | `/work-items/:workItemId` | same fields as POST                                                                                                                                                                                                                                                                                                                                             | Updated work item.                                                                                                                     |
+
+### Where the work is, and who is on it
+
+A task can say which code its work belongs to and which file owns it, so whoever picks it up
+starts in the right place:
+
+- `branch`: the git branch or worktree the work belongs to, such as `feature/faster-sim`. A name
+  git would not take (spaces, `..`, `~^:?*[\`) is refused. Agents check it out before they work.
+- `docPath`: the project file that owns the task, relative to the project's folder, such as
+  `docs/plan.md`: the file to update when the task is done. An absolute path or one with `..` is
+  refused.
+
+Set either with `POST` or `PATCH /work-items`; an empty text clears it. A work item carries each
+only when it is set. Both go into the text an agent receives when the task is queued. They are kept
+on this device, not synced: branches and checkouts belong to this computer.
+
+A task created without `acceptanceCriteria` comes back with a `warnings` entry saying so: write the
+pass condition there, not only in the title, so done can be checked.
+
+Agents working side by side say what they are on, so two of them do not share one checkout, game
+window or dev server without knowing:
+
+| Method | Path                                 | Body                          | Response                                                                                     |
+| ------ | ------------------------------------ | ----------------------------- | -------------------------------------------------------------------------------------------- |
+| POST   | `/work-items/:workItemId/working-on` | `{ agent, checkout?, uses? }` | `{ workItem, overlaps }`: `overlaps` lists other live claims sharing the checkout or `uses`. |
+| DELETE | `/work-items/:workItemId/working-on` | —                             | The work item, with no claim.                                                                |
+| GET    | `/working-on`                        | —                             | Every live claim: `{ workItemId, key, title, agent, checkout, uses, since }`, newest first.  |
+
+- The task carries the claim as `workingOn: { agent, checkout, uses, since }`, and the app shows it
+  in the task's drawer with the branch and doc.
+- Sending a claim again renews it. It lapses 8 hours after it was last sent, and ends when the task
+  is Done.
+- Checkouts and `uses` are compared without case, and `\` and `/` count as the same.
+- Record results with `POST /work-items/:workItemId/comments`, not by adding them to the
+  description.
 
 ### Task IDs
 
@@ -708,6 +743,15 @@ workstream of another project is refused. Each has a `name` (up to 80 characters
 `description`, a `color` (`#rrggbb`; the project's colour when none is given), an `icon`, a
 `leadId` (a person id or `null`), `memberIds` (person ids), a `status` (`planned`, `active`,
 `paused` or `done`), `archivedAt` (`null` unless archived) and a `position` in the project's order.
+
+`workstreamId` is the same field as `subprojectId` wherever a body takes it (sending both, with
+different values, is refused). The routes are `/subprojects`.
+
+In a project with workstreams, a task created over the API without `subprojectId` takes the
+workstream of its parent, or else of the first task it waits on, and that task's milestone too when
+it names none; the created task says where it came from in `placedFrom`. With nothing to take it
+from, the task is created at the top level and the answer carries `warnings`, saying the project has
+workstreams and the task is in none. An explicit `subprojectId`, `null` included, is always kept.
 
 | Method | Path                              | Body                                                                             | Response                                                                                    |
 | ------ | --------------------------------- | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |

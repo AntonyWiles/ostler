@@ -617,6 +617,27 @@ export class HarnessHttpServer {
       return new RawResponse(file.mimeType, bytes)
     }
 
+    // POST /harness/:projectId/tasks/:taskId/not-yet
+    if (at('POST', 'tasks', '*', 'not-yet')) {
+      const [, taskId] = segments
+      const sessionId = ownSession(str(body.sessionId))
+      const reason = str(body.reason).trim()
+      if (!reason) throw new Refusal('reason is required: say why the task cannot be done yet')
+      const task = service.getState(project).taskQueue.find((item) => item.id === taskId)
+      if (!task || task.status !== 'claimed' || task.claimedBy !== sessionId) {
+        throw new Refusal('Only the session holding a task can put it back')
+      }
+      const diff = await service.getSessionDiff(project, sessionId).catch(() => null)
+      if (diff && diff.mergeReadiness !== 'no_changes') {
+        throw new Refusal(
+          'This session has changed files, so its work goes to review: complete the task with a report instead (POST /tasks/:taskId/complete)'
+        )
+      }
+      const session = service.putBackTooEarly(project, sessionId, reason.slice(0, 2000))
+      this.onMutation(project)
+      return { session, taskId, hold: true }
+    }
+
     // POST /harness/:projectId/tasks/:taskId/:action
     if (at('POST', 'tasks', '*', '*') && segments[2] !== 'blocker') {
       const [, taskId, action] = segments
@@ -935,6 +956,16 @@ const HELP_ROUTES: HelpRoute[] = [
     path: '/tasks/:taskId/attachments/:itemId',
     description:
       "Download one attachment of a task your session holds: the raw file for images and documents (add ?as=text for a document's extracted text), markdown for briefs, guides, notes and links. Session token only."
+  },
+  {
+    method: 'POST',
+    path: '/tasks/:taskId/not-yet',
+    body: {
+      sessionId: 'string',
+      reason: 'string (why it cannot be done yet, up to 2,000 characters)'
+    },
+    description:
+      'Too early, nothing to do: put the task back instead of completing it. Use it when the task cannot be done usefully yet, for example the work it is meant to follow is not finished, or nothing has changed since it was last done, so running it would prove nothing new. Your session ends, nothing goes to review, and the task returns to the queue held, with your reason on the run and on the task, until the person releases it. Refused once your session has changed files: complete the task with a report then.'
   },
   {
     method: 'POST',

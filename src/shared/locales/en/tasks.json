@@ -477,6 +477,8 @@
     "sourceChanged": "Source changed",
     "rejected": "Sent back",
     "needsReview": "Needs review",
+    "noChanges": "No changes",
+    "noChangesTitle": "The agent’s run changed no files and made no commits: there is nothing to apply.",
     "finishedWaitingAcceptDiscard": "Finished. Waiting for you to review it.",
     "reviewChanges": "Review changes",
     "acceptDiscardChangesFinished": "Apply, send back or discard the work from this finished agent run",
@@ -2741,5 +2743,12 @@
     "newTitle": "New since you last opened it",
     "changedTitle": "Changed since you last opened it",
     "markAll": "Mark all as seen"
+  },
+  "workContext": {
+    "branch": "Branch:",
+    "doc": "Owning doc:",
+    "workingOn": "{{agent}} is working on it (since {{time}})",
+    "in": "in",
+    "uses": "using {{uses}}"
   }
 }

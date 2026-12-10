@@ -188,6 +188,44 @@ describe('harness-service.ts queue', { timeout: 30_000 }, () => {
     expect(service.getState(project).activeSessions).toHaveLength(1)
   })
 
+  it('refuses to start or claim a task that still waits on open work, naming it', async () => {
+    let unmet = 1
+    service.setPlanningDispatchResolver(() => unmet)
+    service.setPlanningWaitingOnResolver(() =>
+      unmet > 0 ? ['SHOP-4 "Paint the shed" (backlog)'] : []
+    )
+    const task = service.addTask(project, 'Prove it', '', undefined, 'medium', 'item-7')
+    await expect(service.startSessionForTask(project, task.id)).rejects.toThrow(
+      'This task still waits on SHOP-4 "Paint the shed" (backlog)'
+    )
+    await expect(service.startEmbeddedSessionForTask(project, task.id)).rejects.toThrow(
+      'still waits on SHOP-4'
+    )
+    expect(service.getState(project).activeSessions).toHaveLength(0)
+
+    unmet = 0
+    const session = await service.startSessionForTask(project, task.id)
+    expect(session.taskId).toBe(task.id)
+  })
+
+  it('puts a task back held, without a review, when its agent finds it too early', async () => {
+    const notes: string[] = []
+    service.setTooEarlyListener((_project, task, reason) => notes.push(`${task.id}: ${reason}`))
+    const task = service.addTask(project, 'Prove it', '', undefined, 'medium', 'item-7')
+    const session = await service.startSessionForTask(project, task.id)
+
+    service.putBackTooEarly(project, session.id, 'Nothing has changed since the last proof')
+
+    const state = service.getState(project)
+    const queued = state.taskQueue.find((item) => item.id === task.id)!
+    expect(queued.status).toBe('pending')
+    expect(queued.claimedBy).toBeNull()
+    expect(queued.hold).toBe(true)
+    expect(state.activeSessions).toHaveLength(0)
+    expect(state.reviewSessions ?? []).toHaveLength(0)
+    expect(notes).toEqual([`${task.id}: Nothing has changed since the last proof`])
+  })
+
   it('persists the latest automated report in Ostler data', () => {
     const report = service.getReport(project)
     const reloaded = new HarnessService(path.join(tempDir, 'data'), database).getState(project)

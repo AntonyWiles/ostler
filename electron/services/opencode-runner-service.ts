@@ -2030,7 +2030,9 @@ ${serverLog}`,
       if (running.completionReport) {
         // "Blocked, changed nothing" is a report, but not of finished work.
         // Recording it as complete released everything that depended on it.
-        return noChanges && reportHasBlockers(running.completionReport.blockers)
+        return noChanges &&
+          (reportHasBlockers(running.completionReport.blockers) ||
+            Boolean(running.completionReport.tooEarly))
           ? 'blocked'
           : 'reported'
       }
@@ -2290,7 +2292,11 @@ ${serverLog}`,
     /** How the run ended for the run history (R5.3); left out, the outcome says. */
     endedAs?: AgentRunRecordOutcome
   ): void {
-    if (outcome === 'abandoned' || outcome === 'blocked' || outcome === 'no-response') {
+    const tooEarly = outcome === 'blocked' ? running.completionReport?.tooEarly : undefined
+    if (tooEarly && !endedAs && !running.endedExternally) {
+      // "Too early, nothing to do": back to the queue, held, with the reason.
+      this.harnessService.putBackTooEarly(running.project, running.sessionId, tooEarly)
+    } else if (outcome === 'abandoned' || outcome === 'blocked' || outcome === 'no-response') {
       this.harnessService.failSession(
         running.project,
         running.sessionId,
@@ -2408,11 +2414,13 @@ ${serverLog}`,
         ? ' The AI never responded in this session: no assistant output and no tool calls were received, so nothing ran. This is a broken connection to the model, not a finished task — check Settings › AI and the session transcript.'
         : outcome === 'reported'
           ? ''
-          : outcome === 'blocked'
-            ? ` The agent reported it was blocked and changed nothing, so the task is held until the blocker is resolved: ${running.completionReport?.blockers ?? ''}`
-            : outcome === 'abandoned'
-              ? ' The agent stopped without submitting its required completion report and committed nothing -- treat this task as NOT done.'
-              : ' The agent saved work but never submitted its required completion report -- review its work before applying it.'
+          : outcome === 'blocked' && running.completionReport?.tooEarly
+            ? ` The agent found the task too early to do and changed nothing, so it is back in the queue, held: ${running.completionReport.tooEarly}`
+            : outcome === 'blocked'
+              ? ` The agent reported it was blocked and changed nothing, so the task is held until the blocker is resolved: ${running.completionReport?.blockers ?? ''}`
+              : outcome === 'abandoned'
+                ? ' The agent stopped without submitting its required completion report and committed nothing -- treat this task as NOT done.'
+                : ' The agent saved work but never submitted its required completion report -- review its work before applying it.'
 
     const note = [
       `Embedded opencode session ${reason}.`,

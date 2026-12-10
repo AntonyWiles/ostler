@@ -129,12 +129,14 @@ import { MILESTONES_ROUTES } from './automation/milestones'
 import { GOALS_ROUTES } from './automation/goals'
 import { GITHUB_ROUTES } from './automation/github'
 import { PINS_ROUTES } from './automation/pins'
+import { WORK_CONTEXT_ROUTES } from './automation/work-context'
 import { TIME_ROUTES } from './automation/time'
 import { MONEY_ROUTES } from './automation/money'
 import { CALENDARS_ROUTES } from './automation/calendars'
 import { localLinksAsText } from '@shared/local-links'
 import { buildHelp } from './automation/help'
 import { pickFields, workItemBodyFromApi, taskIdForKey, resolveOne } from './automation/task-keys'
+import { placeNewTask } from './automation/placement'
 import { PEOPLE_ROUTES } from './automation/people'
 import { DAYS_OFF_ROUTES } from './automation/days-off'
 import { CONTACTS_ROUTES } from './automation/contacts'
@@ -193,6 +195,29 @@ function filePasswordHeader(req: IncomingMessage): string | undefined {
   const value = req.headers['ostler-file-password']
   if (typeof value !== 'string' || value === '') return undefined
   return Buffer.from(value, 'latin1').toString('utf8')
+}
+
+/**
+ * The app calls a project's parts workstreams; the API's field is
+ * subprojectId. A body may say workstreamId instead, at the top level or in
+ * a batch's items, and it is read as subprojectId. Both, disagreeing, is refused.
+ */
+function workstreamAliases(body: Record<string, unknown>): void {
+  const alias = (record: Record<string, unknown>): void => {
+    if (!Object.hasOwn(record, 'workstreamId')) return
+    const value = record.workstreamId
+    if (Object.hasOwn(record, 'subprojectId') && record.subprojectId !== value) {
+      throw new Refusal('workstreamId and subprojectId name the same field; send one of them')
+    }
+    record.subprojectId = value
+    delete record.workstreamId
+  }
+  alias(body)
+  if (Array.isArray(body.items)) {
+    for (const item of body.items) {
+      if (item && typeof item === 'object') alias(item as Record<string, unknown>)
+    }
+  }
 }
 
 /** A path segment as text, or '' when it is not valid percent-encoding. */
@@ -611,13 +636,14 @@ const ROUTES: AutomationRouteDef[] = [
     response: '{ ok: true, value: SavedView } (what was deleted)'
   },
   ...PINS_ROUTES,
+  ...WORK_CONTEXT_ROUTES,
   ...MONEY_ROUTES,
   {
     method: 'POST',
     path: '/work-items',
     description: 'Create a work item without queueing or touching the harness.',
     request:
-      'JSON body: { title: string, description?, status?, columnId?, priority?, milestoneId?, subprojectId?, iterationId?, typeId?, labels?, acceptanceCriteria?, dependencyIds?, dependencyLinks?, targetDate?, startDate?, showFrom?, someday?, impact?, effort?, assigneeId?, estimate?, autoQueue?, planFirst?, blockedReason?, parentWorkItemId?, subtaskPhaseNumber?, subtaskPhaseName?, fieldValues?, triage? }. triage: true makes it a quick capture: when the project has Triage new captures on (GET /triage) it waits in To triage (inTriage: true, capturedBy: "api") and counts nowhere until it is accepted (POST /work-items/:workItemId/accept); with the setting off it is an ordinary task. planFirst is "default" (follow the project\'s agentsPlanFirst, GET /auto-dispatch), "yes" or "no": whether an agent on this task sends a plan and waits for approval before it changes anything; it is read when the task is queued. showFrom (YYYY-MM-DD, or null) hides the task until that day, and someday: true parks it in Someday: either way it stays off Today, Upcoming, My work, the Board and the List, is never auto-queued, and queueing it for an agent is refused until it is brought back (PATCH someday: false, or showFrom: null). Reminders still fire. impact and effort score an idea: each a whole number from 1 to 5, or null for none; anything else (0, 6, 2.5, text) is refused. The app’s Someday view sorts and grids ideas by them (impact high to low, then effort low to high), and impact 4 or 5 with effort 1 or 2 is a quick win. fieldValues sets custom fields by field id (see GET /fields); a value the field does not take is refused. targetDate is the due date and startDate the start date, both YYYY-MM-DD; a start date after the due date is refused. assigneeId is a person id from GET /people, or null. estimate is a number from 0 to 1000 in the project\'s unit (points or hours). dependencyIds are tasks in this project that must be done first. subprojectId puts the task in one of this project\'s workstreams (see GET /subprojects), or null for none (the top level of the project); a workstream of another project is refused. iterationId puts the task in one of this project\'s iterations (see GET /iterations), or null for none; a task is in at most one. typeId gives it one of this project\'s task types (see GET /task-types), or null for none. parentWorkItemId makes the task a subtask of that task (up to three levels); subtaskPhaseNumber (default 1) and subtaskPhaseName place it in a phase of its parent. The returned item\'s checkedCriteria lists the ticked acceptance criteria; tick them with POST /work-items/:workItemId/checklist. columnId puts the task in one of the project\'s own columns (the id from GET /columns custom): its status becomes the one that column counts as. On PATCH, columnId null puts it back in its status\'s own column, and a new status without columnId moves it there too. dependencyLinks is Array<{ id, type?, lagDays? }>: each waits-on link with its type, "finish-to-start" (the default: starts on or after the other is due), "start-to-start" (starts on or after the other starts) or "finish-to-finish" (is due on or after the other is due), and lagDays, a whole number of calendar days from -365 to 365 (0 by default; negative is a lead). Given, it replaces every link; dependencyIds alone still works and means finish-to-start, 0 days for a new link (a link kept keeps its type and lag). Only finish-to-start links hold a task back from Ready and the agent queue; the others are about dates only. The returned PlanningWorkItem has dependencyIds and dependencyLinks, in the same order.',
+      'JSON body: { title: string, description?, status?, columnId?, priority?, milestoneId?, subprojectId?, iterationId?, typeId?, labels?, acceptanceCriteria?, dependencyIds?, dependencyLinks?, targetDate?, startDate?, showFrom?, someday?, impact?, effort?, assigneeId?, estimate?, autoQueue?, planFirst?, blockedReason?, branch?, docPath?, parentWorkItemId?, subtaskPhaseNumber?, subtaskPhaseName?, fieldValues?, triage? }. branch names the git branch or worktree the work belongs to (such as feature/faster-sim), so whoever picks the task up knows which code to work on; docPath names the project file that owns the task (such as docs/plan.md), the one to update when it is done. Both are kept on this device; an empty text clears one. acceptanceCriteria is the checklist of the task: write the pass condition there (such as 0 races, or tests pass on Windows) so done can be checked; a task created without any comes back with a warning saying so. triage: true makes it a quick capture: when the project has Triage new captures on (GET /triage) it waits in To triage (inTriage: true, capturedBy: "api") and counts nowhere until it is accepted (POST /work-items/:workItemId/accept); with the setting off it is an ordinary task. planFirst is "default" (follow the project\'s agentsPlanFirst, GET /auto-dispatch), "yes" or "no": whether an agent on this task sends a plan and waits for approval before it changes anything; it is read when the task is queued. showFrom (YYYY-MM-DD, or null) hides the task until that day, and someday: true parks it in Someday: either way it stays off Today, Upcoming, My work, the Board and the List, is never auto-queued, and queueing it for an agent is refused until it is brought back (PATCH someday: false, or showFrom: null). Reminders still fire. impact and effort score an idea: each a whole number from 1 to 5, or null for none; anything else (0, 6, 2.5, text) is refused. The app’s Someday view sorts and grids ideas by them (impact high to low, then effort low to high), and impact 4 or 5 with effort 1 or 2 is a quick win. fieldValues sets custom fields by field id (see GET /fields); a value the field does not take is refused. targetDate is the due date and startDate the start date, both YYYY-MM-DD; a start date after the due date is refused. assigneeId is a person id from GET /people, or null. estimate is a number from 0 to 1000 in the project\'s unit (points or hours). dependencyIds are tasks in this project that must be done first. subprojectId puts the task in one of this project\'s workstreams (see GET /subprojects), or null for none (the top level of the project); a workstream of another project is refused. iterationId puts the task in one of this project\'s iterations (see GET /iterations), or null for none; a task is in at most one. typeId gives it one of this project\'s task types (see GET /task-types), or null for none. parentWorkItemId makes the task a subtask of that task (up to three levels); subtaskPhaseNumber (default 1) and subtaskPhaseName place it in a phase of its parent. The returned item\'s checkedCriteria lists the ticked acceptance criteria; tick them with POST /work-items/:workItemId/checklist. columnId puts the task in one of the project\'s own columns (the id from GET /columns custom): its status becomes the one that column counts as. On PATCH, columnId null puts it back in its status\'s own column, and a new status without columnId moves it there too. dependencyLinks is Array<{ id, type?, lagDays? }>: each waits-on link with its type, "finish-to-start" (the default: starts on or after the other is due), "start-to-start" (starts on or after the other starts) or "finish-to-finish" (is due on or after the other is due), and lagDays, a whole number of calendar days from -365 to 365 (0 by default; negative is a lead). Given, it replaces every link; dependencyIds alone still works and means finish-to-start, 0 days for a new link (a link kept keeps its type and lag). Only finish-to-start links hold a task back from Ready and the agent queue; the others are about dates only. The returned PlanningWorkItem has dependencyIds and dependencyLinks, in the same order.',
     response: '{ ok: true, value: PlanningWorkItem }',
     exampleBody: {
       title: 'Document the sea-trial checklist',
@@ -1560,6 +1586,16 @@ export class AutomationHttpServer {
     if (parts[0] !== 'automation' || !parts[1])
       return respondJson(res, 404, { ok: false, error: 'Unknown route' })
     const projects = this.getProjects()
+    // Every other route sits under /automation/:projectId, so a caller reading
+    // GET /projects in /help sends it there too: the same list answers.
+    if (
+      req.method === 'GET' &&
+      parts.length === 3 &&
+      (parts[2] === 'projects' || parts[2] === 'areas') &&
+      projects.some((project) => project.id === parts[1])
+    ) {
+      parts.splice(1, 1)
+    }
     if (req.method === 'GET' && parts[1] === 'projects' && parts.length === 2) {
       const token = bearerToken(req)
       if (!token || !projects.some((project) => project.automationToken === token)) {
@@ -1657,6 +1693,7 @@ export class AutomationHttpServer {
                   ? IMPORT_MAX_BODY_BYTES
                   : undefined)
           )
+      workstreamAliases(body)
       if (matched?.route.handler) {
         return await matched.route.handler({
           server: this,
@@ -2208,7 +2245,11 @@ export class AutomationHttpServer {
           Array.isArray(body.items)
             ? body.items.map((item: unknown) =>
                 item && typeof item === 'object'
-                  ? workItemBodyFromApi(this.planning!, project, item as Record<string, unknown>)
+                  ? placeNewTask(
+                      this.planning!,
+                      project.id,
+                      workItemBodyFromApi(this.planning!, project, item as Record<string, unknown>)
+                    ).input
                   : item
               )
             : body.items
@@ -2226,19 +2267,33 @@ export class AutomationHttpServer {
         delete input.capture
         if (triage !== undefined && typeof triage !== 'boolean')
           throw new Refusal('triage must be true or false')
-        value = this.planning.createWorkItem(
+        const placement = placeNewTask(
+          this.planning,
+          project.id,
+          workItemBodyFromApi(this.planning, project, input)
+        )
+        const created = this.planning.createWorkItem(
           project.id,
           {
-            ...(workItemBodyFromApi(
-              this.planning,
-              project,
-              input
-            ) as unknown as CreatePlanningWorkItemInput),
+            ...(placement.input as unknown as CreatePlanningWorkItemInput),
             ...(triage ? { capture: 'api' as const } : {})
           },
           AUTOMATION_ACTOR,
           'human'
         )
+        const warnings = [
+          ...(placement.warning ? [placement.warning] : []),
+          ...(created.acceptanceCriteria.length === 0 && !created.inTriage
+            ? [
+                'The task has no acceptanceCriteria: add the pass condition with PATCH /work-items/:workItemId so done can be checked.'
+              ]
+            : [])
+        ]
+        value = {
+          ...created,
+          ...(placement.placedFrom ? { placedFrom: placement.placedFrom } : {}),
+          ...(warnings.length > 0 ? { warnings } : {})
+        }
       } else if (
         req.method === 'POST' &&
         resource === 'work-items' &&

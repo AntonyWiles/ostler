@@ -116,7 +116,8 @@ const EXPECTED_TABLES = [
   'watch_events',
   'weekly_review_reminders',
   'weekly_reviews',
-  'whiteboard_objects'
+  'whiteboard_objects',
+  'work_item_context'
 ]
 
 const DROPPED_TABLES = ['projects', 'project_knowledge', 'agent_conversations']

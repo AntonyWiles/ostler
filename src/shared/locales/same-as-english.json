@@ -63,6 +63,7 @@
   "baseline": ["it"],
   "Board": ["de", "it"],
   "Branch": ["de", "fr", "it", "pt-BR"],
+  "Branch:": ["de", "pt-BR"],
   "budget": ["fr", "it"],
   "Budget": ["de", "fr", "it"],
   "Budget: {{amount}}": ["de", "it"],

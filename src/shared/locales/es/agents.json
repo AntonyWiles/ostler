@@ -624,6 +624,7 @@
       "rejected": "Devuelta",
       "abandoned": "Abandonada",
       "unreported": "Sin informe",
+      "too_early": "Demasiado pronto",
       "stopped": "Detenida",
       "failed": "Fallida"
     },

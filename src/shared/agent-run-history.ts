@@ -25,6 +25,7 @@ export const AGENT_RUN_OUTCOMES: readonly AgentRunRecordOutcome[] = [
   'rejected',
   'abandoned',
   'unreported',
+  'too_early',
   'stopped',
   'failed'
 ]

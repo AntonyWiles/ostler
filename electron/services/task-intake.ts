@@ -180,6 +180,13 @@ export function formatPlanningTaskDetails(
   sections.push(doneWhenSection(item.acceptanceCriteria))
   if (typeName) sections.push(`Type: ${typeName}`)
   if (item.targetDate) sections.push(`Target date: ${item.targetDate}`)
+  // Where the work is: which code to work on, and which file to update when it is done.
+  if (item.branch)
+    sections.push(
+      `Branch: ${item.branch}. Do this work on that branch or its worktree, not the default branch.`
+    )
+  if (item.docPath)
+    sections.push(`Owning doc: ${item.docPath}. Update it with the result when the task is done.`)
   if (playbookInstructions.trim())
     sections.push(`Playbook instructions:
 ${playbookInstructions.trim()}`)

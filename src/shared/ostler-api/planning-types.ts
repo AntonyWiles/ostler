@@ -274,6 +274,18 @@ export interface CopyWorkItemResult {
   link: PlanningTaskLink
 }
 
+/** An agent's claim on a task: who is on it, in which checkout, and what it uses. */
+export interface WorkItemWorkingOn {
+  /** A name for the agent or session, such as "claude-code: sim-speed". */
+  agent: string
+  /** The checkout or worktree it works in (a path or branch); empty when not said. */
+  checkout: string
+  /** What it uses that others could clash on, such as "game window" or "dev server :5173"; empty when not said. */
+  uses: string
+  /** When the claim was made or last renewed (ms). */
+  since: number
+}
+
 export interface PlanningWorkItem {
   id: string
   projectId: string
@@ -333,6 +345,12 @@ export interface PlanningWorkItem {
   planFirst?: PlanFirstChoice
   /** Why the task is blocked, in a few words; empty when it says nothing or is not blocked. */
   blockedReason?: string
+  /** The git branch or worktree the work belongs to; absent when none is named. Kept on this device. */
+  branch?: string
+  /** The project file that owns the task (relative to the project's folder); absent when none. */
+  docPath?: string
+  /** Who says they are working on the task now; absent when nobody is (claims lapse after 8 hours). */
+  workingOn?: WorkItemWorkingOn
   /**
    * Scheduled agent tasks (N9.7): what this occurrence's repeat did, once,
    * when its start date (or due date) came: queued it for agents, or why not.
@@ -656,6 +674,10 @@ export interface CreatePlanningWorkItemInput {
   planFirst?: PlanFirstChoice
   /** Why it is blocked, up to 200 characters; kept only while the status is blocked. */
   blockedReason?: string
+  /** The git branch or worktree the work belongs to, up to 200 characters; empty clears it. */
+  branch?: string
+  /** The project file that owns the task, relative to the project's folder; empty clears it. */
+  docPath?: string
   parentWorkItemId?: string | null
   taskCode?: string
   phaseCode?: string
@@ -754,6 +776,8 @@ export type UpdatePlanningWorkItemInput = Partial<
     | 'autoQueue'
     | 'planFirst'
     | 'blockedReason'
+    | 'branch'
+    | 'docPath'
     | 'subtaskPhaseNumber'
     | 'subtaskPhaseName'
     | 'iterationId'

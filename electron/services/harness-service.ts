@@ -367,6 +367,14 @@ export class HarnessService {
    * over the agent HTTP API, which is the opposite of what reporting a
    * blocker is documented to do.
    */
+  /** Names the open tasks a queued task waits on, for the refusal that says so. */
+  setPlanningWaitingOnResolver(
+    resolver:
+      ((projectId: string, planningWorkItemId: string, sessionId?: string) => string[]) | null
+  ): void {
+    this.ctx.setWaitingOnResolver(resolver)
+  }
+
   setPlanningBlockerResolver(
     resolver: ((projectId: string, planningWorkItemId: string) => boolean) | null
   ): void {
@@ -910,6 +918,47 @@ export class HarnessService {
       return this.currentSession(project, sessionId)
     }
     return sessions.failSession(this.ctx, project, sessionId, note, endedAs)
+  }
+
+  private tooEarlyListener:
+    ((project: WatchedProject, task: HarnessTask, reason: string) => void) | null = null
+
+  /** Told when an agent puts its task back as too early, so planning can note why on the task. */
+  setTooEarlyListener(
+    listener: ((project: WatchedProject, task: HarnessTask, reason: string) => void) | null
+  ): void {
+    this.tooEarlyListener = listener
+  }
+
+  /**
+   * "Too early, nothing to do": the agent found its task cannot be done
+   * usefully yet. The session ends without a review, and its task goes back
+   * to the queue held, so the dispatcher does not hand the same no-op straight
+   * to another agent; the person releases it when the time comes.
+   */
+  putBackTooEarly(project: WatchedProject, sessionId: string, reason: string): HarnessSession {
+    const task = this.getState(project).taskQueue.find(
+      (candidate) => candidate.status === 'claimed' && candidate.claimedBy === sessionId
+    )
+    const session = this.failSession(
+      project,
+      sessionId,
+      `Too early, put back: ${reason}`,
+      'too_early'
+    )
+    if (task) {
+      try {
+        this.setTaskHold(project, task.id, true)
+      } catch (error) {
+        console.error(`[HarnessService] Could not hold task ${task.id}:`, error)
+      }
+      try {
+        this.tooEarlyListener?.(project, task, reason)
+      } catch (error) {
+        console.error(`[HarnessService] Too-early note for task ${task.id} failed:`, error)
+      }
+    }
+    return session
   }
 
   private currentSession(project: WatchedProject, sessionId: string): HarnessSession {

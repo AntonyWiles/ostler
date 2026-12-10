@@ -335,6 +335,25 @@ describe('PlanningCard agents', () => {
     expect(screen.getByText('Needs review')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Review changes' }))
     expect(setReviewSessionId).toHaveBeenCalledWith('sess-9')
+    expect(screen.queryByText('No changes')).toBeNull()
+  })
+
+  it('says No changes on a card whose run in review changed no files', () => {
+    const report = { filesChanged: [], summary: 'Re-ran the proof' }
+    render(
+      withAgents(
+        <PlanningCard
+          item={workItem({ status: 'review', linkedHarnessTaskId: 'task-1' })}
+          ws={workspace({
+            agentPillOf: () => 'review',
+            reviewSessionForItem: () => agent({ id: 'sess-9', status: 'done' }),
+            harnessTaskFor: () => ({ id: 'task-1', report }) as never
+          })}
+        />
+      )
+    )
+
+    expect(screen.getByText('No changes')).toBeTruthy()
   })
 
   it('shows no agent pill, contextual button or agent menu item while agents are off', () => {

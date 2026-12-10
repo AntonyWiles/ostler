@@ -450,6 +450,8 @@
     "sourceChanged": "来源已变化",
     "rejected": "已退回",
     "needsReview": "需要审阅",
+    "noChanges": "无更改",
+    "noChangesTitle": "代理的运行没有更改任何文件，也没有提交：没有可应用的内容。",
     "finishedWaitingAcceptDiscard": "已完成。正在等待你审阅。",
     "reviewChanges": "审阅更改",
     "acceptDiscardChangesFinished": "应用、退回或放弃此次已完成的智能体运行中的工作",
@@ -2578,5 +2580,12 @@
     "newTitle": "自你上次打开后新增",
     "changedTitle": "自你上次打开后已更改",
     "markAll": "全部标为已看"
+  },
+  "workContext": {
+    "branch": "分支：",
+    "doc": "负责文档：",
+    "workingOn": "{{agent}} 正在处理（自 {{time}} 起）",
+    "in": "位于",
+    "uses": "使用 {{uses}}"
   }
 }

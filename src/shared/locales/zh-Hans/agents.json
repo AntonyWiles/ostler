@@ -576,6 +576,7 @@
       "rejected": "已退回",
       "abandoned": "已舍弃",
       "unreported": "未报告",
+      "too_early": "为时过早",
       "stopped": "已停止",
       "failed": "失败"
     },

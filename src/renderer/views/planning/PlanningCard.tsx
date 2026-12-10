@@ -208,6 +208,11 @@ export function PlanningCard({
   const agentSession = features.agents ? ws.sessionForWorkItem(item) : null
   const reviewSession = features.agents ? ws.reviewSessionForItem(item) : null
   const rejections = features.agents ? (ws.harnessTaskFor(item)?.rejections ?? []) : []
+  // A run in review whose report lists no changed files (Ostler fills the list
+  // from the branch when the agent names none) has nothing to apply: say so on
+  // the card rather than leaving it to look like work waiting to be read.
+  const noChanges =
+    reviewSession !== null && ws.harnessTaskFor(item)?.report?.filesChanged.length === 0
   const queuePosition = pill === 'queued' ? ws.queuePositionOf(item) : -1
   const queueWait = pill === 'queued' ? ws.queueWaitOf(item) : 0
   const held = features.agents && status === 'blocked' && item.linkedHarnessTaskId !== null
@@ -600,7 +605,7 @@ export function PlanningCard({
           </span>
         </div>
 
-        {(item.labels.length > 0 || pill || showSubproject || signOff) && (
+        {(item.labels.length > 0 || pill || noChanges || showSubproject || signOff) && (
           <div className="task-card__chips">
             {showSubproject && (
               <SubprojectChip
@@ -619,6 +624,15 @@ export function PlanningCard({
             {pill && (
               <Badge tone={PILLS[pill].tone} className="task-card__pill" title={pillTitle}>
                 {PILLS[pill].word}
+              </Badge>
+            )}
+            {noChanges && (
+              <Badge
+                tone="neutral"
+                className="task-card__no-changes"
+                title={t('tasks:planningCard.noChangesTitle')}
+              >
+                {t('tasks:planningCard.noChanges')}
               </Badge>
             )}
             {item.labels.length > 0 &&

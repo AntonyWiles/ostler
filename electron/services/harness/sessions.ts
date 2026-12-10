@@ -13,7 +13,7 @@ import type {
   WatchedProject,
   WorkspaceSetupRecord
 } from '@shared/ostler-api'
-import type { HarnessContext } from './context'
+import { dispatchRefusal, type HarnessContext } from './context'
 import {
   emptyState,
   generateSessionToken,
@@ -42,6 +42,9 @@ export async function startSessionForTask(
   provenance: 'external' | 'embedded' = 'external'
 ): Promise<HarnessSession> {
   const task = requirePendingTask(ctx, project, taskId)
+  // Starting a run is a claim too: the same wait as an external agent's claim.
+  const waiting = dispatchRefusal(ctx, project.id, task.planningWorkItemId)
+  if (waiting) throw new Refusal(waiting)
   let copy = task.copy
   // No copy yet, one left half-made when Ostler quit, or one that failed: make it now.
   const interrupted = copy?.state === 'preparing' && !ctx.preparingCopies.has(taskId)

@@ -50,6 +50,18 @@ as reported by the agent.
 | POST   | `/tasks/:taskId/cancel`         | none                                                                         | Cancels a queued task no agent is working on. `DELETE /tasks/:taskId` is an alias. |
 | PATCH  | `/tasks/:taskId/model`          | `{ model?, effort? }`                                                        | Changes a queued task's run model (below). Refused once a run has it.              |
 
+A task that still waits on open tasks (a finish-to-start link to a task that is not done) or has an
+open blocker is never handed to an agent: `start-embedded`, a run started in the app and an external
+agent's claim are all refused with the task IDs it waits on, such as
+`This task still waits on SHOP-4 "Paint the shed" (backlog)`.
+
+An agent that finds its task too early to do (the work it follows is not finished, or nothing has
+changed since it was last done) puts it back instead of completing it: an external agent with
+`POST /tasks/:taskId/not-yet` `{ sessionId, reason }` on the harness API, the built-in agent with
+`tooEarly` in its completion report. The run ends as `too_early` with nothing to review, the task
+goes back to the queue held, and the reason is added to the task as a comment. It is refused once the
+run has changed files.
+
 ### Auto-dispatch and the project's agent settings
 
 | Method | Path             | Body                | Response                                                                                                                                                                                                |

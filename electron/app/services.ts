@@ -279,6 +279,14 @@ let daysOffService!: DaysOffService
 let awaySharingService!: AwaySharingService
 let awaySharingTimer: ReturnType<typeof setInterval> | null = null
 /** Away days are made to match again this often: a day off ends, and a pull may not say so. */
+/** A task's status as the board names its column, for refusals an agent reads. */
+const WAITING_STATUS_WORDS: Record<string, string> = {
+  backlog: 'backlog',
+  ready: 'ready',
+  active: 'in progress',
+  blocked: 'blocked',
+  review: 'in review'
+}
 const AWAY_SHARING_INTERVAL_MS = 10 * 60 * 1000
 let outsideCalendarService!: OutsideCalendarService
 let webhookService: WebhookService | null = null
@@ -2438,6 +2446,21 @@ export async function createAppServices(dir: string): Promise<AppServices> {
   harnessService.setPlanningDispatchResolver((projectId, planningWorkItemId, sessionId) =>
     planningService.unmetDependencyCount(projectId, planningWorkItemId, sessionId)
   )
+  harnessService.setPlanningWaitingOnResolver((projectId, planningWorkItemId, sessionId) =>
+    planningService.unmetDependencies(projectId, planningWorkItemId, sessionId).map((item) => {
+      const status = WAITING_STATUS_WORDS[item.status] ?? item.status
+      return `${item.key ? `${item.key} ` : ''}"${item.title}" (${status})`
+    })
+  )
+  // An agent that puts its task back as too early leaves its reason on the task.
+  harnessService.setTooEarlyListener((_project, task, reason) => {
+    if (!task.planningWorkItemId) return
+    planningService.addComment(
+      task.planningWorkItemId,
+      `Too early, put back by the agent: ${reason}`.slice(0, 4000),
+      { kind: 'agent' }
+    )
+  })
   // A reported blocker is documented as making work ineligible for dispatch.
   // The auto-dispatcher honoured that; the HTTP claim route did not, so an
   // external agent could pick up work a human was still meant to unblock.

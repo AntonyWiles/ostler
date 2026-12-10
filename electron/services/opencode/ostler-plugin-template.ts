@@ -377,6 +377,9 @@ export default tool({
     )} },
     tryCommand: { type: "string", description: ${JSON.stringify(
       `Optional; an empty string when there is none. ${REPORT_EXTRAS_GUIDANCE.tryCommand}`
+    )} },
+    tooEarly: { type: "string", description: ${JSON.stringify(
+      'Optional; an empty string normally. When the task cannot be done usefully yet (the work it follows is not finished, or nothing has changed since it was last done) and you changed nothing, say why here: Ostler puts the task back in the queue, held, instead of sending it for review.'
     )} }${REVIEWER_RUNS_AVAILABLE ? FINDINGS_ARG : ''}
   },
   async execute(args) {
@@ -388,7 +391,7 @@ export default tool({
       const res = await fetch("http://127.0.0.1:" + bridgePort + "/complete", {
         method: "POST",
         headers: { "Content-Type": "application/json", "Authorization": "Bearer " + bridgeSecret },
-        body: JSON.stringify({ sessionId, projectId, summary: args.summary, filesChanged: args.filesChanged, verification: args.verification, blockers: args.blockers, pictures: args.pictures, walkthrough: args.walkthrough, commentAnswers: args.commentAnswers, tryCommand: args.tryCommand${REVIEWER_RUNS_AVAILABLE ? ', findings: args.findings' : ''} })
+        body: JSON.stringify({ sessionId, projectId, summary: args.summary, filesChanged: args.filesChanged, verification: args.verification, blockers: args.blockers, pictures: args.pictures, walkthrough: args.walkthrough, commentAnswers: args.commentAnswers, tryCommand: args.tryCommand, tooEarly: args.tooEarly${REVIEWER_RUNS_AVAILABLE ? ', findings: args.findings' : ''} })
       });
       if (!res.ok) return "Error submitting completion report: HTTP " + res.status;
       return "Ostler completion report submitted.";
@@ -549,6 +552,11 @@ Then, in order of preference:
   outside your workspace. Work inside the workspace instead.
 - **Truly blocked**: call \`ostler_complete_task\` with the blocker described.
   Do not spin.
+- **Too early, nothing to do**: the task is meant to follow work that is not
+  finished yet, or nothing has changed since it was last done, so running it
+  would prove nothing new. Change nothing, and call \`ostler_complete_task\`
+  with the reason in \`tooEarly\`. The task goes back to the queue instead of
+  to review.
 
 ## Guidance from the person
 

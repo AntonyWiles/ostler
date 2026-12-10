@@ -1045,4 +1045,88 @@ describe('automation-http-server.ts planning routes', () => {
       expect(route?.description).toContain('one transaction')
     })
   })
+
+  it('answers GET /projects under a project path as at /automation/projects', async () => {
+    const under = await call('GET', `/automation/${project.id}/projects`)
+    expect(under.status).toBe(200)
+    const body = await json<{ ok: boolean; value: Array<{ id: string }> }>(under)
+    expect(body.value.map((entry) => entry.id)).toEqual([project.id])
+  })
+
+  describe('workstreams', () => {
+    let hull: string
+    let sails: string
+
+    beforeEach(() => {
+      hull = planning.subprojects.create(project.id, { name: 'Hull' }).id
+      sails = planning.subprojects.create(project.id, { name: 'Sails' }).id
+    })
+
+    type Created = {
+      ok: boolean
+      value: {
+        id: string
+        subprojectId: string | null
+        milestoneId: string | null
+        placedFrom?: string
+        warnings?: string[]
+      }
+    }
+
+    it('reads workstreamId as subprojectId', async () => {
+      const response = await call('POST', `/automation/${project.id}/work-items`, {
+        title: 'Caulk the seams',
+        workstreamId: hull
+      })
+      const body = await json<Created>(response)
+      expect(body.value.subprojectId).toBe(hull)
+
+      const patched = await call('PATCH', `/automation/${project.id}/work-items/${body.value.id}`, {
+        workstreamId: sails
+      })
+      expect((await json<Created>(patched)).value.subprojectId).toBe(sails)
+
+      const both = await call('PATCH', `/automation/${project.id}/work-items/${body.value.id}`, {
+        workstreamId: hull,
+        subprojectId: sails
+      })
+      expect(both.status).toBe(400)
+    })
+
+    it('puts a task with no workstream in the workstream and milestone of the task it waits on', async () => {
+      const milestone = planning.createMilestone(project.id, { name: 'Launch' })
+      const first = planning.createWorkItem(
+        project.id,
+        { title: 'Lay the keel', subprojectId: hull, milestoneId: milestone.id },
+        { kind: 'human' }
+      )
+      const response = await call('POST', `/automation/${project.id}/work-items`, {
+        title: 'Fit the ribs',
+        acceptanceCriteria: ['Every rib fits'],
+        dependencyIds: [first.id]
+      })
+      const body = await json<Created>(response)
+      expect(body.value.subprojectId).toBe(hull)
+      expect(body.value.milestoneId).toBe(milestone.id)
+      expect(body.value.placedFrom).toBe(first.key ?? first.id)
+      expect(body.value.warnings).toBeUndefined()
+    })
+
+    it('warns when a task is created in none of the workstreams, and keeps an explicit null', async () => {
+      const loose = await json<Created>(
+        await call('POST', `/automation/${project.id}/work-items`, { title: 'Buy rope' })
+      )
+      expect(loose.value.subprojectId).toBeNull()
+      expect(loose.value.warnings?.[0]).toContain('Hull, Sails')
+
+      const top = await json<Created>(
+        await call('POST', `/automation/${project.id}/work-items`, {
+          title: 'Name the boat',
+          acceptanceCriteria: ['The name is painted on'],
+          subprojectId: null
+        })
+      )
+      expect(top.value.warnings).toBeUndefined()
+    })
+  })
 })

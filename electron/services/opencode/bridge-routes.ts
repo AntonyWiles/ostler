@@ -397,6 +397,7 @@ const complete: BridgeRoute = async ({ host, running, body, respond }) => {
   const verification = reportText(body.verification)
   const blockers = reportText(body.blockers)
   const usage = parseReportedUsage(body.usage)
+  const tooEarly = reportText(body.tooEarly).slice(0, 2000)
   if (!summary || !verification || !blockers) {
     respond(400, { ok: false, error: 'summary, verification, and blockers are required' })
     return
@@ -426,6 +427,7 @@ const complete: BridgeRoute = async ({ host, running, body, respond }) => {
     verification,
     blockers,
     ...(usage ? { usage } : {}),
+    ...(tooEarly ? { tooEarly } : {}),
     extras: parseReportExtras(body)
   }
   host.log(`${sessionId}: structured completion report received`)
