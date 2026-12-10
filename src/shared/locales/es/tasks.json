@@ -482,6 +482,24 @@
     "canQueuedNowStarts_many": "Se puede poner en cola ahora; empieza cuando terminen las {{count}} tareas que espera",
     "canQueuedNowStarts_other": "Se puede poner en cola ahora; empieza cuando terminen las {{count}} tareas que espera"
   },
+  "makeSubtask": {
+    "menu": "Convertir en subtarea de…",
+    "menuHint": "Pon esta tarea bajo otra: aparece dentro de su tarjeta, y esa tarea la espera",
+    "title": "Convertir {{title}} en subtarea de…",
+    "explain": "Elige la tarea a la que pertenece esta. Aparece dentro de su tarjeta en el tablero, y esa tarea la espera hasta que esté hecha.",
+    "parent": "Tarea principal",
+    "confirm": "Convertir en subtarea",
+    "topLevel": "Convertir en tarea principal",
+    "moved": "{{title}} ahora es una subtarea",
+    "movedTop": "{{title}} ahora es una tarea principal",
+    "couldntMove": "No se pudo mover la tarea"
+  },
+  "cardTree": {
+    "label": "Lista de comprobación y subtareas de {{title}}",
+    "expand": "Mostrar la lista de comprobación y las subtareas de {{title}}",
+    "collapse": "Ocultar la lista de comprobación y las subtareas de {{title}}",
+    "done": "hecho"
+  },
   "planningCard": {
     "nextItem": "Siguiente: {{text}}, {{date}}",
     "actions": "Acciones para {{itemTitle}}",
@@ -1432,6 +1450,8 @@
     "acceptedFromTriage": "{{who}} aceptó la tarea desde Por clasificar",
     "sentBackToTriage": "{{who}} devolvió la tarea a Por clasificar",
     "actorDid": "{{who}} {{change}}",
+    "madeSubtaskOf": "{{who}} convirtió la tarea en subtarea de {{quoted}}",
+    "madeTopLevel": "{{who}} convirtió la tarea en una tarea principal",
     "tookTaskOutIteration": "{{who}} sacó la tarea de la iteración {{quoted}}",
     "addedTaskIteration": "{{who}} puso la tarea en la iteración {{quoted}}",
     "movedTaskIteration": "{{who}} movió la tarea de la iteración {{quoted}} a {{quoted2}}",

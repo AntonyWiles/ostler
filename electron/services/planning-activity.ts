@@ -347,6 +347,8 @@ export class PlanningActivity {
       record('milestone', before.milestoneId, after.milestoneId)
     if ((before.iterationId ?? null) !== (after.iterationId ?? null))
       record('iteration', before.iterationId ?? null, after.iterationId ?? null)
+    if (before.parentWorkItemId !== after.parentWorkItemId)
+      record('parent', before.parentWorkItemId, after.parentWorkItemId)
     if ((before.typeId ?? null) !== (after.typeId ?? null))
       record('type', before.typeId ?? null, after.typeId ?? null)
     if (!sameSet(before.labels, after.labels)) record('labels', before.labels, after.labels)

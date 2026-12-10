@@ -7,7 +7,7 @@ import type {
 } from '@shared/ostler-api'
 import type { PlanningService } from './planning-service'
 import { agentPlanTaskDescription } from '@shared/agent-plan-briefing'
-import { unmetDependencyIds } from '@shared/planning/dependencies'
+import { subtasksByParent, unmetDependencyIds } from '@shared/planning/dependencies'
 import { t } from '@shared/i18n'
 
 /** Multi-record planning workflows layered over the planning persistence service. */
@@ -37,24 +37,26 @@ export class PlanningWorkflowService {
    * A dependency counts as satisfied when its planning row is done, when its
    * agent has finished the work, or when the dependency no longer exists --
    * a deleted or cross-project id used to block its dependents forever with an
-   * error naming dependencies the board could not even show.
+   * error naming dependencies the board could not even show. A parent also
+   * waits on each of its subtasks not yet done.
    */
   private unsatisfiedDependencyIds(
     projectId: string,
     item: PlanningWorkItem,
     sessionId?: string
   ): string[] {
-    if (item.dependencyIds.length === 0) return []
-    const items = new Map(
-      this.planning.listWorkItems(projectId).map((candidate) => [candidate.id, candidate])
-    )
+    const all = this.planning.listWorkItems(projectId)
+    const subtasks = subtasksByParent(all).get(item.id) ?? []
+    if (item.dependencyIds.length === 0 && subtasks.length === 0) return []
+    const items = new Map(all.map((candidate) => [candidate.id, candidate]))
     return unmetDependencyIds(
       item,
       (id) => items.get(id),
       (dependency) =>
         dependency.status === 'done' ||
         (!!dependency.linkedHarnessTaskId &&
-          !!this.harnessWorkComplete?.(projectId, dependency.linkedHarnessTaskId, sessionId))
+          !!this.harnessWorkComplete?.(projectId, dependency.linkedHarnessTaskId, sessionId)),
+      subtasks
     )
   }
 

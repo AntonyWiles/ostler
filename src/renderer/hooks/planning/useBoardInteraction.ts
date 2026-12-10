@@ -161,16 +161,27 @@ export function useBoardInteraction(
     [shownWorkItems, boardSortBy, boardSortDir]
   )
 
+  /**
+   * The Board's own cards: a subtask whose parent is on the board shows
+   * inside its parent's card, not again in a column of its own.
+   */
+  const boardWorkItems = useMemo(() => {
+    const shown = new Set(filteredWorkItems.map((item) => item.id))
+    return filteredWorkItems.filter(
+      (item) => !item.parentWorkItemId || !shown.has(item.parentWorkItemId)
+    )
+  }, [filteredWorkItems])
+
   /** Each column's cards, by column key, in the order shown. */
   const itemsByStatus = useMemo(() => {
     const byKey = new Map<string, PlanningWorkItem[]>(columns.map((column) => [column.key, []]))
-    for (const item of filteredWorkItems) {
+    for (const item of boardWorkItems) {
       const key = columnOf(item)
       const list = byKey.get(key) ?? byKey.get(projectedStatus(item))
       list?.push(item)
     }
     return byKey
-  }, [columns, filteredWorkItems, columnOf, projectedStatus])
+  }, [columns, boardWorkItems, columnOf, projectedStatus])
 
   /**
    * A card dropped on a column (`columnItems`: that column's cards as shown,
@@ -299,6 +310,7 @@ export function useBoardInteraction(
     boardFiltersActive: boardView.isFiltered,
     clearBoardFilters: boardView.clear,
     filteredWorkItems,
+    boardWorkItems,
     /** Hidden tasks the filters matched (N1.1a), and whether they are shown. */
     boardHidden,
     itemsByStatus,

@@ -22,6 +22,7 @@ const BlockTimeFor = lazyLayer(
   'BlockTimeFor'
 )
 const MarkDuplicateDialog = lazyLayer(() => import('./MarkDuplicateDialog'), 'MarkDuplicateDialog')
+const MakeSubtaskDialog = lazyLayer(() => import('./MakeSubtaskDialog'), 'MakeSubtaskDialog')
 
 type Peek = { projectId: string; taskId: string }
 
@@ -86,6 +87,7 @@ function PeekedTask({ projectId, taskId, onClose }: Peek & { onClose: () => void
           <BlockTimeFor item={ws.blockTimeTarget} onClose={() => ws.setBlockTimeTarget(null)} />
         )}
         {ws.duplicateTarget && <MarkDuplicateDialog ws={ws} target={ws.duplicateTarget} />}
+        {ws.subtaskTarget && <MakeSubtaskDialog ws={ws} target={ws.subtaskTarget} />}
       </Suspense>
     </>
   )

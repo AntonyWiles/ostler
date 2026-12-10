@@ -179,6 +179,32 @@ describe('BoardView columns', () => {
   })
 })
 
+describe('BoardView subtasks', () => {
+  it('shows a subtask inside its parent card, not in its own column, and the parent waits on it', async () => {
+    localStorage.clear()
+    const parent = makeWorkItem('p', 'ready')
+    const child = { ...makeWorkItem('c', 'active'), parentWorkItemId: 'p' }
+    const ws = await createMockWorkspace([parent, child])
+    render(<BoardView ws={ws} />)
+
+    expect(within(column('active')).getByText('No tasks')).toBeTruthy()
+    const parentCard = within(column('ready')).getByRole('article', { name: /Item p/ })
+    expect(within(parentCard).getByText(/Waiting on 1/)).toBeTruthy()
+    fireEvent.click(
+      within(parentCard).getByRole('button', { name: 'Show checklist and subtasks of Item p' })
+    )
+    const nested = within(parentCard).getByRole('article', { name: /Item c/ })
+    expect(within(nested).getByText('In progress')).toBeTruthy()
+  })
+
+  it('shows a subtask in its column when its parent is not on the board', async () => {
+    const child = { ...makeWorkItem('c', 'active'), parentWorkItemId: 'gone' }
+    const ws = await createMockWorkspace([child])
+    render(<BoardView ws={ws} />)
+    expect(within(column('active')).getByRole('article', { name: /Item c/ })).toBeTruthy()
+  })
+})
+
 describe('BoardView toolbar', () => {
   it('keeps grouping, sorting and Hide done under View options', async () => {
     const setBoardGroupBy = vi.fn()

@@ -218,7 +218,8 @@ export const SCENARIO_EXPECTED = {
     q: 'Queued'
   },
   unmetDependencies: {
-    a: [],
+    // A parent waits on its subtasks not yet done.
+    a: ['r'],
     b: ['a'],
     d: [],
     m: ['b'],

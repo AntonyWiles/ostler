@@ -458,6 +458,24 @@
     "canQueuedNowStarts_one": "Kann jetzt in die Warteschlange gestellt werden; startet, sobald die {{count}} Aufgabe erledigt ist, auf die sie wartet",
     "canQueuedNowStarts_other": "Kann jetzt in die Warteschlange gestellt werden; startet, sobald die {{count}} Aufgaben erledigt sind, auf die sie wartet"
   },
+  "makeSubtask": {
+    "menu": "Zur Unteraufgabe machen von…",
+    "menuHint": "Diese Aufgabe unter eine andere stellen: Sie erscheint in deren Karte, und jene Aufgabe wartet auf sie",
+    "title": "{{title}} zur Unteraufgabe machen von…",
+    "explain": "Wähle die Aufgabe, unter die diese gehört. Sie erscheint auf dem Board in deren Karte, und jene Aufgabe wartet auf sie, bis sie erledigt ist.",
+    "parent": "Übergeordnete Aufgabe",
+    "confirm": "Zur Unteraufgabe machen",
+    "topLevel": "Zur Hauptaufgabe machen",
+    "moved": "{{title}} ist jetzt eine Unteraufgabe",
+    "movedTop": "{{title}} ist jetzt eine Hauptaufgabe",
+    "couldntMove": "Die Aufgabe konnte nicht verschoben werden"
+  },
+  "cardTree": {
+    "label": "Checkliste und Unteraufgaben von {{title}}",
+    "expand": "Checkliste und Unteraufgaben von {{title}} anzeigen",
+    "collapse": "Checkliste und Unteraufgaben von {{title}} ausblenden",
+    "done": "erledigt"
+  },
   "planningCard": {
     "nextItem": "Als Nächstes: {{text}}, {{date}}",
     "actions": "Aktionen für {{itemTitle}}",
@@ -1366,6 +1384,8 @@
     "acceptedFromTriage": "{{who}} hat die Aufgabe aus „Zu sortieren“ übernommen",
     "sentBackToTriage": "{{who}} hat die Aufgabe zurück in „Zu sortieren“ gelegt",
     "actorDid": "{{who}} {{change}}",
+    "madeSubtaskOf": "{{who}} hat die Aufgabe zur Unteraufgabe von {{quoted}} gemacht",
+    "madeTopLevel": "{{who}} hat die Aufgabe zu einer Hauptaufgabe gemacht",
     "tookTaskOutIteration": "{{who}} hat die Aufgabe aus der Iteration {{quoted}} entfernt",
     "addedTaskIteration": "{{who}} hat die Aufgabe in die Iteration {{quoted}} gelegt",
     "movedTaskIteration": "{{who}} hat die Aufgabe von der Iteration {{quoted}} nach {{quoted2}} verschoben",

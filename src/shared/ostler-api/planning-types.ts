@@ -783,6 +783,7 @@ export type UpdatePlanningWorkItemInput = Partial<
     | 'iterationId'
     | 'typeId'
     | 'subprojectId'
+    | 'parentWorkItemId'
   >
 > & {
   /** Custom field values by field id (R2.2): only the fields named change; `null` clears one. */

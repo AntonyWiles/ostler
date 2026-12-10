@@ -12,6 +12,7 @@ import {
   Flag,
   Lightbulb,
   ListPlus,
+  ListTree,
   PanelRightOpen,
   Play,
   Sparkles,
@@ -177,6 +178,17 @@ export function taskMenuItems(
         }))
       ]
     },
+    ...(!item.deletedAt
+      ? [
+          {
+            label: t('tasks:makeSubtask.menu'),
+            icon: ListTree,
+            disabled: ws.busy,
+            hint: t('tasks:makeSubtask.menuHint'),
+            onSelect: () => ws.setSubtaskTarget(item)
+          }
+        ]
+      : []),
     ...(liveSubprojects(ws.subprojects).length > 0
       ? [
           {

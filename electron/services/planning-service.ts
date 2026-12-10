@@ -1761,8 +1761,19 @@ export class PlanningService {
             updates.dependencyIds,
             dependencyLinksOf(current)
           )
+    // A new parent makes the task its subtask, or `null` a top-level task again.
+    const parentChanged =
+      updates.parentWorkItemId !== undefined &&
+      (updates.parentWorkItemId ?? null) !== current.parentWorkItemId
+    const parentWorkItemId = parentChanged
+      ? (updates.parentWorkItemId ?? null)
+      : current.parentWorkItemId
+    if (parentChanged && parentWorkItemId)
+      onField('parentWorkItemId', () => this.requireNewParent(current, parentWorkItemId))
     const { subtaskPhaseNumber, subtaskPhaseName } =
-      updates.subtaskPhaseNumber === undefined && updates.subtaskPhaseName === undefined
+      !parentChanged &&
+      updates.subtaskPhaseNumber === undefined &&
+      updates.subtaskPhaseName === undefined
         ? {
             subtaskPhaseNumber: current.subtaskPhaseNumber,
             subtaskPhaseName: current.subtaskPhaseName
@@ -1771,18 +1782,24 @@ export class PlanningService {
             this.validateSubtaskPlacement(
               current.id,
               current.projectId,
-              current.parentWorkItemId,
-              updates.subtaskPhaseNumber === undefined
-                ? current.subtaskPhaseNumber
-                : updates.subtaskPhaseNumber,
-              updates.subtaskPhaseName === undefined
-                ? current.subtaskPhaseName
-                : updates.subtaskPhaseName
+              parentWorkItemId,
+              // Under a new parent the task starts in its first phase unless told otherwise.
+              updates.subtaskPhaseNumber !== undefined
+                ? updates.subtaskPhaseNumber
+                : parentChanged
+                  ? null
+                  : current.subtaskPhaseNumber,
+              updates.subtaskPhaseName !== undefined
+                ? updates.subtaskPhaseName
+                : parentChanged
+                  ? ''
+                  : current.subtaskPhaseName
             )
           )
     // A change that touches neither the dependencies nor the subtask's phase
     // leaves them as they were, so it never fails on them.
     const dependenciesTouched =
+      parentChanged ||
       updates.dependencyIds !== undefined ||
       updates.dependencyLinks !== undefined ||
       updates.subtaskPhaseNumber !== undefined ||
@@ -1793,12 +1810,15 @@ export class PlanningService {
           current.id,
           current.projectId,
           dependencyIds,
-          { parentWorkItemId: current.parentWorkItemId, subtaskPhaseNumber },
-          current.dependencyIds
+          { parentWorkItemId, subtaskPhaseNumber },
+          // A move to another parent checks every link again: a subtask waits
+          // only on its siblings in its own phase.
+          parentChanged ? [] : current.dependencyIds
         )
       )
     const item: PlanningWorkItem = {
       ...current,
+      parentWorkItemId,
       milestoneId,
       iterationId,
       typeId,
@@ -1926,7 +1946,8 @@ export class PlanningService {
                acceptance_criteria = ?, target_date = ?, start_date = ?, assignee_id = ?, estimate = ?,
                auto_queue = ?, subtask_phase_number = ?, subtask_phase_name = ?, updated_at = ?,
                iteration_id = ?, show_from = ?, someday = ?, type_id = ?, plan_first = ?,
-               impact = ?, effort = ?, column_id = ?, subproject_id = ?, blocked_reason = ?
+               impact = ?, effort = ?, column_id = ?, subproject_id = ?, blocked_reason = ?,
+               parent_work_item_id = ?
            WHERE id = ?`
         )
         .run(
@@ -1955,6 +1976,7 @@ export class PlanningService {
           item.columnId ?? null,
           item.subprojectId ?? null,
           item.blockedReason ?? '',
+          item.parentWorkItemId,
           item.id
         )
       if (Boolean(current.inTriage) !== Boolean(item.inTriage))
@@ -3928,6 +3950,42 @@ export class PlanningService {
 
   private requireProject(projectId: string): void {
     if (!this.getProjectIds().includes(projectId)) throw new Refusal('Project not found')
+  }
+
+  /**
+   * Whether `item` may move under `parentId`: a task in the same project,
+   * never the task itself or one of its own subtasks (that would make a loop),
+   * and with the task's own subtasks still within three levels.
+   */
+  private requireNewParent(item: PlanningWorkItem, parentId: string): void {
+    if (parentId === item.id) throw new Refusal('A work item cannot be its own parent')
+    const parent = this.requireWorkItem(parentId)
+    if (parent.projectId !== item.projectId)
+      throw new Refusal('Parent work item belongs to another project')
+    if (parent.deletedAt) throw new Refusal('The parent task is in the recycle bin')
+    let levelsBelow = 0
+    let level = [item.id]
+    const seen = new Set(level)
+    while (level.length > 0) {
+      const next: string[] = []
+      for (const id of level) {
+        const rows = this.db
+          .prepare('SELECT id FROM planning_work_items WHERE parent_work_item_id = ?')
+          .all(id) as { id: string }[]
+        for (const row of rows) {
+          if (row.id === parentId)
+            throw new Refusal('A task cannot move under one of its own subtasks')
+          if (!seen.has(row.id)) {
+            seen.add(row.id)
+            next.push(row.id)
+          }
+        }
+      }
+      if (next.length > 0) levelsBelow++
+      level = next
+    }
+    if (this.depthOf(parentId) + 1 + levelsBelow > 3)
+      throw new Refusal(t('errors:planningService.subtasksMayOnlyNest'))
   }
 
   /** 0 for null, 1 for a top-level item, 2 for its child, 3 for its grandchild. */

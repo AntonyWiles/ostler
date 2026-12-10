@@ -1,6 +1,6 @@
 import { useCallback, useMemo } from 'react'
 import { projectWorkItemStatus, workItemDeletionBlocker } from '@shared/work-item-status'
-import { unmetDependencyIds } from '@shared/planning/dependencies'
+import { subtasksByParent, unmetDependencyIds } from '@shared/planning/dependencies'
 import { todayLists } from '@shared/planning/board'
 import { currentIteration } from '@shared/planning/iterations'
 import { todayIsoDate } from '@shared/dates'
@@ -44,6 +44,9 @@ export function usePlanningSelectors(records: PlanningRecords) {
     [workItems]
   )
 
+  /** Each task's live subtasks: a parent waits on the ones not yet done. */
+  const subtasks = useMemo(() => subtasksByParent(workItems), [workItems])
+
   // Stable while the harness state is, so the Board's filtered columns can
   // be memoised on it (P9.1).
   const projectedStatus = useCallback(
@@ -64,7 +67,8 @@ export function usePlanningSelectors(records: PlanningRecords) {
     unmetDependencyIds(
       item,
       (id) => workItemsById.get(id),
-      (dependency) => projectedStatus(dependency) === 'done'
+      (dependency) => projectedStatus(dependency) === 'done',
+      subtasks.get(item.id)
     ).map((id) => workItemsById.get(id)!)
 
   const dependenciesComplete = (item: PlanningWorkItem) => unmetDependencies(item).length === 0
@@ -107,6 +111,7 @@ export function usePlanningSelectors(records: PlanningRecords) {
     goalNames,
     goalIdForItem,
     workItemsById,
+    subtasksByParent: subtasks,
     projectedStatus,
     deletionBlocker,
     unmetDependencies,

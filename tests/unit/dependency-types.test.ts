@@ -4,7 +4,7 @@ import type {
   PlanningDependencyType,
   PlanningWorkItem
 } from '../../src/shared/ostler-api'
-import { unmetDependencyIds } from '../../src/shared/planning/dependencies'
+import { subtasksByParent, unmetDependencyIds } from '../../src/shared/planning/dependencies'
 import { dependencyLinksOf } from '../../src/shared/planning/dependency-links'
 import { criticalPath, type CriticalPathTaskInput } from '../../src/shared/planning/critical-path'
 import {
@@ -337,5 +337,48 @@ describe('criticalPath with types (N7.2a)', () => {
     ]
     // b must be due a day after a: a may end by the 15th.
     expect(slack(criticalPath(tasks))).toEqual({ a: 1, b: 0 })
+  })
+})
+
+describe('a parent waits on its subtasks', () => {
+  const task = (overrides: Partial<PlanningWorkItem>) =>
+    ({
+      status: 'ready',
+      parentWorkItemId: null,
+      dependencyIds: [],
+      ...overrides
+    }) as PlanningWorkItem
+  const parent = task({ id: 'p', dependencyIds: ['x'] })
+  const x = task({ id: 'x' })
+  const childOpen = task({ id: 'c1', parentWorkItemId: 'p' })
+  const childDone = task({ id: 'c2', parentWorkItemId: 'p', status: 'done' })
+  const childArchived = task({ id: 'c3', parentWorkItemId: 'p', archivedAt: 1 })
+  const childDeleted = task({ id: 'c4', parentWorkItemId: 'p', deletedAt: 1 })
+  const all = [parent, x, childOpen, childDone, childArchived, childDeleted]
+  const byId = new Map(all.map((item) => [item.id, item]))
+  const isDone = (item: PlanningWorkItem) => item.status === 'done'
+
+  it('lists only live subtasks under their parent', () => {
+    expect(
+      subtasksByParent(all)
+        .get('p')
+        ?.map((item) => item.id)
+    ).toEqual(['c1', 'c2'])
+  })
+
+  it('is in the way of its parent until each subtask is done, after its own links', () => {
+    const subtasks = subtasksByParent(all).get('p')
+    expect(unmetDependencyIds(parent, (id) => byId.get(id), isDone, subtasks)).toEqual(['x', 'c1'])
+    expect(
+      unmetDependencyIds(parent, (id) => byId.get(id), isDone, [
+        childDone,
+        { ...childOpen, status: 'done' }
+      ])
+    ).toEqual(['x'])
+  })
+
+  it('never holds a subtask back on its parent', () => {
+    const child = task({ id: 'c5', parentWorkItemId: 'p', dependencyIds: ['p'] })
+    expect(unmetDependencyIds(child, (id) => byId.get(id), isDone, [])).toEqual([])
   })
 })

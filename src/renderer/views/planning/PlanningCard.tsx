@@ -39,6 +39,8 @@ import {
   BookUser,
   CalendarDays,
   CalendarX2,
+  ChevronRight,
+  chevronClass,
   Clock,
   Ellipsis,
   FileDiff,
@@ -68,6 +70,9 @@ import { formatIsoDateShort, todayIsoDate } from '@shared/dates'
 import { formatDateTime, formatList } from '@shared/format'
 import { pinEntries, usePins } from '../../pins/PinsProvider'
 import { TitleEditor } from './inline-editors'
+import { CardSubtree } from './CardSubtree'
+import { taskStatusLabel } from '@shared/task-labels'
+import type { ExpandedCards } from '../../hooks/useExpandedCards'
 
 const PILLS: Record<AgentPill, { word: string; tone: BadgeTone }> = {
   queued: {
@@ -110,6 +115,11 @@ const INTERACTIVE =
  * or the Board's toolbar asks for them (`showBoxes`). E or F2 still renames
  * it in place from the keyboard.
  *
+ * A card with checklist items or subtasks has a chevron that unfolds them
+ * under it (`CardSubtree`): the checklist, then each subtask as a full card
+ * of its own, which unfolds in turn. A subtask's card is in its parent's,
+ * not in a column, while its parent is on the board.
+ *
  * Cards render in their hundreds: no IPC and nothing heavy in here.
  */
 export function PlanningCard({
@@ -122,6 +132,8 @@ export function PlanningCard({
   focused,
   dragging = false,
   subtaskCount = 0,
+  expansion,
+  nested = false,
   onToggle
 }: {
   item: PlanningWorkItem
@@ -138,6 +150,10 @@ export function PlanningCard({
   /** The board's keyboard cursor is on this card. */
   focused?: boolean
   subtaskCount?: number
+  /** The board's unfolded cards; without it the card has no chevron. */
+  expansion?: ExpandedCards
+  /** Shown inside its parent's card rather than in a column. */
+  nested?: boolean
   onToggle?: (checked: boolean) => void
 }) {
   // Agent and AI controls appear only while their feature is on (D10, D11).
@@ -184,6 +200,8 @@ export function PlanningCard({
   // The next dated checklist item, when it comes before the task's own due date (N2.2).
   const nextItem = nextDatedChecklistItem(item)
   const checklistDone = item.checkedCriteria.length
+  const expandable = Boolean(expansion) && (checklistTotal > 0 || subtaskCount > 0)
+  const open = expandable && (expansion?.expanded.has(item.id) ?? false)
   // Built when a menu opens, not for each of hundreds of cards on every render (P9.1).
   const pins = usePins()
   // The task's ID (N9.8a): in the card's name, and Copy ID in its menus.
@@ -313,6 +331,8 @@ export function PlanningCard({
     // A click in an editor's pop-up reaches here through React, not the page.
     if (!event.currentTarget.contains(event.target as Node)) return
     if ((event.target as HTMLElement).closest(INTERACTIVE)) return
+    // A click on a subtask's card inside this one is that card's.
+    if ((event.target as HTMLElement).closest('.task-card') !== event.currentTarget) return
     // Ctrl and a click adds the card to the selection, or takes it out.
     if (onToggle && (event.ctrlKey || event.metaKey)) {
       onToggle(!selected)
@@ -360,7 +380,9 @@ export function PlanningCard({
     focused && 'ostler-planning-card--focused is-cursor',
     selected && 'is-selected',
     boxShown && 'is-selecting',
-    hidden && 'is-hidden-now'
+    hidden && 'is-hidden-now',
+    open && 'is-expanded',
+    nested && 'is-nested'
   ]
     .filter(Boolean)
     .join(' ')
@@ -442,6 +464,21 @@ export function PlanningCard({
         </div>
 
         <div className="task-card__meta">
+          {expandable && (
+            <IconButton
+              size="sm"
+              className="task-card__expand"
+              label={
+                open
+                  ? t('tasks:cardTree.collapse', { title: item.title })
+                  : t('tasks:cardTree.expand', { title: item.title })
+              }
+              icon={ChevronRight}
+              iconClassName={chevronClass(open)}
+              aria-expanded={open}
+              onClick={() => expansion?.toggle(item.id)}
+            />
+          )}
           {hidden && (
             <Badge className="task-card__hidden">
               {hidden.kind === 'triage'
@@ -605,8 +642,14 @@ export function PlanningCard({
           </span>
         </div>
 
-        {(item.labels.length > 0 || pill || noChanges || showSubproject || signOff) && (
+        {(nested || item.labels.length > 0 || pill || noChanges || showSubproject || signOff) && (
           <div className="task-card__chips">
+            {/* Out of the columns, a subtask's card says its column itself. */}
+            {nested && (
+              <Badge className="task-card__status" data-status={status}>
+                {taskStatusLabel(status)}
+              </Badge>
+            )}
             {showSubproject && (
               <SubprojectChip
                 className="task-card__subproject"
@@ -665,6 +708,8 @@ export function PlanningCard({
             ))}
           </dl>
         )}
+
+        {open && expansion && <CardSubtree item={item} ws={ws} expansion={expansion} />}
 
         {contextual && (
           <div className="task-card__decision">

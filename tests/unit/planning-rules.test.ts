@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import type { PlanningWorkItem } from '../../src/shared/ostler-api'
 import { projectWorkItemStatus } from '../../src/shared/work-item-status'
-import { dependencyCandidates, unmetDependencyIds } from '../../src/shared/planning/dependencies'
+import {
+  dependencyCandidates,
+  subtasksByParent,
+  unmetDependencyIds
+} from '../../src/shared/planning/dependencies'
 import {
   columnPlacement,
   dropIndex,
@@ -49,12 +53,14 @@ function scenario() {
 
 describe('unmetDependencyIds', () => {
   it('matches the Board for every scenario item when done means the projected column', () => {
-    const { byId, projected } = scenario()
+    const { items, byId, projected } = scenario()
+    const subtasks = subtasksByParent(items)
     for (const [id, unmet] of Object.entries(SCENARIO_EXPECTED.unmetDependencies)) {
       const result = unmetDependencyIds(
         byId.get(id)!,
         (dependencyId) => byId.get(dependencyId),
-        (dependency) => projected(dependency) === 'done'
+        (dependency) => projected(dependency) === 'done',
+        subtasks.get(id)
       )
       expect([id, result]).toEqual([id, unmet])
     }

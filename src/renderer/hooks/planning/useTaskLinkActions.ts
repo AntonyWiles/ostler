@@ -4,7 +4,7 @@ import { t } from '@shared/i18n'
 import { useToast } from '../../ui'
 
 /**
- * Mark as duplicate and Copy task (N2.4), for the task menu: each one call
+ * Mark as duplicate, Copy task (N2.4) and Make subtask of, for the task menu: each one call
  * through the one rule in the main process, then a toast whose undo reverses
  * the whole of it.
  */
@@ -49,6 +49,40 @@ export function useTaskLinkActions({
     return null
   }
 
+  /** The task the Make subtask of dialog is open for, or null while it is closed. */
+  const [subtaskTarget, setSubtaskTarget] = React.useState<PlanningWorkItem | null>(null)
+
+  /**
+   * Moves the task under another task as its subtask, or to the top level with
+   * null. Undo puts it back under its old parent. Returns the error, or null,
+   * so the dialog can stay open on failure.
+   */
+  const makeSubtaskOf = async (
+    item: PlanningWorkItem,
+    parentId: string | null
+  ): Promise<string | null> => {
+    const before = item.parentWorkItemId
+    const result = await window.ostlerAPI.updatePlanningWorkItem(item.id, {
+      parentWorkItemId: parentId
+    })
+    if (!result.ok) return result.error || t('tasks:makeSubtask.couldntMove')
+    setSubtaskTarget(null)
+    toastUndo(
+      parentId
+        ? t('tasks:makeSubtask.moved', { title: item.title })
+        : t('tasks:makeSubtask.movedTop', { title: item.title }),
+      async () => {
+        const undone = await window.ostlerAPI.updatePlanningWorkItem(item.id, {
+          parentWorkItemId: before
+        })
+        if (!undone.ok) setError(undone.error || t('tasks:makeSubtask.couldntMove'))
+        await loadPlanning()
+      }
+    )
+    await loadPlanning()
+    return null
+  }
+
   /** Copies the task into Backlog and opens the copy; undo removes the copy for good. */
   const copyWorkItem = async (item: PlanningWorkItem) => {
     const result = await window.ostlerAPI.copyPlanningWorkItem(item.id)
@@ -71,5 +105,13 @@ export function useTaskLinkActions({
     })
   }
 
-  return { duplicateTarget, setDuplicateTarget, markAsDuplicate, copyWorkItem }
+  return {
+    duplicateTarget,
+    setDuplicateTarget,
+    markAsDuplicate,
+    copyWorkItem,
+    subtaskTarget,
+    setSubtaskTarget,
+    makeSubtaskOf
+  }
 }

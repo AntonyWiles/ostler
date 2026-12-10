@@ -460,6 +460,24 @@
     "canQueuedNowStarts_one": "Can be queued now; starts once the {{count}} task it waits on is done",
     "canQueuedNowStarts_other": "Can be queued now; starts once the {{count}} tasks it waits on are done"
   },
+  "makeSubtask": {
+    "menu": "Make subtask of…",
+    "menuHint": "Put this task under another task: it shows inside that task's card, and that task waits on it",
+    "title": "Make {{title}} a subtask of…",
+    "explain": "Pick the task this one belongs under. It shows inside that task's card on the Board, and that task waits on it until it is done.",
+    "parent": "Parent task",
+    "confirm": "Make subtask",
+    "topLevel": "Make top-level task",
+    "moved": "{{title}} is now a subtask",
+    "movedTop": "{{title}} is now a top-level task",
+    "couldntMove": "Couldn't move the task"
+  },
+  "cardTree": {
+    "label": "Checklist and subtasks of {{title}}",
+    "expand": "Show checklist and subtasks of {{title}}",
+    "collapse": "Hide checklist and subtasks of {{title}}",
+    "done": "done"
+  },
   "planningCard": {
     "nextItem": "Next: {{text}}, {{date}}",
     "actions": "Actions for {{itemTitle}}",
@@ -1375,6 +1393,8 @@
     "and_comment": "{{addText}} and {{removeText}} are the change phrases below, such as “added the label urgent” and “removed 2 labels”.",
     "actorDid": "{{who}} {{change}}",
     "actorDid_comment": "{{who}} is a person or agent; {{change}} is a change phrase such as “added the label urgent”.",
+    "madeSubtaskOf": "{{who}} made the task a subtask of {{quoted}}",
+    "madeTopLevel": "{{who}} made the task a top-level task",
     "tookTaskOutIteration": "{{who}} took the task out of iteration {{quoted}}",
     "addedTaskIteration": "{{who}} put the task in iteration {{quoted}}",
     "movedTaskIteration": "{{who}} moved the task from iteration {{quoted}} to {{quoted2}}",

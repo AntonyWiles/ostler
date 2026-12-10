@@ -260,6 +260,14 @@ function changeSummary(
         quoted2: name(after)
       })
     }
+    case 'parent': {
+      const after = textOrNull(to)
+      if (!after) return t('tasks:activitySummary.madeTopLevel', { who })
+      return t('tasks:activitySummary.madeSubtaskOf', {
+        who,
+        quoted: quoted(context.workItemTitle(after))
+      })
+    }
     case 'type': {
       const after = textOrNull(to)
       if (!after) return t('tasks:activitySummary.clearedType', { who })

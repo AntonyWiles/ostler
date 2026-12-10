@@ -482,6 +482,24 @@
     "canQueuedNowStarts_many": "Può essere messa in coda ora; parte quando sono completate {{count}} attività da cui dipende",
     "canQueuedNowStarts_other": "Può essere messa in coda ora; parte quando sono completate {{count}} attività da cui dipende"
   },
+  "makeSubtask": {
+    "menu": "Rendi sottoattività di…",
+    "menuHint": "Metti questa attività sotto un'altra: appare nella sua scheda, e quell'attività la attende",
+    "title": "Rendi {{title}} sottoattività di…",
+    "explain": "Scegli l'attività a cui appartiene questa. Appare nella sua scheda sulla bacheca, e quell'attività la attende finché non è completata.",
+    "parent": "Attività principale",
+    "confirm": "Rendi sottoattività",
+    "topLevel": "Rendi attività principale",
+    "moved": "{{title}} ora è una sottoattività",
+    "movedTop": "{{title}} ora è un'attività principale",
+    "couldntMove": "Impossibile spostare l'attività"
+  },
+  "cardTree": {
+    "label": "Checklist e sottoattività di {{title}}",
+    "expand": "Mostra la checklist e le sottoattività di {{title}}",
+    "collapse": "Nascondi la checklist e le sottoattività di {{title}}",
+    "done": "fatto"
+  },
   "planningCard": {
     "nextItem": "Prossimo: {{text}}, {{date}}",
     "actions": "Azioni per {{itemTitle}}",
@@ -1432,6 +1450,8 @@
     "acceptedFromTriage": "{{who}} ha accettato l’attività da Da smistare",
     "sentBackToTriage": "{{who}} ha rimesso l’attività in Da smistare",
     "actorDid": "{{who}} {{change}}",
+    "madeSubtaskOf": "{{who}} ha reso l'attività una sottoattività di {{quoted}}",
+    "madeTopLevel": "{{who}} ha reso l'attività un'attività principale",
     "tookTaskOutIteration": "{{who}} ha tolto l’attività dall’iterazione {{quoted}}",
     "addedTaskIteration": "{{who}} ha messo l’attività nell’iterazione {{quoted}}",
     "movedTaskIteration": "{{who}} ha spostato l’attività dall’iterazione {{quoted}} all’iterazione {{quoted2}}",

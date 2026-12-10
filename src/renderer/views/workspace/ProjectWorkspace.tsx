@@ -206,6 +206,10 @@ const MarkDuplicateDialog = lazyLayer(
   () => import('../planning/MarkDuplicateDialog'),
   'MarkDuplicateDialog'
 )
+const MakeSubtaskDialog = lazyLayer(
+  () => import('../planning/MakeSubtaskDialog'),
+  'MakeSubtaskDialog'
+)
 const CreateRecordModal = lazyNamed(
   () => import('../planning/CreateRecordModal'),
   'CreateRecordModal'
@@ -969,6 +973,7 @@ function Workspace({
           <BlockTimeFor item={ws.blockTimeTarget} onClose={() => ws.setBlockTimeTarget(null)} />
         )}
         {ws.duplicateTarget && <MarkDuplicateDialog ws={ws} target={ws.duplicateTarget} />}
+        {ws.subtaskTarget && <MakeSubtaskDialog ws={ws} target={ws.subtaskTarget} />}
       </Suspense>
       <Suspense fallback={null}>
         {nextTasks.nextTasksDraft && (

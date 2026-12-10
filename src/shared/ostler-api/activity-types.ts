@@ -47,6 +47,8 @@ export type PlanningChangeField =
   | 'effort'
   | 'milestone'
   | 'iteration'
+  /** The task it is a subtask of; the values are task ids or null (top level). */
+  | 'parent'
   /** Its task type (N2.7a); the values are type ids or null. */
   | 'type'
   | 'labels'

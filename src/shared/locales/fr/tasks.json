@@ -482,6 +482,24 @@
     "canQueuedNowStarts_many": "Peut être mise en file dès maintenant ; elle démarrera une fois les {{count}} tâches dont elle dépend terminées",
     "canQueuedNowStarts_other": "Peut être mise en file dès maintenant ; elle démarrera une fois les {{count}} tâches dont elle dépend terminées"
   },
+  "makeSubtask": {
+    "menu": "Faire une sous-tâche de…",
+    "menuHint": "Placer cette tâche sous une autre : elle apparaît dans sa carte, et cette tâche l'attend",
+    "title": "Faire de {{title}} une sous-tâche de…",
+    "explain": "Choisissez la tâche à laquelle celle-ci appartient. Elle apparaît dans sa carte sur le tableau, et cette tâche l'attend jusqu'à ce qu'elle soit terminée.",
+    "parent": "Tâche parente",
+    "confirm": "Faire une sous-tâche",
+    "topLevel": "Faire une tâche principale",
+    "moved": "{{title}} est maintenant une sous-tâche",
+    "movedTop": "{{title}} est maintenant une tâche principale",
+    "couldntMove": "Impossible de déplacer la tâche"
+  },
+  "cardTree": {
+    "label": "Liste de contrôle et sous-tâches de {{title}}",
+    "expand": "Afficher la liste de contrôle et les sous-tâches de {{title}}",
+    "collapse": "Masquer la liste de contrôle et les sous-tâches de {{title}}",
+    "done": "terminé"
+  },
   "planningCard": {
     "nextItem": "Suivant : {{text}}, {{date}}",
     "actions": "Actions pour {{itemTitle}}",
@@ -1432,6 +1450,8 @@
     "acceptedFromTriage": "{{who}} a accepté la tâche depuis « À trier »",
     "sentBackToTriage": "{{who}} a remis la tâche dans « À trier »",
     "actorDid": "{{who}} {{change}}",
+    "madeSubtaskOf": "{{who}} a fait de la tâche une sous-tâche de {{quoted}}",
+    "madeTopLevel": "{{who}} a fait de la tâche une tâche principale",
     "tookTaskOutIteration": "{{who}} a retiré la tâche de l’itération {{quoted}}",
     "addedTaskIteration": "{{who}} a placé la tâche dans l’itération {{quoted}}",
     "movedTaskIteration": "{{who}} a déplacé la tâche de l’itération {{quoted}} à {{quoted2}}",

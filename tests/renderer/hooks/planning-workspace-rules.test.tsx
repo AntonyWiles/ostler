@@ -98,7 +98,8 @@ describe('planning workspace rules', () => {
     )
     expect(columns).toEqual({
       backlog: ['a'],
-      ready: ['b', 'd', 'e', 'f', 'k', 'l', 'm', 'n', 'o', 'q', 'r'],
+      // r is a's subtask: it shows inside a's card, not in a column of its own.
+      ready: ['b', 'd', 'e', 'f', 'k', 'l', 'm', 'n', 'o', 'q'],
       active: ['h'],
       blocked: ['g', 'p'],
       review: ['i'],

@@ -434,6 +434,24 @@
     "waitingTasks_other": "{{count}}件のタスクを待っています",
     "canQueuedNowStarts_other": "今キューに入れられます。待っている{{count}}件のタスクが完了すると開始します。"
   },
+  "makeSubtask": {
+    "menu": "次のサブタスクにする…",
+    "menuHint": "このタスクを別のタスクの下に置きます。そのカードの中に表示され、そのタスクはこれを待ちます",
+    "title": "{{title}} を次のサブタスクにする…",
+    "explain": "このタスクが属するタスクを選んでください。ボードではそのカードの中に表示され、そのタスクはこれが完了するまで待ちます。",
+    "parent": "親タスク",
+    "confirm": "サブタスクにする",
+    "topLevel": "最上位のタスクにする",
+    "moved": "{{title}} はサブタスクになりました",
+    "movedTop": "{{title}} は最上位のタスクになりました",
+    "couldntMove": "タスクを移動できませんでした"
+  },
+  "cardTree": {
+    "label": "{{title}} のチェックリストとサブタスク",
+    "expand": "{{title}} のチェックリストとサブタスクを表示",
+    "collapse": "{{title}} のチェックリストとサブタスクを隠す",
+    "done": "完了"
+  },
   "planningCard": {
     "nextItem": "次: {{text}}、{{date}}",
     "actions": "{{itemTitle}}の操作",
@@ -1300,6 +1318,8 @@
     "acceptedFromTriage": "{{who}}がタスクを「仕分け」から受け入れました",
     "sentBackToTriage": "{{who}}がタスクを「仕分け」に戻しました",
     "actorDid": "{{who}}が{{change}}",
+    "madeSubtaskOf": "{{who}} がタスクを {{quoted}} のサブタスクにしました",
+    "madeTopLevel": "{{who}} がタスクを最上位のタスクにしました",
     "tookTaskOutIteration": "{{who}}がタスクをイテレーション{{quoted}}から外しました",
     "addedTaskIteration": "{{who}}がタスクをイテレーション{{quoted}}に入れました",
     "movedTaskIteration": "{{who}}がタスクをイテレーション{{quoted}}から{{quoted2}}に移動しました",

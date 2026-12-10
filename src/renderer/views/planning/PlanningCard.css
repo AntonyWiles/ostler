@@ -286,3 +286,89 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* The chevron that unfolds a card's checklist and subtasks. */
+.task-card__expand {
+  margin-inline-start: calc(var(--space-100) * -1);
+}
+
+/* A card's checklist and subtasks, unfolded under it (CardSubtree). */
+.card-tree {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-200);
+  padding-top: var(--space-150);
+  border-top: var(--border-width) solid var(--color-border);
+  cursor: default;
+}
+
+.card-tree__checklist {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-050);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
+  line-height: var(--leading-caption);
+}
+
+.card-tree__check {
+  display: flex;
+  align-items: center;
+  gap: var(--space-100);
+  min-width: 0;
+}
+
+.card-tree__check.is-done .card-tree__text {
+  text-decoration: line-through;
+}
+
+.card-tree__text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Each subtask's own card, set in from its parent's edge by a guide line. */
+.card-tree__children {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-150);
+  padding-inline-start: var(--space-200);
+  border-inline-start: var(--border-width) solid var(--color-border-strong);
+}
+
+.task-card.is-nested {
+  padding: var(--space-200);
+  background: var(--color-surface-sunken);
+  box-shadow: none;
+}
+
+/* A finished subtask steps back, so the open ones stand out. */
+.task-card.is-nested[data-status='done'] {
+  opacity: 0.6;
+}
+
+.task-card.is-nested[data-status='done']:hover,
+.task-card.is-nested[data-status='done']:focus-within {
+  opacity: 1;
+}
+
+.task-card__status[data-status='active'] {
+  color: var(--color-info);
+}
+
+.task-card__status[data-status='blocked'] {
+  color: var(--color-danger);
+}
+
+.task-card__status[data-status='review'] {
+  color: var(--color-warning);
+}
+
+.task-card__status[data-status='done'] {
+  color: var(--color-success);
+}

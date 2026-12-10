@@ -18,6 +18,7 @@ import { BoardColumnOptionsButton } from './BoardColumnOptions'
 import { BoardFilterBar } from './BoardToolbar'
 import { TaskBulkBar, TaskToolbarRow } from './TaskBulkBar'
 import { useBoardKeyboardNav, type BoardPlaceMove } from '../../hooks/useBoardKeyboardNav'
+import { useExpandedCards } from '../../hooks/useExpandedCards'
 import type { BoardColumn } from '../../hooks/planning/columns'
 import {
   Badge,
@@ -246,15 +247,8 @@ export function BoardView({ ws, toolbarEnd }: { ws: PlanningWorkspace; toolbarEn
       if (item.linkedHarnessTaskId) void ws.moveWorkItem(item, status, columnId)
   }
 
-  // Counted once for the board, not once per card.
-  const subtaskCounts = useMemo(() => {
-    const counts = new Map<string, number>()
-    for (const item of ws.workItems) {
-      if (item.parentWorkItemId)
-        counts.set(item.parentWorkItemId, (counts.get(item.parentWorkItemId) ?? 0) + 1)
-    }
-    return counts
-  }, [ws.workItems])
+  // Cards unfolded to show their checklist and subtasks, kept per project.
+  const expandedCards = useExpandedCards(ws.projectId)
 
   const announce = useAnnounce()
   const [params, setParams] = useOptionalSearchParams()
@@ -274,14 +268,14 @@ export function BoardView({ ws, toolbarEnd }: { ws: PlanningWorkspace; toolbarEn
           ? t('tasks:boardView.due', { targetDate: milestone.targetDate })
           : undefined),
       milestoneId: milestone.id,
-      items: ws.filteredWorkItems.filter((item) => item.milestoneId === milestone.id)
+      items: ws.boardWorkItems.filter((item) => item.milestoneId === milestone.id)
     })),
     {
       id: 'unassigned',
       title: t('tasks:boardView.noMilestone'),
       subtitle: t('tasks:boardView.tasksNotAnyMilestone'),
       milestoneId: null,
-      items: ws.filteredWorkItems.filter((item) => !item.milestoneId)
+      items: ws.boardWorkItems.filter((item) => !item.milestoneId)
     }
   ]
 
@@ -290,13 +284,13 @@ export function BoardView({ ws, toolbarEnd }: { ws: PlanningWorkspace; toolbarEn
       id: goal.id,
       title: goal.title,
       subtitle: goal.outcome || undefined,
-      items: ws.filteredWorkItems.filter((item) => ws.goalIdForItem(item) === goal.id)
+      items: ws.boardWorkItems.filter((item) => ws.goalIdForItem(item) === goal.id)
     })),
     {
       id: 'no-goal',
       title: t('tasks:boardView.noGoal'),
       subtitle: t('tasks:boardView.tasksWhoseMilestoneHas'),
-      items: ws.filteredWorkItems.filter((item) => !ws.goalIdForItem(item))
+      items: ws.boardWorkItems.filter((item) => !ws.goalIdForItem(item))
     }
   ]
 
@@ -305,19 +299,19 @@ export function BoardView({ ws, toolbarEnd }: { ws: PlanningWorkspace; toolbarEn
       id: 'origin-human',
       title: t('tasks:boardView.humanAuthored'),
       subtitle: t('tasks:boardView.createdDirectlyTeamMembers'),
-      items: ws.filteredWorkItems.filter((item) => item.origin === 'human')
+      items: ws.boardWorkItems.filter((item) => item.origin === 'human')
     },
     {
       id: 'origin-ai-approved',
       title: t('tasks:boardView.aiApproved'),
       subtitle: t('tasks:boardView.proposedAiApprovedPerson'),
-      items: ws.filteredWorkItems.filter((item) => item.origin === 'ai-approved')
+      items: ws.boardWorkItems.filter((item) => item.origin === 'ai-approved')
     },
     {
       id: 'origin-imported',
       title: t('tasks:boardView.imported'),
       subtitle: t('tasks:boardView.importedOtherToolsAgents'),
-      items: ws.filteredWorkItems.filter((item) => item.origin === 'imported')
+      items: ws.boardWorkItems.filter((item) => item.origin === 'imported')
     }
   ]
 
@@ -375,20 +369,19 @@ export function BoardView({ ws, toolbarEnd }: { ws: PlanningWorkspace; toolbarEn
   const assigneeLanes = (): Swimlane[] => [
     ...people.all
       .filter(
-        (person) =>
-          person.isMe || ws.filteredWorkItems.some((item) => item.assigneeId === person.id)
+        (person) => person.isMe || ws.boardWorkItems.some((item) => item.assigneeId === person.id)
       )
       .map((person) => ({
         id: `assignee-${person.id}`,
         title: person.isMe ? t('tasks:boardView.you', { personName: person.name }) : person.name,
         subtitle: person.archivedAt ? t('tasks:boardView.archived') : undefined,
-        items: ws.filteredWorkItems.filter((item) => item.assigneeId === person.id)
+        items: ws.boardWorkItems.filter((item) => item.assigneeId === person.id)
       })),
     {
       id: 'assignee-none',
       title: t('tasks:boardView.unassigned'),
       subtitle: t('tasks:boardView.tasksNobodyDoingYet'),
-      items: ws.filteredWorkItems.filter(
+      items: ws.boardWorkItems.filter(
         (item) => !item.assigneeId || !people.byId.has(item.assigneeId)
       )
     }
@@ -405,13 +398,13 @@ export function BoardView({ ws, toolbarEnd }: { ws: PlanningWorkspace; toolbarEn
         id: `iteration-${iteration.id}`,
         title: iteration.name,
         subtitle: [iterationDates(iteration), iterationStatusLabel(iteration.status)].join(' · '),
-        items: ws.filteredWorkItems.filter((item) => item.iterationId === iteration.id)
+        items: ws.boardWorkItems.filter((item) => item.iterationId === iteration.id)
       })),
       {
         id: 'iteration-none',
         title: t('tasks:iterations.noIteration'),
         subtitle: t('tasks:iterations.laneNoneSubtitle'),
-        items: ws.filteredWorkItems.filter(
+        items: ws.boardWorkItems.filter(
           (item) =>
             !item.iterationId ||
             !ws.iterations.some((iteration) => iteration.id === item.iterationId)
@@ -422,7 +415,7 @@ export function BoardView({ ws, toolbarEnd }: { ws: PlanningWorkspace; toolbarEn
 
   // The project's types in its order, then the tasks with none (N2.7a): the List's grouping.
   const typeLanes = (): Swimlane[] =>
-    groupTasks(ws.filteredWorkItems, 'type', {
+    groupTasks(ws.boardWorkItems, 'type', {
       projectedStatus: ws.projectedStatus,
       milestones: ws.milestones,
       people: [],
@@ -431,16 +424,16 @@ export function BoardView({ ws, toolbarEnd }: { ws: PlanningWorkspace; toolbarEn
 
   // The project's workstreams in order, then the tasks with none: the List's grouping.
   const subprojectLanes = (): Swimlane[] =>
-    groupTasks(ws.filteredWorkItems, 'subproject', {
+    groupTasks(ws.boardWorkItems, 'subproject', {
       projectedStatus: ws.projectedStatus,
       milestones: ws.milestones,
       people: [],
-      subprojects: groupableSubprojects(ws.subprojects, ws.filteredWorkItems)
+      subprojects: groupableSubprojects(ws.subprojects, ws.boardWorkItems)
     }).map((group) => ({ id: group.key, title: group.label, items: group.items }))
 
   const fieldLanes = (): Swimlane[] =>
     groupField
-      ? groupByField(ws.filteredWorkItems, groupField).map((group) => ({
+      ? groupByField(ws.boardWorkItems, groupField).map((group) => ({
           id: group.key,
           title: group.label,
           items: group.items
@@ -640,7 +633,8 @@ export function BoardView({ ws, toolbarEnd }: { ws: PlanningWorkspace; toolbarEn
                   selecting={selecting}
                   showBoxes={ws.boardShowBoxes}
                   hideFields={options?.hideFields === true}
-                  subtaskCount={subtaskCounts.get(item.id) ?? 0}
+                  subtaskCount={ws.subtasksByParent.get(item.id)?.length ?? 0}
+                  expansion={expandedCards}
                   onToggle={(checked) => toggleSelected(item.id, checked)}
                 />
               )}

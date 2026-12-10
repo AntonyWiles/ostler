@@ -26,6 +26,10 @@ const MarkDuplicateDialog = lazyLayer(
   () => import('../views/planning/MarkDuplicateDialog'),
   'MarkDuplicateDialog'
 )
+const MakeSubtaskDialog = lazyLayer(
+  () => import('../views/planning/MakeSubtaskDialog'),
+  'MakeSubtaskDialog'
+)
 
 /**
  * One task in a window of its own (MOP-12): the task's drawer, filling the window, on the
@@ -107,6 +111,7 @@ function TaskFrame({ projectId, taskId }: TaskWindowRef) {
               <BlockTimeFor item={ws.blockTimeTarget} onClose={() => ws.setBlockTimeTarget(null)} />
             )}
             {ws.duplicateTarget && <MarkDuplicateDialog ws={ws} target={ws.duplicateTarget} />}
+            {ws.subtaskTarget && <MakeSubtaskDialog ws={ws} target={ws.subtaskTarget} />}
           </Suspense>
         </ErrorBoundary>
       </main>

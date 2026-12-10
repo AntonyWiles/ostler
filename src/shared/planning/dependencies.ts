@@ -17,21 +17,45 @@ import { dependencyLinksOf, holdsBackWork } from './dependency-links'
  * - A parent is never in the way of its own subtask. Rows saved before parent
  *   dependencies were rejected would otherwise wait forever: a parent is never
  *   dispatched, so it never reaches done.
+ * - A parent waits on its own subtasks: each one not yet done is in the way,
+ *   after the item's own links. The caller passes them (`subtasksByParent`).
  */
 export function unmetDependencyIds(
   item: Pick<PlanningWorkItem, 'dependencyIds' | 'dependencyLinks' | 'parentWorkItemId'>,
   getItem: (id: string) => PlanningWorkItem | undefined,
-  isDone: (dependency: PlanningWorkItem) => boolean
+  isDone: (dependency: PlanningWorkItem) => boolean,
+  subtasks: readonly PlanningWorkItem[] = []
 ): string[] {
   const held = dependencyLinksOf(item)
     .filter(holdsBackWork)
     .map((link) => link.id)
-  return held.filter((dependencyId) => {
+  const unmet = held.filter((dependencyId) => {
     const dependency = getItem(dependencyId)
     if (!dependency) return false
     if (item.parentWorkItemId && dependencyId === item.parentWorkItemId) return false
     return !isDone(dependency)
   })
+  for (const subtask of subtasks) {
+    if (!unmet.includes(subtask.id) && !isDone(subtask)) unmet.push(subtask.id)
+  }
+  return unmet
+}
+
+/**
+ * Each task's live subtasks, by parent id: not deleted and not archived, so
+ * one put away unfinished does not hold its parent forever.
+ */
+export function subtasksByParent(
+  items: readonly PlanningWorkItem[]
+): Map<string, PlanningWorkItem[]> {
+  const byParent = new Map<string, PlanningWorkItem[]>()
+  for (const item of items) {
+    if (!item.parentWorkItemId || item.deletedAt || item.archivedAt) continue
+    const list = byParent.get(item.parentWorkItemId)
+    if (list) list.push(item)
+    else byParent.set(item.parentWorkItemId, [item])
+  }
+  return byParent
 }
 
 /**

@@ -482,6 +482,24 @@
     "canQueuedNowStarts_many": "Pode ser enfileirada agora; começa quando as {{count}} tarefas de que depende estiverem concluídas",
     "canQueuedNowStarts_other": "Pode ser enfileirada agora; começa quando as {{count}} tarefas de que depende estiverem concluídas"
   },
+  "makeSubtask": {
+    "menu": "Tornar subtarefa de…",
+    "menuHint": "Coloque esta tarefa sob outra: ela aparece dentro do cartão dela, e essa tarefa espera por ela",
+    "title": "Tornar {{title}} subtarefa de…",
+    "explain": "Escolha a tarefa à qual esta pertence. Ela aparece dentro do cartão dela no quadro, e essa tarefa espera por ela até que seja concluída.",
+    "parent": "Tarefa principal",
+    "confirm": "Tornar subtarefa",
+    "topLevel": "Tornar tarefa principal",
+    "moved": "{{title}} agora é uma subtarefa",
+    "movedTop": "{{title}} agora é uma tarefa principal",
+    "couldntMove": "Não foi possível mover a tarefa"
+  },
+  "cardTree": {
+    "label": "Checklist e subtarefas de {{title}}",
+    "expand": "Mostrar checklist e subtarefas de {{title}}",
+    "collapse": "Ocultar checklist e subtarefas de {{title}}",
+    "done": "concluído"
+  },
   "planningCard": {
     "nextItem": "Próximo: {{text}}, {{date}}",
     "actions": "Ações para {{itemTitle}}",
@@ -1432,6 +1450,8 @@
     "acceptedFromTriage": "{{who}} aceitou a tarefa de Para triagem",
     "sentBackToTriage": "{{who}} devolveu a tarefa para Para triagem",
     "actorDid": "{{who}} {{change}}",
+    "madeSubtaskOf": "{{who}} transformou a tarefa em subtarefa de {{quoted}}",
+    "madeTopLevel": "{{who}} transformou a tarefa em uma tarefa principal",
     "tookTaskOutIteration": "{{who}} tirou a tarefa da iteração {{quoted}}",
     "addedTaskIteration": "{{who}} colocou a tarefa na iteração {{quoted}}",
     "movedTaskIteration": "{{who}} moveu a tarefa da iteração {{quoted}} para {{quoted2}}",

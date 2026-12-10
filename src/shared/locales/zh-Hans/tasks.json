@@ -434,6 +434,24 @@
     "waitingTasks_other": "正在等待 {{count}} 个任务",
     "canQueuedNowStarts_other": "现在即可加入队列；等它所依赖的 {{count}} 个任务完成后开始。"
   },
+  "makeSubtask": {
+    "menu": "设为以下任务的子任务…",
+    "menuHint": "把此任务放到另一个任务之下：它显示在该任务的卡片中，该任务会等待它",
+    "title": "将 {{title}} 设为以下任务的子任务…",
+    "explain": "选择此任务所属的任务。它会显示在看板上该任务的卡片中，该任务会等到它完成。",
+    "parent": "父任务",
+    "confirm": "设为子任务",
+    "topLevel": "设为顶层任务",
+    "moved": "{{title}} 现在是子任务",
+    "movedTop": "{{title}} 现在是顶层任务",
+    "couldntMove": "无法移动该任务"
+  },
+  "cardTree": {
+    "label": "{{title}} 的清单和子任务",
+    "expand": "显示 {{title}} 的清单和子任务",
+    "collapse": "隐藏 {{title}} 的清单和子任务",
+    "done": "已完成"
+  },
   "planningCard": {
     "nextItem": "下一项：{{text}}，{{date}}",
     "actions": "{{itemTitle}} 的操作",
@@ -1300,6 +1318,8 @@
     "acceptedFromTriage": "{{who}} 接受了待分拣中的任务",
     "sentBackToTriage": "{{who}} 将任务退回待分拣",
     "actorDid": "{{who}} {{change}}",
+    "madeSubtaskOf": "{{who}} 将任务设为 {{quoted}} 的子任务",
+    "madeTopLevel": "{{who}} 将任务设为顶层任务",
     "tookTaskOutIteration": "{{who}} 将任务移出迭代 {{quoted}}",
     "addedTaskIteration": "{{who}} 将任务放入迭代 {{quoted}}",
     "movedTaskIteration": "{{who}} 将任务从迭代 {{quoted}} 移到了 {{quoted2}}",

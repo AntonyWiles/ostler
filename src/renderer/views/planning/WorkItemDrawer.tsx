@@ -55,6 +55,7 @@ import {
   LayoutTemplate,
   Lightbulb,
   Link2,
+  ListTree,
   ListPlus,
   Paperclip,
   Pencil,
@@ -508,6 +509,13 @@ function TaskMoreMenu({ ws, item }: { ws: PlanningWorkspace; item: PlanningWorkI
                 }
               ]
             : []),
+          {
+            label: t('tasks:makeSubtask.menu'),
+            icon: ListTree,
+            disabled: ws.busy,
+            hint: t('tasks:makeSubtask.menuHint'),
+            onSelect: () => ws.setSubtaskTarget(item)
+          },
           // Mark as duplicate (N2.4): Won't do with a link to the original.
           ...(canCloseAsWontDo(item, ws.projectedStatus(item))
             ? [
